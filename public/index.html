@@ -343,12 +343,15 @@ async function onTelegramSession(auth) {
 }
 async function checkExistingSession() {
   try {
-    const auth=await gas('authenticate');
+    const auth = await gas('authenticate');
     await onTelegramSession(auth);
-  } catch(e) {
-    if (new URLSearchParams(location.search).has('login_error')) {
-      document.getElementById('status').textContent='Telegram login failed: '+new URLSearchParams(location.search).get('login_error');
-    }
+  } catch (e) {
+    const loginError = new URLSearchParams(location.search).get('login_error');
+
+    document.getElementById('status').textContent =
+      loginError
+        ? 'Telegram login failed: ' + loginError
+        : 'Session check failed: ' + (e.message || 'Unknown error');
   }
 }
 async function unlockData() {
