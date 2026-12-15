@@ -216,6 +216,66 @@
     @media (max-width:700px) { .card { padding:16px!important; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .tabs { display:flex; overflow-x:auto; flex-wrap:nowrap; } .tab { white-space:nowrap; } }
 
 
+
+    /* Admin command centre — presentation-only refresh; existing control IDs and handlers retained. */
+    .admin-console { --admin-ink:#182f37; --admin-muted:#73838a; --admin-line:#e4ebe8; }
+    .admin-hero { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:170px; padding:30px 34px; margin-bottom:17px; border-radius:20px; color:#f6faf8; background:linear-gradient(112deg,#102e37 0%,#19464a 62%,#286254 100%); box-shadow:0 14px 34px rgba(19,55,57,.12); }
+    .admin-hero:after { content:""; position:absolute; width:260px; height:260px; border:1px solid rgba(255,255,255,.12); border-radius:50%; right:7%; top:-150px; box-shadow:0 0 0 32px rgba(255,255,255,.025),0 0 0 66px rgba(255,255,255,.02); }
+    .admin-hero-copy { position:relative; z-index:1; max-width:680px; }
+    .admin-eyebrow { color:#e4c28b; font-size:9px; font-weight:900; letter-spacing:.19em; margin-bottom:10px; }
+    .admin-eyebrow.dark { color:#8a704a; margin-bottom:6px; }
+    .admin-hero h2 { color:#fff; font-size:27px; margin:0 0 7px; letter-spacing:-.05em; }
+    .admin-hero p { color:#c3d5d0; font-size:12px; margin:0; }
+    .admin-hero-mark { position:relative; z-index:1; display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; border:1px solid rgba(231,197,142,.45); border-radius:23px; color:#e8c78f; font-size:36px; background:rgba(255,255,255,.055); }
+    .admin-overview-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; margin-bottom:27px; }
+    .admin-overview-card { min-width:0; padding:16px 17px; border:1px solid #e3eae7; border-radius:14px; background:linear-gradient(145deg,#fff,#f8fbfa); }
+    .admin-overview-label { display:block; color:#82918e; font-size:9px; font-weight:900; letter-spacing:.12em; }
+    .admin-overview-card strong { display:block; color:#1b4548; font-size:23px; letter-spacing:-.045em; margin:7px 0 3px; }
+    .admin-overview-card small { color:#82908e; font-size:10px; }
+    .admin-section-heading { display:flex; justify-content:space-between; align-items:end; gap:16px; margin:25px 3px 12px; }
+    .admin-section-heading h2 { font-size:20px; margin:0 0 3px; }
+    .admin-section-heading p { margin:0; font-size:11px; }
+    .admin-section-tag { display:inline-flex; align-items:center; white-space:nowrap; border-radius:30px; padding:6px 10px; background:#edf4f1; color:#35695d; font-size:9px; font-weight:900; letter-spacing:.09em; }
+    .admin-section-tag.gold { background:#f8f0e3; color:#96713b; }
+    .admin-card { padding:22px!important; }
+    .admin-status { margin-bottom:16px; }
+    .admin-reminder-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .admin-reminder-tile { padding:17px; border:1px solid #e7edea; border-radius:14px; background:#fbfcfb; }
+    .admin-tile-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .admin-icon { display:grid; place-items:center; width:32px; height:32px; border-radius:10px; background:#edf4f1; color:#286154; font-size:17px; }
+    .admin-tile-type { color:#91a09b; font-size:9px; font-weight:900; letter-spacing:.13em; }
+    .admin-reminder-tile h3 { font-size:14px; margin:0 0 8px; }
+    .admin-reminder-tile label { margin-top:10px; }
+    .admin-reminder-tile .admin-check { display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; font-size:11px; margin:8px 0 13px; }
+    .admin-check input { width:16px; height:16px; margin:0; accent-color:#286154; }
+    .admin-actionbar { display:flex; align-items:center; justify-content:space-between; gap:15px; padding-top:17px; margin-top:18px; border-top:1px solid #edf1ef; }
+    .admin-actionbar strong { display:block; color:#29434a; font-size:12px; }
+    .admin-actionbar small { color:#8a9895; font-size:10px; }
+    .admin-actionbar .actions { margin:0; }
+    .admin-security-note { margin:13px 0 0; font-size:10px; }
+    .admin-master-heading { margin-top:31px; }
+    .admin-master-intro { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding-bottom:15px; border-bottom:1px solid #edf1ef; }
+    .admin-master-intro h3,.admin-plan-editor-head h3 { margin:0 0 4px; font-size:15px; }
+    .admin-master-intro p,.admin-plan-editor-head p { margin:0; font-size:11px; line-height:1.6; }
+    .admin-lock { flex:0 0 auto; padding:7px 10px; border:1px solid #e5ece9; border-radius:9px; color:#648078; font-size:10px; font-weight:800; }
+    .admin-field-help { margin:-2px 0 6px; font-size:10px; }
+    .admin-field-help code { color:#38675e; background:#eff5f2; padding:3px 5px; border-radius:5px; }
+    .admin-plan-editor-head { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:19px 0 5px; margin-top:12px; border-top:1px solid #edf1ef; }
+    .admin-plan-editor-head h3 { margin-top:8px; }
+    .admin-plan-count { flex:0 0 auto; color:#1b5550; font-size:26px; font-weight:900; letter-spacing:-.06em; }
+    .admin-plan-count small { display:block; color:#8b9994; text-align:center; font-size:9px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+    .admin-plan-textarea { min-height:390px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; line-height:1.65; white-space:pre; }
+    .admin-save-row { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:13px; }
+    .admin-master-status { flex:1; }
+    .admin-save-row .actions { margin:0; }
+    .admin-footer-note { display:flex; align-items:center; gap:11px; padding:14px 17px; margin:0 0 18px; border:1px solid #e6ece9; border-radius:13px; background:#f8faf9; }
+    .admin-footer-note span { display:grid; place-items:center; width:30px; height:30px; flex:0 0 30px; border-radius:9px; background:#edf4f1; color:#34665a; }
+    .admin-footer-note p { margin:0; font-size:10px; line-height:1.6; }
+    .admin-footer-note strong { color:#405c57; }
+    @media(max-width:850px) { .admin-overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:650px) { .admin-hero { padding:23px 20px; min-height:145px; } .admin-hero h2 { font-size:22px; } .admin-hero-mark { width:55px;height:55px;flex-basis:55px;border-radius:17px;font-size:27px; } .admin-reminder-grid { grid-template-columns:1fr; } .admin-section-heading,.admin-actionbar,.admin-save-row,.admin-master-intro { align-items:flex-start; flex-direction:column; } .admin-actionbar .actions,.admin-save-row .actions { width:100%; } .admin-actionbar .actions button,.admin-save-row .actions button { flex:1; } .admin-plan-textarea { min-height:330px; } }
+    @media(max-width:420px) { .admin-overview-card { padding:13px; } .admin-overview-card strong { font-size:20px; } .admin-section-tag { font-size:8px; } }
+
     /* MRI dashboard charts */
     .mri-chart-grid { align-items:stretch; }
     .mri-chart-card { min-width:0; padding:15px; border:1px solid #e4e7ec; border-radius:13px; background:#fff; }
@@ -718,35 +778,60 @@
           <div class="actions"><button onclick="saveMRI()">Save MRI evaluation</button><button class="secondary" onclick="clearMRI()">Clear form</button></div><p id="mriStatus" class="muted"></p>
         </div><div class="card"><h2>My MRI history</h2><div id="mriHistory"></div></div>
       </section>
-      <section id="tab-admin" class="tabpane hidden">
-        <div class="card">
-          <h2>Admin · Telegram notification schedule</h2>
-          <p class="muted">Only the configured administrator Telegram account can open and save these settings. All times are IST.</p>
-          <div id="adminStatus" class="notice">Loading admin settings…</div>
-          <div class="two">
-            <div><h3>Daily study reminder</h3><label class="checkline"><input type="checkbox" id="sDailyEnabled"> Enabled</label><label>Time (IST)</label><input type="time" id="sDailyTime" value="07:00"></div>
-            <div><h3>CSAT reminder</h3><label class="checkline"><input type="checkbox" id="sCsatEnabled"> Enabled</label><label>Time (IST)</label><input type="time" id="sCsatTime" value="19:00"></div>
-            <div><h3>Revision and error-log check</h3><label class="checkline"><input type="checkbox" id="sRevisionEnabled"> Enabled</label><label>Time (IST)</label><input type="time" id="sRevisionTime" value="08:00"></div>
-            <div><h3>GS mock reminder</h3><label class="checkline"><input type="checkbox" id="sMockEnabled"> Enabled</label><label>Time (IST)</label><input type="time" id="sMockTime" value="07:00"><label>Days before mock (0 = same day)</label><input type="number" id="sMockDays" min="0" max="14" value="1"></div>
+      <section id="tab-admin" class="tabpane hidden admin-console">
+        <div class="admin-hero">
+          <div class="admin-hero-copy">
+            <div class="admin-eyebrow">CONTROL CENTRE · ADMIN ACCESS</div>
+            <h2>Preparation command centre</h2>
+            <p>Manage shared preparation structure and study-group notifications from one place.</p>
           </div>
-          <div class="actions"><button onclick="saveTelegramSchedule()">Save notification schedule</button><button class="secondary" onclick="sendTelegramTest()">Send test to study group</button><button class="secondary" onclick="loadAdminSettings()">Reload settings</button></div>
-          <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-          <h2>Shared master syllabus and study phases</h2>
-          <p class="muted">Admin is also a student. These settings are shared; each student's topic completion remains separate. Existing progress records are never deleted when the master syllabus changes.</p>
-          <label>Subjects and topics (one subject per line; format: Subject: topic 1, topic 2)</label>
-          <textarea id="masterSyllabus" rows="12"></textarea>
-          <label>Preparation phase notes</label>
+          <div class="admin-hero-mark" aria-hidden="true">✦</div>
+        </div>
+
+        <div class="admin-overview-grid">
+          <div class="admin-overview-card"><span class="admin-overview-label">MASTER PLAN</span><strong>108 days</strong><small>28 Dec 2026 – 14 Apr 2027</small></div>
+          <div class="admin-overview-card"><span class="admin-overview-label">MOCK PHASE</span><strong>15 Apr</strong><small>Full-length tests begin</small></div>
+          <div class="admin-overview-card"><span class="admin-overview-label">TIME ZONE</span><strong>IST</strong><small>Asia / Kolkata</small></div>
+          <div class="admin-overview-card admin-overview-status"><span class="admin-overview-label">SYSTEM STATUS</span><strong>Admin tools</strong><small>Restricted to administrator account</small></div>
+        </div>
+
+        <div class="admin-section-heading">
+          <div><div class="admin-eyebrow dark">01 / COMMUNICATION</div><h2>Notification controls</h2><p>Configure when the study group receives reminders.</p></div>
+          <span class="admin-section-tag">TELEGRAM</span>
+        </div>
+        <div class="card admin-card">
+          <div id="adminStatus" class="notice admin-status">Loading admin settings…</div>
+          <div class="admin-reminder-grid">
+            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◷</span><span class="admin-tile-type">DAILY</span></div><h3>Daily study reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sDailyEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sDailyTime" value="07:00"></div>
+            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◉</span><span class="admin-tile-type">CSAT</span></div><h3>CSAT practice reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sCsatEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sCsatTime" value="19:00"></div>
+            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">↻</span><span class="admin-tile-type">REVISION</span></div><h3>Revision & error-log check</h3><label class="checkline admin-check"><input type="checkbox" id="sRevisionEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sRevisionTime" value="08:00"></div>
+            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">▤</span><span class="admin-tile-type">MOCK TEST</span></div><h3>GS mock reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sMockEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sMockTime" value="07:00"><label>Days before mock · 0 = same day</label><input type="number" id="sMockDays" min="0" max="14" value="1"></div>
+          </div>
+          <div class="admin-actionbar"><div><strong>Apply notification settings</strong><small>Changes are shared by both students.</small></div><div class="actions"><button onclick="saveTelegramSchedule()">Save schedule</button><button class="secondary" onclick="sendTelegramTest()">Send test message</button><button class="secondary" onclick="loadAdminSettings()">Reload</button></div></div>
+          <p class="admin-security-note">Bot credentials and group destination remain stored securely in Netlify environment variables.</p>
+        </div>
+
+        <div class="admin-section-heading admin-master-heading">
+          <div><div class="admin-eyebrow dark">02 / ACADEMIC STRUCTURE</div><h2>Shared master plan</h2><p>Changes here update the common syllabus and schedule for both students.</p></div>
+          <span class="admin-section-tag gold">ADMIN EDITABLE</span>
+        </div>
+        <div class="card admin-card admin-master-card">
+          <div class="admin-master-intro"><div><h3>Master syllabus & preparation phases</h3><p>Each student's completion history remains separate. Updating the master syllabus does not delete historical progress.</p></div><span class="admin-lock">⌑ &nbsp; Shared structure</span></div>
+          <label for="masterSyllabus">Subjects and topics</label>
+          <p class="admin-field-help">One subject per line. Format: <code>Subject: topic 1, topic 2</code></p>
+          <textarea id="masterSyllabus" rows="12" placeholder="Subject: topic 1, topic 2"></textarea>
+          <label for="masterPhases">Preparation phase notes</label>
           <textarea id="masterPhases" rows="4">28 Dec 2026 – 21 Mar 2027: First coverage with selective sectional checkpoints
 22 Mar – 3 Apr 2027: Complete remaining coverage and integrated revision
 4 Apr – 14 Apr 2027: Final revision and CSAT sectional checkpoints
 15 Apr onward: Separate full-length mock phase; comprehensive tests are not part of the 108-day plan</textarea>
-          <h3 style="margin-top:18px">Editable 108-day plan (admin only)</h3>
-          <p class="muted">One day per line: day | date | phase | subject | focus | checkpoint. Keep all 108 rows and dates in order. You can change the subject, focus, phase and checkpoint; dates stay fixed so the plan remains 28 Dec 2026–14 Apr 2027. Saving changes the shared plan for both students without deleting either student's historical progress.</p>
-          <textarea id="masterPlan108" rows="18" spellcheck="false" placeholder="The 108-day plan loads after sign-in."></textarea>
-          <div class="actions"><button onclick="saveMasterPlan()">Save shared syllabus and 108-day plan</button><button class="secondary" onclick="loadMasterPlan()">Reload shared plan</button></div>
-          <div id="masterPlanStatus" class="notice">Master plan loads after sign-in.</div>
-          <p class="muted">Notification bot credentials and group destination are stored securely in Netlify environment variables.</p>
+          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">108-DAY SCHEDULE</span><h3>Daily plan editor</h3><p>Keep all 108 rows and dates in order. Dates remain fixed from 28 Dec 2026 to 14 Apr 2027.</p></div><div class="admin-plan-count">108 <small>days</small></div></div>
+          <label for="masterPlan108">One day per line</label>
+          <p class="admin-field-help">Format: <code>day | date | phase | subject | focus | checkpoint</code>. You can edit the phase, subject, focus and checkpoint.</p>
+          <textarea id="masterPlan108" class="admin-plan-textarea" rows="18" spellcheck="false" placeholder="The 108-day plan loads after sign-in."></textarea>
+          <div class="admin-save-row"><div id="masterPlanStatus" class="notice admin-master-status">Master plan loads after sign-in.</div><div class="actions"><button class="secondary" onclick="loadMasterPlan()">Reload plan</button><button onclick="saveMasterPlan()">Save shared master plan</button></div></div>
         </div>
+        <div class="admin-footer-note"><span>⌑</span><p><strong>Data protection</strong> · Admin controls change the shared syllabus and schedule only. Student progress records and private MRI reflections are not removed by these edits.</p></div>
       </section>
     </div>
   </section>
