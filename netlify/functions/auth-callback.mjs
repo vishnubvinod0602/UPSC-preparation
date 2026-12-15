@@ -1,18 +1,28 @@
 
 import {
-  createRemoteJWKSet,
+  importJWK,
   jwtVerify,
   SignJWT
 } from "jose";
 
-const JWKS = createRemoteJWKSet(
-  new URL("https://oauth.telegram.org/.well-known/jwks.json")
-);
+const JWKS_URL =
+  "https://oauth.telegram.org/.well-known/jwks.json";
+
+const ALLOWED_ALGORITHMS = [
+  "RS256",
+  "ES256",
+  "EdDSA",
+  "ES256K"
+];
 
 const COOKIE_OPTIONS =
   "Path=/; HttpOnly; Secure; SameSite=Lax";
 
-const AUTH_COOKIES = ["tg_state", "tg_verifier", "tg_nonce"];
+const AUTH_COOKIES = [
+  "tg_state",
+  "tg_verifier",
+  "tg_nonce"
+];
 
 function readCookies(request) {
   const header = request.headers.get("cookie") || "";
@@ -87,12 +97,20 @@ export default async function handler(request) {
       return loginFailure("invalid_state");
     }
 
-    const clientId = process.env.TELEGRAM_OIDC_CLIENT_ID;
-    const clientSecret = process.env.TELEGRAM_OIDC_CLIENT_SECRET;
-    const redirectUri = process.env.TELEGRAM_REDIRECT_URI;
+    const clientId =
+      process.env.TELEGRAM_OIDC_CLIENT_ID;
+
+    const clientSecret =
+      process.env.TELEGRAM_OIDC_CLIENT_SECRET;
+
+    const redirectUri =
+      process.env.TELEGRAM_REDIRECT_URI;
 
     if (!clientId || !clientSecret || !redirectUri) {
-      console.error("Telegram OIDC configuration is incomplete.");
+      console.error(
+        "Telegram OIDC configuration is incomplete."
+      );
+
       return loginFailure("oidc_configuration_error");
     }
 
@@ -114,7 +132,8 @@ export default async function handler(request) {
       {
         method: "POST",
         headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Type":
+            "application/x-www-form-urlencoded",
           Authorization: `Basic ${basicAuth}`
         },
         body: form
@@ -132,49 +151,112 @@ export default async function handler(request) {
     }
 
     if (!tokenResponse.ok || !tokens.id_token) {
-      console.error("Telegram token exchange failed:", {
-        status: tokenResponse.status,
-        error: tokens.error || "unknown_error",
-        description: tokens.error_description || "No description"
-      });
+      console.error(
+        "Telegram token exchange failed:",
+        {
+          status: tokenResponse.status,
+          error: tokens.error || "unknown_error",
+          description:
+            tokens.error_description || "No description"
+        }
+      );
 
       return loginFailure("token_exchange_failed");
     }
 
-    // Diagnose Telegram's JWKS endpoint from Netlify.
-const jwksResponse = await fetch(
-  "https://oauth.telegram.org/.well-known/jwks.json",
-  {
-    headers: {
-      Accept: "application/json"
+    // Read the ID token header.
+    const tokenParts = tokens.id_token.split(".");
+
+    if (tokenParts.length !== 3) {
+      return loginFailure("invalid_id_token");
     }
-  }
-);
 
-const jwksText = await jwksResponse.text();
+    let tokenHeader;
 
-console.log("Telegram JWKS diagnostic:", {
-  status: jwksResponse.status,
-  contentType: jwksResponse.headers.get("content-type"),
-  bodyStart: jwksText.slice(0, 150)
-});
+    try {
+      tokenHeader = JSON.parse(
+        Buffer.from(
+          tokenParts[0],
+          "base64url"
+        ).toString("utf8")
+      );
+    } catch {
+      return loginFailure("invalid_id_token_header");
+    }
 
-// Verify Telegram's signed ID token.
-const { payload } = await jwtVerify(
-  tokens.id_token,
-  JWKS,
-  {
-    issuer: "https://oauth.telegram.org",
-    audience: clientId,
-    clockTolerance: 30
-  }
-);
+    const algorithm = tokenHeader.alg;
+    const keyId = tokenHeader.kid;
 
+    if (
+      !keyId ||
+      !ALLOWED_ALGORITHMS.includes(algorithm)
+    ) {
+      return loginFailure("unsupported_signing_algorithm");
+    }
+
+    // Fetch Telegram's public signing keys.
+    const jwksResponse = await fetch(
+      JWKS_URL,
+      {
+        headers: {
+          Accept: "application/json"
+        },
+        cache: "no-store"
+      }
+    );
+
+    if (!jwksResponse.ok) {
+      console.error(
+        "Telegram JWKS request failed:",
+        jwksResponse.status
+      );
+
+      return loginFailure("jwks_fetch_failed");
+    }
+
+    const jwks = await jwksResponse.json();
+
+    if (!Array.isArray(jwks.keys)) {
+      return loginFailure("invalid_jwks_format");
+    }
+
+    // Find the matching public signing key.
+    const signingKey = jwks.keys.find(
+      key =>
+        key.kid === keyId &&
+        key.alg === algorithm &&
+        key.use === "sig"
+    );
+
+    if (!signingKey) {
+      return loginFailure("signing_key_not_found");
+    }
+
+    // Import the public key and verify the ID token.
+    const publicKey = await importJWK(
+      signingKey,
+      algorithm
+    );
+
+    const { payload } = await jwtVerify(
+      tokens.id_token,
+      publicKey,
+      {
+        issuer: "https://oauth.telegram.org",
+        audience: clientId,
+        algorithms: [algorithm],
+        clockTolerance: 30
+      }
+    );
+
+    // Verify the original login request nonce.
     if (payload.nonce !== cookies.tg_nonce) {
       return loginFailure("invalid_nonce");
     }
 
-    const telegramId = String(payload.id || payload.sub || "");
+    const telegramId = String(
+      payload.id || payload.sub || ""
+    );
 
     if (!telegramId) {
       return loginFailure("telegram_user_id_missing");
@@ -192,23 +274,32 @@ const { payload } = await jwtVerify(
       return loginFailure("account_not_approved");
     }
 
-    const sessionSecret = process.env.SESSION_SECRET;
+    // Validate session signing secret.
+    const sessionSecret =
+      process.env.SESSION_SECRET;
 
     if (
       !sessionSecret ||
       Buffer.byteLength(sessionSecret, "utf8") < 32
     ) {
-      console.error("SESSION_SECRET must be at least 32 bytes.");
+      console.error(
+        "SESSION_SECRET must be at least 32 bytes."
+      );
+
       return loginFailure("session_configuration_error");
     }
 
-    // Create a signed 12-hour session.
-    const key = new TextEncoder().encode(sessionSecret);
+    // Create signed 12-hour session.
+    const key = new TextEncoder().encode(
+      sessionSecret
+    );
 
     const session = await new SignJWT({
       tgId: telegramId,
       name: String(payload.name || ""),
-      username: String(payload.preferred_username || "")
+      username: String(
+        payload.preferred_username || ""
+      )
     })
       .setProtectedHeader({ alg: "HS256" })
       .setIssuer("upsc-study-group")
@@ -235,15 +326,23 @@ const { payload } = await jwtVerify(
     });
 
   } catch (e) {
-    console.error("Telegram callback error:", {
-      name: e?.name,
-      message: e?.message,
-      stack: e?.stack
-    });
+    console.error(
+      "Telegram callback error:",
+      {
+        name: e?.name,
+        message: e?.message,
+        stack: e?.stack
+      }
+    );
 
-    return new Response("Telegram login verification failed.", {
-      status: 500,
-      headers: { "Cache-Control": "no-store" }
-    });
+    return new Response(
+      "Telegram login verification failed.",
+      {
+        status: 500,
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
   }
 }
