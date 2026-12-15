@@ -105,7 +105,7 @@ export default async function handler(request) {
   grant_type: "authorization_code",
   code,
   redirect_uri: redirect,
-  client_id: client,
+  client_id: clientId,
   code_verifier: verifier
 });
 
