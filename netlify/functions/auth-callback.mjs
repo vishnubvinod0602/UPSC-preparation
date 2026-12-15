@@ -217,12 +217,16 @@ export default async function handler(request) {
       headers
     });
 
-  } catch (error) {
-    console.error("Telegram callback error:", {
-      name: error.name,
-      code: error.code || "unknown"
-    });
+  } catch (e) {
+  console.error("Telegram callback error:", {
+    name: e?.name,
+    message: e?.message,
+    stack: e?.stack
+  });
 
-    return loginFailure("login_verification_failed");
-  }
+  return new Response("Telegram login verification failed.", {
+    status: 500,
+    headers: { "Cache-Control": "no-store" }
+  });
+}
 }
