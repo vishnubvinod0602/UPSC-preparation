@@ -273,7 +273,7 @@ if (!signingKey) {
         clockTolerance: 30
       }
     );
-
+console.log("Telegram ID token signature verified successfully.");
     // Verify the original login request nonce.
     if (payload.nonce !== cookies.tg_nonce) {
       return loginFailure("invalid_nonce");
