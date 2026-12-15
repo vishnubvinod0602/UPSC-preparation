@@ -796,7 +796,17 @@ function renderCalendar() {
   const month=document.getElementById('calendarMonth').value||today().slice(0,7);
   const [yy,mm]=month.split('-').map(Number), first=new Date(yy,mm-1,1), days=new Date(yy,mm,0).getDate();
   const events={};
-  const add=(date,label,kind)=>{if(!date||!date.startsWith(month))return;(events[date] ||= []).push({label,kind});};
+  const add=(date,label,kind)=>{if(!date||!String(date).startsWith(month))return;(events[date] ||= []).push({label,kind});};
+
+  // Shared 108-day planner: the calendar always reads the latest saved admin plan.
+  // Students see the same planned subject/topic, while their completion logs remain personal.
+  const plan=build108DayPlan();
+  plan.forEach(item=>{
+    add(item.date,`PLAN · Day ${item.day}: ${item.subject} — ${item.focus}`,'Planned study');
+    if(item.checkpoint) add(item.date,`CHECKPOINT · ${item.checkpoint}`,'Planned checkpoint');
+    add(item.date,'DAILY CSAT · 30-minute practice','Planned CSAT');
+  });
+
   allRecords.forEach(r=>{if(!r.data)return;const d=r.data;
     if(r.recordType==='progress')add(d.date,`${ownerName(r.ownerEmail)} · Study: ${d.subject||''}`,'Study');
     if(r.recordType==='mock')add(d.date,`${ownerName(r.ownerEmail)} · Mock test`,'Mock');
@@ -812,11 +822,11 @@ function renderCalendar() {
   for(let day=1;day<=days;day++){
     const date=`${month}-${String(day).padStart(2,'0')}`;
     const ev=events[date]||[];
-    cells+=`<td style="vertical-align:top;min-width:105px;height:90px"><b>${day}</b>${ev.map(e=>`<div class="muted" style="white-space:normal;margin-top:4px">${esc(e.label)}</div>`).join('')}</td>`;
+    cells+=`<td style="vertical-align:top;min-width:145px;height:120px"><b>${day}</b>${ev.map(e=>`<div class="muted" style="white-space:normal;margin-top:4px;padding:3px 5px;border-left:3px solid ${e.kind==='Planned checkpoint'?'#d97706':e.kind==='Planned CSAT'?'#0d9488':e.kind==='Planned study'?'#4f46e5':'#cbd5e1'};background:#f8fafc">${esc(e.label)}</div>`).join('')}</td>`;
     if((start+day)%7===0 && day!==days)cells+='</tr><tr>';
   }
   cells+='</tr></tbody></table></div>';
-  document.getElementById('calendarView').innerHTML=cells;
+  document.getElementById('calendarView').innerHTML='<p class="muted">Purple = shared 108-day study plan · Amber = sectional checkpoint · Teal = daily CSAT practice. Admin changes appear here after saving the shared plan. Personal study logs and revision reminders appear alongside the plan.</p>'+cells;
 }
 function renderAnalytics() {
   const progress=myRows('progress').filter(mine);
