@@ -65,6 +65,8 @@ function redirect(location, status = 302) {
 }
 
 function loginFailure(message) {
+  console.error("Telegram login failure:", message);
+
   const response = redirect(
     `/?login_error=${encodeURIComponent(message)}`
   );
@@ -79,6 +81,7 @@ export default async function handler(request) {
     const query = url.searchParams;
     const cookies = readCookies(request);
 
+    // Check Telegram authorization response.
     if (query.has("error")) {
       return loginFailure("telegram_authorization_denied");
     }
@@ -97,6 +100,7 @@ export default async function handler(request) {
       return loginFailure("invalid_state");
     }
 
+    // Read environment configuration.
     const clientId =
       process.env.TELEGRAM_OIDC_CLIENT_ID;
 
@@ -151,20 +155,19 @@ export default async function handler(request) {
     }
 
     if (!tokenResponse.ok || !tokens.id_token) {
-      console.error(
-        "Telegram token exchange failed:",
-        {
-          status: tokenResponse.status,
-          error: tokens.error || "unknown_error",
-          description:
-            tokens.error_description || "No description"
-        }
-      );
+      console.error("Telegram token exchange failed:", {
+        status: tokenResponse.status,
+        error: tokens.error || "unknown_error",
+        description:
+          tokens.error_description || "No description"
+      });
 
       return loginFailure("token_exchange_failed");
     }
 
-    // Read the ID token header.
+    console.log("AUTH STEP 1: Token exchange successful.");
+
+    // Read ID-token header.
     const tokenParts = tokens.id_token.split(".");
 
     if (tokenParts.length !== 3) {
@@ -194,7 +197,7 @@ export default async function handler(request) {
       return loginFailure("unsupported_signing_algorithm");
     }
 
-    // Fetch Telegram's public signing keys.
+    // Fetch Telegram public signing keys.
     const jwksResponse = await fetch(
       JWKS_URL,
       {
@@ -219,50 +222,40 @@ export default async function handler(request) {
     if (!Array.isArray(jwks.keys)) {
       return loginFailure("invalid_jwks_format");
     }
-console.log("Telegram signing-key diagnostic:", {
-  tokenKid: keyId,
-  tokenAlgorithm: algorithm,
-  availableKeys: jwks.keys.map(key => ({
-    kid: key.kid,
-    alg: key.alg || "not specified",
-    use: key.use || "not specified",
-    kty: key.kty
-  }))
-});
-    // Find the matching public signing key.
-    // Find the matching public signing key.
-const signingKey = jwks.keys.find(
-  key =>
-    key.kid === keyId &&
-    (!key.alg || key.alg === algorithm) &&
-    (!key.use || key.use === "sig")
-);
 
-if (!signingKey) {
-  console.error("Telegram signing key not found:", {
-    tokenKid: keyId,
-    tokenAlgorithm: algorithm,
-    availableKeys: jwks.keys.map(key => ({
-      kid: key.kid,
-      alg: key.alg || "not specified",
-      use: key.use || "not specified",
-      kty: key.kty
-    }))
-  });
+    // Diagnostic signing-key information.
+    console.log("Telegram signing-key diagnostic:", {
+      tokenKid: keyId,
+      tokenAlgorithm: algorithm,
+      availableKeys: jwks.keys.map(key => ({
+        kid: key.kid,
+        alg: key.alg || "not specified",
+        use: key.use || "not specified",
+        kty: key.kty
+      }))
+    });
 
-  return loginFailure("signing_key_not_found");
-}
+    // Match the public signing key.
+    const signingKey = jwks.keys.find(
+      key =>
+        key.kid === keyId &&
+        (!key.alg || key.alg === algorithm) &&
+        (!key.use || key.use === "sig")
+    );
 
     if (!signingKey) {
       return loginFailure("signing_key_not_found");
     }
 
-    // Import the public key and verify the ID token.
+    console.log("AUTH STEP 2: Signing key matched.");
+
+    // Import public key.
     const publicKey = await importJWK(
       signingKey,
       algorithm
     );
 
+    // Verify ID-token signature and claims.
     const { payload } = await jwtVerify(
       tokens.id_token,
       publicKey,
@@ -273,12 +266,19 @@ if (!signingKey) {
         clockTolerance: 30
       }
     );
-console.log("Telegram ID token signature verified successfully.");
-    // Verify the original login request nonce.
+
+    console.log(
+      "AUTH STEP 3: ID token signature verified."
+    );
+
+    // Verify nonce.
     if (payload.nonce !== cookies.tg_nonce) {
       return loginFailure("invalid_nonce");
     }
 
+    console.log("AUTH STEP 4: Nonce verified.");
+
+    // Extract Telegram account ID.
     const telegramId = String(
       payload.id || payload.sub || ""
     );
@@ -287,7 +287,11 @@ console.log("Telegram ID token signature verified successfully.");
       return loginFailure("telegram_user_id_missing");
     }
 
-    // Enforce the two approved Telegram accounts.
+    console.log("AUTH STEP 5: Telegram ID extracted.", {
+      idPresent: true
+    });
+
+    // Check approved Telegram accounts.
     const allowedIds = (
       process.env.ALLOWED_TELEGRAM_IDS || ""
     )
@@ -298,6 +302,8 @@ console.log("Telegram ID token signature verified successfully.");
     if (!allowedIds.includes(telegramId)) {
       return loginFailure("account_not_approved");
     }
+
+    console.log("AUTH STEP 6: Account approved.");
 
     // Validate session signing secret.
     const sessionSecret =
@@ -333,6 +339,9 @@ console.log("Telegram ID token signature verified successfully.");
       .setExpirationTime("12h")
       .sign(key);
 
+    console.log("AUTH STEP 7: Session created.");
+
+    // Set session cookie and redirect to dashboard.
     const headers = new Headers({
       Location: "/",
       "Cache-Control": "no-store"
@@ -351,14 +360,11 @@ console.log("Telegram ID token signature verified successfully.");
     });
 
   } catch (e) {
-    console.error(
-      "Telegram callback error:",
-      {
-        name: e?.name,
-        message: e?.message,
-        stack: e?.stack
-      }
-    );
+    console.error("Telegram callback error:", {
+      name: e?.name,
+      message: e?.message,
+      stack: e?.stack
+    });
 
     return new Response(
       "Telegram login verification failed.",
