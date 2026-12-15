@@ -8,10 +8,7 @@
 [functions."telegram-schedule"]
   schedule = "*/5 * * * *"
 
-[[redirects]]
-  from = "/.netlify/functions/auth-callback"
-  to = "/.netlify/functions/auth-callback"
-  status = 200
+
 
 [[headers]]
   for = "/*"
