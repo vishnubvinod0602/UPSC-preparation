@@ -1,36 +1,51 @@
 
 import { randomBytes, createHash } from "node:crypto";
 
-const b64u = (b) => Buffer.from(b).toString("base64url");
+const base64url = (buffer) =>
+  Buffer.from(buffer).toString("base64url");
 
-const cookie = (name, value) =>
+const makeCookie = (name, value) =>
   `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
 
 export default async function handler() {
   try {
-    const client = process.env.TELEGRAM_OIDC_CLIENT_ID;
-    const redirect = process.env.TELEGRAM_REDIRECT_URI;
+    const clientId = process.env.TELEGRAM_OIDC_CLIENT_ID;
+    const redirectUri = process.env.TELEGRAM_REDIRECT_URI;
 
-    if (!client || !redirect) {
+    if (!clientId || !redirectUri) {
       return new Response(
-        "Telegram OIDC environment variables are missing.",
+        "Missing Telegram OIDC configuration.",
         { status: 500 }
       );
     }
 
-    const state = b64u(randomBytes(32));
-    const verifier = b64u(randomBytes(48));
-    const nonce = b64u(randomBytes(24));
+    // Your Login Bot's confirmed numeric Client ID
+    if (clientId !== "9229092921") {
+      console.error("Incorrect Telegram OIDC Client ID configuration.");
 
-    const challenge = b64u(
-      createHash("sha256").update(verifier).digest()
+      return new Response(
+        "Telegram Client ID configuration is incorrect.",
+        { status: 500 }
+      );
+    }
+
+    const state = base64url(randomBytes(32));
+    const verifier = base64url(randomBytes(48));
+    const nonce = base64url(randomBytes(24));
+
+    const challenge = base64url(
+      createHash("sha256")
+        .update(verifier)
+        .digest()
     );
 
-    const url = new URL("https://oauth.telegram.org/auth");
+    const authorizationUrl = new URL(
+      "https://oauth.telegram.org/auth"
+    );
 
-    const params = {
-      client_id: client,
-      redirect_uri: redirect,
+    const parameters = {
+      client_id: clientId,
+      redirect_uri: redirectUri,
       response_type: "code",
       scope: "openid profile",
       state,
@@ -39,18 +54,18 @@ export default async function handler() {
       code_challenge_method: "S256"
     };
 
-    for (const [key, value] of Object.entries(params)) {
-      url.searchParams.set(key, value);
+    for (const [key, value] of Object.entries(parameters)) {
+      authorizationUrl.searchParams.set(key, value);
     }
 
-    const headers = new Headers({
-      "Location": url.toString(),
-      "Cache-Control": "no-store"
-    });
+    const headers = new Headers();
 
-    headers.append("Set-Cookie", cookie("tg_state", state));
-    headers.append("Set-Cookie", cookie("tg_verifier", verifier));
-    headers.append("Set-Cookie", cookie("tg_nonce", nonce));
+    headers.set("Location", authorizationUrl.toString());
+    headers.set("Cache-Control", "no-store");
+
+    headers.append("Set-Cookie", makeCookie("tg_state", state));
+    headers.append("Set-Cookie", makeCookie("tg_verifier", verifier));
+    headers.append("Set-Cookie", makeCookie("tg_nonce", nonce));
 
     return new Response(null, {
       status: 302,
@@ -60,8 +75,9 @@ export default async function handler() {
   } catch (error) {
     console.error("Telegram auth-start error:", error);
 
-    return new Response("Unable to start Telegram login.", {
-      status: 500
-    });
+    return new Response(
+      "Unable to start Telegram login.",
+      { status: 500 }
+    );
   }
 }
