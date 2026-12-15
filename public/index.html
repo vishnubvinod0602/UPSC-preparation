@@ -171,6 +171,49 @@
     @media(prefers-reduced-motion:reduce) {
       *,*:before,*:after { scroll-behavior:auto!important;transition:none!important; }
     }
+
+
+    /* TailAdmin-inspired dashboard skin: clean white surfaces, cool-gray canvas, indigo accents */
+    :root { --ink:#1d2939; --muted:#667085; --line:#e4e7ec; --bg:#f8fafc; --blue:#465fff; --blue2:#eef2ff; --green:#039855; --red:#d92d20; }
+    body { background:#f8fafc; color:#1d2939; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .app-header { background:#fff!important; color:#1d2939!important; border-bottom:1px solid #e4e7ec; box-shadow:0 1px 2px rgba(16,24,40,.03); }
+    .app-header p,.header-meta { color:#667085!important; }
+    .brand-mark { background:#465fff!important; color:#fff!important; border-radius:12px!important; }
+    .brand-kicker,.section-kicker { color:#465fff!important; letter-spacing:.12em; font-weight:800; }
+    main { max-width:1440px!important; }
+    .workspace-intro { background:transparent!important; }
+    .card { border:1px solid #e4e7ec!important; border-radius:16px!important; box-shadow:0 1px 2px rgba(16,24,40,.035)!important; padding:22px!important; }
+    .stat { background:#fff!important; border:1px solid #e4e7ec!important; border-radius:14px!important; }
+    .stat strong { color:#101828; font-size:27px; }
+    .tabs { gap:7px!important; padding:8px!important; background:#fff; border:1px solid #e4e7ec; border-radius:14px; }
+    .tab { border:0!important; border-radius:9px!important; color:#475467!important; background:transparent!important; padding:10px 12px!important; }
+    .tab.active { color:#465fff!important; background:#eef2ff!important; }
+    button { background:#465fff!important; border-radius:9px!important; }
+    button.secondary { background:#f2f4f7!important; color:#344054!important; }
+    button.danger { background:#fef3f2!important; color:#b42318!important; }
+    input,select,textarea { border-color:#d0d5dd!important; border-radius:9px!important; }
+    .pill { background:#eef2ff!important; color:#465fff!important; }
+    .pill.green { background:#ecfdf3!important; color:#027a48!important; }
+    .pill.red { background:#fef3f2!important; color:#b42318!important; }
+    .progressbar { background:#eaecf0!important; height:9px!important; }
+    .progressbar i { background:#465fff!important; border-radius:20px; }
+    .phase { background:#f8faff!important; border-color:#465fff!important; }
+    .notice { border:1px solid #e4e7ec; background:#f9fafb!important; border-radius:10px!important; }
+    .tablewrap { border:1px solid #e4e7ec; border-radius:12px; overflow:auto; }
+    table { border-collapse:collapse; width:100%; }
+    th { background:#f9fafb; color:#667085; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+    td,th { padding:12px 14px; border-bottom:1px solid #eaecf0; text-align:left; }
+    .entry { border-color:#eaecf0!important; }
+    @media (min-width:1100px) { .tabs { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); } }
+    @media (min-width:1000px) {
+      #workspace { display:grid; grid-template-columns:250px minmax(0,1fr); column-gap:22px; align-items:start; }
+      .workspace-intro { grid-column:2; grid-row:1; }
+      .tabs { grid-column:1; grid-row:1 / span 2; display:flex!important; flex-direction:column; align-items:stretch; position:sticky; top:16px; padding:12px!important; }
+      .tab { text-align:left; }
+      .tabpane { grid-column:2; grid-row:2; min-width:0; }
+    }
+    @media (max-width:999px) { #workspace { display:block; } }
+    @media (max-width:700px) { .card { padding:16px!important; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .tabs { display:flex; overflow-x:auto; flex-wrap:nowrap; } .tab { white-space:nowrap; } }
   </style>
 </head>
 <body>
@@ -218,11 +261,12 @@
     <div id="workspace" class="hidden">
       <div class="workspace-intro">
         <div><span class="section-kicker">COMMAND CENTRE</span><h2>Your preparation, in focus.</h2></div>
-        <p>Plan clearly · Revise deliberately · Measure what matters</p>
+        <p>108-day coverage · Spaced revision · Score intelligence · Shared comparison</p>
       </div>
       <nav class="tabs" aria-label="Study workspace navigation">
         <button class="tab active" data-tab="dashboard" onclick="showTab('dashboard')">◈ &nbsp;Overview</button>
         <button class="tab" data-tab="syllabus" onclick="showTab('syllabus')">▤ &nbsp;Syllabus</button>
+        <button class="tab" data-tab="plan108" onclick="showTab('plan108')">▦ &nbsp;108-day plan</button>
         <button class="tab" data-tab="progress" onclick="showTab('progress')">↗ &nbsp;Daily log</button>
         <button class="tab" data-tab="mocks" onclick="showTab('mocks')">◎ &nbsp;GS mocks</button>
         <button class="tab" data-tab="csatmock" onclick="showTab('csatmock')">◉ &nbsp;CSAT mocks</button>
@@ -273,7 +317,7 @@
         <div class="card">
           <h2>Student comparison</h2>
           <div class="tablewrap"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="compareRows"></tbody></table></div>
-          <p class="muted">Comparison is calculated from records decrypted in this browser.</p>
+          <p class="muted">Both students can view agreed progress and score metrics. Personal notes, private explanations and individual error-log details are not shared in comparison views.</p>
         </div>
         <div class="card">
           <div class="topline"><h2>Recent activity</h2><button class="secondary" onclick="refreshAll()">Refresh</button></div>
@@ -281,6 +325,17 @@
         </div>
       </section>
 
+      <section id="tab-plan108" class="tabpane hidden">
+        <div class="card">
+          <div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green">28 Dec 2026 – 14 Apr 2027</span></div>
+          <p class="muted">The 108-day plan covers first learning, two structured revision cycles and final consolidation. The admin can edit the shared subject syllabus; each student records progress independently. 15 April is reserved as the transition to full-length tests.</p>
+          <div id="plan108Summary" class="grid"></div>
+          <div id="plan108Phases"></div>
+          <div class="tablewrap"><table><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
+          <div class="notice" style="margin-top:12px">Daily throughout all phases: 30 minutes of CSAT practice, current affairs, and a short recall of previously studied topics. Full-length GS/CSAT tests begin 15 April.</div>
+        </div>
+        <div class="card"><h2>Subject allocation · First coverage</h2><div id="plan108Subjects"></div></div>
+      </section>
       <section id="tab-syllabus" class="tabpane hidden">
         <div class="card">
           <h2>Personal syllabus completion</h2>
@@ -459,9 +514,13 @@
       </section>
 
       <section id="tab-analytics" class="tabpane hidden">
-        <div class="card"><h2>Subject-wise performance</h2><p class="muted">Based on logged MCQs in daily progress entries. This is only as complete as the data entered.</p><div id="subjectAnalytics"></div></div>
-        <div class="card"><h2>Mock score trend</h2><div id="mockAnalytics"></div></div>
-        <div class="card"><h2>Accuracy and workload</h2><div id="workloadAnalytics"></div></div>
+        <div class="card"><div class="topline"><h2>Score intelligence</h2><span class="pill">Personal analysis</span></div><div id="scoreKpis" class="grid"></div></div>
+        <div class="card"><h2>Subject-wise accuracy and question performance</h2><p class="muted">Calculated from your recorded daily MCQ and PYQ entries; unlogged practice is not included.</p><div id="subjectAnalytics"></div></div>
+        <div class="card"><h2>GS mock score trend</h2><div id="mockAnalytics"></div></div>
+        <div class="card"><h2>CSAT qualification trend</h2><div id="csatAnalytics"></div></div>
+        <div class="card"><h2>Repeated error patterns</h2><div id="errorAnalytics"></div></div>
+        <div class="card"><h2>Two-student comparison</h2><div class="tablewrap"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="analyticsCompareRows"></tbody></table></div><p class="muted">Both students can view the comparison. Personal notes, explanations and individual error details remain private.</p></div>
+        <div class="card"><h2>Consistency indicators</h2><div id="workloadAnalytics"></div></div>
       </section>
       <section id="tab-records" class="tabpane hidden">
         <div class="card">
@@ -634,7 +693,13 @@ async function saveRevision() {
 }
 async function markRevisionDone(id) {
   const r=allRecords.find(x=>x.recordId===id); if(!r||!mine(r))return;
-  const data={...r.data,completed:!r.data.completed,completedAt:!r.data.completed?today():''};
+  let recallScore=r.data.recallScore;
+  if(!r.data.completed) {
+    const raw=prompt('Retention check: enter your recall score from 0 to 100 (leave blank if not tested).','');
+    if(raw===null)return;
+    if(raw.trim()!=='') { recallScore=Number(raw); if(!Number.isFinite(recallScore)||recallScore<0||recallScore>100)return alert('Enter a score between 0 and 100.'); }
+  }
+  const data={...r.data,completed:!r.data.completed,completedAt:!r.data.completed?today():'',recallScore:!r.data.completed?recallScore:''};
   await replaceRecord(r,data); await refreshAll();
 }
 async function editOwnRecord(id) {
@@ -650,20 +715,22 @@ async function editOwnRecord(id) {
   } catch(e) { alert('Could not update record: '+e.message); }
 }
 function renderRevision() {
-  const rows=myRows('revision').sort((a,b)=>a.data.dueDate.localeCompare(b.data.dueDate));
+  const rows=myRows('revision');
   const due=document.getElementById('revisionDue'), hist=document.getElementById('revisionList');
   due.innerHTML=''; hist.innerHTML='';
-  const pending=rows.filter(r=>!r.data.completed);
+  const errors=myRows('error').filter(mine);
+  const weakRank=(r)=>{const related=errors.filter(e=>(e.data.topic||'').toLowerCase()===(r.data.topic||'').toLowerCase());const low=allRecords.some(x=>x.recordType==='syllabus'&&mine(x)&&x.data?.subject===r.data.subject&&x.data?.topic===r.data.topic&&x.data?.confidence==='Low');return (r.data.dueDate<today()?100:0)+(low?30:0)+related.length*10;};
+  const pending=rows.filter(r=>!r.data.completed).sort((a,b)=>weakRank(b)-weakRank(a)||a.data.dueDate.localeCompare(b.data.dueDate));
   if(!pending.length) due.textContent='No pending revision entries.';
   pending.forEach(r=>{
     const late=r.data.dueDate<today();
     const d=document.createElement('div');d.className='entry';
-    d.innerHTML=`<div class="topline"><span class="pill ${late?'red':''}">${late?'Overdue':'Upcoming'}</span><span class="muted">${esc(r.data.dueDate)} · ${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)}</div>${mine(r)?`<div class="actions"><button onclick="markRevisionDone('${r.recordId}')">Mark complete</button><button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button></div>`:''}`;
+    d.innerHTML=`<div class="topline"><span class="pill ${late?'red':''}">${late?'Overdue':(weakRank(r)>=30?'Weak topic priority':'Upcoming')}</span><span class="muted">${esc(r.data.dueDate)} · ${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)} · Priority score ${weakRank(r)}</div>${mine(r)?`<div class="actions"><button onclick="markRevisionDone('${r.recordId}')">Mark complete</button><button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button></div>`:''}`;
     due.appendChild(d);
   });
   rows.forEach(r=>{
     const d=document.createElement('div');d.className='entry';
-    d.innerHTML=`<div class="topline"><span class="pill ${r.data.completed?'green':'red'}">${r.data.completed?'Completed':'Pending'}</span><span class="muted">${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)} · Due ${esc(r.data.dueDate)}</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}${mine(r)&&!r.data.completed?`<button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button>`:''}`;
+    d.innerHTML=`<div class="topline"><span class="pill ${r.data.completed?'green':'red'}">${r.data.completed?'Completed':'Pending'}</span><span class="muted">${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)} · Due ${esc(r.data.dueDate)}${r.data.recallScore!==undefined&&r.data.recallScore!==''?' · Retention score '+esc(r.data.recallScore)+'/100':''}</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}${mine(r)&&!r.data.completed?`<button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button>`:''}`;
     hist.appendChild(d);
   });
 }
@@ -707,28 +774,53 @@ function renderCalendar() {
   document.getElementById('calendarView').innerHTML=cells;
 }
 function renderAnalytics() {
-  const progress=myRows('progress');
+  const progress=myRows('progress').filter(mine);
   const subjects=[...new Set(progress.map(r=>r.data.subject||'Other'))].sort();
   const host=document.getElementById('subjectAnalytics');host.innerHTML='';
   if(!progress.length)host.textContent='No progress records available.';
-  subjects.forEach(s=>{
-    const rows=progress.filter(r=>r.data.subject===s),a=rows.reduce((x,r)=>x+(r.data.attempted||0),0),c=rows.reduce((x,r)=>x+(r.data.correct||0),0),w=rows.reduce((x,r)=>x+(r.data.wrong||0),0),acc=(c+w)?c/(c+w)*100:0;
-    const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(s)}</b><span class="muted">${rows.length} topic entries</span></div><div class="muted">${a} MCQs · ${c} correct · ${w} wrong · ${acc.toFixed(1)}% accuracy</div><div class="progressbar"><i style="width:${Math.min(100,acc)}%"></i></div>`;host.appendChild(d);
+  subjects.forEach(subject=>{
+    const rows=progress.filter(r=>r.data.subject===subject);
+    const attempted=rows.reduce((x,r)=>x+(r.data.attempted||0),0),correct=rows.reduce((x,r)=>x+(r.data.correct||0),0),wrong=rows.reduce((x,r)=>x+(r.data.wrong||0),0);
+    const accuracy=(correct+wrong)?correct/(correct+wrong)*100:0,negative=wrong*2/3;
+    const d=document.createElement('div');d.className='entry';
+    d.innerHTML=`<div class="topline"><b>${esc(subject)}</b><b>${accuracy.toFixed(1)}% accuracy</b></div><div class="muted">${attempted} attempted · ${correct} correct · ${wrong} wrong · ${Math.max(0,attempted-correct-wrong)} unattempted · ${negative.toFixed(2)} negative marks</div><div class="progressbar"><i style="width:${Math.min(100,accuracy)}%"></i></div>`;
+    host.appendChild(d);
   });
-  const mocks=myRows('mock').sort((a,b)=>a.data.date.localeCompare(b.data.date));
+  const mocks=myRows('mock').filter(mine).sort((a,b)=>a.data.date.localeCompare(b.data.date));
   const mh=document.getElementById('mockAnalytics');mh.innerHTML='';
-  if(!mocks.length)mh.textContent='No mock scores available.';
-  mocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(ownerName(r.ownerEmail))}</b><b>${fmt(r.data.score,2)}/200</b></div><div class="progressbar"><i style="width:${Math.max(0,Math.min(100,r.data.score/200*100))}%"></i></div>`;mh.appendChild(d);});
+  if(!mocks.length)mh.textContent='No GS mock scores available.';
+  mocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(r.data.name||'GS Mock')}</b><b>${fmt(r.data.score,2)}/200</b></div><div class="muted">${r.data.correct||0} correct · ${r.data.wrong||0} wrong · ${r.data.unattempted||0} unattempted · ${fmt(r.data.accuracy)}% accuracy · ${fmt((r.data.wrong||0)*2/3,2)} negative marks lost</div><div class="progressbar"><i style="width:${Math.max(0,Math.min(100,r.data.score/200*100))}%"></i></div>`;mh.appendChild(d);});
+  const cs=document.getElementById('csatAnalytics'); cs.innerHTML='';
+  const csatMocks=myRows('csatmock').filter(mine).sort((a,b)=>a.data.date.localeCompare(b.data.date));
+  if(!csatMocks.length)cs.textContent='No CSAT mock scores available.';
+  csatMocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(r.data.name||'CSAT Mock')}</b><b>${fmt(r.data.score,2)}/200</b></div><span class="pill ${r.data.qualifying?'green':'red'}">${r.data.qualifying?'Above qualifying threshold':'Below 66.67 qualifying threshold'}</span><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · ${fmt(r.data.accuracy)}% accuracy</div>`;cs.appendChild(d);});
+  const errors=myRows('error').filter(mine), eh=document.getElementById('errorAnalytics'); eh.innerHTML='';
+  if(!errors.length)eh.textContent='No error-log patterns recorded.';
+  const counts={}; errors.forEach(r=>{const k=r.data.type||'Unclassified';counts[k]=(counts[k]||0)+1;});
+  Object.entries(counts).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(k)}</b><b>${v}</b></div><div class="progressbar"><i style="width:${Math.min(100,v/Math.max(1,errors.length)*100)}%"></i></div>`;eh.appendChild(d);});
+  const kpis=document.getElementById('scoreKpis');
+  const attempted=progress.reduce((x,r)=>x+(r.data.attempted||0),0),correct=progress.reduce((x,r)=>x+(r.data.correct||0),0),wrong=progress.reduce((x,r)=>x+(r.data.wrong||0),0);
+  const avg=mocks.length?mocks.reduce((x,r)=>x+(Number(r.data.score)||0),0)/mocks.length:0, latest=mocks.length?mocks[mocks.length-1].data.score:0;
+  kpis.innerHTML=`<div class="stat"><span>Logged MCQs</span><strong>${attempted}</strong></div><div class="stat"><span>Overall accuracy</span><strong>${(correct+wrong?(correct/(correct+wrong)*100):0).toFixed(1)}%</strong></div><div class="stat"><span>Average GS mock</span><strong>${avg.toFixed(1)}</strong><span>out of 200</span></div><div class="stat"><span>Latest GS mock</span><strong>${fmt(latest,1)}</strong><span>out of 200</span></div>`;
   const wh=document.getElementById('workloadAnalytics');wh.innerHTML='';
   const students=[...new Set(allRecords.map(r=>r.ownerEmail))];
-  students.forEach(e=>{const csatDays=new Set(myRows('csat').filter(r=>r.ownerEmail===e).map(r=>r.data.date)).size,mc=myRows('mock').filter(r=>r.ownerEmail===e).length,cm=myRows('csatmock').filter(r=>r.ownerEmail===e).length;const d=document.createElement('div');d.className='entry';d.innerHTML=`<b>${esc(ownerName(e))}</b><div class="muted">CSAT practice days ${csatDays} · GS mocks ${mc} · CSAT mocks ${cm}</div>`;wh.appendChild(d);});
+  students.forEach(e=>{const csatDays=new Set(myRows('csat').filter(r=>r.ownerEmail===e).map(r=>r.data.date)).size,mc=myRows('mock').filter(r=>r.ownerEmail===e).length,cm=myRows('csatmock').filter(r=>r.ownerEmail===e).length;const d=document.createElement('div');d.className='entry';d.innerHTML=`<b>${esc(ownerName(e))}</b><div class="muted">${csatDays} CSAT practice days · ${mc} GS mocks · ${cm} CSAT mocks</div>`;wh.appendChild(d);});
+  const compare=document.getElementById('analyticsCompareRows'); compare.innerHTML='';
+  const emails=window.allowedOrder||students;
+  const metrics=[
+    ['Syllabus milestones completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='syllabus'&&/complete|completed/i.test(r.data?.status||'')).length],
+    ['Revision cycles completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='revision'&&r.data?.completed).length],
+    ['GS mock average',e=>{const a=myRows('mock').filter(r=>r.ownerEmail===e).map(r=>Number(r.data.score)||0);return a.length?a.reduce((x,y)=>x+y,0)/a.length:0;}],
+    ['GS mock accuracy',e=>{const a=myRows('mock').filter(r=>r.ownerEmail===e);const c=a.reduce((x,r)=>x+(r.data.correct||0),0),w=a.reduce((x,r)=>x+(r.data.wrong||0),0);return c+w?c/(c+w)*100:0;}],
+    ['CSAT qualifying mocks',e=>myRows('csatmock').filter(r=>r.ownerEmail===e&&r.data.qualifying).length],
+    ['Open error-log entries',e=>myRows('error').filter(r=>r.ownerEmail===e&&!r.data.resolved).length]
+  ];
+  metrics.forEach(([label,fn])=>{const a=emails[0]?fn(emails[0]):0,b=emails[1]?fn(emails[1]):0;const tr=document.createElement('tr');tr.innerHTML=`<td>${esc(label)}</td><td>${fmt(a,label.includes('average')||label.includes('accuracy')?1:0)}</td><td>${fmt(b,label.includes('average')||label.includes('accuracy')?1:0)}</td>`;compare.appendChild(tr);});
 }
 
-
-let sharedMasterPlan = { syllabus: DEFAULT_SYLLABUS, phases: [] };
 function planLines() {
   return Object.entries(sharedMasterPlan.syllabus || DEFAULT_SYLLABUS)
-    .map(([subject,topics]) => `${subject}: ${topics.join(', ')}`).join('\n');
+    .map(([subject,topics]) => `${subject}: ${topics.join(', ')}`).join('\\n');
 }
 function parseMasterSyllabus(text) {
   const out={};
@@ -749,7 +841,7 @@ async function loadMasterPlan() {
     const box=document.getElementById('masterSyllabus');
     if(box && window.isAdmin) box.value=planLines();
     const phases=document.getElementById('masterPhases');
-    if(phases && window.isAdmin && sharedMasterPlan.phases?.length) phases.value=sharedMasterPlan.phases.join('\n');
+    if(phases && window.isAdmin && sharedMasterPlan.phases?.length) phases.value=sharedMasterPlan.phases.join('\\n');
     populateSyllabusSelectors();
     renderSyllabus();
   } catch(e) { console.warn('Master plan load:',e); }
@@ -786,7 +878,12 @@ function updateSyllabusTopics() {
 async function saveSyllabus() {
   const subject=document.getElementById('sySubject').value, topic=document.getElementById('syTopic').value;
   if(!subject||!topic)return setText('syStatusMsg','Choose a subject and topic.');
-  await createRecord('syllabus',{date:today(),subject,topic,status:document.getElementById('syStatus').value,confidence:document.getElementById('syConfidence').value,nextRevision:document.getElementById('syNext').value,note:document.getElementById('syNote').value},'syStatusMsg');
+  const status=document.getElementById('syStatus').value;
+  const ok=await createRecord('syllabus',{date:today(),subject,topic,status,confidence:document.getElementById('syConfidence').value,nextRevision:document.getElementById('syNext').value,note:document.getElementById('syNote').value},'syStatusMsg');
+  if(ok && /first reading complete|pyqs completed/i.test(status)) {
+    try { await createSpacedRevisionRecords(subject,topic,today()); await refreshAll(); setText('syStatusMsg','Progress saved. 1/7/15/30-day revision reminders created.'); }
+    catch(e) { setText('syStatusMsg','Progress saved, but automatic revision scheduling needs attention: '+e.message); }
+  }
 }
 function renderSyllabus() {
   const summary=document.getElementById('syllabusSummary'), host=document.getElementById('syllabusList');
@@ -832,8 +929,72 @@ function mine(r) { return r.ownerEmail===currentEmail; }
 function ownerName(id) { if(String(id)===String(currentEmail)) return 'You'; const i=(window.allowedOrder||[]).indexOf(String(id)); return i===0?'Student 1':(i===1?'Student 2':'Study partner'); }
 function esc(s) { return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function fmt(n,d=1) { return Number(n||0).toFixed(d); }
+
+
+// --- 108-day Prelims roadmap (28 Dec 2026–14 Apr 2027; 15 Apr starts tests) ---
+const PRELIMS_START = '2026-12-28';
+const PRELIMS_END = '2027-04-14';
+const FIRST_COVERAGE_DAYS = [
+  ['Polity',9],['Modern History',8],['Ancient History',5],['Medieval History',4],
+  ['Art & Culture',4],['Geography',9],['Economy',8],['Environment & Ecology',7],
+  ['Science & Technology',4],['Current Affairs + integrated PYQs',5]
+];
+function isoAddDays(iso,n) { const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function shortDate(iso) { return new Date(iso+'T12:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'}); }
+function build108DayPlan() {
+  const topics=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS, first=[];
+  let cursor=0;
+  FIRST_COVERAGE_DAYS.forEach(([subject,count])=>{
+    const arr=topics[subject]||[];
+    for(let n=0;n<count;n++){
+      const topic=arr.length?arr[n%arr.length]:'Core syllabus + PYQs';
+      first.push({day:++cursor,subject,topic,phase:'First coverage'});
+    }
+  });
+  // Fill the remaining first-coverage slots with integrated PYQ/current-affairs consolidation.
+  while(first.length<63) first.push({day:++cursor,subject:'Current Affairs + integrated PYQs',topic:'Monthly current affairs, static linkage and PYQs',phase:'First coverage'});
+  const plan=[...first];
+  const subjectNames=Object.keys(topics);
+  for(let i=0;i<21;i++){
+    const subject=subjectNames[i%subjectNames.length], list=topics[subject]||[];
+    plan.push({day:64+i,subject,topic:`Revision 1 · ${list[(Math.floor(i/subjectNames.length))%Math.max(1,list.length)]||'Core topics'} + PYQs`,phase:'Revision 1'});
+  }
+  for(let i=0;i<14;i++){
+    const subject=subjectNames[i%subjectNames.length], list=topics[subject]||[];
+    plan.push({day:85+i,subject,topic:`Revision 2 · active recall, PYQs and MCQs`,phase:'Revision 2'});
+  }
+  const finalFocus=['Polity + Governance','History + Art & Culture','Geography + Mapping','Economy','Environment + Ecology','Science & Technology','Current Affairs consolidation','Mixed GS PYQs','Weak areas + error log','Full syllabus rapid recall'];
+  for(let i=0;i<10;i++) plan.push({day:99+i,subject:'Final consolidation',topic:finalFocus[i],phase:'Final consolidation'});
+  return plan.map(x=>({...x,date:isoAddDays(PRELIMS_START,x.day-1)}));
+}
+function render108DayPlan() {
+  const plan=build108DayPlan(), done=allRecords.filter(r=>r.recordType==='syllabus'&&r.data&&mine(r)&&/complete|completed/i.test(r.data.status||'')).length;
+  const total=Object.values(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS).reduce((n,a)=>n+a.length,0);
+  const k=document.getElementById('plan108Summary'); if(!k)return;
+  k.innerHTML=`<div class="stat"><span>Total plan days</span><strong>108</strong></div><div class="stat"><span>First coverage</span><strong>63 days</strong></div><div class="stat"><span>Revision cycles</span><strong>35 days</strong></div><div class="stat"><span>Topics completed (logged)</span><strong>${done}/${total}</strong></div>`;
+  const phases=document.getElementById('plan108Phases');
+  phases.innerHTML='<div class="phase"><b>Days 1–63 · 28 Dec–28 Feb</b><div class="muted">First structured coverage of all Prelims subjects, with topic-level PYQs and daily current affairs.</div></div><div class="phase"><b>Days 64–84 · 1–21 Mar</b><div class="muted">Revision 1: subject-wise recall, PYQs, concept repair and short MCQ sets.</div></div><div class="phase"><b>Days 85–98 · 22 Mar–4 Apr</b><div class="muted">Revision 2: faster active recall, mixed practice and weak-area correction.</div></div><div class="phase"><b>Days 99–108 · 5–14 Apr</b><div class="muted">Final consolidation: maps, facts, current affairs, error log and full-syllabus rapid recall.</div></div>';
+  const tbody=document.getElementById('plan108Rows'); tbody.innerHTML='';
+  plan.forEach(item=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${item.day}</td><td>${shortDate(item.date)}</td><td>${esc(item.phase)}</td><td>${esc(item.subject)}</td><td>${esc(item.topic)}</td>`;tbody.appendChild(tr);});
+  const sh=document.getElementById('plan108Subjects'); sh.innerHTML='';
+  FIRST_COVERAGE_DAYS.forEach(([subject,days])=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(subject)}</b><b>${days} days</b></div><div class="progressbar"><i style="width:${days/9*100}%"></i></div>`;sh.appendChild(d);});
+}
+function scheduleSpacedRevisions(subject,topic,baseDate) {
+  const intervals=[['Revision 1',1],['Revision 2',7],['Revision 3',15],['Final retention check',30]];
+  const existing=myRows('revision').filter(r=>mine(r)&&r.data.subject===subject&&r.data.topic===topic);
+  return intervals.filter(([cycle])=>!existing.some(r=>r.data.cycle===cycle)).map(([cycle,days])=>({cycle,dueDate:isoAddDays(baseDate,days)}));
+}
+async function createSpacedRevisionRecords(subject,topic,baseDate) {
+  const due=scheduleSpacedRevisions(subject,topic,baseDate);
+  for(const item of due) {
+    const encrypted=await encryptPayload({subject,topic,cycle:item.cycle,dueDate:item.dueDate,completed:false,notes:'Auto-scheduled spaced revision. Use active recall and PYQs.'});
+    await gas('saveRecord',{recordType:'revision',...encrypted});
+  }
+}
+
+
 function renderEverything() {
-  renderDashboard(); renderSyllabus(); renderCsatMocks(); renderProgress(); renderMocks(); renderErrors(); renderCsat(); renderPyq(); renderRevision(); renderCalendar(); renderAnalytics(); renderAllRecords();
+  renderDashboard(); renderSyllabus(); render108DayPlan(); renderCsatMocks(); renderProgress(); renderMocks(); renderErrors(); renderCsat(); renderPyq(); renderRevision(); renderCalendar(); renderAnalytics(); renderAllRecords();
   initDates();
 }
 function renderDashboard() {
@@ -856,15 +1017,16 @@ function renderDashboard() {
     ctbody.appendChild(tr);
   });
   const start=new Date('2026-12-28T00:00:00Z'), end=new Date(today()+'T00:00:00Z');
-  const elapsed=Math.max(0,Math.min(144,Math.floor((end-start)/86400000)+1));
+  const elapsed=Math.max(0,Math.min(108,Math.floor((end-start)/86400000)+1));
   const practiceDays=new Set(myRows('csat').filter(r=>mine(r)&&Number(r.data.minutes||0)>=30).map(r=>r.data.date)).size;
-  document.getElementById('csatAdherence').textContent=`30-minute practice logged on ${practiceDays} day(s). Preparation days elapsed: ${elapsed}/144.`;
+  document.getElementById('csatAdherence').textContent=`30-minute practice logged on ${practiceDays} day(s). 108-day study-and-revision phase elapsed: ${elapsed}/108.`;
   const compare=document.getElementById('compareRows'); compare.innerHTML='';
   const students=[...new Set(allRecords.map(r=>r.ownerEmail))];
   const emails=window.allowedOrder||students;
   const ordered=emails.length?emails:students;
   const metrics=[
-    ['Syllabus topics tracked',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='syllabus').length],
+    ['Syllabus milestones completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='syllabus'&&/complete|completed/i.test(r.data?.status||'')).length],
+    ['Revision cycles completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='revision'&&r.data?.completed).length],
     ['Mock tests',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='mock').length],
     ['Average mock score',e=>{const a=allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='mock'&&r.data).map(r=>r.data.score);return a.length?a.reduce((x,y)=>x+y,0)/a.length:0;}],
     ['CSAT practice days',e=>new Set(allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='csat'&&r.data).map(r=>r.data.date)).size],
