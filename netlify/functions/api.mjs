@@ -1,3 +1,4 @@
+import { adapt } from "./_compat.mjs";
 import { google } from "googleapis";
 import { jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
@@ -108,7 +109,7 @@ async function telegramSend(text) {
   const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true})});
   const data=await r.json(); if(!r.ok||!data.ok) throw new Error(data.description||"Telegram send failed.");
 }
-export default async (event) => {
+async function handler(event) {
   try {
     if(event.httpMethod!=="POST") return json(405,{error:"POST required."});
     const body=JSON.parse(event.body||"{}"); const args=body.args||[];
@@ -156,4 +157,6 @@ export default async (event) => {
     }
     return json(404,{error:"Unknown action."});
   } catch(e) { return json(400,{error:e.message||"Request failed."}); }
-};
+}
+
+export default adapt(handler);

@@ -1,7 +1,8 @@
+import { adapt } from "./_compat.mjs";
 import { google } from "googleapis";
 const DEFAULT={timezone:"Asia/Kolkata",daily:{enabled:true,time:"07:00"},csat:{enabled:true,time:"19:00"},revision:{enabled:true,time:"08:00"},mock:{enabled:true,time:"07:00",daysBefore:1}};
 const MOCK=["2027-04-15","2027-04-19","2027-04-23","2027-04-27","2027-05-01","2027-05-05","2027-05-09","2027-05-13","2027-05-17","2027-05-20"];
-export default async () => {
+async function handler(event) {
  const raw=Buffer.from(process.env.GOOGLE_SERVICE_ACCOUNT_JSON_B64,"base64").toString("utf8"), cred=JSON.parse(raw);
  const auth=new google.auth.JWT({email:cred.client_email,key:cred.private_key,scopes:["https://www.googleapis.com/auth/spreadsheets"]});
  const api=google.sheets({version:"v4",auth}), id=process.env.GOOGLE_SPREADSHEET_ID;
@@ -19,4 +20,6 @@ export default async () => {
  const token=process.env.TELEGRAM_NOTIFY_BOT_TOKEN, chat=process.env.TELEGRAM_GROUP_CHAT_ID;
  for(const item of due){if(seen.has(item.key))continue;const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text:item.text})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.description||"Telegram send failed");await api.spreadsheets.values.append({spreadsheetId:id,range:"SentNotifications!A:B",valueInputOption:"RAW",requestBody:{values:[[item.key,new Date().toISOString()]]}});}
  return {statusCode:200,body:"ok"};
-};
+}
+
+export default adapt(handler);

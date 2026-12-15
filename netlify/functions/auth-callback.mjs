@@ -1,9 +1,10 @@
+import { adapt } from "./_compat.mjs";
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
 const JWKS=createRemoteJWKSet(new URL("https://oauth.telegram.org/.well-known/jwks.json"));
 function cookies(h=""){return Object.fromEntries(h.split(";").map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf("=");return [x.slice(0,i),decodeURIComponent(x.slice(i+1))]}));}
 const clear=["tg_state","tg_verifier","tg_nonce"].map(n=>`${n}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
 const fail=(msg)=>({statusCode:302,headers:{"Location":"/?login_error="+encodeURIComponent(msg),"Cache-Control":"no-store"},multiValueHeaders:{"Set-Cookie":clear},body:""});
-export default async (event) => {
+async function handler(event) {
  try {
   const q=new URL(event.rawUrl).searchParams, c=cookies(event.headers.cookie||"");
   if(q.get("error")) return fail(q.get("error"));
@@ -26,4 +27,6 @@ export default async (event) => {
   const sessionCookie=`study_session=${encodeURIComponent(session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
   return {statusCode:302,headers:{"Location":"/","Cache-Control":"no-store"},multiValueHeaders:{"Set-Cookie":[...clear,sessionCookie]},body:""};
  } catch(e){return fail(e.message||"login_failed");}
-};
+}
+
+export default adapt(handler);
