@@ -8,5 +8,5 @@ export default async () => {
   const challenge=b64u(createHash("sha256").update(verifier).digest());
   const u=new URL("https://oauth.telegram.org/auth");
   Object.entries({client_id:client,redirect_uri:redirect,response_type:"code",scope:"openid profile",state,nonce,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,v])=>u.searchParams.set(k,v));
-  return {statusCode:302,headers:{"Location":u.toString(),"Cache-Control":"no-store","Set-Cookie":[cookie("tg_state",state),cookie("tg_verifier",verifier),cookie("tg_nonce",nonce)]},body:""};
+  return {statusCode:302,headers:{"Location":u.toString(),"Cache-Control":"no-store"},multiValueHeaders:{"Set-Cookie":[cookie("tg_state",state),cookie("tg_verifier",verifier),cookie("tg_nonce",nonce)]},body:""};
 };

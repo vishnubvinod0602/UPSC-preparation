@@ -2,7 +2,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
 const JWKS=createRemoteJWKSet(new URL("https://oauth.telegram.org/.well-known/jwks.json"));
 function cookies(h=""){return Object.fromEntries(h.split(";").map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf("=");return [x.slice(0,i),decodeURIComponent(x.slice(i+1))]}));}
 const clear=["tg_state","tg_verifier","tg_nonce"].map(n=>`${n}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
-const fail=(msg)=>({statusCode:302,headers:{"Location":"/?login_error="+encodeURIComponent(msg),"Set-Cookie":clear,"Cache-Control":"no-store"},body:""});
+const fail=(msg)=>({statusCode:302,headers:{"Location":"/?login_error="+encodeURIComponent(msg),"Cache-Control":"no-store"},multiValueHeaders:{"Set-Cookie":clear},body:""});
 export default async (event) => {
  try {
   const q=new URL(event.rawUrl).searchParams, c=cookies(event.headers.cookie||"");
@@ -24,6 +24,6 @@ export default async (event) => {
    .setProtectedHeader({alg:"HS256"}).setIssuer("upsc-study-group").setAudience("upsc-study-group")
    .setIssuedAt().setExpirationTime("12h").sign(secretKey);
   const sessionCookie=`study_session=${encodeURIComponent(session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
-  return {statusCode:302,headers:{"Location":"/","Set-Cookie":[...clear,sessionCookie],"Cache-Control":"no-store"},body:""};
+  return {statusCode:302,headers:{"Location":"/","Cache-Control":"no-store"},multiValueHeaders:{"Set-Cookie":[...clear,sessionCookie]},body:""};
  } catch(e){return fail(e.message||"login_failed");}
 };

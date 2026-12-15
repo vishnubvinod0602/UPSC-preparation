@@ -311,12 +311,11 @@
 
 <script>
 const MOCK_DATES = ['2027-04-15','2027-04-19','2027-04-23','2027-04-27','2027-05-01','2027-05-05','2027-05-09','2027-05-13','2027-05-17','2027-05-20'];
-let idToken='', currentEmail='', studentLabel='', cryptoKey=null, allRecords=[];
+let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 async function gas(fn,...args) {
-  if (args.length && args[0] === idToken) args.shift();
   const response = await fetch('/.netlify/functions/api?action='+encodeURIComponent(fn), {
     method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
     body: JSON.stringify({args})
@@ -327,7 +326,7 @@ async function gas(fn,...args) {
 }
 function startTelegramLogin() { window.location.href='/.netlify/functions/auth-start'; }
 function setText(id,text,good=false) { const el=document.getElementById(id); el.textContent=text; el.className=good?'muted good':'muted'; }
-function today() { return new Date().toISOString().slice(0,10); }
+function today() { return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
 function initDates() {
   ['pDate','mDate','eDate','cDate','qDate','vDate'].forEach(id=>document.getElementById(id).value=today());
   document.getElementById('calendarMonth').value=today().slice(0,7);
@@ -377,7 +376,7 @@ async function decryptRow(row) {
 }
 async function refreshAll() {
   try {
-    const result=await gas('listRecords',idToken);
+    const result=await gas('listRecords');
     allRecords=[];
     for(const row of result.records) {
       try { allRecords.push({...row,data:await decryptRow(row),decryptError:false}); }
@@ -389,7 +388,7 @@ async function refreshAll() {
 async function createRecord(type,payload,statusId) {
   try {
     const encrypted=await encryptPayload(payload);
-    await gas('saveRecord',idToken,{recordType:type,...encrypted});
+    await gas('saveRecord',{recordType:type,...encrypted});
     setText(statusId,'Saved securely.',true);
     await refreshAll();
     return true;
@@ -445,7 +444,7 @@ async function editOwnRecord(id) {
   try {
     const data=JSON.parse(changed);
     const encrypted=await encryptPayload(data);
-    await gas('updateRecord',idToken,r.recordId,{recordType:r.recordType,...encrypted});
+    await gas('updateRecord',r.recordId,{recordType:r.recordType,...encrypted});
     await refreshAll();
   } catch(e) { alert('Could not update record: '+e.message); }
 }
@@ -606,11 +605,11 @@ async function toggleResolved(id) {
 }
 async function replaceRecord(r,data) {
   const encrypted=await encryptPayload(data);
-  await gas('updateRecord',idToken,r.recordId,{recordType:r.recordType,...encrypted});
+  await gas('updateRecord',r.recordId,{recordType:r.recordType,...encrypted});
 }
 async function deleteOwnRecord(id) {
   if(!confirm('Delete this record permanently?'))return;
-  try { await gas('deleteRecord',idToken,id); await refreshAll(); } catch(e) { alert(e.message); }
+  try { await gas('deleteRecord',id); await refreshAll(); } catch(e) { alert(e.message); }
 }
 function renderAllRecords() {
   const host=document.getElementById('allRecords'); if(!host)return;
@@ -638,7 +637,7 @@ function exportData() {
 }
 async function signOut() {
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
-  idToken='';currentEmail='';cryptoKey=null;allRecords=[];
+  currentEmail='';cryptoKey=null;allRecords=[];
   document.getElementById('signedIn').classList.add('hidden');
   document.getElementById('loginCard').classList.remove('hidden');
 }
@@ -646,7 +645,7 @@ async function signOut() {
 async function loadAdminSettings() {
   if(!window.isAdmin)return;
   try {
-    const r=await gas('getAdminSettings',idToken),s=r.schedule;
+    const r=await gas('getAdminSettings'),s=r.schedule;
     [['Daily','daily'],['Csat','csat'],['Revision','revision'],['Mock','mock']].forEach(([cap,k])=>{
       document.getElementById('s'+cap+'Enabled').checked=!!s[k].enabled;
       document.getElementById('s'+cap+'Time').value=s[k].time;
@@ -663,11 +662,11 @@ async function saveTelegramSchedule() {
     csat:{enabled:document.getElementById('sCsatEnabled').checked,time:document.getElementById('sCsatTime').value},
     revision:{enabled:document.getElementById('sRevisionEnabled').checked,time:document.getElementById('sRevisionTime').value},
     mock:{enabled:document.getElementById('sMockEnabled').checked,time:document.getElementById('sMockTime').value,daysBefore:Number(document.getElementById('sMockDays').value)}};
-  try{await gas('saveAdminSettings',idToken,schedule);const el=document.getElementById('adminStatus');el.textContent='Notification schedule saved.';el.className='notice ok';}
+  try{await gas('saveAdminSettings',schedule);const el=document.getElementById('adminStatus');el.textContent='Notification schedule saved.';el.className='notice ok';}
   catch(e){const el=document.getElementById('adminStatus');el.textContent=e.message;el.className='notice warn';}
 }
 async function sendTelegramTest() {
-  try{await gas('sendTelegramTest',idToken);const el=document.getElementById('adminStatus');el.textContent='Test messages sent to both Telegram accounts.';el.className='notice ok';}
+  try{await gas('sendTelegramTest');const el=document.getElementById('adminStatus');el.textContent='Test message sent to the study group.';el.className='notice ok';}
   catch(e){const el=document.getElementById('adminStatus');el.textContent=e.message;el.className='notice warn';}
 }
 

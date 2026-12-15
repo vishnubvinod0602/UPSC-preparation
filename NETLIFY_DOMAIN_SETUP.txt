@@ -1,0 +1,14 @@
+NETLIFY SITE
+https://upscvishnuprep.netlify.app
+
+BOTFATHER LOGIN WIDGET VALUES
+Trusted Origin:
+https://upscvishnuprep.netlify.app
+
+Redirect URL:
+https://upscvishnuprep.netlify.app/.netlify/functions/auth-callback
+
+NETLIFY ENVIRONMENT VARIABLE
+TELEGRAM_REDIRECT_URI=https://upscvishnuprep.netlify.app/.netlify/functions/auth-callback
+
+Keep TELEGRAM_OIDC_CLIENT_SECRET and all other credentials private.
