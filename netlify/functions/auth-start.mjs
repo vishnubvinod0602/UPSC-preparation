@@ -13,25 +13,27 @@ export default async function handler() {
     const redirectUri = process.env.TELEGRAM_REDIRECT_URI;
 
     if (!clientId || !redirectUri) {
+      console.error("Missing Telegram OIDC environment variables.");
+
       return new Response(
-        "Missing Telegram OIDC configuration.",
+        "Telegram OIDC configuration is missing in Netlify.",
         { status: 500 }
       );
     }
 
-    // Your Login Bot's confirmed numeric Client ID
-    
-
+    // Generate secure OIDC values
     const state = base64url(randomBytes(32));
     const verifier = base64url(randomBytes(48));
     const nonce = base64url(randomBytes(24));
 
+    // Generate PKCE challenge
     const challenge = base64url(
       createHash("sha256")
         .update(verifier)
         .digest()
     );
 
+    // Telegram authorization endpoint
     const authorizationUrl = new URL(
       "https://oauth.telegram.org/auth"
     );
@@ -51,6 +53,7 @@ export default async function handler() {
       authorizationUrl.searchParams.set(key, value);
     }
 
+    // Prepare response headers and secure cookies
     const headers = new Headers();
 
     headers.set("Location", authorizationUrl.toString());
