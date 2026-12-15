@@ -20,14 +20,7 @@ export default async function handler() {
     }
 
     // Your Login Bot's confirmed numeric Client ID
-    if (clientId !== "9229092921") {
-      console.error("Incorrect Telegram OIDC Client ID configuration.");
-
-      return new Response(
-        "Telegram Client ID configuration is incorrect.",
-        { status: 500 }
-      );
-    }
+    
 
     const state = base64url(randomBytes(32));
     const verifier = base64url(randomBytes(48));
