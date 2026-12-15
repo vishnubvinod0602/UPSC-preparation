@@ -219,7 +219,16 @@ export default async function handler(request) {
     if (!Array.isArray(jwks.keys)) {
       return loginFailure("invalid_jwks_format");
     }
-
+console.log("Telegram signing-key diagnostic:", {
+  tokenKid: keyId,
+  tokenAlgorithm: algorithm,
+  availableKeys: jwks.keys.map(key => ({
+    kid: key.kid,
+    alg: key.alg || "not specified",
+    use: key.use || "not specified",
+    kty: key.kty
+  }))
+});
     // Find the matching public signing key.
     // Find the matching public signing key.
 const signingKey = jwks.keys.find(
