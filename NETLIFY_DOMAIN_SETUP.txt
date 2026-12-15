@@ -9,6 +9,6 @@ Redirect URL:
 https://upscvishnuprep.netlify.app/.netlify/functions/auth-callback
 
 NETLIFY ENVIRONMENT VARIABLE
-TELEGRAM_REDIRECT_URI=https://upscvishnuprep.netlify.app/.netlify/functions/auth-callback
+TELEGRAM_REDIRECT_URI=YOUR_NETLIFY_SITE_URL/.netlify/functions/auth-callback
 
 Keep TELEGRAM_OIDC_CLIENT_SECRET and all other credentials private.
