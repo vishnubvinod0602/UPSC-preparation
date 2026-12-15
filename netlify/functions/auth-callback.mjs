@@ -102,12 +102,12 @@ export default async function handler(request) {
     ).toString("base64");
 
     const form = new URLSearchParams({
-  grant_type: "authorization_code",
-  code,
-  redirect_uri: redirect,
-  client_id: clientId,
-  code_verifier: verifier
-});
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      code_verifier: cookies.tg_verifier
+    });
 
     const tokenResponse = await fetch(
       "https://oauth.telegram.org/token",
@@ -132,7 +132,6 @@ export default async function handler(request) {
     }
 
     if (!tokenResponse.ok || !tokens.id_token) {
-      // Log diagnostic details, never log credentials or tokens.
       console.error("Telegram token exchange failed:", {
         status: tokenResponse.status,
         error: tokens.error || "unknown_error",
@@ -218,15 +217,15 @@ export default async function handler(request) {
     });
 
   } catch (e) {
-  console.error("Telegram callback error:", {
-    name: e?.name,
-    message: e?.message,
-    stack: e?.stack
-  });
+    console.error("Telegram callback error:", {
+      name: e?.name,
+      message: e?.message,
+      stack: e?.stack
+    });
 
-  return new Response("Telegram login verification failed.", {
-    status: 500,
-    headers: { "Cache-Control": "no-store" }
-  });
-}
+    return new Response("Telegram login verification failed.", {
+      status: 500,
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
 }
