@@ -1,0 +1,1 @@
+export default async () => ({statusCode:200,headers:{"Content-Type":"application/json","Set-Cookie":"study_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0","Cache-Control":"no-store"},body:JSON.stringify({ok:true})});

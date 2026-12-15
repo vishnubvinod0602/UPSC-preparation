@@ -1,0 +1,17 @@
+{
+  "name": "upsc-cse-two-student-study-group",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "netlify dev",
+    "build": "echo 'Static site and Netlify Functions ready'"
+  },
+  "dependencies": {
+    "googleapis": "^144.0.0",
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "netlify-cli": "^17.37.2"
+  }
+}
