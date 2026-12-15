@@ -268,6 +268,7 @@
         <button class="tab" data-tab="syllabus" onclick="showTab('syllabus')">▤ &nbsp;Syllabus</button>
         <button class="tab" data-tab="plan108" onclick="showTab('plan108')">▦ &nbsp;108-day plan</button>
         <button class="tab" data-tab="progress" onclick="showTab('progress')">↗ &nbsp;Daily log</button>
+        <button class="tab" data-tab="mri" onclick="showTab('mri')">◎ &nbsp;MRI evaluator</button>
         <button class="tab" data-tab="mocks" onclick="showTab('mocks')">◎ &nbsp;GS mocks</button>
         <button class="tab" data-tab="csatmock" onclick="showTab('csatmock')">◉ &nbsp;CSAT mocks</button>
         <button class="tab" data-tab="errors" onclick="showTab('errors')">⚑ &nbsp;Error lab</button>
@@ -328,11 +329,11 @@
       <section id="tab-plan108" class="tabpane hidden">
         <div class="card">
           <div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green">28 Dec 2026 – 14 Apr 2027</span></div>
-          <p class="muted">The 108-day plan covers first learning, two structured revision cycles and final consolidation. The admin can edit the shared subject syllabus; each student records progress independently. 15 April is reserved as the transition to full-length tests.</p>
+          <p class="muted">The 108-day plan uses a realistic coverage sequence, rolling recall and dedicated revision/consolidation days. Sectional checkpoints are aligned selectively to Fortune PTS; ART and comprehensive GS tests do not control this plan. The admin can edit every day; each student records progress independently. 15 April is the transition to the full-mock phase.</p>
           <div id="plan108Summary" class="grid"></div>
           <div id="plan108Phases"></div>
           <div class="tablewrap"><table><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
-          <div class="notice" style="margin-top:12px">Daily throughout all phases: 30 minutes of CSAT practice, current affairs, and a short recall of previously studied topics. Full-length GS/CSAT tests begin 15 April.</div>
+          <div class="notice" style="margin-top:12px">Daily throughout: 30 minutes of CSAT practice, current affairs and short active recall. Weekly rhythm: Wednesday peer/doubt analysis, Saturday revision and backlog repair, Sunday PYQ lab plus a short weekly quiz. Use PTS sectional tests only on the marked dates; do not add PTS ART or comprehensive GS tests to this plan. Full-length mocks belong to the separate phase after 14 April.</div>
         </div>
         <div class="card"><h2>Subject allocation · First coverage</h2><div id="plan108Subjects"></div></div>
       </section>
@@ -525,9 +526,51 @@
       <section id="tab-records" class="tabpane hidden">
         <div class="card">
           <div class="topline"><h2>All shared records</h2><div class="actions"><button class="secondary" onclick="exportData()">Export decrypted JSON</button><button class="secondary" onclick="exportEncryptedBackup()">Encrypted backup</button></div></div>
-          <div class="filterrow"><select id="recordTypeFilter" onchange="renderAllRecords()"><option value="all">All categories</option><option value="progress">Daily progress</option><option value="mock">Mock tests</option><option value="error">Error log</option><option value="csat">CSAT</option><option value="pyq">PYQ</option><option value="revision">Revision</option><option value="syllabus">Syllabus</option><option value="csatmock">CSAT mocks</option></select><select id="recordOwnerFilter" onchange="renderAllRecords()"><option value="all">Both students</option><option value="mine">My records</option><option value="other">Other student</option></select></div>
+          <div class="filterrow"><select id="recordTypeFilter" onchange="renderAllRecords()"><option value="all">All categories</option><option value="progress">Daily progress</option><option value="mock">Mock tests</option><option value="error">Error log</option><option value="csat">CSAT</option><option value="pyq">PYQ</option><option value="revision">Revision</option><option value="syllabus">Syllabus</option><option value="csatmock">CSAT mocks</option><option value="mri">MRI evaluations</option></select><select id="recordOwnerFilter" onchange="renderAllRecords()"><option value="all">Both students</option><option value="mine">My records</option><option value="other">Other student</option></select></div>
           <div id="allRecords"></div>
         </div>
+      </section>
+      <section id="tab-mri" class="tabpane hidden">
+        <div class="card">
+          <div class="topline"><h2>Fortune PTS · MRI evaluator</h2><span class="pill">Measure → Reflect → Improve</span></div>
+          <p>Use MRI Sheet 2.0 for GS/ART and the CSAT diagnostic fields for CSAT tests. Each student can review their own saved evaluation history.</p>
+          <div class="grid">
+            <div><label>Fortune test</label><select id="mriTest" onchange="mriTestChanged()"></select></div>
+            <div><label>Test date</label><input id="mriDate" type="date"></div>
+            <div><label>Test name / code</label><input id="mriName"></div>
+            <div><label>Paper</label><select id="mriPaper" onchange="mriPaperChanged()"><option value="GS">GS / ART</option><option value="CSAT">CSAT</option></select></div>
+          </div>
+          <h3>Measure</h3><div class="grid">
+            <div><label>Attempted</label><input id="mriAttempted" type="number" min="0" max="100" oninput="updateMRI()"></div>
+            <div><label>Correct</label><input id="mriCorrect" type="number" min="0" max="100" oninput="updateMRI()"></div>
+            <div class="stat"><span>Wrong (automatic)</span><strong id="mriWrong">0</strong></div>
+            <div class="stat"><span>Score (automatic)</span><strong id="mriScore">0</strong></div>
+          </div>
+          <h3>Self-assessment · before the test</h3><p class="muted">Rate from 1 (very poor) to 5 (excellent).</p><div class="grid">
+            <div><label>Content coverage</label><select id="mriCoverage"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            <div><label>Conceptual clarity</label><select id="mriClarity"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            <div><label>Question practice</label><select id="mriPractice"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          </div>
+          <h3>Reflect · Root cause analysis</h3><div class="two"><div id="mriRca"></div><div><label>Personal reflection</label><textarea id="mriReflection"></textarea></div></div>
+          <label>Other reasons / additional diagnostic input</label><textarea id="mriOther"></textarea>
+          <div id="mriCsatFields" class="hidden"><h3>CSAT-specific diagnostic</h3><div class="grid"><div><label>Preparation self-rating (1–5)</label><select id="mriPreparation"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div><label>Practice self-rating (1–5)</label><select id="mriPracticeCSAT"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            <div><label>Comprehension accuracy (correct / attempted)</label><input id="mriComp" placeholder="Correct / attempted"></div>
+            <div><label>Logical reasoning & analytical ability</label><input id="mriLogic" placeholder="Correct / attempted"></div>
+            <div><label>Quantitative aptitude & basic numeracy</label><input id="mriQuant" placeholder="Correct / attempted"></div>
+            <div><label>Total time (minutes)</label><input id="mriTotalTime" type="number"></div>
+            <div><label>Time on comprehension (minutes)</label><input id="mriCompTime" type="number"></div>
+            <div><label>Time management</label><select id="mriTimeManage"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
+            <div><label>Stress level (1–5)</label><select id="mriStress"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            <div><label>Choosing easiest questions</label><select id="mriEasy"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
+            <div><label>Getting trapped in questions</label><select id="mriTrap"><option value="">Select</option><option>Avoided</option><option>Once or twice</option><option>Repeatedly</option></select></div>
+          </div><h3>Three-round strategy</h3><div class="grid">
+            <div><label>Round 1 · Sure shots · time</label><input id="mriR1Time" type="number"></div><div><label>Round 1 · Correct / attempted</label><input id="mriR1Acc"></div>
+            <div><label>Round 2 · Moderate · time</label><input id="mriR2Time" type="number"></div><div><label>Round 2 · Correct / attempted</label><input id="mriR2Acc"></div>
+            <div><label>Round 3 · Risky · time</label><input id="mriR3Time" type="number"></div><div><label>Round 3 · Correct / attempted</label><input id="mriR3Acc"></div>
+          </div></div>
+          <h3>Improve</h3><div class="two"><div><label>Mentor feedback</label><textarea id="mriMentor"></textarea></div><div><label>Action plan</label><textarea id="mriAction"></textarea></div></div>
+          <div class="actions"><button onclick="saveMRI()">Save MRI evaluation</button><button class="secondary" onclick="clearMRI()">Clear form</button></div><p id="mriStatus" class="muted"></p>
+        </div><div class="card"><h2>My MRI history</h2><div id="mriHistory"></div></div>
       </section>
       <section id="tab-admin" class="tabpane hidden">
         <div class="card">
@@ -547,12 +590,14 @@
           <label>Subjects and topics (one subject per line; format: Subject: topic 1, topic 2)</label>
           <textarea id="masterSyllabus" rows="12"></textarea>
           <label>Preparation phase notes</label>
-          <textarea id="masterPhases" rows="4">28 Dec 2026 – 28 Feb 2027: Foundation and first coverage
-1 Mar – 21 Mar 2027: Revision cycle 1 and PYQs
-22 Mar – 4 Apr 2027: Revision cycle 2 and sectional practice
-5 Apr – 14 Apr 2027: Final consolidation
-15 Apr – 20 May 2027: Full-length GS and CSAT tests</textarea>
-          <div class="actions"><button onclick="saveMasterPlan()">Save shared syllabus and phases</button><button class="secondary" onclick="loadMasterPlan()">Reload shared plan</button></div>
+          <textarea id="masterPhases" rows="4">28 Dec 2026 – 21 Mar 2027: First coverage with selective sectional checkpoints
+22 Mar – 3 Apr 2027: Complete remaining coverage and integrated revision
+4 Apr – 14 Apr 2027: Final revision and CSAT sectional checkpoints
+15 Apr onward: Separate full-length mock phase; comprehensive tests are not part of the 108-day plan</textarea>
+          <h3 style="margin-top:18px">Editable 108-day plan (admin only)</h3>
+          <p class="muted">One day per line: day | date | phase | subject | focus | checkpoint. Keep all 108 rows and dates in order. You can change the subject, focus, phase and checkpoint; dates stay fixed so the plan remains 28 Dec 2026–14 Apr 2027. Saving changes the shared plan for both students without deleting either student's historical progress.</p>
+          <textarea id="masterPlan108" rows="18" spellcheck="false" placeholder="The 108-day plan loads after sign-in."></textarea>
+          <div class="actions"><button onclick="saveMasterPlan()">Save shared syllabus and 108-day plan</button><button class="secondary" onclick="loadMasterPlan()">Reload shared plan</button></div>
           <div id="masterPlanStatus" class="notice">Master plan loads after sign-in.</div>
           <p class="muted">Notification bot credentials and group destination are stored securely in Netlify environment variables.</p>
         </div>
@@ -594,7 +639,7 @@ async function onTelegramSession(auth) {
   document.getElementById('loginCard').classList.add('hidden');
   document.getElementById('signedIn').classList.remove('hidden');
   document.getElementById('identity').textContent=(auth.name||('Telegram user '+auth.id))+' · '+studentLabel;
-  initDates();
+  initDates(); initMRI();
   if(window.isAdmin) { document.getElementById('adminTabButton').classList.remove('hidden'); loadAdminSettings(); loadMasterPlan(); }
   await loadMasterPlan();
 }
@@ -642,7 +687,7 @@ async function refreshAll() {
       try { allRecords.push({...row,data:await decryptRow(row),decryptError:false}); }
       catch(e) { allRecords.push({...row,data:null,decryptError:true}); }
     }
-    renderEverything(); await loadMasterPlan();
+    renderEverything(); renderMRIHistory(); await loadMasterPlan();
   } catch(e) { alert(e.message); }
 }
 async function createRecord(type,payload,statusId) {
@@ -820,7 +865,7 @@ function renderAnalytics() {
 
 function planLines() {
   return Object.entries(sharedMasterPlan.syllabus || DEFAULT_SYLLABUS)
-    .map(([subject,topics]) => `${subject}: ${topics.join(', ')}`).join('\\n');
+    .map(([subject,topics]) => `${subject}: ${topics.join(', ')}`).join('\n');
 }
 function parseMasterSyllabus(text) {
   const out={};
@@ -841,7 +886,9 @@ async function loadMasterPlan() {
     const box=document.getElementById('masterSyllabus');
     if(box && window.isAdmin) box.value=planLines();
     const phases=document.getElementById('masterPhases');
-    if(phases && window.isAdmin && sharedMasterPlan.phases?.length) phases.value=sharedMasterPlan.phases.join('\\n');
+    if(phases && window.isAdmin && sharedMasterPlan.phases?.length) phases.value=sharedMasterPlan.phases.join('\n');
+    const planBox=document.getElementById('masterPlan108');
+    if(planBox && window.isAdmin) planBox.value=format108Plan(build108DayPlan());
     populateSyllabusSelectors();
     renderSyllabus();
   } catch(e) { console.warn('Master plan load:',e); }
@@ -851,12 +898,13 @@ async function saveMasterPlan() {
   try {
     const syllabus=parseMasterSyllabus(document.getElementById('masterSyllabus').value);
     const phases=document.getElementById('masterPhases').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const plan108=parse108Plan(document.getElementById('masterPlan108').value);
     const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
-    const data={syllabus,phases,updatedOn:today()};
+    const data={syllabus,phases,plan108,updatedOn:today()};
     if(existing) await replaceRecord(existing,data);
     else await createRecord('masterplan',data,'masterPlanStatus');
     sharedMasterPlan=data;
-    const el=document.getElementById('masterPlanStatus');el.textContent='Shared master syllabus saved. Existing student progress has been preserved.';el.className='notice ok';
+    const el=document.getElementById('masterPlanStatus');el.textContent='Shared syllabus and 108-day plan saved for both students. Historical progress has been preserved.';el.className='notice ok';
     await refreshAll();
   } catch(e) { const el=document.getElementById('masterPlanStatus');el.textContent=e.message;el.className='notice warn'; }
 }
@@ -931,53 +979,197 @@ function esc(s) { return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'
 function fmt(n,d=1) { return Number(n||0).toFixed(d); }
 
 
-// --- 108-day Prelims roadmap (28 Dec 2026–14 Apr 2027; 15 Apr starts tests) ---
+// --- 108-day Prelims roadmap (28 Dec 2026–14 Apr 2027) ---
 const PRELIMS_START = '2026-12-28';
 const PRELIMS_END = '2027-04-14';
-const FIRST_COVERAGE_DAYS = [
-  ['Polity',9],['Modern History',8],['Ancient History',5],['Medieval History',4],
-  ['Art & Culture',4],['Geography',9],['Economy',8],['Environment & Ecology',7],
-  ['Science & Technology',4],['Current Affairs + integrated PYQs',5]
-];
 function isoAddDays(iso,n) { const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
 function shortDate(iso) { return new Date(iso+'T12:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'}); }
-function build108DayPlan() {
-  const topics=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS, first=[];
-  let cursor=0;
-  FIRST_COVERAGE_DAYS.forEach(([subject,count])=>{
-    const arr=topics[subject]||[];
-    for(let n=0;n<count;n++){
-      const topic=arr.length?arr[n%arr.length]:'Core syllabus + PYQs';
-      first.push({day:++cursor,subject,topic,phase:'First coverage'});
+const PLAN_BLOCKS = [
+  [1,13,'First coverage','Polity',[
+    'Constitutional evolution, making of the Constitution and Constituent Assembly',
+    'Philosophy, salient features, Preamble and Union & its territory',
+    'Citizenship and fundamental rights',
+    'Directive Principles and Fundamental Duties',
+    'Amendment procedure and basic structure',
+    'President and Vice-President',
+    'Prime Minister, Council of Ministers and Attorney General',
+    'Parliament: composition, procedure, privileges and committees',
+    'Supreme Court, High Courts and judicial review',
+    'Federalism, Centre–State relations and inter-State relations',
+    'Emergency provisions and constitutional bodies',
+    'Local government, elections and statutory/non-constitutional bodies',
+    'Polity PYQs, topic-wise MCQs, comparison charts and weak-area repair'
+  ]],
+  [14,14,'Sectional test','Polity',['PTS 11 alignment: Polity sectional test + detailed error analysis']],
+  [15,20,'First coverage','Physical Geography',[
+    'Universe, solar system, origin and evolution of Earth',
+    'Interior of Earth, rocks, minerals and geological time',
+    'Plate tectonics, earthquakes, volcanoes and landforms',
+    'Weathering, mass movement and geomorphological processes',
+    'Atmosphere, insolation, heat budget, pressure and winds',
+    'Humidity, clouds, precipitation, climate types and oceanography'
+  ]],
+  [21,21,'Sectional test','Physical Geography',['PTS 12 alignment: Physical Geography sectional test + map/error review']],
+  [22,27,'First coverage','Medieval India + linked Art & Culture',[
+    'Early medieval India and regional kingdoms',
+    'Delhi Sultanate: administration, society and economy',
+    'Vijayanagara, Bahmani and other regional powers',
+    'Mughal period: polity, administration, society and economy',
+    'Marathas, regional powers and cultural developments',
+    'Medieval architecture, Bhakti-Sufi traditions, literature, music and paintings'
+  ]],
+  [28,28,'Sectional test','Medieval India + Art & Culture',['PTS 13 alignment: Medieval India and linked culture sectional test + analysis']],
+  [29,34,'CSAT preparation','CSAT foundations',[
+    'Number system, divisibility, HCF/LCM and remainders',
+    'Surds, indices, algebra and progressions',
+    'Ratio, proportion, averages and percentages',
+    'Blood relations, directions, coding-decoding and series',
+    'Comprehension: passages, inference and elimination',
+    'Decision making, interpersonal skills and timed mixed practice'
+  ]],
+  [35,35,'Sectional test','CSAT',['PTS 14 alignment: CSAT revision test (earlier CSAT topics) + analysis']],
+  [36,48,'First coverage','Indian Economy',[
+    'Basic economic concepts, demand, supply and market structures',
+    'National income: GDP, GVA, GNP, deflator and related aggregates',
+    'Money, monetary aggregates, high-powered money and money multiplier',
+    'RBI, monetary policy framework, instruments and transmission',
+    'Inflation: measures, types, causes and management',
+    'Banking system, NBFCs, NPAs, IBC and financial inclusion',
+    'Public finance: budget, receipts, expenditure, deficits and FRBM',
+    'Taxation, GST, Finance Commission and fiscal federalism',
+    'Money market, capital market, SEBI and financial instruments',
+    'Balance of Payments, exchange rates, forex and external sector',
+    'Agriculture, MSP, subsidies, food management and allied sectors',
+    'Industry, services, infrastructure, logistics and PLI',
+    'Poverty, employment, inequality, inclusive growth and economy PYQs'
+  ]],
+  [49,49,'Sectional test','Indian Economy',['PTS 16 alignment: Economy sectional test + detailed analysis']],
+  [50,55,'First coverage','Indian Geography',[
+    'India: location, extent, boundaries and physiographic divisions',
+    'Himalayas, Northern Plains, Peninsular Plateau and coastal regions',
+    'Indian drainage systems, rivers, tributaries and interlinkages',
+    'Indian monsoon, seasons, rainfall variability and climate',
+    'Soils, natural vegetation, biodiversity and agriculture geography',
+    'Resources, population, industries, transport and India mapping'
+  ]],
+  [56,56,'Sectional test','Indian Geography',['PTS 17 alignment: Indian Geography sectional test + map practice']],
+  [57,62,'First coverage','Modern India',[
+    'European penetration, expansion of British power and early resistance',
+    'British administration, land revenue and economic policies',
+    'Socio-religious reform movements and cultural awakening',
+    'Revolt of 1857, tribal/peasant movements and early nationalism',
+    'Moderates, Extremists, Swadeshi and revolutionary trends',
+    'Gandhian movements, constitutional developments and freedom struggle chronology'
+  ]],
+  [63,63,'Sectional test','Modern India',['PTS 18 alignment: Modern India sectional test + timeline/error analysis']],
+  [64,69,'CSAT preparation','CSAT advanced practice',[
+    'Average, profit-loss, mixtures and allegations',
+    'Work-time, pipes-cisterns and time-speed-distance',
+    'Permutations, combinations and probability',
+    'Geometry, mensuration and simple/compound interest',
+    'Logical reasoning: syllogism, arrangements, ranking and puzzles',
+    'Comprehension, data interpretation and mixed timed practice'
+  ]],
+  [70,70,'Sectional test','CSAT',['PTS 19 alignment: CSAT sectional test + analysis']],
+  [71,77,'First coverage','Ancient India',[
+    'Prehistory, sources and Harappan civilisation',
+    'Vedic period, later Vedic society and material culture',
+    'Mahajanapadas, Buddhism, Jainism and other traditions',
+    'Mauryan Empire, Ashoka and administration',
+    'Post-Mauryan states, trade and cultural contacts',
+    'Guptas, Harsha and early medieval transition',
+    'Sangam age, literature, science, chronology and Ancient India PYQs'
+  ]],
+  [78,83,'First coverage','Environment & Ecology + Budget preparation',[
+    'Ecology, ecosystem, food chains, ecological pyramids and succession',
+    'Biomes, biodiversity, species interactions and conservation',
+    'Protected areas, species in news, forests and community conservation',
+    'Pollution, waste, environmental impact assessment and environmental laws',
+    'Climate change, conventions, institutions, mitigation and adaptation',
+    'Union Budget, Economic Survey, fiscal indicators and related current affairs'
+  ]],
+  [84,84,'Sectional test','Budget & Economic Survey',['PTS 21 alignment: Budget and Economic Survey current-affairs sectional test + analysis']],
+  [85,87,'First coverage','Environment & Ecology',[
+    'Renewable energy, agroecology, sustainable agriculture and green technologies',
+    'International conventions, climate finance, carbon markets and Indian initiatives',
+    'Environment PYQs, species/habitat mapping and weak-topic repair'
+  ]],
+  [88,89,'First coverage','Modern India reinforcement',[
+    'Governor-Generals/Viceroys, Acts, commissions, Congress sessions and press',
+    'Freedom struggle personalities, chronology, PYQs and confusing pairs'
+  ]],
+  [90,93,'First coverage','Science & Technology',[
+    'Space science, satellites, launch systems and applications',
+    'Nuclear technology, energy, reactors and radiation basics',
+    'Biotechnology, health technologies and genetic applications',
+    'Defence, ICT, AI, emerging technologies and basic science concepts'
+  ]],
+  [94,96,'First coverage','Art & Culture (independent allocation)',[
+    'Ancient architecture, stupas, caves, temples and sculpture schools',
+    'Literature, philosophy, languages, painting, music, dance and theatre',
+    'Medieval/modern art forms, UNESCO/cultural sites, PYQs and visual recall'
+  ]],
+  [97,97,'Revision','Integrated GS revision',['Consolidate subject checklists; revise marked weak topics and prepare CSAT sectional test']],
+  [98,98,'Sectional test','CSAT',['PTS 23 alignment: CSAT sectional test only; do not treat the same-date GS comprehensive test as part of this plan']],
+  [99,104,'Revision','Integrated GS revision',[
+    'Polity: active recall, constitutional bodies, federalism and PYQs',
+    'Geography: physical processes, Indian maps, rivers and locations',
+    'History: Ancient, Medieval and Modern timelines, culture and PYQs',
+    'Economy: concepts, institutions, Budget/Economic Survey and current links',
+    'Environment + Science: conventions, species, technologies and factual recall',
+    'Mixed GS sectional practice, error-log correction and backlog buffer'
+  ]],
+  [105,105,'Sectional test','CSAT',['PTS 25 alignment: CSAT revision test (CSAT 04 + CSAT 05 topics)']],
+  [106,108,'Final consolidation','Final revision',[
+    'Weakest GS areas, error log and previously incorrect PYQs',
+    'Maps, places in news, schemes, reports, indices and current-affairs linkages',
+    'Light full-syllabus recall, final backlog closure and next-phase readiness review'
+  ]]
+];
+function makeDefault108Plan() {
+  const rows=[];
+  PLAN_BLOCKS.forEach(([a,b,phase,subject,topics])=>{
+    for(let day=a;day<=b;day++){
+      const focus=topics[(day-a)%topics.length];
+      rows.push({day,date:isoAddDays(PRELIMS_START,day-1),phase,subject,focus,checkpoint:phase==='Sectional test'?'Sectional test + analysis':''});
     }
   });
-  // Fill the remaining first-coverage slots with integrated PYQ/current-affairs consolidation.
-  while(first.length<63) first.push({day:++cursor,subject:'Current Affairs + integrated PYQs',topic:'Monthly current affairs, static linkage and PYQs',phase:'First coverage'});
-  const plan=[...first];
-  const subjectNames=Object.keys(topics);
-  for(let i=0;i<21;i++){
-    const subject=subjectNames[i%subjectNames.length], list=topics[subject]||[];
-    plan.push({day:64+i,subject,topic:`Revision 1 · ${list[(Math.floor(i/subjectNames.length))%Math.max(1,list.length)]||'Core topics'} + PYQs`,phase:'Revision 1'});
-  }
-  for(let i=0;i<14;i++){
-    const subject=subjectNames[i%subjectNames.length], list=topics[subject]||[];
-    plan.push({day:85+i,subject,topic:`Revision 2 · active recall, PYQs and MCQs`,phase:'Revision 2'});
-  }
-  const finalFocus=['Polity + Governance','History + Art & Culture','Geography + Mapping','Economy','Environment + Ecology','Science & Technology','Current Affairs consolidation','Mixed GS PYQs','Weak areas + error log','Full syllabus rapid recall'];
-  for(let i=0;i<10;i++) plan.push({day:99+i,subject:'Final consolidation',topic:finalFocus[i],phase:'Final consolidation'});
-  return plan.map(x=>({...x,date:isoAddDays(PRELIMS_START,x.day-1)}));
+  return rows;
+}
+function format108Plan(rows) {
+  return rows.map(x=>[x.day,x.date,x.phase,x.subject,x.focus,x.checkpoint||''].join(' | ')).join('\n');
+}
+function parse108Plan(text) {
+  const rows=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{
+    const p=line.split('|').map(x=>x.trim());
+    if(p.length<5) throw new Error('Each plan row needs: day | date | phase | subject | focus | checkpoint (optional).');
+    return {day:Number(p[0]),date:p[1],phase:p[2],subject:p[3],focus:p[4],checkpoint:p[5]||''};
+  });
+  if(rows.length!==108) throw new Error('The 108-day plan must contain exactly 108 rows. Found '+rows.length+'.');
+  rows.forEach((r,i)=>{
+    if(r.day!==i+1) throw new Error('Plan rows must be in order from Day 1 to Day 108.');
+    if(r.date!==isoAddDays(PRELIMS_START,i)) throw new Error('Dates are fixed: Day '+(i+1)+' must be '+isoAddDays(PRELIMS_START,i)+'.');
+    if(!r.phase||!r.subject||!r.focus) throw new Error('Every day needs a phase, subject and focus.');
+  });
+  return rows;
+}
+function build108DayPlan() {
+  const saved=sharedMasterPlan.plan108;
+  return Array.isArray(saved)&&saved.length===108?saved:makeDefault108Plan();
 }
 function render108DayPlan() {
-  const plan=build108DayPlan(), done=allRecords.filter(r=>r.recordType==='syllabus'&&r.data&&mine(r)&&/complete|completed/i.test(r.data.status||'')).length;
+  const plan=build108DayPlan();
+  const done=allRecords.filter(r=>r.recordType==='syllabus'&&r.data&&mine(r)&&/complete|completed/i.test(r.data.status||'')).length;
   const total=Object.values(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS).reduce((n,a)=>n+a.length,0);
   const k=document.getElementById('plan108Summary'); if(!k)return;
-  k.innerHTML=`<div class="stat"><span>Total plan days</span><strong>108</strong></div><div class="stat"><span>First coverage</span><strong>63 days</strong></div><div class="stat"><span>Revision cycles</span><strong>35 days</strong></div><div class="stat"><span>Topics completed (logged)</span><strong>${done}/${total}</strong></div>`;
+  k.innerHTML=`<div class="stat"><span>Total plan days</span><strong>108</strong></div><div class="stat"><span>Coverage and sectional checkpoints</span><strong>${plan.filter(x=>x.phase==='First coverage'||x.phase==='CSAT preparation').length} days</strong></div><div class="stat"><span>Revision / consolidation</span><strong>${plan.filter(x=>/Revision|Final consolidation/.test(x.phase)).length} days</strong></div><div class="stat"><span>Topics completed (logged)</span><strong>${done}/${total}</strong></div>`;
   const phases=document.getElementById('plan108Phases');
-  phases.innerHTML='<div class="phase"><b>Days 1–63 · 28 Dec–28 Feb</b><div class="muted">First structured coverage of all Prelims subjects, with topic-level PYQs and daily current affairs.</div></div><div class="phase"><b>Days 64–84 · 1–21 Mar</b><div class="muted">Revision 1: subject-wise recall, PYQs, concept repair and short MCQ sets.</div></div><div class="phase"><b>Days 85–98 · 22 Mar–4 Apr</b><div class="muted">Revision 2: faster active recall, mixed practice and weak-area correction.</div></div><div class="phase"><b>Days 99–108 · 5–14 Apr</b><div class="muted">Final consolidation: maps, facts, current affairs, error log and full-syllabus rapid recall.</div></div>';
+  phases.innerHTML='<div class="phase"><b>28 Dec 2026–21 Mar 2027</b><div class="muted">First coverage is paced around the relevant PTS sectional checkpoints, with extra days after checkpoints where subjects need more depth. PTS ART tests are not used as schedule anchors.</div></div><div class="phase"><b>22 Mar–14 Apr 2027</b><div class="muted">Finish remaining coverage, independent Art & Culture allocation, integrated revision and the two CSAT sectional checkpoints. PTS comprehensive GS tests are not included.</div></div>';
   const tbody=document.getElementById('plan108Rows'); tbody.innerHTML='';
-  plan.forEach(item=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${item.day}</td><td>${shortDate(item.date)}</td><td>${esc(item.phase)}</td><td>${esc(item.subject)}</td><td>${esc(item.topic)}</td>`;tbody.appendChild(tr);});
+  plan.forEach(item=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${item.day}</td><td>${shortDate(item.date)}</td><td>${esc(item.phase)}</td><td>${esc(item.subject)}</td><td>${esc(item.focus)}</td>`;tbody.appendChild(tr);});
   const sh=document.getElementById('plan108Subjects'); sh.innerHTML='';
-  FIRST_COVERAGE_DAYS.forEach(([subject,days])=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(subject)}</b><b>${days} days</b></div><div class="progressbar"><i style="width:${days/9*100}%"></i></div>`;sh.appendChild(d);});
+  const counts={};plan.filter(x=>x.phase==='First coverage').forEach(x=>counts[x.subject]=(counts[x.subject]||0)+1);
+  Object.entries(counts).forEach(([subject,days])=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(subject)}</b><b>${days} days</b></div>`;sh.appendChild(d);});
 }
 function scheduleSpacedRevisions(subject,topic,baseDate) {
   const intervals=[['Revision 1',1],['Revision 2',7],['Revision 3',15],['Final retention check',30]];
@@ -1152,6 +1344,66 @@ async function sendTelegramTest() {
 ['cmCorrect','cmWrong','cmUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateCsatMockPreview();}));
 ['mAttempted','mCorrect','mWrong','mUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateMockPreview();}));
 window.addEventListener('load',()=>{checkExistingSession();document.getElementById('pDate').value=today();document.getElementById('mDate').value=today();document.getElementById('eDate').value=today();document.getElementById('cDate').value=today();document.getElementById('cmDate').value=today();document.getElementById('qDate').value=today();document.getElementById('vDate').value=today();document.getElementById('calendarMonth').value=today().slice(0,7);updateMockPreview();});
+
+const FORTUNE_PTS = [
+['MOCK','2026-10-18','Comprehensive mock','GS'],
+['PTS 01','2026-10-25','Indian Polity 01 · January 2026 current affairs','GS'],
+['PTS 02','2026-11-01','Modern India 01 · February 2026 current affairs','GS'],
+['PTS 03','2026-11-08','Ecology & Environment · March 2026 current affairs','GS'],
+['PTS 04','2026-11-15','CSAT 01','CSAT'],
+['PTS 05','2026-11-22','Advanced Revision Test (ART) 01','GS'],
+['PTS 06','2026-11-29','Indian Economy 01 · April 2026 current affairs','GS'],
+['PTS 07','2026-12-06','Science & Technology · May 2026 current affairs','GS'],
+['PTS 08','2026-12-13','Ancient India + Art & Culture · June 2026 current affairs','GS'],
+['PTS 09','2026-12-20','CSAT 02','CSAT'],
+['PTS 10','2027-01-03','Advanced Revision Test (ART) 02','GS'],
+['PTS 11','2027-01-10','Indian Polity 02 · July 2026 current affairs','GS'],
+['PTS 12','2027-01-17','Physical Geography · August 2026 current affairs','GS'],
+['PTS 13','2027-01-24','Medieval India + Art & Culture · September 2026 current affairs','GS'],
+['PTS 14','2027-01-31','CSAT 03 · Revision of CSAT 01 and 02','CSAT'],
+['PTS 15','2027-02-07','Advanced Revision Test (ART) 03','GS'],
+['PTS 16','2027-02-14','Indian Economy 02 · October 2026 current affairs','GS'],
+['PTS 17','2027-02-21','Indian Geography · November 2026 current affairs','GS'],
+['PTS 18','2027-02-28','Modern India 02 · December 2026 current affairs','GS'],
+['PTS 19','2027-03-07','CSAT 04','CSAT'],
+['PTS 20','2027-03-14','Advanced Revision Test (ART) 04','GS'],
+['PTS 21','2027-03-21','Budget & Economic Survey · current affairs till Dec 2026','GS'],
+['PTS 22','2027-04-04','Comprehensive 01','GS'],
+['PTS 23','2027-04-04','CSAT 05','CSAT'],
+['PTS 24','2027-04-11','Comprehensive 02','GS'],
+['PTS 25','2027-04-11','CSAT 06 · Revision of CSAT 04 and 05','CSAT'],
+['PTS 26','2027-04-18','Comprehensive 03','GS'],
+['PTS 27','2027-04-18','Comprehensive CSAT 01','CSAT'],
+['PTS 28','2027-04-25','Comprehensive 04','GS'],
+['PTS 29','2027-04-25','Comprehensive CSAT 02','CSAT'],
+['PTS 30','2027-05-02','Comprehensive 05','GS'],
+['PTS 31','2027-05-02','Comprehensive CSAT 03','CSAT'],
+['PTS 32','2027-05-09','Comprehensive 06','GS'],
+['PTS 33','2027-05-09','Comprehensive CSAT 04','CSAT'],
+['PTS 34','2027-05-16','Comprehensive 07','GS'],
+['PTS 35','2027-05-16','Comprehensive CSAT 05','CSAT']
+];
+const MRI_RCA=['Carelessness','Overthinking','Negative mindset','Narrow mindset','Lack of content','Miscellaneous'];
+function initMRI(){
+ const s=document.getElementById('mriTest');if(!s||s.options.length)return;
+ s.innerHTML=FORTUNE_PTS.map((t,i)=>`<option value="${i}">${t[0]} · ${t[2]} (${t[1]})</option>`).join('');
+ document.getElementById('mriRca').innerHTML='<table style="width:100%"><thead><tr><th>Reason</th><th>Q. Nos. (optional)</th><th>Count</th></tr></thead><tbody>'+MRI_RCA.map((r,i)=>`<tr><td>${r}</td><td><input id="mriRcaQ${i}" placeholder="Optional"></td><td><input id="mriRcaC${i}" type="number" min="0" placeholder="0"></td></tr>`).join('')+'</tbody></table>';
+ mriTestChanged();
+}
+function mriTestChanged(){const t=FORTUNE_PTS[Number(document.getElementById('mriTest').value)||0];document.getElementById('mriDate').value=t[1];document.getElementById('mriName').value=t[0]+' · '+t[2];document.getElementById('mriPaper').value=t[3];mriPaperChanged();}
+function mriPaperChanged(){document.getElementById('mriCsatFields').classList.toggle('hidden',document.getElementById('mriPaper').value!=='CSAT');updateMRI();}
+function updateMRI(){const a=Number(document.getElementById('mriAttempted').value)||0,c=Number(document.getElementById('mriCorrect').value)||0,w=Math.max(0,a-c),cs=document.getElementById('mriPaper').value==='CSAT';document.getElementById('mriWrong').textContent=w;document.getElementById('mriScore').textContent=(cs?2.5*c-(5/6)*w:2*c-(2/3)*w).toFixed(2)+' / 200';}
+function clearMRI(){['mriAttempted','mriCorrect','mriCoverage','mriClarity','mriPractice','mriReflection','mriOther','mriPreparation','mriPracticeCSAT','mriComp','mriLogic','mriQuant','mriTotalTime','mriCompTime','mriTimeManage','mriStress','mriEasy','mriTrap','mriR1Time','mriR1Acc','mriR2Time','mriR2Acc','mriR3Time','mriR3Acc','mriMentor','mriAction'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});MRI_RCA.forEach((_,i)=>{document.getElementById('mriRcaQ'+i).value='';document.getElementById('mriRcaC'+i).value='';});updateMRI();}
+async function saveMRI(){
+ const attempted=Number(document.getElementById('mriAttempted').value)||0,correct=Number(document.getElementById('mriCorrect').value)||0;
+ if(correct>attempted)return setText('mriStatus','Correct cannot exceed attempted.');
+ const t=FORTUNE_PTS[Number(document.getElementById('mriTest').value)||0],cs=document.getElementById('mriPaper').value==='CSAT',v=id=>document.getElementById(id).value,wrong=attempted-correct;
+ const rca=MRI_RCA.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:Number(v('mriRcaC'+i))||0}));
+ const data={testCode:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
+ if(!data.date||!data.testName)return setText('mriStatus','Test date and name are required.');
+ await createRecord('mri',data,'mriStatus');renderMRIHistory();
+}
+function renderMRIHistory(){const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode)} · ${esc(r.data.testName)}</b><span class="pill">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct · ${r.data.wrong} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p>`;host.appendChild(d);});}
 </script>
 </body>
 </html>
