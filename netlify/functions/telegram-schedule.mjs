@@ -1,25 +1,194 @@
+
 import { adapt } from "./_compat.mjs";
-import { google } from "googleapis";
-const DEFAULT={timezone:"Asia/Kolkata",daily:{enabled:true,time:"07:00"},csat:{enabled:true,time:"19:00"},revision:{enabled:true,time:"08:00"},mock:{enabled:true,time:"07:00",daysBefore:1}};
-const MOCK=["2027-04-15","2027-04-19","2027-04-23","2027-04-27","2027-05-01","2027-05-05","2027-05-09","2027-05-13","2027-05-17","2027-05-20"];
+
+const MOCK = [
+  "2027-04-15",
+  "2027-04-19",
+  "2027-04-23",
+  "2027-04-27",
+  "2027-05-01",
+  "2027-05-05",
+  "2027-05-09",
+  "2027-05-13",
+  "2027-05-17",
+  "2027-05-20"
+];
+
+async function appsScript(action, args = []) {
+  const url = process.env.APPS_SCRIPT_URL;
+  const secret = process.env.NETLIFY_API_SECRET;
+
+  if (!url || !secret) {
+    throw new Error("Apps Script configuration is missing.");
+  }
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      secret,
+      action,
+      args,
+      user: {
+        id: "0",
+        name: "UPSC Scheduler",
+        username: "scheduler",
+        isAdmin: false
+      }
+    })
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || result.ok !== true) {
+    throw new Error(result.error || "Apps Script request failed.");
+  }
+
+  return result;
+}
+
+function getIndiaDate() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(
+    parts.map(part => [part.type, part.value])
+  );
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function addDays(dateString, days) {
+  const [year, month, day] = dateString.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+
+  return date.toISOString().slice(0, 10);
+}
+
 async function handler(event) {
- const raw=Buffer.from(process.env.GOOGLE_SERVICE_ACCOUNT_JSON_B64,"base64").toString("utf8"), cred=JSON.parse(raw);
- const auth=new google.auth.JWT({email:cred.client_email,key:cred.private_key,scopes:["https://www.googleapis.com/auth/spreadsheets"]});
- const api=google.sheets({version:"v4",auth}), id=process.env.GOOGLE_SPREADSHEET_ID;
- const vals=await api.spreadsheets.values.get({spreadsheetId:id,range:"AppMeta!A:B"});
- const rows=vals.data.values||[], scheduleRow=rows.find(r=>r[0]==="TELEGRAM_SCHEDULE");
- let s=DEFAULT; try{s={...DEFAULT,...JSON.parse(scheduleRow?.[1]||"{}")};}catch{}
- const now=new Date(), fmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"});
- const date=fmt.format(now), parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);
- const [hh,mm]=parts.split(":").map(Number), minute=hh*60+mm;
- const due=[];
- for(const k of ["daily","csat","revision"]) if(s[k]?.enabled){const [h,m]=s[k].time.split(":").map(Number);if(minute>=h*60+m&&minute<h*60+m+5) due.push({key:k+"_"+date,text:({daily:"Daily UPSC study reminder: update today's progress and complete your planned targets.",csat:"CSAT reminder: complete your daily 30-minute CSAT practice.",revision:"Revision check: review your revision planner and error log."})[k]});}
- if(s.mock?.enabled){const target=new Date(now.getTime()+Number(s.mock.daysBefore||0)*86400000);const targetDate=fmt.format(target);const [h,m]=s.mock.time.split(":").map(Number);if(minute>=h*60+m&&minute<h*60+m+5&&MOCK.includes(targetDate))due.push({key:"mock_"+date+"_"+targetDate,text:`Reminder: GS full-length mock ${MOCK.indexOf(targetDate)+1} is scheduled for ${targetDate}.`});}
- const sent=await api.spreadsheets.values.get({spreadsheetId:id,range:"SentNotifications!A:B"}).catch(()=>({data:{values:[]}}));
- const seen=new Set((sent.data.values||[]).map(r=>r[0]));
- const token=process.env.TELEGRAM_NOTIFY_BOT_TOKEN, chat=process.env.TELEGRAM_GROUP_CHAT_ID;
- for(const item of due){if(seen.has(item.key))continue;const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text:item.text})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.description||"Telegram send failed");await api.spreadsheets.values.append({spreadsheetId:id,range:"SentNotifications!A:B",valueInputOption:"RAW",requestBody:{values:[[item.key,new Date().toISOString()]]}});}
- return {statusCode:200,body:"ok"};
+  const token = process.env.TELEGRAM_NOTIFY_BOT_TOKEN;
+  const chat = process.env.TELEGRAM_GROUP_CHAT_ID;
+
+  if (!token || !chat) {
+    throw new Error("Telegram bot token or group ID is missing.");
+  }
+
+  // Read the saved schedule from Apps Script.
+  const scheduleResult = await appsScript("getSchedule");
+  const schedule = scheduleResult.schedule;
+
+  const date = getIndiaDate();
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).format(new Date());
+
+  const [hh, mm] = parts.split(":").map(Number);
+  const minute = hh * 60 + mm;
+
+  const due = [];
+
+  const messages = {
+    daily: "Daily UPSC study reminder: update today's progress and complete your planned targets.",
+    csat: "CSAT reminder: complete your daily 30-minute CSAT practice.",
+    revision: "Revision check: review your revision planner and error log."
+  };
+
+  for (const key of ["daily", "csat", "revision"]) {
+    const item = schedule[key];
+
+    if (!item?.enabled) continue;
+
+    const [h, m] = item.time.split(":").map(Number);
+    const scheduledMinute = h * 60 + m;
+
+    if (
+      minute >= scheduledMinute &&
+      minute < scheduledMinute + 5
+    ) {
+      due.push({
+        key: `${key}_${date}`,
+        text: messages[key]
+      });
+    }
+  }
+
+  // Check whether a mock reminder is due.
+  if (schedule.mock?.enabled) {
+    const targetDate = addDays(
+      date,
+      Number(schedule.mock.daysBefore || 0)
+    );
+
+    const [h, m] = schedule.mock.time.split(":").map(Number);
+    const scheduledMinute = h * 60 + m;
+
+    if (
+      minute >= scheduledMinute &&
+      minute < scheduledMinute + 5 &&
+      MOCK.includes(targetDate)
+    ) {
+      due.push({
+        key: `mock_${date}_${targetDate}`,
+        text: `Reminder: GS full-length mock ${MOCK.indexOf(targetDate) + 1} is scheduled for ${targetDate}.`
+      });
+    }
+  }
+
+  // Read previously sent notification keys.
+  const sentResult = await appsScript("getSentNotificationKeys");
+  const seen = new Set(sentResult.keys || []);
+
+  let sentCount = 0;
+
+  for (const item of due) {
+    if (seen.has(item.key)) continue;
+
+    const response = await fetch(
+      `https://api.telegram.org/bot${token}/sendMessage`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          chat_id: chat,
+          text: item.text
+        })
+      }
+    );
+
+    const telegram = await response.json();
+
+    if (!response.ok || telegram.ok !== true) {
+      throw new Error(
+        telegram.description || "Telegram message failed."
+      );
+    }
+
+    // Record successful delivery in Apps Script.
+    await appsScript("markNotificationSent", [item.key]);
+
+    sentCount++;
+  }
+
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      ok: true,
+      sent: sentCount,
+      checked: due.length
+    })
+  };
 }
 
 export default adapt(handler);
