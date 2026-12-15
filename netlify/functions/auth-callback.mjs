@@ -221,12 +221,28 @@ export default async function handler(request) {
     }
 
     // Find the matching public signing key.
-    const signingKey = jwks.keys.find(
-      key =>
-        key.kid === keyId &&
-        key.alg === algorithm &&
-        key.use === "sig"
-    );
+    // Find the matching public signing key.
+const signingKey = jwks.keys.find(
+  key =>
+    key.kid === keyId &&
+    (!key.alg || key.alg === algorithm) &&
+    (!key.use || key.use === "sig")
+);
+
+if (!signingKey) {
+  console.error("Telegram signing key not found:", {
+    tokenKid: keyId,
+    tokenAlgorithm: algorithm,
+    availableKeys: jwks.keys.map(key => ({
+      kid: key.kid,
+      alg: key.alg || "not specified",
+      use: key.use || "not specified",
+      kty: key.kty
+    }))
+  });
+
+  return loginFailure("signing_key_not_found");
+}
 
     if (!signingKey) {
       return loginFailure("signing_key_not_found");
