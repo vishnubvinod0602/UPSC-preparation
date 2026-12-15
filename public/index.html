@@ -215,6 +215,19 @@
     @media (max-width:999px) { #workspace { display:block; } }
     @media (max-width:700px) { .card { padding:16px!important; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .tabs { display:flex; overflow-x:auto; flex-wrap:nowrap; } .tab { white-space:nowrap; } }
 
+
+    /* MRI dashboard charts */
+    .mri-chart-grid { align-items:stretch; }
+    .mri-chart-card { min-width:0; padding:15px; border:1px solid #e4e7ec; border-radius:13px; background:#fff; }
+    .mri-chart-card h3 { margin:0 0 3px; color:#1d2939; }
+    .mri-chart { width:100%; min-height:190px; overflow:hidden; }
+    .mri-chart svg { display:block; width:100%; height:auto; max-height:250px; }
+    .mri-chart-empty { display:grid; place-items:center; min-height:150px; color:#98a2b3; font-size:12px; text-align:center; border:1px dashed #d0d5dd; border-radius:10px; padding:15px; }
+    .mri-chart-legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:7px; color:#667085; font-size:11px; }
+    .mri-chart-legend span { display:inline-flex; align-items:center; gap:5px; }
+    .mri-chart-legend i { display:inline-block; width:8px; height:8px; border-radius:50%; }
+    @media(max-width:700px) { .mri-chart-grid { grid-template-columns:1fr; } .mri-chart-card { padding:12px; } }
+
     /* UPSC CSE Prelims countdown */
     .prelims-countdown {
       position:relative; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:20px;
@@ -436,6 +449,17 @@
         <div class="card">
           <h2>Revision reminders</h2>
           <div id="dashboardReminders"></div>
+        </div>
+        <div class="card" id="dashboardMriAnalytics">
+          <div class="topline"><h2>MRI analyser · visual insights</h2><span class="pill">My evaluations</span></div>
+          <p class="muted">Graphs are calculated from your saved MRI evaluations only. Personal reflections, mentor feedback and action plans are not shown here or shared with the other student.</p>
+          <div class="two mri-chart-grid">
+            <div class="mri-chart-card"><h3>Test score trend</h3><p class="muted">GS / ART and CSAT · score out of 200</p><div id="mriScoreTrendChart" class="mri-chart" role="img" aria-label="MRI test score trend"></div></div>
+            <div class="mri-chart-card"><h3>Self-assessment profile</h3><p class="muted">Average rating across saved GS / ART evaluations · 1 to 5</p><div id="mriSelfAssessmentChart" class="mri-chart" role="img" aria-label="MRI self-assessment ratings"></div></div>
+            <div class="mri-chart-card"><h3>Root-cause distribution</h3><p class="muted">Question counts recorded against each reason</p><div id="mriRootCauseChart" class="mri-chart" role="img" aria-label="MRI root cause distribution"></div></div>
+            <div class="mri-chart-card"><h3>CSAT diagnostic profile</h3><p class="muted">Average self-ratings and three-round accuracy</p><div class="muted" style="margin-top:8px">Self-ratings · 1 to 5</div><div id="mriCsatRatingsChart" class="mri-chart" role="img" aria-label="MRI CSAT self-ratings"></div><div class="muted" style="margin-top:8px">Three-round accuracy · percentage</div><div id="mriCsatRoundsChart" class="mri-chart" role="img" aria-label="MRI CSAT three-round accuracy"></div></div>
+          </div>
+          <div id="mriDashboardSummary" class="notice" style="margin-top:14px">Save MRI evaluations to populate these graphs.</div>
         </div>
         <div class="card">
           <h2>Student comparison</h2>
@@ -1334,6 +1358,49 @@ function renderEverything() {
   renderDashboard(); renderSyllabus(); render108DayPlan(); renderCsatMocks(); renderProgress(); renderMocks(); renderErrors(); renderCsat(); renderPyq(); renderRevision(); renderCalendar(); renderAnalytics(); renderAllRecords();
   initDates();
 }
+function mriSvgEmpty(message){return `<div class="mri-chart-empty">${esc(message)}</div>`;}
+function mriLineChart(rows){
+  if(!rows.length)return mriSvgEmpty('No MRI scores recorded yet.');
+  const w=520,h=190,l=38,r=12,t=12,b=34,iw=w-l-r,ih=h-t-b,max=200;
+  const x=i=>l+(rows.length===1?iw/2:i*iw/(rows.length-1)),y=v=>t+ih-(Math.max(0,Math.min(max,Number(v)||0))/max)*ih;
+  const grid=[0,50,100,150,200].map(v=>`<line x1="${l}" y1="${y(v)}" x2="${w-r}" y2="${y(v)}" stroke="#eaecf0"/><text x="${l-7}" y="${y(v)+3}" text-anchor="end" font-size="9" fill="#98a2b3">${v}</text>`).join('');
+  const gs=rows.filter(a=>a.paper!=='CSAT'),cs=rows.filter(a=>a.paper==='CSAT');
+  const series=(arr,color)=>arr.length?`<polyline fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="${arr.map(a=>`${x(rows.indexOf(a))},${y(a.score)}`).join(' ')}"/>${arr.map(a=>`<circle cx="${x(rows.indexOf(a))}" cy="${y(a.score)}" r="4" fill="${color}" stroke="#fff" stroke-width="1.5"><title>${esc(a.testCode||a.testName||'Test')}: ${Number(a.score).toFixed(1)}/200</title></circle>`).join('')}`:'';
+  const labels=rows.map((a,i)=>i===0||i===rows.length-1||rows.length<=6?`<text x="${x(i)}" y="${h-10}" text-anchor="middle" font-size="9" fill="#667085">${esc(String(a.date||'').slice(5))}</text>`:'').join('');
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="MRI score trend chart">${grid}${series(gs,'#465fff')}${series(cs,'#12a36d')}${labels}</svg><div class="mri-chart-legend"><span><i style="background:#465fff"></i>GS / ART</span><span><i style="background:#12a36d"></i>CSAT</span></div>`;
+}
+function mriBarChart(items,maxValue, suffix=''){
+  if(!items.length)return mriSvgEmpty('No recorded values yet.');
+  const w=520,row=31,h=Math.max(90,items.length*row+12),labelW=150,barW=300;
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="MRI horizontal bar chart">${items.map((it,i)=>{const yy=i*row+5,bw=Math.max(0,Math.min(barW,(Number(it.value)||0)/(maxValue||1)*barW));return `<text x="0" y="${yy+14}" font-size="11" fill="#475467">${esc(it.label)}</text><rect x="${labelW}" y="${yy+3}" width="${barW}" height="13" rx="6.5" fill="#f2f4f7"/><rect x="${labelW}" y="${yy+3}" width="${bw}" height="13" rx="6.5" fill="${it.color||'#465fff'}"/><text x="${labelW+barW+8}" y="${yy+14}" font-size="10" fill="#667085">${esc(Number(it.value).toFixed(1))}${suffix}</text>`}).join('')}</svg>`;
+}
+function mriRatioAccuracy(value){
+  if(typeof value==='number')return value>=0&&value<=1?value*100:value;
+  const m=String(value||'').match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);return m&&Number(m[2])>0?Number(m[1])/Number(m[2])*100:null;
+}
+function renderDashboardMRI(){
+  const host=document.getElementById('mriScoreTrendChart');if(!host)return;
+  const rows=myRows('mri').filter(mine).filter(r=>r.data&&Number.isFinite(Number(r.data.score))&&r.data.date).sort((a,b)=>String(a.data.date).localeCompare(String(b.data.date))).map(r=>r.data);
+  host.innerHTML=mriLineChart(rows);
+  const gs=rows.filter(r=>r.paper!=='CSAT');
+  const avg=(key)=>{const a=gs.map(r=>Number(r.selfAssessment?.[key])).filter(n=>Number.isFinite(n)&&n>0);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
+  const ratings=[['Content coverage',avg('contentCoverage')],['Conceptual clarity',avg('conceptualClarity')],['Question practice',avg('questionPractice')]].filter(x=>x[1]!==null);
+  document.getElementById('mriSelfAssessmentChart').innerHTML=mriBarChart(ratings.map(x=>({label:x[0],value:x[1]})),5);
+  const causes={};rows.forEach(r=>(r.rootCauseAnalysis||[]).forEach(c=>{const n=Number(c.count)||0;if(n>0)causes[c.reason||'Other']=(causes[c.reason||'Other']||0)+n;}));
+  const causeItems=Object.entries(causes).sort((a,b)=>b[1]-a[1]).map(([label,value])=>({label,value}));
+  document.getElementById('mriRootCauseChart').innerHTML=mriBarChart(causeItems,Math.max(1,...causeItems.map(x=>x.value)));
+  const cs=rows.filter(r=>r.paper==='CSAT'),diag=cs.map(r=>r.csatDiagnostics||{});
+  const mean=key=>{const a=diag.map(d=>Number(d[key])).filter(n=>Number.isFinite(n)&&n>0);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
+  const csatBars=[['Preparation',mean('preparationRating')],['Practice',mean('practiceRating')],['Stress',mean('stress')]].filter(x=>x[1]!==null).map(x=>({label:x[0],value:x[1],color:x[0]==='Stress'?'#d97706':'#12a36d'}));
+  const roundItems=[1,2,3].map(n=>{const vals=diag.map(d=>mriRatioAccuracy(d['round'+n]?.accuracy)).filter(v=>v!==null);return {label:`Round ${n} accuracy`,value:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,color:['#465fff','#12a36d','#d97706'][n-1]};}).filter(x=>x.value!==null);
+  document.getElementById('mriCsatRatingsChart').innerHTML=csatBars.length?mriBarChart(csatBars,5):mriSvgEmpty('No CSAT self-ratings recorded yet.');
+  document.getElementById('mriCsatRoundsChart').innerHTML=roundItems.length?mriBarChart(roundItems,100,'%'):mriSvgEmpty('No three-round accuracy recorded yet.');
+  const summary=document.getElementById('mriDashboardSummary');
+  if(!rows.length){summary.textContent='No MRI evaluations saved yet. Save your first GS / ART or CSAT evaluation to populate the dashboard graphs.';return;}
+  const gsAvg=gs.length?gs.reduce((a,r)=>a+Number(r.score),0)/gs.length:null,csAvg=cs.length?cs.reduce((a,r)=>a+Number(r.score),0)/cs.length:null;
+  summary.textContent=`Your MRI data: ${rows.length} evaluation(s) · ${gs.length} GS / ART · ${cs.length} CSAT${gsAvg!==null?' · GS / ART average '+gsAvg.toFixed(1)+'/200':''}${csAvg!==null?' · CSAT average '+csAvg.toFixed(1)+'/200':''}.`;
+}
+
 function renderDashboard() {
   document.getElementById('statTotal').textContent=allRecords.length;
   document.getElementById('statMine').textContent=allRecords.filter(mine).length;
@@ -1382,7 +1449,7 @@ function renderDashboard() {
   const recent=document.getElementById('recentActivity'); recent.innerHTML='';
   [...allRecords].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,6).forEach(r=>{
     const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
-  });
+  });  renderDashboardMRI();
 }
 function renderProgress() {
   const host=document.getElementById('progressList');host.innerHTML='';
@@ -1547,7 +1614,7 @@ async function saveMRI(){
  const rca=MRI_RCA.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:Number(v('mriRcaC'+i))||0}));
  const data={testCode:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
  if(!data.date||!data.testName)return setText('mriStatus','Test date and name are required.');
- await createRecord('mri',data,'mriStatus');renderMRIHistory();
+ await createRecord('mri',data,'mriStatus');renderMRIHistory();renderDashboardMRI();
 }
 function renderMRIHistory(){const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode)} · ${esc(r.data.testName)}</b><span class="pill">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct · ${r.data.wrong} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p>`;host.appendChild(d);});}
 </script>

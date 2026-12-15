@@ -25,3 +25,13 @@ No Netlify environment variables or Apps Script deployment changes are required 
 - Inline website JavaScript syntax checked with Node.js.
 - All Netlify function `.mjs` files syntax checked with Node.js.
 - Existing auth and backend function files were not edited.
+
+## MRI dashboard visualisations
+
+The dashboard now renders personal MRI analytics from the signed-in student's saved `mri` records:
+- GS / ART and CSAT score trend (out of 200)
+- Average GS / ART self-assessment ratings (content coverage, conceptual clarity, question practice)
+- Root-cause question counts (carelessness, overthinking, negative mindset, narrow mindset, lack of content, miscellaneous)
+- CSAT preparation/practice/stress ratings and three-round accuracy where recorded
+
+The graphs intentionally use only the signed-in student's MRI records. Personal reflections, other reasons, mentor feedback and action plans are not exposed in the charts or student comparison. Empty states are shown until enough corresponding data is recorded. Charts are rendered as responsive inline SVG and add no external charting dependency.
