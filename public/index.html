@@ -214,9 +214,103 @@
     }
     @media (max-width:999px) { #workspace { display:block; } }
     @media (max-width:700px) { .card { padding:16px!important; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .tabs { display:flex; overflow-x:auto; flex-wrap:nowrap; } .tab { white-space:nowrap; } }
+
+    /* UPSC CSE Prelims countdown */
+    .prelims-countdown {
+      position:relative; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:20px;
+      padding:22px 24px; border:1px solid #dce8e3; border-radius:16px;
+      background:linear-gradient(112deg,#102f37 0%,#1c4b4b 58%,#285e53 100%);
+      color:#f8fbf9; box-shadow:0 12px 30px rgba(22,55,55,.12);
+    }
+    .prelims-countdown:after { content:"";position:absolute;width:220px;height:220px;border:1px solid rgba(255,255,255,.10);border-radius:50%;right:12%;top:-145px;pointer-events:none; }
+    .prelims-countdown-copy { position:relative;z-index:1; }
+    .prelims-countdown-kicker { color:#e4c48e;font-size:9px;font-weight:900;letter-spacing:.2em;text-transform:uppercase; }
+    .prelims-countdown h2 { color:#fff;margin:5px 0 3px;font-size:clamp(17px,2.3vw,22px);letter-spacing:-.035em; }
+    .prelims-countdown p { color:#c8d9d4;margin:0;font-size:11px; }
+    .prelims-countdown-number { position:relative;z-index:1;display:flex;align-items:baseline;gap:10px;white-space:nowrap; }
+    .prelims-countdown-number strong { color:#f1d39f;font-size:clamp(44px,7vw,66px);line-height:.95;letter-spacing:-.075em;font-weight:850;font-variant-numeric:tabular-nums; }
+    .prelims-countdown-number span { color:#e8efeb;font-size:10px;font-weight:900;letter-spacing:.16em; }
+    .login-countdown { margin:0 0 17px; }
+    .dashboard-countdown { margin-bottom:16px; }
+    @media(max-width:560px) {
+      .prelims-countdown { align-items:flex-start;flex-direction:column;gap:12px;padding:18px; }
+      .prelims-countdown-number { gap:8px; }
+      .prelims-countdown-number strong { font-size:54px; }
+    }
+
+    /* Complete login-page redesign; app authentication and workspace logic remain unchanged. */
+    body.login-screen { min-height:100vh; background:#f4f2ec; overflow-x:hidden; }
+    body.login-screen > header.app-header { display:none; }
+    body.login-screen > main { width:100%;max-width:none;min-height:100vh;margin:0;padding:0;display:grid;place-items:stretch; }
+    body.login-screen > main > .muted { display:none; }
+    .login-shell { min-height:100vh;width:100%;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(390px,.88fr);background:#f8f7f3;overflow:hidden; }
+    .login-story { position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:100vh;padding:clamp(28px,5vw,68px);color:#f6f4ec;background:radial-gradient(ellipse at 80% 16%,rgba(207,169,105,.18),transparent 26rem),linear-gradient(145deg,#102d34 0%,#17464a 58%,#1d5b50 100%);overflow:hidden; }
+    .login-story:before,.login-story:after { content:"";position:absolute;z-index:-1;border:1px solid rgba(239,218,177,.13);border-radius:50%;pointer-events:none; }
+    .login-story:before { width:620px;height:620px;right:-250px;top:15%; }
+    .login-story:after { width:440px;height:440px;right:-160px;top:24%; }
+    .login-brand { display:flex;align-items:center;gap:13px; }
+    .login-brand-mark { width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#f0d8aa,#c18e4b);color:#183c3d;font-size:15px;font-weight:950;letter-spacing:-.08em;box-shadow:0 8px 24px rgba(0,0,0,.18); }
+    .login-brand span { display:block;color:#d6b77e;font-size:9px;font-weight:900;letter-spacing:.2em;margin-bottom:4px; }
+    .login-brand strong { display:block;color:#fff;font-size:18px;letter-spacing:-.04em; }
+    .login-brand strong i { color:#e7c58e;font-style:normal; }
+    .login-message { max-width:620px;margin:clamp(54px,9vh,100px) 0 38px; }
+    .login-eyebrow { display:flex;align-items:center;gap:10px;color:#d8bd8c;font-size:9px;font-weight:900;letter-spacing:.2em; }
+    .login-eyebrow span { width:22px;height:1px;background:#d8bd8c; }
+    .login-message h2 { color:#fff;font-size:clamp(52px,7.4vw,94px);line-height:.94;letter-spacing:-.075em;font-weight:800;margin:22px 0 20px; }
+    .login-message h2 em { color:#e7c58e;font-family:Georgia,serif;font-weight:500;letter-spacing:-.065em; }
+    .login-message p { max-width:460px;color:#c4d4d0;font-size:14px;line-height:1.85;margin:0; }
+    .login-countdown-panel { max-width:590px;padding:20px 22px 17px;border:1px solid rgba(255,255,255,.15);border-radius:17px;background:rgba(7,29,34,.24);backdrop-filter:blur(10px);box-shadow:0 18px 44px rgba(0,0,0,.10); }
+    .login-countdown-top { display:flex;justify-content:space-between;align-items:center;gap:10px;color:#e4c895;font-size:9px;font-weight:900;letter-spacing:.18em; }
+    .login-date-chip { padding:6px 9px;border:1px solid rgba(231,197,142,.32);border-radius:30px;color:#f3e4c8;font-size:8px;letter-spacing:.12em; }
+    .login-countdown-main { display:flex;align-items:baseline;gap:13px;margin:8px 0 6px; }
+    .login-countdown-main strong { color:#fff;font-size:clamp(58px,8vw,86px);line-height:.98;letter-spacing:-.085em;font-weight:850;font-variant-numeric:tabular-nums; }
+    .login-countdown-main span { color:#e8c98e;font-size:10px;font-weight:900;letter-spacing:.17em; }
+    .login-countdown-rule { height:2px;background:rgba(255,255,255,.13);margin:10px 0 12px; }
+    .login-countdown-rule span { display:block;width:38%;height:100%;background:#d7ad6e; }
+    .login-countdown-panel p { margin:0;color:#c6d6d1;font-size:10px;letter-spacing:.04em; }
+    .login-story-foot { display:flex;justify-content:space-between;gap:12px;color:#9bb7b0;font-size:8px;font-weight:850;letter-spacing:.16em;margin-top:26px; }
+    .login-access { min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:clamp(28px,5.5vw,76px);position:relative; }
+    .login-access-inner { width:100%;max-width:420px;margin:auto; }
+    .login-access-icon { width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:#e8eee8;color:#23594f;font-size:24px;margin-bottom:34px; }
+    .login-access-kicker { color:#9b8259;font-size:9px;font-weight:900;letter-spacing:.2em;margin-bottom:10px; }
+    .login-access h2 { color:#173a3c;font-size:clamp(32px,4vw,43px);letter-spacing:-.065em;margin:0 0 8px; }
+    .login-access-copy { color:#7a8580;font-size:13px;margin:0 0 32px; }
+    .login-telegram-button { width:100%;min-height:58px;display:flex;align-items:center;justify-content:flex-start;gap:13px;padding:0 17px;border:1px solid #17464a;border-radius:12px;background:#17464a;color:#fff;font-size:13px;font-weight:800;letter-spacing:.005em;box-shadow:0 10px 22px rgba(23,70,74,.16);transition:transform .18s ease,background .18s ease,box-shadow .18s ease; }
+    .login-telegram-button:hover { background:#205a58;transform:translateY(-2px);box-shadow:0 14px 26px rgba(23,70,74,.22); }
+    .telegram-mark { width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#fff;color:#1a777b;font-size:14px; }
+    .login-button-arrow { margin-left:auto;font-size:20px;color:#e6c58e; }
+    .login-secure-note { display:flex;align-items:center;gap:9px;margin-top:17px;color:#77847e;font-size:10px; }
+    .login-secure-dot { width:7px;height:7px;border-radius:50%;background:#4e9a71;box-shadow:0 0 0 4px rgba(78,154,113,.12); }
+    .login-status { min-height:18px;color:#b5473d!important;font-size:11px!important;line-height:1.5;margin-top:13px; }
+    .login-divider { display:flex;align-items:center;gap:12px;margin:28px 0 13px;color:#a1a9a3;font-size:8px;font-weight:900;letter-spacing:.18em; }
+    .login-divider span { height:1px;flex:1;background:#e5e7df; }
+    .login-help { color:#929b94;font-size:10px;line-height:1.7;margin:0; }
+    .login-access-foot { display:flex;justify-content:space-between;gap:10px;color:#a1a79f;font-size:8px;font-weight:850;letter-spacing:.15em;margin-top:28px; }
+    body.login-screen #loginCard { margin:0;border:0;border-radius:0;padding:0;box-shadow:none; }
+    @media(max-width:850px) {
+      .login-shell { grid-template-columns:minmax(0,1fr) minmax(320px,.85fr); }
+      .login-story { padding:30px; }
+      .login-access { padding:32px; }
+      .login-message h2 { font-size:clamp(48px,8vw,72px); }
+    }
+    @media(max-width:680px) {
+      body.login-screen > main { display:block; }
+      .login-shell { display:flex;flex-direction:column; }
+      .login-story { min-height:auto;padding:25px 22px 22px; }
+      .login-message { margin:52px 0 25px; }
+      .login-message h2 { font-size:58px;margin:16px 0 13px; }
+      .login-message p { font-size:12px;line-height:1.7; }
+      .login-countdown-panel { padding:15px 17px 14px; }
+      .login-countdown-main strong { font-size:62px; }
+      .login-story-foot { margin-top:22px;font-size:7px; }
+      .login-access { min-height:auto;padding:38px 24px 25px; }
+      .login-access-icon { margin-bottom:23px; }
+      .login-access-foot { margin-top:36px; }
+    }
+    @media(prefers-reduced-motion:reduce) { .login-telegram-button { transition:none; } }
   </style>
 </head>
-<body>
+<body class="login-screen">
 <header class="app-header">
   <div class="header-inner">
     <div class="brand-lockup">
@@ -236,12 +330,36 @@
   </div>
 </header>
 <main>
-  <section id="loginCard" class="card">
-    <h2>Sign in with Telegram</h2>
-    <p>Access is restricted to the two Telegram accounts approved by the study-group administrator.</p>
-    <button id="telegramLoginButton" onclick="startTelegramLogin()">Sign in with Telegram</button>
-    <p class="muted">Telegram will ask you to approve the login. Your Telegram ID is checked by the server.</p>
-    <div id="status"></div>
+  <section id="loginCard" class="login-shell" aria-label="UPSC CSE Study Group sign in">
+    <div class="login-story">
+      <div class="login-brand"><div class="login-brand-mark">UP</div><div><span>THE PREPARATION STUDIO</span><strong>UPSC CSE <i>2027</i></strong></div></div>
+      <div class="login-message">
+        <div class="login-eyebrow"><span></span> TWO CANDIDATES · ONE SHARED PLAN</div>
+        <h2>Make every<br><em>day count.</em></h2>
+        <p>A focused workspace for syllabus coverage, revision, mock analysis and steady progress towards the Civil Services Preliminary Examination.</p>
+      </div>
+      <div class="login-countdown-panel" role="timer" aria-live="off" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
+        <div class="login-countdown-top"><span>THE COUNTDOWN</span><span class="login-date-chip">23 MAY 2027</span></div>
+        <div class="login-countdown-main"><strong id="loginPrelimsDays">—</strong><span id="loginPrelimsLabel">DAYS TO GO</span></div>
+        <div class="login-countdown-rule"><span></span></div>
+        <p>UPSC Civil Services Preliminary Examination 2027</p>
+      </div>
+      <div class="login-story-foot"><span>01 / PREPARE WITH PURPOSE</span><span>INDIA STANDARD TIME</span></div>
+    </div>
+    <div class="login-access">
+      <div class="login-access-inner">
+        <div class="login-access-icon" aria-hidden="true">↗</div>
+        <div class="login-access-kicker">YOUR STUDY SPACE</div>
+        <h2>Welcome back.</h2>
+        <p class="login-access-copy">Sign in securely to continue your preparation.</p>
+        <button id="telegramLoginButton" class="login-telegram-button" onclick="startTelegramLogin()"><span class="telegram-mark">➤</span><span>Continue with Telegram</span><span class="login-button-arrow">→</span></button>
+        <div class="login-secure-note"><span class="login-secure-dot"></span><span>Private access · Approved Telegram accounts only</span></div>
+        <div id="status" class="login-status" role="status" aria-live="polite"></div>
+        <div class="login-divider"><span></span>SECURE SIGN-IN<span></span></div>
+        <p class="login-help">Telegram will ask you to approve the login. Your Telegram ID is verified by the server before access is granted.</p>
+      </div>
+      <div class="login-access-foot"><span>UPSC CSE STUDY GROUP</span><span>PRELIMS 2027</span></div>
+    </div>
   </section>
 
   <section id="signedIn" class="hidden">
@@ -282,6 +400,10 @@
       </nav>
 
       <section id="tab-dashboard" class="tabpane">
+        <div class="prelims-countdown dashboard-countdown" role="timer" aria-live="off" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
+          <div class="prelims-countdown-copy"><div class="prelims-countdown-kicker">Your target · stay consistent</div><h2>UPSC CSE Prelims 2027</h2><p>Sunday, 23 May 2027 · Every day counts</p></div>
+          <div class="prelims-countdown-number"><strong id="dashboardPrelimsDays">—</strong><span id="dashboardPrelimsLabel">DAYS TO GO</span></div>
+        </div>
         <div class="card">
           <div class="topline"><h2>Group dashboard</h2><span class="pill green">Encrypted database connected</span></div>
           <div class="grid">
@@ -608,6 +730,18 @@
 </main>
 
 <script>
+const PRELIMS_EXAM_DATE = '2027-05-23';
+function updatePrelimsCountdown() {
+  // Use the existing India-time date helper so the counter rolls over at midnight IST.
+  const current = today();
+  const [cy,cm,cd] = current.split('-').map(Number);
+  const [ey,em,ed] = PRELIMS_EXAM_DATE.split('-').map(Number);
+  const remaining = Math.ceil((Date.UTC(ey,em-1,ed)-Date.UTC(cy,cm-1,cd))/86400000);
+  const value = remaining > 0 ? String(remaining) : remaining === 0 ? '0' : '—';
+  const label = remaining > 0 ? 'DAYS TO GO' : remaining === 0 ? 'EXAM DAY' : 'EXAM COMPLETED';
+  ['loginPrelimsDays','dashboardPrelimsDays'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=value;});
+  ['loginPrelimsLabel','dashboardPrelimsLabel'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=label;});
+}
 const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04-27','2027-04-30','2027-05-03','2027-05-06','2027-05-09','2027-05-12','2027-05-15','2027-05-18'];
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
 const DEFAULT_SYLLABUS = { 'Polity':['Constitutional framework','Preamble','Fundamental Rights','Directive Principles','Fundamental Duties','Union Executive','Parliament','Judiciary','Federalism','Local Government','Constitutional and statutory bodies','Governance'], 'Modern History':['European arrival','British expansion','Revolt of 1857','Socio-religious reform','National movement 1885–1919','Gandhian phase','Constitutional developments','Post-independence basics'], 'Ancient History':['Prehistory','Indus Valley Civilisation','Vedic period','Mahajanapadas','Mauryan Empire','Post-Mauryan period','Gupta period','Early South India'], 'Medieval History':['Delhi Sultanate','Vijayanagara and Bahmani','Mughal Empire','Marathas','Bhakti and Sufi movements'], 'Art & Culture':['Architecture','Sculpture','Painting','Music and dance','Literature','Religion and philosophy'], 'Geography':['Physical geography','Indian physiography','Climate','Drainage','Soils','Agriculture','Minerals and industries','World mapping'], 'Economy':['National income','Inflation','Money and banking','Fiscal policy','External sector','Budget','Growth and development'], 'Environment & Ecology':['Ecology basics','Biodiversity','Protected areas','Climate change','Pollution','Environmental laws and conventions'], 'Science & Technology':['Space','Nuclear technology','Biotechnology','IT and AI','Defence technology','Health technology'], 'Current Affairs':['Government schemes','Reports and indices','Environment in news','Science in news','International relations','Places in news'], 'CSAT':['Comprehension','Logical reasoning','Analytical ability','Basic numeracy','Data interpretation']};
@@ -636,6 +770,7 @@ function initDates() {
 async function onTelegramSession(auth) {
   currentEmail=String(auth.id); studentLabel=auth.student;
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds; window.isAdmin=auth.isAdmin;
+  document.body.classList.remove('login-screen');
   document.getElementById('loginCard').classList.add('hidden');
   document.getElementById('signedIn').classList.remove('hidden');
   document.getElementById('identity').textContent=(auth.name||('Telegram user '+auth.id))+' · '+studentLabel;
@@ -1320,6 +1455,7 @@ async function signOut() {
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
   currentEmail='';cryptoKey=null;allRecords=[];
   document.getElementById('signedIn').classList.add('hidden');
+  document.body.classList.add('login-screen');
   document.getElementById('loginCard').classList.remove('hidden');
 }
 
@@ -1353,7 +1489,7 @@ async function sendTelegramTest() {
 
 ['cmCorrect','cmWrong','cmUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateCsatMockPreview();}));
 ['mAttempted','mCorrect','mWrong','mUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateMockPreview();}));
-window.addEventListener('load',()=>{checkExistingSession();document.getElementById('pDate').value=today();document.getElementById('mDate').value=today();document.getElementById('eDate').value=today();document.getElementById('cDate').value=today();document.getElementById('cmDate').value=today();document.getElementById('qDate').value=today();document.getElementById('vDate').value=today();document.getElementById('calendarMonth').value=today().slice(0,7);updateMockPreview();});
+window.addEventListener('load',()=>{updatePrelimsCountdown();setInterval(updatePrelimsCountdown,60000);checkExistingSession();document.getElementById('pDate').value=today();document.getElementById('mDate').value=today();document.getElementById('eDate').value=today();document.getElementById('cDate').value=today();document.getElementById('cmDate').value=today();document.getElementById('qDate').value=today();document.getElementById('vDate').value=today();document.getElementById('calendarMonth').value=today().slice(0,7);updateMockPreview();});
 
 const FORTUNE_PTS = [
 ['MOCK','2026-10-18','Comprehensive mock','GS'],
