@@ -102,11 +102,12 @@ export default async function handler(request) {
     ).toString("base64");
 
     const form = new URLSearchParams({
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: redirectUri,
-      code_verifier: cookies.tg_verifier
-    });
+  grant_type: "authorization_code",
+  code,
+  redirect_uri: redirect,
+  client_id: client,
+  code_verifier: verifier
+});
 
     const tokenResponse = await fetch(
       "https://oauth.telegram.org/token",
