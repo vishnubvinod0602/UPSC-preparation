@@ -141,16 +141,34 @@ export default async function handler(request) {
       return loginFailure("token_exchange_failed");
     }
 
-    // Verify Telegram's signed ID token.
-    const { payload } = await jwtVerify(
-      tokens.id_token,
-      JWKS,
-      {
-        issuer: "https://oauth.telegram.org",
-        audience: clientId,
-        clockTolerance: 30
-      }
-    );
+    // Diagnose Telegram's JWKS endpoint from Netlify.
+const jwksResponse = await fetch(
+  "https://oauth.telegram.org/.well-known/jwks.json",
+  {
+    headers: {
+      Accept: "application/json"
+    }
+  }
+);
+
+const jwksText = await jwksResponse.text();
+
+console.log("Telegram JWKS diagnostic:", {
+  status: jwksResponse.status,
+  contentType: jwksResponse.headers.get("content-type"),
+  bodyStart: jwksText.slice(0, 150)
+});
+
+// Verify Telegram's signed ID token.
+const { payload } = await jwtVerify(
+  tokens.id_token,
+  JWKS,
+  {
+    issuer: "https://oauth.telegram.org",
+    audience: clientId,
+    clockTolerance: 30
+  }
+);
 
     if (payload.nonce !== cookies.tg_nonce) {
       return loginFailure("invalid_nonce");
