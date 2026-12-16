@@ -590,8 +590,8 @@
       </div>
       <section id="migrationPreflightCard" class="card" style="margin:16px 0">
         <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill">Read-only</span></div>
-        <p class="muted">Admin-only diagnostic. It refreshes encrypted records, checks local decryption and ownership metadata, and tests whether this passkey returns consistent PRF output across two fresh authentications. It does not change or migrate records.</p>
-        <div class="actions"><button class="secondary" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run read-only preflight</button></div>
+        <p class="muted">Admin-only diagnostic. It compares the fresh records API response with the records already loaded in your dashboard, checks local decryption and ownership metadata, and tests PRF repeatability in two separate user-initiated passkey prompts. It does not change or migrate records.</p>
+        <div class="actions"><button class="secondary" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run record checks + first PRF test</button><button class="secondary" id="repeatMigrationPrfButton" onclick="confirmMigrationPrfRepeatability()" disabled>Confirm PRF repeatability</button></div>
         <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with the existing passphrase.</div>
         <pre id="migrationPreflightReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
       </section>
@@ -1041,12 +1041,21 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 async function gas(fn,...args) {
-  const response = await fetch('/.netlify/functions/api?action='+encodeURIComponent(fn), {
-    method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
-    body: JSON.stringify({args})
-  });
-  const payload = await response.json().catch(()=>({error:'Invalid server response'}));
-  if (!response.ok) throw new Error(payload.error || 'Request failed.');
+  let response;
+  try {
+    response = await fetch('/.netlify/functions/api?action='+encodeURIComponent(fn), {
+      method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+      body: JSON.stringify({args})
+    });
+  } catch (e) {
+    throw new Error('Network error calling '+fn+': '+(e.message||'connection failed'));
+  }
+  const raw = await response.text();
+  let payload;
+  try { payload = JSON.parse(raw); }
+  catch { throw new Error(fn+' returned non-JSON response (HTTP '+response.status+'). '+raw.slice(0,240)); }
+  if (!response.ok) throw new Error(fn+' failed (HTTP '+response.status+'): '+(payload.error || payload.message || raw.slice(0,240)));
+  if (payload && payload.ok === false) throw new Error(fn+' failed: '+(payload.error || 'server returned ok=false'));
   return payload;
 }
 function showExamLoader(title,copy,status) {
@@ -1264,18 +1273,35 @@ async function getVerifiedPrfDigest() {
   if(!result.verified) throw new Error('The server rejected a passkey authentication assertion.');
   return {credentialId:String(credential.id||''),digest:bufferToBase64url(digest)};
 }
+let migrationPrfFirstResult=null;
 async function runMigrationPreflight() {
   const button=document.getElementById('runMigrationPreflightButton');
+  const repeatButton=document.getElementById('repeatMigrationPrfButton');
   const status=document.getElementById('migrationPreflightStatus');
   const report=document.getElementById('migrationPreflightReport');
   if(!window.isAdmin) { status.textContent='Administrator access is required for the combined migration preflight.'; return; }
   if(!cryptoKey) { status.textContent='Unlock the existing records with the current passphrase first.'; return; }
-  button.disabled=true;status.className='notice';status.textContent='Refreshing records and running read-only checks…';report.textContent='';
+  button.disabled=true;repeatButton.disabled=true;migrationPrfFirstResult=null;
+  status.className='notice';status.textContent='Checking the records API against the records already loaded in your dashboard…';report.textContent='';
   try {
     const ids=(window.allowedOrder||[]).map(String);
     const fresh=await gas('listRecords');
+    if(!Array.isArray(fresh.records)) throw new Error('The listRecords API response did not contain a records array. The preflight stopped without treating it as zero records.');
+    const dashboardRows=Array.isArray(allRecords)?allRecords:[];
+    if(fresh.records.length===0 && dashboardRows.length>0) {
+      const msg='DATA SOURCE MISMATCH: listRecords returned 0 rows, but the unlocked dashboard currently has '+dashboardRows.length+' records. The preflight will not report zero as the true record count. Check that the Netlify function and Apps Script deployment point to the same backend.';
+      report.textContent='MIGRATION PREFLIGHT — READ ONLY\nFresh API records: 0\nRecords already loaded in dashboard: '+dashboardRows.length+'\n\n'+msg+'\n\nNo PRF test was run. No data was changed.';
+      status.className='notice warn';status.textContent='Preflight stopped: records API response does not match the dashboard.';
+      return;
+    }
+    if(fresh.records.length!==dashboardRows.length) {
+      const msg='DATA SOURCE MISMATCH: fresh API returned '+fresh.records.length+' rows while the dashboard has '+dashboardRows.length+'. Resolve this discrepancy before migration.';
+      report.textContent='MIGRATION PREFLIGHT — READ ONLY\nFresh API records: '+fresh.records.length+'\nRecords already loaded in dashboard: '+dashboardRows.length+'\n\n'+msg+'\n\nNo PRF test was run. No data was changed.';
+      status.className='notice warn';status.textContent='Preflight stopped: record counts do not match.';
+      return;
+    }
     const rows=[];
-    for(const row of (fresh.records||[])) {
+    for(const row of fresh.records) {
       try { rows.push({...row,data:await decryptRow(row),decryptError:false}); }
       catch(e) { rows.push({...row,data:null,decryptError:true}); }
     }
@@ -1302,58 +1328,45 @@ async function runMigrationPreflight() {
     const planCount=rows.filter(r=>r.recordType==='masterplan').length;
     const planOwners=[...new Set(plans.map(r=>String(r.ownerEmail||'')))];
     const planCheck=planCount===0?'MISSING':(plans.length!==planCount?'DECRYPTION FAILURE':(planOwners.length===1&&planOwners[0]===String(ids[0]||'')?'PRESENT; owned by first approved account':'PRESENT; verify admin ownership manually'));
-    let prfStatus='NOT TESTED';
-    let prfDetail='';
+    let prfStatus='PENDING SECOND USER-INITIATED CHECK';
+    let prfDetail='The first PRF authentication will be requested now. A separate button click is required for the second authentication so the browser can present its passkey prompt reliably.';
     try {
-      const first=await getVerifiedPrfDigest();
-      const second=await getVerifiedPrfDigest();
-      if(first.credentialId===second.credentialId&&first.digest===second.digest){prfStatus='PASS';prfDetail='Two fresh server-verified assertions using the same credential returned matching PRF-derived digests on this device.';}
-      else {prfStatus='FAIL';prfDetail='Two fresh assertions returned different PRF-derived digests. Do not use this device for key wrapping.';issues.push(prfDetail);}
-    } catch(e) { prfStatus='FAIL';prfDetail=e.message||'PRF repeatability check failed.';issues.push('PRF repeatability: '+prfDetail); }
+      migrationPrfFirstResult=await getVerifiedPrfDigest();
+      repeatButton.disabled=false;
+      prfDetail='First passkey assertion and PRF output verified. Click “Confirm PRF repeatability” to initiate the second fresh assertion.';
+    } catch(e) { prfStatus='FAIL';prfDetail=e.message||'PRF authentication check failed.';issues.push('PRF first check: '+prfDetail); }
     const knownTypes=['progress','mock','error','csat','pyq','revision','syllabus','masterplan','csatmock','mri'];
     const unexpectedTypes=Object.keys(typeCounts).filter(t=>!knownTypes.includes(t));
     if(unexpectedTypes.length) issues.push('Unexpected record types: '+unexpectedTypes.join(', '));
-    if(rows.length===0) issues.push('No records were returned; confirm this is the intended spreadsheet/account.');
-    const summary={
-      generatedAt:new Date().toISOString(),mode:'READ-ONLY; no spreadsheet writes or encryption changes',
-      signedInAccount:'Administrator',approvedAccountCount:ids.length,
-      totalRecords:rows.length,decryptedRecords:decrypted,undecryptableRecords:failed,
-      recordsByOwner:ownerCounts,recordsByType:typeCounts,recordsByOwnerAndType:ownerTypeCounts,
-      missingOwnerRecords:missingOwner,unknownOwnerRecords:unknownOwner,duplicateOrMissingRecordIds:duplicateIds,
-      invalidOrUnexpectedIvRecords:invalidIv,invalidOrUnexpectedCiphertextRecords:invalidCipher,
-      sharedMasterPlan:{recordCount:planCount,decryptableCount:plans.length,ownershipCheck:planCheck},
-      prfRepeatability:{status:prfStatus,detail:prfDetail},
-      serverSidePrivateRecordIsolation:'NOT READY — current listRecords endpoint returns all encrypted rows to either approved account. Backend access filtering is required before migration.',
-      issues
-    };
-    const lines=[
-      'MIGRATION PREFLIGHT — READ ONLY',
-      'Generated: '+summary.generatedAt,
-      'Records: '+rows.length+' total; '+decrypted+' decrypted; '+failed+' undecryptable',
-      'By owner: '+JSON.stringify(ownerCounts),
-      'By type: '+JSON.stringify(typeCounts),
-      'Missing owner IDs: '+missingOwner,
-      'Unknown owner IDs: '+unknownOwner,
-      'Duplicate/missing record IDs: '+duplicateIds,
-      'Invalid IVs: '+invalidIv,
-      'Invalid ciphertexts: '+invalidCipher,
-      'Shared master plan: '+planCount+' stored; '+plans.length+' decrypted; '+planCheck,
-      'PRF repeatability on this account/device: '+prfStatus+' — '+prfDetail,
-      'Private-record server isolation: NOT READY — listRecords currently returns all encrypted rows to both accounts.',
-      'Migration decision: '+((failed===0&&missingOwner===0&&unknownOwner===0&&duplicateIds===0&&invalidIv===0&&invalidCipher===0&&planCount>0&&plans.length===planCount&&prfStatus==='PASS')?'DATA CHECKS PASS; SECURITY ARCHITECTURE STILL BLOCKS MIGRATION':'BLOCKED — resolve all listed issues before migration.'),
-      '',
-      'Issues:',...(issues.length?issues.map(x=>'- '+x):['- None found by these checks.']),
-      '',
-      'Note: This report contains counts and record IDs only, not decrypted study content or encryption keys.'
-    ];
+    const summary={generatedAt:new Date().toISOString(),mode:'READ-ONLY; no spreadsheet writes or encryption changes',freshApiRecords:rows.length,dashboardLoadedRecords:dashboardRows.length,recordsByOwner:ownerCounts,recordsByType:typeCounts,recordsByOwnerAndType:ownerTypeCounts,missingOwnerRecords:missingOwner,unknownOwnerRecords:unknownOwner,duplicateOrMissingRecordIds:duplicateIds,invalidOrUnexpectedIvRecords:invalidIv,invalidOrUnexpectedCiphertextRecords:invalidCipher,sharedMasterPlan:{recordCount:planCount,decryptableCount:plans.length,ownershipCheck:planCheck},prfRepeatability:{status:prfStatus,detail:prfDetail},serverSidePrivateRecordIsolation:'NOT READY — current listRecords endpoint returns all encrypted rows to either approved account.',issues};
+    const lines=['MIGRATION PREFLIGHT — READ ONLY','Generated: '+summary.generatedAt,'Fresh API records: '+rows.length,'Dashboard-loaded records: '+dashboardRows.length,'Records: '+rows.length+' total; '+decrypted+' decrypted; '+failed+' undecryptable','By owner: '+JSON.stringify(ownerCounts),'By type: '+JSON.stringify(typeCounts),'Missing owner IDs: '+missingOwner,'Unknown owner IDs: '+unknownOwner,'Duplicate/missing record IDs: '+duplicateIds,'Invalid IVs: '+invalidIv,'Invalid ciphertexts: '+invalidCipher,'Shared master plan: '+planCount+' stored; '+plans.length+' decrypted; '+planCheck,'PRF repeatability: '+prfStatus+' — '+prfDetail,'Private-record server isolation: NOT READY — listRecords currently returns all encrypted rows to both accounts.','Migration decision: BLOCKED — complete the second PRF check and resolve all listed issues.','','Issues:',...(issues.length?issues.map(x=>'- '+x):['- No data-integrity issues found in this pass.']),'','Note: Counts and record IDs only; no decrypted study content, passphrases, encryption keys, or raw PRF output are included.'];
     report.textContent=lines.join('\n');
-    status.className='notice '+(failed||missingOwner||unknownOwner||duplicateIds||invalidIv||invalidCipher||prfStatus!=='PASS'?'warn':'ok');
-    status.textContent='Preflight completed. This is a diagnostic report only; no data was migrated. Private-record server isolation remains a mandatory blocker.';
+    status.className='notice '+(failed||missingOwner||unknownOwner||duplicateIds||invalidIv||invalidCipher||prfStatus==='FAIL'?'warn':'ok');
+    status.textContent='Record checks completed. '+(migrationPrfFirstResult?'Complete the separate second PRF check.':'PRF check needs attention.')+' No data was migrated.';
   } catch(e) {
     status.className='notice warn';status.textContent='Preflight could not complete: '+(e.message||'Unknown error');
+    report.textContent='MIGRATION PREFLIGHT — STOPPED\n'+(e.message||'Unknown error')+'\n\nNo records were modified.';
   } finally {button.disabled=false;}
 }
-
+async function confirmMigrationPrfRepeatability() {
+  const button=document.getElementById('repeatMigrationPrfButton');
+  const status=document.getElementById('migrationPreflightStatus');
+  const report=document.getElementById('migrationPreflightReport');
+  if(!migrationPrfFirstResult){status.textContent='Run the first read-only preflight check before confirming PRF repeatability.';return;}
+  button.disabled=true;status.className='notice';status.textContent='Starting the second passkey authentication…';
+  try {
+    const second=await getVerifiedPrfDigest();
+    const same=migrationPrfFirstResult.credentialId===second.credentialId&&migrationPrfFirstResult.digest===second.digest;
+    const outcome=same?'PASS':'FAIL';
+    report.textContent+='\n\nSecond PRF authentication: '+outcome+'\n'+(same?'Two separate user-initiated assertions from the same credential returned matching PRF-derived digests.':'The credential or PRF-derived digest differed. Do not use this device for key wrapping.');
+    status.className='notice '+(same?'ok':'warn');
+    status.textContent=same?'PRF repeatability verified. Private-record isolation still blocks migration.':'PRF repeatability failed. Keep using the existing passphrase.';
+    migrationPrfFirstResult=null;
+  } catch(e) {
+    button.disabled=false;status.className='notice warn';status.textContent='Second PRF check failed: '+(e.message||'Unknown error');
+    report.textContent+='\n\nSecond PRF authentication: FAIL — '+(e.message||'Unknown error')+'\nNo data was changed.';
+  }
+}
 async function createRecord(type,payload,statusId) {
   try {
     const encrypted=await encryptPayload(payload);

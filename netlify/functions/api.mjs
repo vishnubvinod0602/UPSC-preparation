@@ -437,11 +437,13 @@ async function handler(event) {
 
     if (action === "listRecords") {
       const result = await appsScript("listRecords", [], user);
-
+      if (!Array.isArray(result.records)) {
+        throw new Error("Apps Script listRecords response is missing its records array. The request was stopped rather than treating this as an empty spreadsheet.");
+      }
       return json(200, {
         ok: true,
         currentEmail: user.id,
-        records: result.records || []
+        records: result.records
       });
     }
 
