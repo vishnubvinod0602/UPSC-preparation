@@ -22,6 +22,8 @@ const RECORDS_SHEET = "EncryptedRecords";
 const META_SHEET = "AppMeta";
 const SENT_SHEET = "SentNotifications";
 const PASSKEY_SHEET = "PasskeyCredentials";
+const WEEKLY_REPORT_SHEET = "WeeklyReportSnapshots";
+const WEEKLY_REPORT_HEADERS = ["WeekStart","WeekEnd","StudentId","StudentName","SnapshotJSON","UpdatedAt"];
 const DEFAULT_SCHEDULE = {
   timezone: "Asia/Kolkata",
   daily: { enabled: true, time: "07:00" },
@@ -448,15 +450,127 @@ function studyTimer(user, args) {
   } finally { lock.releaseLock(); }
 }
 
+
+function weeklyReportSheet_() {
+  const ss = getDatabase();
+  let sheet = ss.getSheetByName(WEEKLY_REPORT_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(WEEKLY_REPORT_SHEET);
+    sheet.appendRow(WEEKLY_REPORT_HEADERS);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+function validateWeeklySnapshot_(user, raw) {
+  const s = raw || {};
+  const weekStart = String(s.weekStart || "");
+  const weekEnd = String(s.weekEnd || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart) || !/^\d{4}-\d{2}-\d{2}$/.test(weekEnd) || weekEnd < weekStart) {
+    throw new Error("Invalid weekly report date range.");
+  }
+  const numericKeys = [
+    "studyDays","progressEntries","topicsCovered","mcqAttempted","mcqCorrect","mcqWrong",
+    "gsMocks","avgGsScore","csatEntries","csatMocks","pyqEntries","revisionEntries",
+    "errorsLogged","mriTests","avgMriScore","individualTimerMs","sharedTimerMs"
+  ];
+  const clean = { weekStart: weekStart, weekEnd: weekEnd, studentName: String(user.name || user.username || "Student").slice(0,80) };
+  numericKeys.forEach(function(key) {
+    const value = Number(s[key] || 0);
+    if (!Number.isFinite(value) || value < 0 || value > 1000000000000) throw new Error("Invalid weekly report metric: " + key);
+    clean[key] = value;
+  });
+  clean.weakSubjects = Array.isArray(s.weakSubjects) ? s.weakSubjects.slice(0,5).map(function(item) {
+    return {
+      subject: String(item && item.subject || "Other").slice(0,60),
+      accuracy: Math.max(0, Math.min(100, Number(item && item.accuracy || 0))),
+      attempted: Math.max(0, Number(item && item.attempted || 0))
+    };
+  }) : [];
+  clean.focusSubjects = Array.isArray(s.focusSubjects) ? s.focusSubjects.slice(0,5).map(function(x) { return String(x || "").slice(0,60); }) : [];
+  return clean;
+}
+function saveWeeklyReportSnapshot(user, args) {
+  const snapshot = validateWeeklySnapshot_(user, args[0]);
+  const sheet = weeklyReportSheet_();
+  const values = sheet.getDataRange().getValues();
+  const now = new Date().toISOString();
+  let rowIndex = -1;
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][0]) === snapshot.weekStart && String(values[i][2]) === String(user.id)) { rowIndex = i + 1; break; }
+  }
+  const row = [snapshot.weekStart, snapshot.weekEnd, String(user.id), snapshot.studentName, JSON.stringify(snapshot), now];
+  if (rowIndex > 0) sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
+  else sheet.appendRow(row);
+  return { ok: true, snapshot: snapshot, updatedAt: now };
+}
+function getWeeklyReports_() {
+  const sheet = weeklyReportSheet_();
+  const values = sheet.getDataRange().getValues();
+  const reports = [];
+  for (let i = 1; i < values.length; i++) {
+    try {
+      const snapshot = JSON.parse(String(values[i][4] || "{}"));
+      reports.push({
+        weekStart: String(values[i][0]), weekEnd: String(values[i][1]),
+        studentId: String(values[i][2]), studentName: String(values[i][3]),
+        snapshot: snapshot, updatedAt: String(values[i][5] || "")
+      });
+    } catch (e) {}
+  }
+  reports.sort(function(a,b) { return String(b.weekStart).localeCompare(String(a.weekStart)) || String(a.studentId).localeCompare(String(b.studentId)); });
+  return reports;
+}
+function getWeeklyReportsForStudent_(user) {
+  // Weekly reports are private on the website, matching the existing private-record model.
+  return getWeeklyReports_().filter(function(item) {
+    return String(item.studentId) === String(user.id);
+  }).slice(0, 8);
+}
+function getWeeklyTimerSummary(user, args) {
+  const request = args[0] || {};
+  const start = String(request.weekStart || "");
+  const end = String(request.weekEnd || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error("Invalid timer report date range.");
+  const sheet = getDatabase().getSheetByName(TIMER_LOG_SHEET);
+  let individualMs = 0, sharedMs = 0;
+  if (sheet && sheet.getLastRow() >= 2) {
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+    const startMs = new Date(start + "T00:00:00+05:30").getTime();
+    const endMs = new Date(end + "T23:59:59.999+05:30").getTime();
+    rows.forEach(function(row) {
+      const mode = String(row[1] || ""), owner = String(row[2] || "");
+      const started = new Date(row[3]).getTime();
+      if (!Number.isFinite(started) || started < startMs || started > endMs) return;
+      const duration = Math.max(0, Number(row[5] || 0));
+      if (mode === "individual" && owner === String(user.id)) individualMs += duration;
+      if (mode === "shared") sharedMs += duration;
+    });
+  }
+  return { ok: true, individualTimerMs: individualMs, sharedTimerMs: sharedMs };
+}
+function weeklyReportSent_(weekStart) {
+  return String(getMeta("WEEKLY_REPORT_SENT_" + String(weekStart)) || "") === "sent";
+}
+function markWeeklyReportSent_(weekStart) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(weekStart || ""))) throw new Error("Invalid report week.");
+  setMeta("WEEKLY_REPORT_SENT_" + weekStart, "sent");
+  return { ok: true };
+}
+
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="markNotificationSent")return markNotificationSent(args);
+  if(action==="getWeeklyReportsForDelivery")return {ok:true,reports:getWeeklyReports_(),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
+  if(action==="markWeeklyReportSent")return markWeeklyReportSent_(args[0]&&args[0].weekStart);
   const user=getUser(data);
+  if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
   if(action==="studyTimer")return studyTimer(user,args);
+  if(action==="getWeeklyTimerSummary")return getWeeklyTimerSummary(user,args);
+  if(action==="saveWeeklyReportSnapshot")return saveWeeklyReportSnapshot(user,args);
   if(action==="listRecords")return listRecords(user);
   if(action==="saveRecord")return saveRecord(user,args);
   if(action==="updateRecord"||action==="deleteRecord")return updateOrDeleteRecord(user,action,args);

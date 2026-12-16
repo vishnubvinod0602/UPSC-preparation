@@ -524,6 +524,22 @@ Ended: ${nowIST} IST`;
       });
     }
 
+    if (action === "saveWeeklyReportSnapshot") {
+      const snapshot = args[0] || {};
+      const result = await appsScript("saveWeeklyReportSnapshot", [snapshot], user);
+      return json(200, result);
+    }
+
+    if (action === "getWeeklyReports") {
+      const result = await appsScript("getWeeklyReports", args, user);
+      return json(200, result);
+    }
+
+    if (action === "getWeeklyTimerSummary") {
+      const result = await appsScript("getWeeklyTimerSummary", args, user);
+      return json(200, result);
+    }
+
     if (action === "listRecords") {
       const result = await appsScript("listRecords", [], user);
       if (!Array.isArray(result.records)) {

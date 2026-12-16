@@ -612,6 +612,7 @@
         <button class="tab" data-tab="revision" onclick="showTab('revision')">⟳ &nbsp;Revision</button>
         <button class="tab" data-tab="calendar" onclick="showTab('calendar')">▣ &nbsp;Calendar</button>
         <button class="tab" data-tab="analytics" onclick="showTab('analytics')">⌗ &nbsp;Insights</button>
+        <button class="tab" data-tab="weeklyReport" onclick="showTab('weeklyReport')">▤ &nbsp;Weekly report</button>
         <button class="tab" data-tab="records" onclick="showTab('records')">☷ &nbsp;Records</button>
         <button class="tab hidden" id="adminTabButton" data-tab="admin" onclick="showTab('admin')">⚙ &nbsp;Admin</button>
       </nav>
@@ -916,6 +917,18 @@
         <div class="card"><h2>Repeated error patterns</h2><div id="errorAnalytics"></div></div>
         <div class="card"><h2>Two-student comparison</h2><div class="tablewrap"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="analyticsCompareRows"></tbody></table></div><p class="muted">Both students can view the comparison. Personal notes, explanations and individual error details remain private.</p></div>
         <div class="card"><h2>Consistency indicators</h2><div id="workloadAnalytics"></div></div>
+      </section>
+      <section id="tab-weeklyReport" class="tabpane hidden">
+        <div class="card">
+          <div class="topline"><div><span class="section-kicker">WEEKLY PERFORMANCE</span><h2>Weekly UPSC report</h2></div><span class="pill green">Monday · 7:00 AM IST</span></div>
+          <p class="muted">A statistics-only summary of the previous Monday–Sunday week. Your browser prepares your own report after your encrypted records are unlocked. The notification bot shares the combined student summaries in the Telegram group every Monday at 7:00 AM IST. Your website history shows only your own weekly report.</p>
+          <div class="actions">
+            <button onclick="generateWeeklyReport()">Generate / refresh my report</button>
+            <button class="secondary" onclick="loadWeeklyReports()">Refresh report history</button>
+          </div>
+          <div id="weeklyReportStatus" class="notice" role="status" aria-live="polite">Unlock your study records to generate your weekly report.</div>
+          <div id="weeklyReportHistory"></div>
+        </div>
       </section>
       <section id="tab-records" class="tabpane hidden">
         <div class="card">
@@ -1273,6 +1286,148 @@ async function decryptRow(row) {
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64ToBytes(row.iv)},cryptoKey,b64ToBytes(row.ciphertext));
   return JSON.parse(decoder.decode(plain));
 }
+
+let weeklyReportsCache = [];
+function addIsoDays(iso, days) {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0,10);
+}
+function currentWeekRange() {
+  const current = new Date(today() + "T00:00:00Z");
+  const daysSinceMonday = (current.getUTCDay() + 6) % 7;
+  const monday = new Date(current.getTime() - daysSinceMonday * 86400000);
+  const weekStart = monday.toISOString().slice(0,10);
+  return { weekStart, weekEnd: addIsoDays(weekStart, 6) };
+}
+function previousCompletedWeek() {
+  const current = currentWeekRange();
+  const weekStart = addIsoDays(current.weekStart, -7);
+  return { weekStart, weekEnd: addIsoDays(weekStart, 6) };
+}
+function recordsForWeek(types, range) {
+  return allRecords.filter(row => mine(row) && types.includes(row.recordType) && row.data &&
+    String(row.data.date || "").slice(0,10) >= range.weekStart &&
+    String(row.data.date || "").slice(0,10) <= range.weekEnd);
+}
+async function buildWeeklyReportSnapshot(range) {
+  range = range || previousCompletedWeek();
+  const progress = recordsForWeek(["progress"], range).filter(r => r.data.trackerKind !== "subjectTracker");
+  const mocks = recordsForWeek(["mock"], range);
+  const csat = recordsForWeek(["csat"], range);
+  const csatMocks = recordsForWeek(["csatmock"], range);
+  const pyqs = recordsForWeek(["pyq"], range);
+  const revisions = recordsForWeek(["revision"], range);
+  const errors = recordsForWeek(["error"], range);
+  const mri = recordsForWeek(["mri"], range);
+  const attempted = progress.reduce((sum,r) => sum + Number(r.data.attempted || 0), 0);
+  const correct = progress.reduce((sum,r) => sum + Number(r.data.correct || 0), 0);
+  const wrong = progress.reduce((sum,r) => sum + Number(r.data.wrong || 0), 0);
+  const subjectMap = {};
+  progress.forEach(r => {
+    const subject = String(r.data.subject || "Other");
+    if (!subjectMap[subject]) subjectMap[subject] = { subject, attempted: 0, correct: 0, wrong: 0 };
+    subjectMap[subject].attempted += Number(r.data.attempted || 0);
+    subjectMap[subject].correct += Number(r.data.correct || 0);
+    subjectMap[subject].wrong += Number(r.data.wrong || 0);
+  });
+  const subjectRows = Object.values(subjectMap).map(x => ({
+    ...x, accuracy: x.correct + x.wrong ? x.correct / (x.correct + x.wrong) * 100 : 0
+  })).sort((a,b) => b.attempted - a.attempted);
+  const weakSubjects = subjectRows.filter(x => x.attempted >= 10 && x.accuracy <= 65)
+    .sort((a,b) => a.accuracy - b.accuracy).slice(0,5)
+    .map(x => ({ subject: x.subject, accuracy: Number(x.accuracy.toFixed(1)), attempted: x.attempted }));
+  const timer = await gas("getWeeklyTimerSummary", range);
+  const avg = rows => rows.length ? rows.reduce((sum,r) => sum + Number(r.data.score || 0),0) / rows.length : 0;
+  return {
+    ...range,
+    studentName: studentLabel || "Student",
+    studyDays: new Set(progress.map(r => String(r.data.date).slice(0,10))).size,
+    progressEntries: progress.length,
+    topicsCovered: new Set(progress.map(r => String(r.data.topic || "").trim()).filter(Boolean)).size,
+    mcqAttempted: attempted, mcqCorrect: correct, mcqWrong: wrong,
+    gsMocks: mocks.length, avgGsScore: Number(avg(mocks).toFixed(1)),
+    csatEntries: csat.length, csatMocks: csatMocks.length,
+    pyqEntries: pyqs.length, revisionEntries: revisions.length, errorsLogged: errors.length,
+    mriTests: mri.length, avgMriScore: Number(avg(mri).toFixed(1)),
+    individualTimerMs: Number(timer.individualTimerMs || 0),
+    sharedTimerMs: Number(timer.sharedTimerMs || 0),
+    weakSubjects,
+    focusSubjects: subjectRows.slice(0,3).map(x => x.subject)
+  };
+}
+async function syncWeeklyReportSnapshot(showStatus = false) {
+  if (!cryptoKey || !currentEmail) {
+    if (showStatus) setText("weeklyReportStatus","Unlock your encrypted study records first.");
+    return false;
+  }
+  try {
+    const ranges = [previousCompletedWeek(), currentWeekRange()];
+    for (const range of ranges) {
+      const snapshot = await buildWeeklyReportSnapshot(range);
+      await gas("saveWeeklyReportSnapshot", snapshot);
+    }
+    await loadWeeklyReports(false);
+    if (showStatus) setText("weeklyReportStatus",`Your current week and previous completed week are up to date. The completed week is shared in the Telegram group on Monday at 7:00 AM IST.`,true);
+    return true;
+  } catch (error) {
+    if (showStatus) setText("weeklyReportStatus","Could not update the weekly report: " + error.message);
+    console.error("[weekly-report] snapshot update failed", error.message || "Unknown error");
+    return false;
+  }
+}
+async function loadWeeklyReports(showError = true) {
+  const host = document.getElementById("weeklyReportHistory");
+  if (!host) return;
+  try {
+    const result = await gas("getWeeklyReports");
+    weeklyReportsCache = Array.isArray(result.reports) ? result.reports : [];
+    renderWeeklyReports();
+  } catch (error) {
+    if (showError) setText("weeklyReportStatus","Could not load weekly reports: " + error.message);
+  }
+}
+function renderWeeklyReports() {
+  const host = document.getElementById("weeklyReportHistory");
+  if (!host) return;
+  if (!weeklyReportsCache.length) {
+    host.innerHTML = '<p class="muted">No weekly report is available yet. Unlock your records and select “Generate / refresh my report”.</p>';
+    return;
+  }
+  const weeks = [...new Set(weeklyReportsCache.map(x => x.weekStart))].sort().reverse().slice(0,8);
+  host.innerHTML = weeks.map(weekStart => {
+    const rows = weeklyReportsCache.filter(x => x.weekStart === weekStart);
+    const weekEnd = rows[0]?.weekEnd || addIsoDays(weekStart,6);
+    const cards = rows.map(item => {
+      const s = item.snapshot || {};
+      const accuracy = Number(s.mcqCorrect || 0) + Number(s.mcqWrong || 0)
+        ? (Number(s.mcqCorrect || 0) / (Number(s.mcqCorrect || 0) + Number(s.mcqWrong || 0)) * 100).toFixed(1) + "%"
+        : "—";
+      const weak = (s.weakSubjects || []).length
+        ? s.weakSubjects.map(x => `${esc(x.subject)} (${Number(x.accuracy).toFixed(0)}%)`).join(", ")
+        : "No weak subject flagged from available MCQ data";
+      const hours = ((Number(s.individualTimerMs || 0) + Number(s.sharedTimerMs || 0)) / 3600000).toFixed(1);
+      return `<div class="entry"><div class="topline"><b>${esc(item.studentName || s.studentName || "Student")}</b><span class="pill">${Number(s.studyDays || 0)}/7 study days</span></div>
+        <div class="grid">
+          <div class="stat"><span>MCQs attempted</span><strong>${Number(s.mcqAttempted || 0)}</strong></div>
+          <div class="stat"><span>MCQ accuracy</span><strong>${accuracy}</strong></div>
+          <div class="stat"><span>GS mock average</span><strong>${Number(s.avgGsScore || 0).toFixed(1)}/200</strong></div>
+          <div class="stat"><span>Timer hours*</span><strong>${hours}</strong></div>
+        </div>
+        <p class="muted">Progress logs: ${Number(s.progressEntries || 0)} · Topics covered: ${Number(s.topicsCovered || 0)} · GS mocks: ${Number(s.gsMocks || 0)} · CSAT: ${Number(s.csatEntries || 0)} logs / ${Number(s.csatMocks || 0)} mocks · PYQs: ${Number(s.pyqEntries || 0)} · Revisions: ${Number(s.revisionEntries || 0)} · Errors logged: ${Number(s.errorsLogged || 0)}</p>
+        <p class="muted"><b>Weak subjects:</b> ${weak}</p>
+        <p class="muted"><b>Subject focus:</b> ${(s.focusSubjects || []).map(esc).join(", ") || "No subject data"}</p>
+      </div>`;
+    }).join("");
+    return `<div class="card" style="margin-top:14px"><div class="topline"><h3>${esc(weekStart)} – ${esc(weekEnd)}</h3><span class="pill">Your report</span></div>${cards}<p class="muted">*Individual plus shared timer hours. Shared timer time is credited to each student in their personal summary and is not a separate extra group total.</p></div>`;
+  }).join("");
+}
+async function generateWeeklyReport() {
+  setText("weeklyReportStatus","Generating your report from your unlocked records…");
+  const ok = await syncWeeklyReportSnapshot(true);
+  if (ok) await loadWeeklyReports();
+}
+
 async function refreshAll() {
   try {
     const result=await gas('listRecords');
@@ -1282,6 +1437,7 @@ async function refreshAll() {
       catch(e) { allRecords.push({...row,data:null,decryptError:true}); }
     }
     renderEverything(); renderMRIHistory(); await loadMasterPlan();
+    if (cryptoKey && currentEmail) await syncWeeklyReportSnapshot(false);
   } catch(e) { alert(e.message); }
 }
 async function getVerifiedPrfDigest() {
@@ -2282,6 +2438,7 @@ function showTab(name) {
   document.querySelectorAll('.tabpane').forEach(x=>x.classList.add('hidden'));
   document.getElementById('tab-'+name).classList.remove('hidden');
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
+  if (name === 'weeklyReport') loadWeeklyReports();
 }
 function exportEncryptedBackup() {
   const payload={backupType:'UPSC encrypted backup',version:1,exportedAt:new Date().toISOString(),records:allRecords.map(({createdAt,updatedAt,ownerEmail,recordType,recordId,ciphertext,iv})=>({createdAt,updatedAt,ownerEmail,recordType,recordId,ciphertext,iv}))};
