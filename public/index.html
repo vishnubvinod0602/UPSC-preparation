@@ -592,6 +592,7 @@
         <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill">Read-only</span></div>
         <p class="muted">Admin-only diagnostic. It compares the fresh records API response with the records already loaded in your dashboard, checks local decryption and ownership metadata, and tests PRF repeatability in two separate user-initiated passkey prompts. It does not change or migrate records.</p>
         <div class="actions"><button class="secondary" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run record checks + first PRF test</button><button class="secondary" id="repeatMigrationPrfButton" onclick="confirmMigrationPrfRepeatability()" disabled>Confirm PRF repeatability</button></div>
+        <div class="actions"><button class="secondary" id="runStorageDiagnosticButton" onclick="runStorageDiagnostic()">Run read-only spreadsheet storage diagnostic</button></div><pre id="storageDiagnosticReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
         <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with the existing passphrase.</div>
         <pre id="migrationPreflightReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
       </section>
@@ -1274,6 +1275,22 @@ async function getVerifiedPrfDigest() {
   return {credentialId:String(credential.id||''),digest:bufferToBase64url(digest)};
 }
 let migrationPrfFirstResult=null;
+async function runStorageDiagnostic() {
+  const button=document.getElementById('runStorageDiagnosticButton');
+  const output=document.getElementById('storageDiagnosticReport');
+  if(!window.isAdmin){output.textContent='Administrator access only.';return;}
+  button.disabled=true;
+  output.textContent='Checking the configured spreadsheet and sheet structure. Read-only…';
+  try {
+    const result=await gas('storageDiagnostics');
+    output.textContent=JSON.stringify(result,null,2);
+  } catch(e) {
+    output.textContent='Storage diagnostic failed: '+(e.message||'Unknown error');
+  } finally {
+    button.disabled=false;
+  }
+}
+
 async function runMigrationPreflight() {
   const button=document.getElementById('runMigrationPreflightButton');
   const repeatButton=document.getElementById('repeatMigrationPrfButton');
