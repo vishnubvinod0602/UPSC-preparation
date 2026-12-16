@@ -18,7 +18,7 @@ Only the two IDs in `ALLOWED_TELEGRAM_IDS` and messages in `TELEGRAM_GROUP_CHAT_
 
 ## Netlify environment variables
 
-The release reuses existing `TELEGRAM_NOTIFY_BOT_TOKEN`, `TELEGRAM_GROUP_CHAT_ID`, `ALLOWED_TELEGRAM_IDS`, `ADMIN_TELEGRAM_ID`, `APPS_SCRIPT_URL`, `NETLIFY_API_SECRET`, and `SESSION_SECRET`. Add one new variable:
+The release reuses existing `TELEGRAM_TIMER_BOT_TOKEN`, `TELEGRAM_GROUP_CHAT_ID`, `ALLOWED_TELEGRAM_IDS`, `ADMIN_TELEGRAM_ID`, `APPS_SCRIPT_URL`, `NETLIFY_API_SECRET`, and `SESSION_SECRET`. Add one new variable:
 
 - `TELEGRAM_WEBHOOK_SECRET`: generate a random 32–256 character value using only letters, numbers, `_` and `-`. Do not share it in chat.
 

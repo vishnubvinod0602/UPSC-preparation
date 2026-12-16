@@ -17,7 +17,7 @@ async function handler(event) {
     if (!/^[A-Za-z0-9_-]{32,256}$/.test(webhookSecret)) return json(500, { ok:false, error:"TELEGRAM_WEBHOOK_SECRET must be 32–256 characters using letters, numbers, underscore or hyphen." });
     const base = new URL(event.rawUrl).origin;
     const webhookUrl = `${base}/.netlify/functions/telegram-timer`;
-    const tokenBot = env("TELEGRAM_NOTIFY_BOT_TOKEN");
+    const tokenBot = env("TELEGRAM_TIMER_BOT_TOKEN");
     const response = await fetch(`https://api.telegram.org/bot${tokenBot}/setWebhook`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ url:webhookUrl, secret_token:webhookSecret, allowed_updates:["message"], drop_pending_updates:false }) });
     const result = await response.json();
     if (!response.ok || result.ok !== true) return json(502,{ok:false,error:result.description || "Telegram webhook registration failed."});

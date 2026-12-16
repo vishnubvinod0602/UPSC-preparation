@@ -19,7 +19,7 @@ async function appsScript(action, args, user) {
   return result;
 }
 async function telegram(method, payload) {
-  const response = await fetch(`https://api.telegram.org/bot${env("TELEGRAM_NOTIFY_BOT_TOKEN")}/${method}`, {
+  const response = await fetch(`https://api.telegram.org/bot${env("TELEGRAM_TIMER_BOT_TOKEN")}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   });
   const result = await response.json();
