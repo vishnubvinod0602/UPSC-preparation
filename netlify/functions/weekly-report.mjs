@@ -53,17 +53,24 @@ function studentLines(item) {
   const accuracy = Number(s.mcqAttempted) > 0
     ? `${(Number(s.mcqCorrect || 0) / Math.max(1, Number(s.mcqCorrect || 0) + Number(s.mcqWrong || 0)) * 100).toFixed(1)}%`
     : "—";
-  return [
+  const lines = [
     `👤 ${name}`,
+    `• Personal timer: ${(Number(s.individualTimerMs || 0) / 3600000).toFixed(1)} h`
+  ];
+  if (s.snapshotAvailable === false) {
+    lines.push("• Other study metrics: unavailable (no unlocked report snapshot was submitted for this week)");
+    return lines.join("\n");
+  }
+  lines.push(
     `• Study days: ${Number(s.studyDays || 0)}/7 · Progress entries: ${Number(s.progressEntries || 0)}`,
     `• MCQs: ${Number(s.mcqAttempted || 0)} attempted · ${Number(s.mcqCorrect || 0)} correct · ${Number(s.mcqWrong || 0)} wrong · Accuracy: ${accuracy}`,
     `• GS mocks: ${Number(s.gsMocks || 0)} · Average: ${Number(s.avgGsScore || 0).toFixed(1)}/200`,
     `• CSAT: ${Number(s.csatEntries || 0)} practice logs · ${Number(s.csatMocks || 0)} mocks · PYQs: ${Number(s.pyqEntries || 0)}`,
     `• Revisions: ${Number(s.revisionEntries || 0)} · Errors logged: ${Number(s.errorsLogged || 0)} · Topics covered: ${Number(s.topicsCovered || 0)}`,
-    `• Timer: ${(Number(s.individualTimerMs || 0) / 3600000 + Number(s.sharedTimerMs || 0) / 3600000).toFixed(1)} h (individual + shared)`,
     `• Weak subjects: ${weak}`,
     `• Main subject focus: ${focus}`
-  ].join("\n");
+  );
+  return lines.join("\n");
 }
 async function telegramSend(text) {
   const response = await fetch(`https://api.telegram.org/bot${env("TELEGRAM_NOTIFY_BOT_TOKEN")}/sendMessage`, {
@@ -82,22 +89,30 @@ export default async function handler() {
   const range = previousWeekRange();
   const state = await appsScript("getWeeklyReportsForDelivery", [range]);
   if (state.sent) return { statusCode: 200, body: JSON.stringify({ ok: true, skipped: "already-sent", ...range }) };
-  const items = (state.reports || []).filter(item => item.weekStart === range.weekStart);
-  if (!items.length) {
-    return { statusCode: 200, body: JSON.stringify({ ok: true, skipped: "no-student-snapshots", ...range }) };
-  }
-  const sections = items.slice(0, 2).map(studentLines);
-  const missing = 2 - Math.min(2, items.length);
+  const ids = String(process.env.ALLOWED_TELEGRAM_IDS || "").split(",").map(x => x.trim()).filter(x => /^\d+$/.test(x));
+  if (ids.length !== 2 || new Set(ids).size !== 2) throw new Error("ALLOWED_TELEGRAM_IDS must contain exactly two distinct Telegram IDs.");
+  const timerState = await appsScript("getWeeklyTimerSummaryForDelivery", [{ ...range, studentIds: ids }]);
+  const saved = (state.reports || []).filter(item => item.weekStart === range.weekStart);
+  const items = ids.map((id, index) => {
+    const existing = saved.find(item => String(item.studentId) === id);
+    const snapshot = existing ? { ...(existing.snapshot || {}) } : { snapshotAvailable: false };
+    snapshot.individualTimerMs = Number(timerState.individualByStudent && timerState.individualByStudent[id] || 0);
+    snapshot.sharedTimerMs = 0;
+    if (!existing) snapshot.snapshotAvailable = false;
+    return existing ? { ...existing, snapshot } : { weekStart: range.weekStart, weekEnd: range.weekEnd, studentId: id, studentName: `Student ${index + 1}`, snapshot };
+  });
+  const sections = items.map(studentLines);
+  const sharedHours = (Number(timerState.sharedTimerMs || 0) / 3600000).toFixed(1);
   const text = [
     "📊 UPSC CSE — WEEKLY STUDY REPORT",
     `${range.weekStart} to ${range.weekEnd} · Asia/Kolkata`,
     "",
     ...sections.flatMap((section, index) => index ? ["", section] : [section]),
-    missing ? `\n⚠️ ${missing} student's report snapshot was not available when this report was generated.` : "",
+    `\n👥 Shared group timer: ${sharedHours} h (counted once for the group)`,
     "",
     "This report contains study statistics only. Personal notes and answer explanations are not shared."
   ].filter(Boolean).join("\n");
   await telegramSend(text.slice(0, 3900));
   await appsScript("markWeeklyReportSent", [{ weekStart: range.weekStart }]);
-  return { statusCode: 200, body: JSON.stringify({ ok: true, sent: true, students: items.length, ...range }) };
+  return { statusCode: 200, body: JSON.stringify({ ok: true, sent: true, students: items.length, snapshotsAvailable: saved.length, ...range }) };
 }
