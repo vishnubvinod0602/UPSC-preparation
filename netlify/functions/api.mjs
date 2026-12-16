@@ -205,6 +205,30 @@ function validateSchedule(schedule) {
   return result;
 }
 
+async function telegramTimerSend(text) {
+  // Timer announcements use the dedicated timer bot, never the notification bot.
+  const token = env("TELEGRAM_TIMER_BOT_TOKEN");
+  const chat = env("TELEGRAM_GROUP_CHAT_ID");
+
+  const response = await fetch(
+    `https://api.telegram.org/bot${token}/sendMessage`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chat,
+        text,
+        disable_web_page_preview: true
+      })
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok || !data.ok) {
+    throw new Error(data.description || "Timer bot group announcement failed.");
+  }
+}
+
 async function telegramSend(text) {
   const token = env("TELEGRAM_NOTIFY_BOT_TOKEN");
   const chat = env("TELEGRAM_GROUP_CHAT_ID");
@@ -419,7 +443,61 @@ async function handler(event) {
     }
 
     if (action === "studyTimer") {
+      const request = args[0] || {};
+      const mode = String(request.mode || "individual");
+      const timerAction = String(request.action || "state");
+
+      // Read server state before start/stop so only real transitions announce.
+      let wasIdle = false;
+      let wasActive = false;
+      let previousElapsedMs = 0;
+      if (["start", "stop"].includes(timerAction) && ["individual", "shared"].includes(mode)) {
+        const before = await appsScript("studyTimer", [{ mode, action: "state" }], user);
+        wasIdle = before.timer && before.timer.status === "idle";
+        wasActive = before.timer && ["running", "paused"].includes(before.timer.status);
+        previousElapsedMs = Number(before.timer && before.timer.elapsedMs || 0);
+      }
+
       const result = await appsScript("studyTimer", args, user);
+      const student = String(user.name || user.username || "A student").trim();
+      const timerLabel = mode === "shared"
+        ? "Shared group timer (for both students)"
+        : "Individual study timer";
+      const nowIST = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short"
+      }).format(new Date());
+
+      let announcement = "";
+      let warningText = "";
+      if (timerAction === "start" && wasIdle && result.timer && result.timer.status === "running") {
+        announcement = `⏱️ Study timer started
+Started by: ${student}
+Timer: ${timerLabel}
+Started: ${nowIST} IST`;
+        warningText = "Timer started, but the Telegram group announcement could not be sent.";
+      } else if (timerAction === "stop" && wasActive && result.timer && result.timer.status === "idle") {
+        const elapsedSeconds = Math.floor(Math.max(0, previousElapsedMs) / 1000);
+        const elapsed = [Math.floor(elapsedSeconds / 3600), Math.floor((elapsedSeconds % 3600) / 60), elapsedSeconds % 60]
+          .map(value => String(value).padStart(2, "0")).join(":");
+        announcement = `⏹️ Study timer ended
+Ended by: ${student}
+Timer: ${timerLabel}
+Duration: ${elapsed}
+Ended: ${nowIST} IST`;
+        warningText = "Timer ended, but the Telegram group announcement could not be sent.";
+      }
+
+      if (announcement) {
+        try {
+          await telegramTimerSend(announcement);
+          result.telegramAnnouncementSent = true;
+        } catch (notificationError) {
+          // Timer state changes remain successful even if Telegram is temporarily unavailable.
+          console.error("[study-timer] group announcement failed:", notificationError.message || "Unknown error");
+          result.telegramAnnouncementSent = false;
+          result.telegramAnnouncementWarning = warningText;
+        }
+      }
       return json(200, result);
     }
 

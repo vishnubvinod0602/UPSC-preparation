@@ -42,3 +42,8 @@ Do not disable Telegram privacy mode. Commands are explicitly addressed to the b
 - The webhook does not accept arbitrary timer owners from message text.
 - The bot replies with timer status and elapsed time only; it does not disclose private study records.
 - No encryption keys, passphrases, PRF output, or existing study records are changed. Phase 2B remains paused.
+
+
+## Diagnostic logging in this build
+
+This build logs the incoming Telegram chat ID, chat type, sender ID, and whether the configured group ID matches, in private Netlify function logs. It does not log message text, bot tokens, webhook secrets, or study records. Use these logs to verify `TELEGRAM_GROUP_CHAT_ID` and `ALLOWED_TELEGRAM_IDS`.

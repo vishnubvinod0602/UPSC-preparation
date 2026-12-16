@@ -54,9 +54,23 @@ async function handler(event) {
     const message = update.message || update.edited_message;
     if (!message || !message.chat || !message.from || !message.text) return json(200, { ok: true, ignored: true });
     const expectedChat = String(env("TELEGRAM_GROUP_CHAT_ID"));
-    if (String(message.chat.id) !== expectedChat) return json(200, { ok: true, ignored: true });
     const senderId = String(message.from.id);
-    if (!allowedIds().includes(senderId) || message.from.is_bot) return json(200, { ok: true, ignored: true });
+    // Diagnostic metadata only: no message text, tokens, secrets, or record data are logged.
+    console.info("[telegram-timer] incoming Telegram message", {
+      chatId: String(message.chat.id),
+      chatType: String(message.chat.type || "unknown"),
+      senderId,
+      groupIdMatches: String(message.chat.id) === expectedChat,
+      senderIsBot: Boolean(message.from.is_bot)
+    });
+    if (String(message.chat.id) !== expectedChat) {
+      console.info("[telegram-timer] ignored: configured group ID does not match");
+      return json(200, { ok: true, ignored: true });
+    }
+    if (!allowedIds().includes(senderId) || message.from.is_bot) {
+      console.info("[telegram-timer] ignored: sender is not an approved student");
+      return json(200, { ok: true, ignored: true });
+    }
     const command = parseCommand(message.text);
     if (!command) return json(200, { ok: true, ignored: true });
     const botInfo = await telegram("getMe", {});
@@ -77,7 +91,8 @@ async function handler(event) {
     await telegram("sendMessage", { chat_id: message.chat.id, text: reply, reply_to_message_id: message.message_id, allow_sending_without_reply: true });
     return json(200, { ok: true });
   } catch (error) {
-    // Do not leak internal configuration or backend details into the group chat.
+    // Keep diagnostic details in private Netlify logs; never send them to the Telegram group.
+    console.error("[telegram-timer] processing failed", error && error.message ? error.message : "Unknown error");
     return json(200, { ok: false, error: error && error.message ? error.message : "Timer command failed." });
   }
 }
