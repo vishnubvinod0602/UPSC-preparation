@@ -59,3 +59,8 @@ Use the exact HTTPS domain above when testing. A different Netlify preview domai
 - Only after these tests should the later PRF key-wrapping and historical-record migration be implemented.
 
 No credentials, secrets, passphrases, or private keys are included in this package.
+
+
+## Phase 1A authentication test
+
+The unlock screen includes a **Test passkey authentication** button. After Telegram sign-in, use it to perform a WebAuthn assertion and server-side signature verification. This is a test only: it does not unlock records, derive an encryption key, or replace the existing passphrase.

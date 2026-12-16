@@ -578,7 +578,7 @@
       <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
       <h3>Set up a device passkey</h3>
       <p class="muted">Register this Android or Apple device after signing in with Telegram. This is the first passkey setup stage; your existing passphrase remains active until encrypted records have been safely migrated.</p>
-      <div class="actions"><button class="secondary" id="registerPasskeyButton" onclick="registerPasskey()">Register passkey on this device</button></div>
+      <div class="actions"><button class="secondary" id="registerPasskeyButton" onclick="registerPasskey()">Register passkey on this device</button><button class="secondary" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey authentication</button></div>
       <div id="passkeySetupStatus" class="muted" role="status" aria-live="polite"></div>
       <div class="notice warn" style="margin-top:12px">Do not remove or change your existing passphrase yet. Your historical records still depend on it.</div>
     </div>
@@ -1147,6 +1147,44 @@ async function registerPasskey() {
     status.className='muted';
   } finally {button.disabled=false;}
 }
+function serializeAssertion(credential) {
+  const response=credential.response;
+  return {
+    id:credential.id,
+    rawId:bufferToBase64url(credential.rawId),
+    type:credential.type,
+    response:{
+      authenticatorData:bufferToBase64url(response.authenticatorData),
+      clientDataJSON:bufferToBase64url(response.clientDataJSON),
+      signature:bufferToBase64url(response.signature),
+      userHandle:response.userHandle?bufferToBase64url(response.userHandle):null
+    },
+    clientExtensionResults:credential.getClientExtensionResults()
+  };
+}
+async function testPasskeyAuthentication() {
+  const button=document.getElementById('testPasskeyButton');
+  const status=document.getElementById('passkeySetupStatus');
+  try {
+    if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)
+      throw new Error('This browser does not support secure passkey authentication.');
+    button.disabled=true;status.textContent='Preparing passkey authentication…';status.className='muted';
+    const options=await gas('passkeyAuthenticationOptions');
+    options.challenge=base64urlToBuffer(options.challenge);
+    if(options.allowCredentials)options.allowCredentials=options.allowCredentials.map(c=>({...c,id:base64urlToBuffer(c.id)}));
+    const credential=await navigator.credentials.get({publicKey:options});
+    if(!credential)throw new Error('Passkey authentication was cancelled.');
+    status.textContent='Verifying your passkey with the secure server…';
+    const result=await gas('passkeyAuthenticationVerify',serializeAssertion(credential));
+    if(!result.verified)throw new Error('The server could not verify this passkey.');
+    status.textContent='Passkey authentication verified successfully. Your encrypted records are still protected by the existing passphrase.';
+    status.className='muted good';
+  } catch(e) {
+    status.textContent=e.message||'Passkey authentication test failed.';
+    status.className='muted';
+  } finally {button.disabled=false;}
+}
+
 async function unlockData() {
   showExamLoader('Opening your preparation records','Decrypting your saved work locally in this browser.','Unlocking your study records…');
   try {
