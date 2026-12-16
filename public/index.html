@@ -403,6 +403,90 @@
       .login-access-foot { margin-top:36px; }
     }
     @media(prefers-reduced-motion:reduce) { .login-telegram-button { transition:none; } }
+
+    /* Studio finish: deliberately restrained, editorial and product-built. */
+    :root { --ink:#1d2c32; --muted:#68777b; --line:#dfe6e3; --bg:#f2f4f1; --blue:#285b52; --blue2:#e7efeb; --green:#267653; --red:#a9433b; --paper:#fff; --navy:#172f35; --gold:#bd9254; --shadow:0 2px 9px rgba(22,42,42,.035); }
+    body { background:#f2f4f1; color:#1d2c32; letter-spacing:0; }
+    .app-header { background:#19373b; border-bottom:3px solid #bd9254; box-shadow:none; }
+    .app-header:before,.app-header:after { display:none; }
+    .brand-mark { border-radius:9px;box-shadow:none;background:#d9bd8e; }
+    .card { border:1px solid #dfe6e3;border-radius:10px;box-shadow:none;transition:border-color .16s ease; }
+    .card:hover { box-shadow:none;border-color:#cbd8d2; }
+    .tabs { position:static;backdrop-filter:none;box-shadow:none;border-radius:9px;background:#fff;padding:5px; }
+    .tab { border-radius:6px;font-size:12px;letter-spacing:0; }
+    .tab.active { box-shadow:none;background:#244d48; }
+    .stat { border-radius:8px;background:#fff; }
+    .stat:after { display:none; }
+    .stat strong { color:#244d48; }
+    input,select,textarea { border-radius:7px;background:#fff; }
+    button { border-radius:7px;box-shadow:none;transition:background .15s ease,border-color .15s ease; }
+    button:hover { filter:brightness(.97);transform:none; }
+    .notice,.phase { border-radius:7px; }
+    .entry { padding:15px 0; }
+    .workspace-intro { margin-top:22px; }
+    .workspace-intro h2 { font-size:23px;letter-spacing:-.04em; }
+    .dashboard-hero { border-top:2px solid #bd9254; }
+    /* Login screen: custom typographic layout, no decorative glass effects. */
+    body.login-screen { background:#f6f6f2; }
+    .login-shell { background:#f6f6f2; }
+    .login-story { background:#18383b; }
+    .login-story:before,.login-story:after { display:none; }
+    .login-brand-mark { border-radius:9px;box-shadow:none;background:#d9bd8e; }
+    .login-message h2 { font-size:clamp(48px,6.3vw,78px);font-weight:760;letter-spacing:-.065em; }
+    .login-message h2 em { font-family:Georgia,serif;font-style:italic; }
+    .login-countdown-panel { border-radius:9px;background:#102c30;border:1px solid rgba(255,255,255,.16);backdrop-filter:none;box-shadow:none; }
+    .login-countdown-rule { background:rgba(255,255,255,.17); }
+    .login-access { background:#f6f6f2; }
+    .login-access-icon { border-radius:8px;background:#e6ece7; }
+    .login-access h2 { letter-spacing:-.045em; }
+    .login-telegram-button { border-radius:7px;box-shadow:none; }
+    .login-telegram-button:hover { box-shadow:none; }
+    .login-secure-dot { box-shadow:none; }
+    .login-divider { letter-spacing:.12em; }
+    .login-journey-note { max-width:590px;margin:-12px 0 23px;color:#c7d5ce; }
+    .login-journey-note > span { display:block;margin-bottom:10px;color:#d9bd8e;font-size:8px;font-weight:850;letter-spacing:.17em; }
+    .login-journey-steps { display:flex;align-items:center;gap:10px;font-size:9px;font-weight:800;letter-spacing:.05em; }
+    .login-journey-steps b { font-weight:800;white-space:nowrap; }
+    .login-journey-steps i { display:block;width:26px;height:1px;background:rgba(255,255,255,.32); }
+    /* Exam journey loader. */
+    .exam-loader { position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(15,31,34,.84);backdrop-filter:blur(3px);opacity:1;visibility:visible;transition:opacity .22s ease,visibility .22s ease; }
+    .exam-loader.hidden { opacity:0;visibility:hidden;pointer-events:none; }
+    .exam-loader-panel { width:min(520px,100%);padding:27px 27px 23px;border:1px solid rgba(255,255,255,.15);border-radius:12px;background:#f8f8f4;color:#203439;box-shadow:0 22px 70px rgba(0,0,0,.25); }
+    .exam-loader-top { display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px; }
+    .exam-loader-brand { font-size:10px;font-weight:850;letter-spacing:.15em;color:#315c54; }
+    .exam-loader-count { font-size:10px;color:#78847f;font-variant-numeric:tabular-nums; }
+    .exam-loader-title { margin:0 0 5px;font-size:22px;letter-spacing:-.045em;color:#203439; }
+    .exam-loader-copy { margin:0;color:#75817c;font-size:12px; }
+    .exam-journey { position:relative;margin:29px 0 19px;padding-top:3px; }
+    .exam-journey-track { position:absolute;left:8%;right:8%;top:29px;height:2px;background:#d9e1dc; }
+    .exam-journey-track:after { content:"";display:block;width:100%;height:100%;background:#b88d51;transform-origin:left;animation:journey-fill 4.8s ease-in-out infinite; }
+    .exam-walker { position:absolute;z-index:2;left:8%;top:0;width:34px;height:48px;animation:walk-route 4.8s ease-in-out infinite; }
+    .exam-walker svg { width:34px;height:48px;overflow:visible; }
+    .walker-leg-a,.walker-leg-b,.walker-arm-a,.walker-arm-b { transform-box:fill-box;transform-origin:top center; }
+    .walker-leg-a { animation:leg-a .42s ease-in-out infinite alternate; }
+    .walker-leg-b { animation:leg-b .42s ease-in-out infinite alternate; }
+    .walker-arm-a { animation:leg-b .42s ease-in-out infinite alternate; }
+    .walker-arm-b { animation:leg-a .42s ease-in-out infinite alternate; }
+    .exam-stations { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative; }
+    .exam-station { display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center; }
+    .exam-station-mark { width:19px;height:19px;border:2px solid #c8d3cc;border-radius:50%;background:#f8f8f4;position:relative;z-index:1; }
+    .exam-station strong { color:#60706a;font-size:10px;letter-spacing:.06em; }
+    .exam-station small { color:#98a19b;font-size:9px; }
+    .exam-station:nth-child(1) .exam-station-mark { animation:station-one 4.8s infinite; }
+    .exam-station:nth-child(2) .exam-station-mark { animation:station-two 4.8s infinite; }
+    .exam-station:nth-child(3) .exam-station-mark { animation:station-three 4.8s infinite; }
+    .exam-loader-status { display:flex;align-items:center;gap:9px;padding-top:15px;border-top:1px solid #e5e9e5;color:#52635d;font-size:11px; }
+    .exam-loader-spinner { width:13px;height:13px;border:2px solid #d5dfd8;border-top-color:#285b52;border-radius:50%;animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @keyframes journey-fill { 0%,12% { transform:scaleX(.04); } 42% { transform:scaleX(.5); } 78%,100% { transform:scaleX(1); } }
+    @keyframes walk-route { 0%,8% { left:8%; } 42% { left:calc(50% - 17px); } 78%,100% { left:calc(92% - 34px); } }
+    @keyframes leg-a { to { transform:rotate(28deg); } }
+    @keyframes leg-b { to { transform:rotate(-28deg); } }
+    @keyframes station-one { 0%,35%,100% { border-color:#b88d51;background:#b88d51;box-shadow:0 0 0 5px rgba(184,141,81,.13); } 36%,90% { border-color:#c8d3cc;background:#f8f8f4;box-shadow:none; } }
+    @keyframes station-two { 0%,35%,75%,100% { border-color:#c8d3cc;background:#f8f8f4;box-shadow:none; } 42%,68% { border-color:#b88d51;background:#b88d51;box-shadow:0 0 0 5px rgba(184,141,81,.13); } }
+    @keyframes station-three { 0%,68% { border-color:#c8d3cc;background:#f8f8f4;box-shadow:none; } 78%,100% { border-color:#b88d51;background:#b88d51;box-shadow:0 0 0 5px rgba(184,141,81,.13); } }
+    @media(max-width:680px) { .exam-loader-panel { padding:22px 18px 18px; }.exam-loader-title { font-size:20px; } }
+    @media(prefers-reduced-motion:reduce) { *,*:before,*:after { scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important; } }
   </style>
 </head>
 <body class="login-screen">
@@ -433,6 +517,7 @@
         <h2>Make every<br><em>day count.</em></h2>
         <p>A focused workspace for syllabus coverage, revision, mock analysis and steady progress towards the Civil Services Preliminary Examination.</p>
       </div>
+      <div class="login-journey-note" aria-label="UPSC examination journey: Preliminary, Main and Interview"><span>THE CIVIL SERVICES ROUTE</span><div class="login-journey-steps"><b>01&nbsp; PRELIMS</b><i></i><b>02&nbsp; MAINS</b><i></i><b>03&nbsp; INTERVIEW</b></div></div>
       <div class="login-countdown-panel" role="timer" aria-live="off" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
         <div class="login-countdown-top"><span>THE COUNTDOWN</span><span class="login-date-chip">23 MAY 2027</span></div>
         <div class="login-countdown-main"><strong id="loginPrelimsDays">—</strong><span id="loginPrelimsLabel">DAYS TO GO</span></div>
@@ -857,6 +942,34 @@
   <div class="muted" style="text-align:center;padding:10px">Encrypted in the browser · Telegram sign-in · One private shared spreadsheet</div>
 </main>
 
+<div id="examLoader" class="exam-loader hidden" role="status" aria-live="polite" aria-label="Loading UPSC preparation workspace">
+  <div class="exam-loader-panel">
+    <div class="exam-loader-top"><span class="exam-loader-brand">UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">YOUR EXAM JOURNEY</span></div>
+    <h2 class="exam-loader-title" id="examLoaderTitle">Preparing your study space</h2>
+    <p class="exam-loader-copy" id="examLoaderCopy">One step at a time. Keep moving forward.</p>
+    <div class="exam-journey">
+      <div class="exam-journey-track"></div>
+      <div class="exam-walker" aria-hidden="true">
+        <svg viewBox="0 0 34 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="17" cy="6" r="4.2" fill="#244D48"/>
+          <path d="M17 12V27" stroke="#244D48" stroke-width="4" stroke-linecap="round"/>
+          <path class="walker-arm-a" d="M16 16L8 25" stroke="#244D48" stroke-width="3.2" stroke-linecap="round"/>
+          <path class="walker-arm-b" d="M18 16L26 23" stroke="#244D48" stroke-width="3.2" stroke-linecap="round"/>
+          <path class="walker-leg-a" d="M16 27L9 42" stroke="#244D48" stroke-width="3.8" stroke-linecap="round"/>
+          <path class="walker-leg-b" d="M18 27L25 41" stroke="#244D48" stroke-width="3.8" stroke-linecap="round"/>
+          <path d="M6 44H13M22 44H29" stroke="#B88D51" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="exam-stations">
+        <div class="exam-station"><span class="exam-station-mark"></span><strong>PRELIMS</strong><small>Build the base</small></div>
+        <div class="exam-station"><span class="exam-station-mark"></span><strong>MAINS</strong><small>Develop depth</small></div>
+        <div class="exam-station"><span class="exam-station-mark"></span><strong>INTERVIEW</strong><small>Find your voice</small></div>
+      </div>
+    </div>
+    <div class="exam-loader-status"><span class="exam-loader-spinner" aria-hidden="true"></span><span id="examLoaderStatus">Checking your secure session…</span></div>
+  </div>
+</div>
+
 <script>
 const PRELIMS_EXAM_DATE = '2027-05-23';
 function updatePrelimsCountdown() {
@@ -886,7 +999,22 @@ async function gas(fn,...args) {
   if (!response.ok) throw new Error(payload.error || 'Request failed.');
   return payload;
 }
-function startTelegramLogin() { window.location.href='/.netlify/functions/auth-start'; }
+function showExamLoader(title,copy,status) {
+  const overlay=document.getElementById('examLoader');
+  if(!overlay)return;
+  document.getElementById('examLoaderTitle').textContent=title||'Preparing your study space';
+  document.getElementById('examLoaderCopy').textContent=copy||'One step at a time. Keep moving forward.';
+  document.getElementById('examLoaderStatus').textContent=status||'Loading…';
+  overlay.classList.remove('hidden');
+}
+function hideExamLoader() {
+  const overlay=document.getElementById('examLoader');
+  if(overlay)overlay.classList.add('hidden');
+}
+function startTelegramLogin() {
+  showExamLoader('Starting your exam journey','Taking you to secure Telegram sign-in.','Opening secure sign-in…');
+  window.location.href='/.netlify/functions/auth-start';
+}
 function setText(id,text,good=false) { const el=document.getElementById(id); el.textContent=text; el.className=good?'muted good':'muted'; }
 function today() { return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
 function initDates() {
@@ -903,23 +1031,26 @@ async function onTelegramSession(auth) {
   document.getElementById('signedIn').classList.remove('hidden');
   document.getElementById('identity').textContent=(auth.name||('Telegram user '+auth.id))+' · '+studentLabel;
   initDates(); initMRI();
-  if(window.isAdmin) { document.getElementById('adminTabButton').classList.remove('hidden'); loadAdminSettings(); loadMasterPlan(); }
+  if(window.isAdmin) { document.getElementById('adminTabButton').classList.remove('hidden'); loadAdminSettings(); }
   await loadMasterPlan();
+  hideExamLoader();
 }
 async function checkExistingSession() {
+  showExamLoader('Checking your study space','Verifying your sign-in before opening your preparation workspace.','Checking secure Telegram session…');
   try {
     const auth = await gas('authenticate');
     await onTelegramSession(auth);
   } catch (e) {
     const loginError = new URLSearchParams(location.search).get('login_error');
-
     document.getElementById('status').textContent =
       loginError
         ? 'Telegram login failed: ' + loginError
         : 'Session check failed: ' + (e.message || 'Unknown error');
+    hideExamLoader();
   }
 }
 async function unlockData() {
+  showExamLoader('Opening your preparation records','Decrypting your saved work locally in this browser.','Unlocking your study records…');
   try {
     const pass=document.getElementById('passphrase').value;
     if(pass.length<14) throw new Error('Use a passphrase of at least 14 characters.');
@@ -930,6 +1061,7 @@ async function unlockData() {
     document.getElementById('workspace').classList.remove('hidden');
     await refreshAll();
   } catch(e) { alert(e.message); }
+  finally { hideExamLoader(); }
 }
 function bytesToB64(bytes) { let s=''; new Uint8Array(bytes).forEach(b=>s+=String.fromCharCode(b)); return btoa(s); }
 function b64ToBytes(s) { return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
@@ -1728,6 +1860,7 @@ function exportData() {
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='UPSC-study-group-export.json';a.click();URL.revokeObjectURL(url);
 }
 async function signOut() {
+  hideExamLoader();
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
   currentEmail='';cryptoKey=null;allRecords=[];
   document.getElementById('signedIn').classList.add('hidden');

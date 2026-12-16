@@ -33,3 +33,12 @@ The 108-day plan is a suggested study allocation, not a guarantee of exhaustive 
   `day | date | phase | subject | focus | checkpoint`
 - Keep exactly 108 rows in day order. Dates are fixed to preserve the 28 Dec–14 Apr window; admin can edit phase, subject, focus and checkpoint. Saving updates the shared master plan for both students. Student progress records and historical scores are not deleted.
 - Validation performed: JavaScript syntax check; 108-row count; continuous dates; sectional checkpoint dates. This is not a live Netlify/Apps Script integration test. Keep a backup and test admin/student logins before relying on the release.
+
+## Hand-finished UI and UPSC journey loader
+
+- Refined the visual system toward a restrained, deliberately authored product UI: flatter surfaces, consistent 7–10px control/card radii, less decorative gradient/glass treatment, clearer typography and quieter hover states.
+- Added a custom animated exam-journey loader with a walking candidate moving through three milestones: Prelims, Mains and Interview.
+- The loader appears during initial session verification, Telegram sign-in handoff and local encrypted-record unlock. It does not replace or modify the authentication flow.
+- Added a compact Prelims → Mains → Interview route on the login page.
+- Respects reduced-motion preferences.
+- Existing dashboard features, API calls, Telegram authentication functions and encryption logic were not intentionally changed.
