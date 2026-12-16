@@ -1158,8 +1158,7 @@ function serializeAssertion(credential) {
       clientDataJSON:bufferToBase64url(response.clientDataJSON),
       signature:bufferToBase64url(response.signature),
       userHandle:response.userHandle?bufferToBase64url(response.userHandle):null
-    },
-    clientExtensionResults:credential.getClientExtensionResults()
+    }
   };
 }
 async function testPasskeyAuthentication() {
@@ -1172,12 +1171,27 @@ async function testPasskeyAuthentication() {
     const options=await gas('passkeyAuthenticationOptions');
     options.challenge=base64urlToBuffer(options.challenge);
     if(options.allowCredentials)options.allowCredentials=options.allowCredentials.map(c=>({...c,id:base64urlToBuffer(c.id)}));
+    const prfCredentials=Array.isArray(options.prfCredentials)?options.prfCredentials:[];
+    if(!prfCredentials.length)throw new Error('No PRF salt is available for this passkey. Keep using your existing passphrase.');
+    const evalByCredential={};
+    for(const item of prfCredentials) evalByCredential[item.credentialId]={first:base64urlToBuffer(item.prfSalt)};
+    options.extensions={...(options.extensions||{}),prf:{evalByCredential}};
     const credential=await navigator.credentials.get({publicKey:options});
     if(!credential)throw new Error('Passkey authentication was cancelled.');
+    const prfResult=credential.getClientExtensionResults()?.prf?.results?.first;
+    if(!prfResult || prfResult.byteLength!==32)
+      throw new Error('The passkey authenticated, but this browser did not return a usable PRF result. No data was migrated. Keep using your existing passphrase.');
+    // PRF output stays in this browser. It is deliberately excluded from the
+    // assertion payload sent to Netlify and is not persisted in local storage.
+    const prfBytes=new Uint8Array(prfResult);
+    const prfDigest=await crypto.subtle.digest('SHA-256',prfBytes);
+    prfBytes.fill(0);
+    const prfCheck=bufferToBase64url(prfDigest);
     status.textContent='Verifying your passkey with the secure server…';
     const result=await gas('passkeyAuthenticationVerify',serializeAssertion(credential));
     if(!result.verified)throw new Error('The server could not verify this passkey.');
-    status.textContent='Passkey authentication verified successfully. Your encrypted records are still protected by the existing passphrase.';
+    if(!prfCheck)throw new Error('The PRF output could not be checked.');
+    status.textContent='Passkey authentication and PRF check verified on this device. No encryption key or study records have been migrated; your existing passphrase is still required.';
     status.className='muted good';
   } catch(e) {
     status.textContent=e.message||'Passkey authentication test failed.';
