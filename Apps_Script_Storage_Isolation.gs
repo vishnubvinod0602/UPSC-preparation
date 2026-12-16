@@ -134,9 +134,36 @@ function validateRecord(record) {
   if(!record||!ALLOWED_RECORD_TYPES.includes(String(record.recordType))||!record.ciphertext||!record.iv)throw new Error("Incomplete encrypted record.");
   if(String(record.ciphertext).length>90000||String(record.iv).length>100)throw new Error("Encrypted record is too large or invalid.");
 }
+/**
+ * SERVER-SIDE READ ISOLATION
+ * Private records are returned only to their owner.
+ * The shared master plan is the sole cross-student record type.
+ * Admin status does not grant read access to another student's private records.
+ */
 function listRecords(user) {
-  const records=getRecordRows().filter(row=>row.length>=7).map(row=>({createdAt:row[0],updatedAt:row[1],ownerEmail:String(row[2]),recordType:String(row[3]),recordId:String(row[4]),ciphertext:String(row[5]),iv:String(row[6])}));
-  return {ok:true,currentEmail:user.id,records};
+  if (!user || !/^\d+$/.test(String(user.id || ""))) {
+    throw new Error("A verified student identity is required to read records.");
+  }
+  const rows = getRecordRows();
+  const visibleRows = rows.filter(row => {
+    if (!row || row.length < 7) return false;
+    const ownerId = String(row[2] || "");
+    const recordType = String(row[3] || "");
+    // Shared master-plan data is readable by both authenticated students.
+    if (recordType === "masterplan") return true;
+    // Every other record type is private to its authenticated owner.
+    return ownerId === String(user.id);
+  });
+  const records = visibleRows.map(row => ({
+    createdAt: row[0],
+    updatedAt: row[1],
+    ownerEmail: String(row[2]),
+    recordType: String(row[3]),
+    recordId: String(row[4]),
+    ciphertext: String(row[5]),
+    iv: String(row[6])
+  }));
+  return { ok: true, currentEmail: String(user.id), records };
 }
 function saveRecord(user,args) {
   const record=args[0];validateRecord(record);
@@ -285,6 +312,33 @@ function storageDiagnostics(user) {
     });
   }
 
+  // Inspect the default/legacy Sheet1 tab without returning any cell contents.
+  // Counts include formulas and non-empty displayed values; no data is modified.
+  let sheet1Inspection = { exists: false, lastRow: 0, lastColumn: 0, nonEmptyCells: 0, headerCells: 0 };
+  const sheet1 = ss.getSheetByName("Sheet1");
+  if (sheet1) {
+    const lastRow = sheet1.getLastRow();
+    const lastColumn = sheet1.getLastColumn();
+    let nonEmptyCells = 0;
+    let headerCells = 0;
+    if (lastRow > 0 && lastColumn > 0) {
+      const values = sheet1.getRange(1, 1, lastRow, lastColumn).getDisplayValues();
+      values.forEach((row, rowIndex) => row.forEach(value => {
+        if (String(value || "").trim() !== "") {
+          nonEmptyCells++;
+          if (rowIndex === 0) headerCells++;
+        }
+      }));
+    }
+    sheet1Inspection = {
+      exists: true,
+      lastRow,
+      lastColumn,
+      nonEmptyCells,
+      headerCells
+    };
+  }
+
   let kdfSaltConfigured = false;
   let metadataReadable = false;
   try {
@@ -307,6 +361,7 @@ function storageDiagnostics(user) {
     spreadsheetTimeZone: ss.getSpreadsheetTimeZone(),
     sheetNames: ss.getSheets().map(s => s.getName()),
     sheets,
+    sheet1Inspection,
     encryptedRecordDataRows: sheets[RECORDS_SHEET].dataRows,
     masterPlanRows,
     recordsByType,
