@@ -42,3 +42,7 @@ The 108-day plan is a suggested study allocation, not a guarantee of exhaustive 
 - Added a compact Prelims → Mains → Interview route on the login page.
 - Respects reduced-motion preferences.
 - Existing dashboard features, API calls, Telegram authentication functions and encryption logic were not intentionally changed.
+
+## Subject-wise daily study tracker
+
+Added a Subject tracker workspace. It reads the selected date from the shared 108-day plan and automatically displays that day's scheduled subject, focus, day number and phase. It lists the subject's syllabus chapters and provides independent student checkboxes for class completion, sectional test, four revision cycles and short notes, plus remarks. Each chapter/date entry is saved as an encrypted personal `progress` record with `trackerKind: subjectTracker`; no new spreadsheet tab, record type, authentication flow or encryption format is required. Tracker rows are excluded from daily MCQ analytics and calendar study-log events.
