@@ -1,0 +1,172 @@
+/*
+ * PASSKEY PHASE 1 — ADDITIVE PATCH
+ * Apply this to the existing Code.gs supplied by the user.
+ *
+ * Do not replace existing functions, run setupDatabase(), alter KDF_SALT,
+ * or modify/delete EncryptedRecords.
+ *
+ * 1) Add these functions after the existing notification helpers and before
+ *    handleAction(data).
+ */
+
+const PASSKEY_SHEET = "PasskeyCredentials";
+const PASSKEY_HEADERS = [
+  "UserId", "CredentialId", "PublicKey", "Counter", "Transports",
+  "DeviceType", "BackedUp", "PrfSalt", "CreatedAt", "UpdatedAt"
+];
+
+function getPasskeySheet_() {
+  const ss = getDatabase();
+  let sheet = ss.getSheetByName(PASSKEY_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(PASSKEY_SHEET);
+    sheet.appendRow(PASSKEY_HEADERS);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function listPasskeys(user) {
+  const sheet = getPasskeySheet_();
+  const last = sheet.getLastRow();
+  if (last < 2) return { ok: true, credentials: [] };
+
+  const rows = sheet.getRange(2, 1, last - 1, PASSKEY_HEADERS.length).getValues();
+  const credentials = rows
+    .filter(row => String(row[0]) === user.id)
+    .map(row => ({
+      credentialId: String(row[1]),
+      publicKey: String(row[2]),
+      counter: Number(row[3] || 0),
+      transports: JSON.parse(String(row[4] || "[]")),
+      deviceType: String(row[5] || "unknown"),
+      backedUp: String(row[6]) === "true" || row[6] === true,
+      prfSalt: String(row[7] || "")
+    }));
+
+  return { ok: true, credentials: credentials };
+}
+
+function savePasskeyChallenge(user, args) {
+  const item = args[0] || {};
+  const purpose = String(item.purpose || "");
+
+  if (
+    !["registration", "authentication"].includes(purpose) ||
+    !item.challenge ||
+    !Number.isFinite(Number(item.expiresAt))
+  ) {
+    throw new Error("Invalid passkey challenge.");
+  }
+
+  const key = "WEBAUTHN_" + purpose.toUpperCase() + "_" + user.id;
+  PropertiesService.getScriptProperties().setProperty(key, JSON.stringify({
+    challenge: String(item.challenge),
+    prfSalt: String(item.prfSalt || ""),
+    expiresAt: Number(item.expiresAt)
+  }));
+
+  return { ok: true };
+}
+
+function consumePasskeyChallenge(user, args) {
+  const purpose = String((args[0] || {}).purpose || "");
+  if (!["registration", "authentication"].includes(purpose)) {
+    throw new Error("Invalid passkey challenge purpose.");
+  }
+
+  const properties = PropertiesService.getScriptProperties();
+  const key = "WEBAUTHN_" + purpose.toUpperCase() + "_" + user.id;
+  const raw = properties.getProperty(key);
+  properties.deleteProperty(key);
+
+  if (!raw) return { ok: true };
+
+  try {
+    return { ok: true, ...JSON.parse(raw) };
+  } catch (error) {
+    return { ok: true };
+  }
+}
+
+function savePasskey(user, args) {
+  const credential = args[0] || {};
+
+  if (
+    !/^[A-Za-z0-9_-]{20,1024}$/.test(String(credential.credentialId || "")) ||
+    !/^[A-Za-z0-9_-]+$/.test(String(credential.publicKey || "")) ||
+    !/^[A-Za-z0-9_-]{32,128}$/.test(String(credential.prfSalt || ""))
+  ) {
+    throw new Error("Invalid passkey credential data.");
+  }
+
+  const transports = Array.isArray(credential.transports)
+    ? credential.transports.filter(value =>
+        ["usb", "nfc", "ble", "internal", "hybrid", "smart-card"].includes(String(value))
+      )
+    : [];
+
+  const sheet = getPasskeySheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const last = sheet.getLastRow();
+    const rows = last < 2
+      ? []
+      : sheet.getRange(2, 1, last - 1, PASSKEY_HEADERS.length).getValues();
+
+    if (rows.some(row => String(row[1]) === String(credential.credentialId))) {
+      throw new Error("This passkey is already registered.");
+    }
+
+    const now = new Date().toISOString();
+    sheet.appendRow([
+      user.id,
+      String(credential.credentialId),
+      String(credential.publicKey),
+      Number(credential.counter || 0),
+      JSON.stringify(transports),
+      String(credential.deviceType || "unknown"),
+      credential.backedUp === true ? "true" : "false",
+      String(credential.prfSalt),
+      now,
+      now
+    ]);
+  } finally {
+    lock.releaseLock();
+  }
+
+  return { ok: true };
+}
+
+function updatePasskeyCounter(user, args) {
+  const credential = args[0] || {};
+  const sheet = getPasskeySheet_();
+  const last = sheet.getLastRow();
+  if (last < 2) throw new Error("Passkey not found.");
+
+  const rows = sheet.getRange(2, 1, last - 1, PASSKEY_HEADERS.length).getValues();
+  const index = rows.findIndex(row =>
+    String(row[0]) === user.id &&
+    String(row[1]) === String(credential.credentialId)
+  );
+
+  if (index < 0) throw new Error("Passkey not found.");
+
+  sheet.getRange(index + 2, 4).setValue(Number(credential.counter || 0));
+  sheet.getRange(index + 2, 10).setValue(new Date().toISOString());
+
+  return { ok: true };
+}
+
+/*
+ * 2) Add these five cases inside the existing handleAction(data), after
+ *    `const user = getUser(data);` and before the final unknown-action error.
+ *
+ *    if (action === "listPasskeys") return listPasskeys(user);
+ *    if (action === "savePasskeyChallenge") return savePasskeyChallenge(user, args);
+ *    if (action === "consumePasskeyChallenge") return consumePasskeyChallenge(user, args);
+ *    if (action === "savePasskey") return savePasskey(user, args);
+ *    if (action === "updatePasskeyCounter") return updatePasskeyCounter(user, args);
+ */

@@ -1,10 +1,19 @@
 
 import { adapt } from "./_compat.mjs";
 import { jwtVerify } from "jose";
-import { randomUUID } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
+import {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse
+} from "@simplewebauthn/server";
 
 const ISSUER = "https://oauth.telegram.org";
 const JWKS = new URL("https://oauth.telegram.org/.well-known/jwks.json");
+const WEBAUTHN_RP_ID = "upscvishnuprep.netlify.app";
+const WEBAUTHN_ORIGIN = "https://upscvishnuprep.netlify.app";
+const WEBAUTHN_RP_NAME = "UPSC CSE Study Group";
 
 const DEFAULT_SCHEDULE = {
   timezone: "Asia/Kolkata",
@@ -220,6 +229,167 @@ async function telegramSend(text) {
   }
 }
 
+
+function b64url(buffer) {
+  return Buffer.from(buffer).toString("base64url");
+}
+
+function fromB64url(value) {
+  return Buffer.from(String(value || ""), "base64url");
+}
+
+function credentialForWebAuthn(item) {
+  return {
+    id: item.credentialId,
+    publicKey: fromB64url(item.publicKey),
+    counter: Number(item.counter || 0),
+    transports: Array.isArray(item.transports) ? item.transports : []
+  };
+}
+
+async function passkeyRegistrationOptions(user) {
+  const existing = await appsScript("listPasskeys", [], user);
+  const options = await generateRegistrationOptions({
+    rpName: WEBAUTHN_RP_NAME,
+    rpID: WEBAUTHN_RP_ID,
+    userID: new Uint8Array(createHash("sha256").update("upsc-passkey-user:" + user.id).digest()),
+    userName: `telegram-${user.id}`,
+    userDisplayName: user.name || `UPSC Student ${user.id}`,
+    attestationType: "none",
+    authenticatorSelection: {
+      residentKey: "required",
+      userVerification: "required"
+    },
+    excludeCredentials: (existing.credentials || []).map(item => ({
+      id: item.credentialId,
+      transports: item.transports || []
+    })),
+    supportedAlgorithmIDs: [-7, -257]
+  });
+
+  const prfSalt = b64url(randomBytes(32));
+  await appsScript("savePasskeyChallenge", [{
+    purpose: "registration",
+    challenge: options.challenge,
+    prfSalt,
+    expiresAt: Date.now() + 5 * 60 * 1000
+  }], user);
+
+  return { ...options, prfSalt };
+}
+
+async function verifyPasskeyRegistration(user, response) {
+  const saved = await appsScript("consumePasskeyChallenge", [{
+    purpose: "registration"
+  }], user);
+  if (!saved.challenge || Number(saved.expiresAt) < Date.now()) {
+    throw new Error("Passkey registration expired. Please try again.");
+  }
+
+  const verification = await verifyRegistrationResponse({
+    response,
+    expectedChallenge: saved.challenge,
+    expectedOrigin: WEBAUTHN_ORIGIN,
+    expectedRPID: WEBAUTHN_RP_ID,
+    requireUserVerification: true
+  });
+
+  if (!verification.verified || !verification.registrationInfo) {
+    throw new Error("Passkey registration could not be verified.");
+  }
+
+  const info = verification.registrationInfo;
+  const credential = info.credential || {
+    id: info.credentialID,
+    publicKey: info.credentialPublicKey,
+    counter: info.counter,
+    transports: response.response?.transports || []
+  };
+
+  const credentialId = typeof credential.id === "string"
+    ? credential.id
+    : b64url(credential.id);
+  const publicKey = b64url(credential.publicKey);
+
+  await appsScript("savePasskey", [{
+    credentialId,
+    publicKey,
+    counter: Number(credential.counter || 0),
+    transports: credential.transports || response.response?.transports || [],
+    deviceType: info.credentialDeviceType || "unknown",
+    backedUp: info.credentialBackedUp === true,
+    prfSalt: saved.prfSalt
+  }], user);
+
+  return { ok: true, verified: true, prfSalt: saved.prfSalt };
+}
+
+async function passkeyAuthenticationOptions(user) {
+  const result = await appsScript("listPasskeys", [], user);
+  const credentials = result.credentials || [];
+  if (!credentials.length) {
+    throw new Error("No passkey is registered for this Telegram account.");
+  }
+
+  const options = await generateAuthenticationOptions({
+    rpID: WEBAUTHN_RP_ID,
+    userVerification: "required",
+    allowCredentials: credentials.map(item => ({
+      id: item.credentialId,
+      transports: item.transports || []
+    }))
+  });
+
+  await appsScript("savePasskeyChallenge", [{
+    purpose: "authentication",
+    challenge: options.challenge,
+    expiresAt: Date.now() + 5 * 60 * 1000
+  }], user);
+
+  return {
+    ...options,
+    prfCredentials: credentials.map(item => ({
+      credentialId: item.credentialId,
+      prfSalt: item.prfSalt
+    }))
+  };
+}
+
+async function verifyPasskeyAuthentication(user, response) {
+  const saved = await appsScript("consumePasskeyChallenge", [{
+    purpose: "authentication"
+  }], user);
+  if (!saved.challenge || Number(saved.expiresAt) < Date.now()) {
+    throw new Error("Passkey authentication expired. Please try again.");
+  }
+
+  const result = await appsScript("listPasskeys", [], user);
+  const item = (result.credentials || []).find(
+    entry => entry.credentialId === response.id
+  );
+  if (!item) throw new Error("This passkey is not registered to this account.");
+
+  const verification = await verifyAuthenticationResponse({
+    response,
+    expectedChallenge: saved.challenge,
+    expectedOrigin: WEBAUTHN_ORIGIN,
+    expectedRPID: WEBAUTHN_RP_ID,
+    credential: credentialForWebAuthn(item),
+    requireUserVerification: true
+  });
+
+  if (!verification.verified) {
+    throw new Error("Passkey authentication failed.");
+  }
+
+  await appsScript("updatePasskeyCounter", [{
+    credentialId: item.credentialId,
+    counter: verification.authenticationInfo.newCounter
+  }], user);
+
+  return { ok: true, verified: true };
+}
+
 async function handler(event) {
   try {
     if (event.httpMethod !== "POST") {
@@ -231,6 +401,22 @@ async function handler(event) {
     const action = new URL(event.rawUrl).searchParams.get("action");
 
     const user = await sessionUser(event);
+
+    if (action === "passkeyRegistrationOptions") {
+      return json(200, await passkeyRegistrationOptions(user));
+    }
+
+    if (action === "passkeyRegistrationVerify") {
+      return json(200, await verifyPasskeyRegistration(user, args[0]));
+    }
+
+    if (action === "passkeyAuthenticationOptions") {
+      return json(200, await passkeyAuthenticationOptions(user));
+    }
+
+    if (action === "passkeyAuthenticationVerify") {
+      return json(200, await verifyPasskeyAuthentication(user, args[0]));
+    }
 
     if (action === "authenticate") {
       const result = await appsScript("authenticate", [], user);
