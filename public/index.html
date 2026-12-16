@@ -676,9 +676,9 @@
       <section id="tab-subjectTracker" class="tabpane hidden">
         <div class="card">
           <div class="topline"><div><span class="section-kicker">DAILY SUBJECT WORKSPACE</span><h2>Subject-wise study tracker</h2></div><span class="pill green">Personal progress · encrypted</span></div>
-          <p class="muted">The subject and daily focus are taken automatically from the shared 108-day plan. Choose another date to review or update that day's scheduled subject. Each student's checklist is saved separately.</p>
+          <p class="muted">Choose a subject to view all its chapters and topics from the syllabus and the 108-day plan together. Progress is tracked by subject and topic, not by study date. Each student's checklist is saved separately.</p>
           <div class="subject-tracker-head">
-            <div><label for="subjectTrackerDate">Study date</label><input id="subjectTrackerDate" type="date" onchange="renderSubjectTracker()"><div class="subject-tracker-title" id="subjectTrackerSubject">Loading scheduled subject…</div><div class="muted" id="subjectTrackerFocus"></div><div class="subject-tracker-meta"><span class="tracker-chip" id="subjectTrackerDay">Plan day —</span><span class="tracker-chip" id="subjectTrackerPhase">—</span></div></div>
+            <div><label for="subjectTrackerSubjectSelect">Select subject</label><select id="subjectTrackerSubjectSelect" onchange="renderSubjectTracker()"></select><div class="subject-tracker-title" id="subjectTrackerSubject">Select a subject</div><div class="muted" id="subjectTrackerFocus">All chapters and plan topics for the selected subject.</div><div class="subject-tracker-meta"><span class="tracker-chip" id="subjectTrackerTopicCount">0 topics</span><span class="tracker-chip" id="subjectTrackerPlanDays">0 plan days</span></div></div>
             <div><div class="muted">Overall chapter completion</div><div class="subject-tracker-title" id="subjectTrackerPercent">0%</div><div class="tracker-progress" style="width:190px"><i id="subjectTrackerBar" style="width:0%"></i></div></div>
           </div>
           <div class="tracker-kpis"><div class="tracker-kpi"><span>Chapters listed</span><strong id="trackerTotal">0</strong></div><div class="tracker-kpi"><span>Completed chapters</span><strong id="trackerDone">0</strong></div><div class="tracker-kpi"><span>Tests completed</span><strong id="trackerTests">0</strong></div><div class="tracker-kpi"><span>Pending revision ticks</span><strong id="trackerPending">0</strong></div></div>
@@ -1057,7 +1057,6 @@ function setText(id,text,good=false) { const el=document.getElementById(id); el.
 function today() { return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
 function initDates() {
   ['pDate','mDate','eDate','cDate','qDate','vDate','cmDate'].forEach(id=>document.getElementById(id).value=today());
-  const stDate=document.getElementById('subjectTrackerDate');if(stDate&&!stDate.value)stDate.value=today();
   document.getElementById('calendarMonth').value=today().slice(0,7);
   document.getElementById('cmDate').value=CSAT_MOCK_DATES.find(d=>!allRecords.some(r=>r.recordType==='csatmock'&&r.data&&r.data.date===d&&r.ownerEmail===currentEmail))||today();
   document.getElementById('mDate').value=MOCK_DATES.find(d=>!allRecords.some(r=>r.recordType==='mock'&&r.data&&r.data.date===d&&r.ownerEmail===currentEmail))||today();
@@ -1831,24 +1830,48 @@ function renderDashboard() {
     const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
   });  renderDashboardMRI();
 }
-function scheduledPlanItem(date){return build108DayPlan().find(x=>x.date===date)||null;}
-function subjectTrackerRecords(date,subject,topic){return myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='subjectTracker'&&r.data.date===date&&r.data.subject===subject&&r.data.topic===topic);}
+function subjectTrackerTopics(subject){
+ const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
+ const topics=[...(syllabus[subject]||[])];
+ build108DayPlan().filter(x=>x.subject===subject).forEach(x=>{if(x.focus&&!topics.some(t=>t.toLowerCase()===x.focus.toLowerCase()))topics.push(x.focus);});
+ return topics;
+}
+function subjectTrackerSubjects(){
+ const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
+ return [...new Set([...Object.keys(syllabus),...build108DayPlan().map(x=>x.subject)])].filter(Boolean).sort((a,b)=>a.localeCompare(b));
+}
+function subjectTrackerRecords(subject,topic){
+ return myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='subjectTracker'&&r.data.subject===subject&&r.data.topic===topic)
+  .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+}
 function renderSubjectTracker(){
- const dateEl=document.getElementById('subjectTrackerDate');if(!dateEl)return;
- const date=dateEl.value||today();const item=scheduledPlanItem(date);const subj=document.getElementById('subjectTrackerSubject');
- const body=document.getElementById('subjectTrackerRows');
- if(!item){subj.textContent='No subject scheduled';document.getElementById('subjectTrackerFocus').textContent='This date is outside the 108-day plan (28 Dec 2026 – 14 Apr 2027).';document.getElementById('subjectTrackerDay').textContent='No plan day';document.getElementById('subjectTrackerPhase').textContent='';body.innerHTML='<tr><td colspan="11">No scheduled subject for this date. Select a date within the 108-day plan.</td></tr>';['trackerTotal','trackerDone','trackerTests','trackerPending'].forEach(id=>document.getElementById(id).textContent='0');document.getElementById('subjectTrackerPercent').textContent='0%';document.getElementById('subjectTrackerBar').style.width='0%';return;}
- subj.textContent=item.subject;document.getElementById('subjectTrackerFocus').textContent='Daily focus: '+item.focus+(item.checkpoint?' · '+item.checkpoint:'');document.getElementById('subjectTrackerDay').textContent='Day '+item.day;document.getElementById('subjectTrackerPhase').textContent=item.phase;
- const topics=[...((sharedMasterPlan.syllabus||DEFAULT_SYLLABUS)[item.subject]||[])];if(item.focus&&!topics.some(t=>t.toLowerCase()===item.focus.toLowerCase()))topics.unshift(item.focus);
- const fields=['classDone','testDone','rev1','rev2','rev3','rev4','notesDone'];let done=0,tests=0,pending=0,total=topics.length;
- body.innerHTML='';topics.forEach((topic,i)=>{const r=subjectTrackerRecords(date,item.subject,topic).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];const d=r?.data||{};const tr=document.createElement('tr');const checks=fields.map((f,j)=>{const checked=!!d[f];if(checked)done++;if(j===1&&checked)tests++;if(j>=2&&!checked)pending++;return `<td><input type="checkbox" id="st_${i}_${f}" ${checked?'checked':''} aria-label="${['Class completed','Sectional test completed','Revision 1 completed','Revision 2 completed','Revision 3 completed','Revision 4 completed','Short notes completed'][j]}"></td>`;}).join('');tr.innerHTML=`<td>${i+1}</td><td>${esc(topic)}${topic===item.focus?'<div class="muted">Today’s focus</div>':''}</td>${checks}<td><input type="text" id="st_${i}_remarks" value="${esc(d.remarks||'')}" placeholder="Remarks"></td><td><button class="secondary tracker-save" onclick="saveSubjectTrackerRow(${i})">Save</button></td>`;body.appendChild(tr);});
- const pct=total?Math.round(done/(total*7)*100):0;document.getElementById('trackerTotal').textContent=total;document.getElementById('trackerDone').textContent=topics.filter((t,i)=>fields.every(f=>document.getElementById(`st_${i}_${f}`)?.checked)).length;document.getElementById('trackerTests').textContent=tests;document.getElementById('trackerPending').textContent=pending;document.getElementById('subjectTrackerPercent').textContent=pct+'%';document.getElementById('subjectTrackerBar').style.width=pct+'%';
+ const select=document.getElementById('subjectTrackerSubjectSelect');if(!select)return;
+ const subjects=subjectTrackerSubjects();const previous=select.value;
+ if(select.options.length!==subjects.length||subjects.some((s,i)=>select.options[i]?.value!==s))select.innerHTML=subjects.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+ if(previous&&subjects.includes(previous))select.value=previous;else if(!select.value&&subjects.length)select.value=subjects[0];
+ const subject=select.value;const subj=document.getElementById('subjectTrackerSubject');const body=document.getElementById('subjectTrackerRows');
+ if(!subject){subj.textContent='No subjects available';body.innerHTML='<tr><td colspan="11">No subjects are available in the syllabus or 108-day plan.</td></tr>';return;}
+ subj.textContent=subject;
+ const planDays=build108DayPlan().filter(x=>x.subject===subject).length;const topics=subjectTrackerTopics(subject);
+ document.getElementById('subjectTrackerFocus').textContent='All chapters and additional focus topics assigned to this subject in the 108-day plan.';
+ document.getElementById('subjectTrackerTopicCount').textContent=topics.length+' topics';document.getElementById('subjectTrackerPlanDays').textContent=planDays+' plan days';
+ const fields=['classDone','testDone','rev1','rev2','rev3','rev4','notesDone'];let done=0,tests=0,pending=0;body.innerHTML='';
+ topics.forEach((topic,i)=>{
+  const r=subjectTrackerRecords(subject,topic)[0];const d=r?.data||{};const tr=document.createElement('tr');
+  const checks=fields.map((f,j)=>{const checked=!!d[f];if(checked)done++;if(j===1&&checked)tests++;if(j>=2&&!checked)pending++;return `<td><input type="checkbox" id="st_${i}_${f}" ${checked?'checked':''} aria-label="${['Class completed','Sectional test completed','Revision 1 completed','Revision 2 completed','Revision 3 completed','Revision 4 completed','Short notes completed'][j]}"></td>`;}).join('');
+  tr.innerHTML=`<td>${i+1}</td><td>${esc(topic)}</td>${checks}<td><input type="text" id="st_${i}_remarks" value="${esc(d.remarks||'')}" placeholder="Remarks"></td><td><button class="secondary tracker-save" onclick="saveSubjectTrackerRow(${i})">Save</button></td>`;body.appendChild(tr);
+ });
+ const total=topics.length,pct=total?Math.round(done/(total*7)*100):0;
+ document.getElementById('trackerTotal').textContent=total;document.getElementById('trackerDone').textContent=topics.filter((t,i)=>fields.every(f=>document.getElementById(`st_${i}_${f}`)?.checked)).length;
+ document.getElementById('trackerTests').textContent=tests;document.getElementById('trackerPending').textContent=pending;
+ document.getElementById('subjectTrackerPercent').textContent=pct+'%';document.getElementById('subjectTrackerBar').style.width=pct+'%';
 }
 async function saveSubjectTrackerRow(index){
- const date=document.getElementById('subjectTrackerDate').value||today(),item=scheduledPlanItem(date);if(!item)return;
- const topics=[...((sharedMasterPlan.syllabus||DEFAULT_SYLLABUS)[item.subject]||[])];if(item.focus&&!topics.some(t=>t.toLowerCase()===item.focus.toLowerCase()))topics.unshift(item.focus);const topic=topics[index];if(!topic)return;
- const keys=['classDone','testDone','rev1','rev2','rev3','rev4','notesDone'];const data={trackerKind:'subjectTracker',date,subject:item.subject,topic};keys.forEach(k=>data[k]=!!document.getElementById(`st_${index}_${k}`)?.checked);data.remarks=document.getElementById(`st_${index}_remarks`)?.value.trim()||'';
- try{const existing=subjectTrackerRecords(date,item.subject,topic).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];if(existing)await replaceRecord(existing,data);else{const encrypted=await encryptPayload(data);await gas('saveRecord',{recordType:'progress',...encrypted});}await refreshAll();setText('subjectTrackerStatus','Chapter tracker saved securely.',true);}
+ const subject=document.getElementById('subjectTrackerSubjectSelect')?.value;if(!subject)return;const topic=subjectTrackerTopics(subject)[index];if(!topic)return;
+ const keys=['classDone','testDone','rev1','rev2','rev3','rev4','notesDone'];const existing=subjectTrackerRecords(subject,topic)[0];
+ const data={...(existing?.data||{}),trackerKind:'subjectTracker',date:existing?.data?.date||today(),subject,topic};
+ keys.forEach(k=>data[k]=!!document.getElementById(`st_${index}_${k}`)?.checked);data.remarks=document.getElementById(`st_${index}_remarks`)?.value.trim()||'';
+ try{if(existing)await replaceRecord(existing,data);else{const encrypted=await encryptPayload(data);await gas('saveRecord',{recordType:'progress',...encrypted});}await refreshAll();setText('subjectTrackerStatus','Chapter tracker saved securely.',true);}
  catch(e){setText('subjectTrackerStatus','Could not save: '+e.message);}
 }
 function renderProgress() {
