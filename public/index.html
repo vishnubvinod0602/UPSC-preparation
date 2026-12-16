@@ -588,6 +588,13 @@
         <div><span class="section-kicker">COMMAND CENTRE</span><h2>Your preparation, in focus.</h2></div>
         <p>108-day coverage · Spaced revision · Score intelligence · Shared comparison</p>
       </div>
+      <section id="migrationPreflightCard" class="card" style="margin:16px 0">
+        <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill">Read-only</span></div>
+        <p class="muted">Admin-only diagnostic. It refreshes encrypted records, checks local decryption and ownership metadata, and tests whether this passkey returns consistent PRF output across two fresh authentications. It does not change or migrate records.</p>
+        <div class="actions"><button class="secondary" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run read-only preflight</button></div>
+        <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with the existing passphrase.</div>
+        <pre id="migrationPreflightReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
+      </section>
       <nav class="tabs" aria-label="Study workspace navigation">
         <button class="tab active" data-tab="dashboard" onclick="showTab('dashboard')">◈ &nbsp;Overview</button>
         <button class="tab" data-tab="syllabus" onclick="showTab('syllabus')">▤ &nbsp;Syllabus</button>
@@ -1235,6 +1242,118 @@ async function refreshAll() {
     renderEverything(); renderMRIHistory(); await loadMasterPlan();
   } catch(e) { alert(e.message); }
 }
+async function getVerifiedPrfDigest() {
+  if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)
+    throw new Error('Secure passkey authentication is unavailable in this browser.');
+  const options=await gas('passkeyAuthenticationOptions');
+  options.challenge=base64urlToBuffer(options.challenge);
+  if(options.allowCredentials) options.allowCredentials=options.allowCredentials.map(c=>({...c,id:base64urlToBuffer(c.id)}));
+  const prfCredentials=Array.isArray(options.prfCredentials)?options.prfCredentials:[];
+  if(!prfCredentials.length) throw new Error('No registered PRF salt is available for this account.');
+  const evalByCredential={};
+  for(const item of prfCredentials) evalByCredential[item.credentialId]={first:base64urlToBuffer(item.prfSalt)};
+  options.extensions={...(options.extensions||{}),prf:{evalByCredential}};
+  const credential=await navigator.credentials.get({publicKey:options});
+  if(!credential) throw new Error('Passkey authentication was cancelled.');
+  const prfResult=credential.getClientExtensionResults()?.prf?.results?.first;
+  if(!prfResult||prfResult.byteLength!==32) throw new Error('This authentication did not return a 32-byte PRF result.');
+  const prfBytes=new Uint8Array(prfResult);
+  const digest=await crypto.subtle.digest('SHA-256',prfBytes);
+  prfBytes.fill(0);
+  const result=await gas('passkeyAuthenticationVerify',serializeAssertion(credential));
+  if(!result.verified) throw new Error('The server rejected a passkey authentication assertion.');
+  return {credentialId:String(credential.id||''),digest:bufferToBase64url(digest)};
+}
+async function runMigrationPreflight() {
+  const button=document.getElementById('runMigrationPreflightButton');
+  const status=document.getElementById('migrationPreflightStatus');
+  const report=document.getElementById('migrationPreflightReport');
+  if(!window.isAdmin) { status.textContent='Administrator access is required for the combined migration preflight.'; return; }
+  if(!cryptoKey) { status.textContent='Unlock the existing records with the current passphrase first.'; return; }
+  button.disabled=true;status.className='notice';status.textContent='Refreshing records and running read-only checks…';report.textContent='';
+  try {
+    const ids=(window.allowedOrder||[]).map(String);
+    const fresh=await gas('listRecords');
+    const rows=[];
+    for(const row of (fresh.records||[])) {
+      try { rows.push({...row,data:await decryptRow(row),decryptError:false}); }
+      catch(e) { rows.push({...row,data:null,decryptError:true}); }
+    }
+    const typeCounts={},ownerCounts={},ownerTypeCounts={};
+    const issues=[];
+    const seen=new Set();
+    let decrypted=0,failed=0,invalidIv=0,invalidCipher=0,missingOwner=0,unknownOwner=0,duplicateIds=0;
+    for(const r of rows) {
+      const type=String(r.recordType||'UNKNOWN');
+      const owner=String(r.ownerEmail||'');
+      typeCounts[type]=(typeCounts[type]||0)+1;
+      const ownerLabel=!owner?'(missing)':(ids.indexOf(owner)===0?'Student 1':(ids.indexOf(owner)===1?'Student 2':'(unapproved owner)'));
+      ownerCounts[ownerLabel]=(ownerCounts[ownerLabel]||0)+1;
+      ownerTypeCounts[ownerLabel]??={};ownerTypeCounts[ownerLabel][type]=(ownerTypeCounts[ownerLabel][type]||0)+1;
+      if(!owner){missingOwner++;issues.push('Record '+(r.recordId||'(no ID)')+': missing owner ID.');}
+      else if(ids.length && !ids.includes(owner)){unknownOwner++;issues.push('Record '+(r.recordId||'(no ID)')+': owner is not in the two approved Telegram accounts.');}
+      if(!r.recordId||seen.has(String(r.recordId))){duplicateIds++;issues.push('Missing or duplicate record ID: '+String(r.recordId||'(missing)'));} else seen.add(String(r.recordId));
+      try { if(b64ToBytes(r.iv).length!==12){invalidIv++;issues.push('Record '+r.recordId+': AES-GCM IV is not 12 bytes.');} } catch(e){invalidIv++;issues.push('Record '+r.recordId+': IV is not valid base64.');}
+      try { if(b64ToBytes(r.ciphertext).length<17){invalidCipher++;issues.push('Record '+r.recordId+': ciphertext is too short or invalid.');} } catch(e){invalidCipher++;issues.push('Record '+r.recordId+': ciphertext is not valid base64.');}
+      if(r.decryptError||!r.data){failed++;issues.push('Record '+(r.recordId||'(no ID)')+' ('+type+'): failed to decrypt with the current passphrase.');}
+      else decrypted++;
+    }
+    const plans=rows.filter(r=>r.recordType==='masterplan'&&!r.decryptError&&r.data);
+    const planCount=rows.filter(r=>r.recordType==='masterplan').length;
+    const planOwners=[...new Set(plans.map(r=>String(r.ownerEmail||'')))];
+    const planCheck=planCount===0?'MISSING':(plans.length!==planCount?'DECRYPTION FAILURE':(planOwners.length===1&&planOwners[0]===String(ids[0]||'')?'PRESENT; owned by first approved account':'PRESENT; verify admin ownership manually'));
+    let prfStatus='NOT TESTED';
+    let prfDetail='';
+    try {
+      const first=await getVerifiedPrfDigest();
+      const second=await getVerifiedPrfDigest();
+      if(first.credentialId===second.credentialId&&first.digest===second.digest){prfStatus='PASS';prfDetail='Two fresh server-verified assertions using the same credential returned matching PRF-derived digests on this device.';}
+      else {prfStatus='FAIL';prfDetail='Two fresh assertions returned different PRF-derived digests. Do not use this device for key wrapping.';issues.push(prfDetail);}
+    } catch(e) { prfStatus='FAIL';prfDetail=e.message||'PRF repeatability check failed.';issues.push('PRF repeatability: '+prfDetail); }
+    const knownTypes=['progress','mock','error','csat','pyq','revision','syllabus','masterplan','csatmock','mri'];
+    const unexpectedTypes=Object.keys(typeCounts).filter(t=>!knownTypes.includes(t));
+    if(unexpectedTypes.length) issues.push('Unexpected record types: '+unexpectedTypes.join(', '));
+    if(rows.length===0) issues.push('No records were returned; confirm this is the intended spreadsheet/account.');
+    const summary={
+      generatedAt:new Date().toISOString(),mode:'READ-ONLY; no spreadsheet writes or encryption changes',
+      signedInAccount:'Administrator',approvedAccountCount:ids.length,
+      totalRecords:rows.length,decryptedRecords:decrypted,undecryptableRecords:failed,
+      recordsByOwner:ownerCounts,recordsByType:typeCounts,recordsByOwnerAndType:ownerTypeCounts,
+      missingOwnerRecords:missingOwner,unknownOwnerRecords:unknownOwner,duplicateOrMissingRecordIds:duplicateIds,
+      invalidOrUnexpectedIvRecords:invalidIv,invalidOrUnexpectedCiphertextRecords:invalidCipher,
+      sharedMasterPlan:{recordCount:planCount,decryptableCount:plans.length,ownershipCheck:planCheck},
+      prfRepeatability:{status:prfStatus,detail:prfDetail},
+      serverSidePrivateRecordIsolation:'NOT READY — current listRecords endpoint returns all encrypted rows to either approved account. Backend access filtering is required before migration.',
+      issues
+    };
+    const lines=[
+      'MIGRATION PREFLIGHT — READ ONLY',
+      'Generated: '+summary.generatedAt,
+      'Records: '+rows.length+' total; '+decrypted+' decrypted; '+failed+' undecryptable',
+      'By owner: '+JSON.stringify(ownerCounts),
+      'By type: '+JSON.stringify(typeCounts),
+      'Missing owner IDs: '+missingOwner,
+      'Unknown owner IDs: '+unknownOwner,
+      'Duplicate/missing record IDs: '+duplicateIds,
+      'Invalid IVs: '+invalidIv,
+      'Invalid ciphertexts: '+invalidCipher,
+      'Shared master plan: '+planCount+' stored; '+plans.length+' decrypted; '+planCheck,
+      'PRF repeatability on this account/device: '+prfStatus+' — '+prfDetail,
+      'Private-record server isolation: NOT READY — listRecords currently returns all encrypted rows to both accounts.',
+      'Migration decision: '+((failed===0&&missingOwner===0&&unknownOwner===0&&duplicateIds===0&&invalidIv===0&&invalidCipher===0&&planCount>0&&plans.length===planCount&&prfStatus==='PASS')?'DATA CHECKS PASS; SECURITY ARCHITECTURE STILL BLOCKS MIGRATION':'BLOCKED — resolve all listed issues before migration.'),
+      '',
+      'Issues:',...(issues.length?issues.map(x=>'- '+x):['- None found by these checks.']),
+      '',
+      'Note: This report contains counts and record IDs only, not decrypted study content or encryption keys.'
+    ];
+    report.textContent=lines.join('\n');
+    status.className='notice '+(failed||missingOwner||unknownOwner||duplicateIds||invalidIv||invalidCipher||prfStatus!=='PASS'?'warn':'ok');
+    status.textContent='Preflight completed. This is a diagnostic report only; no data was migrated. Private-record server isolation remains a mandatory blocker.';
+  } catch(e) {
+    status.className='notice warn';status.textContent='Preflight could not complete: '+(e.message||'Unknown error');
+  } finally {button.disabled=false;}
+}
+
 async function createRecord(type,payload,statusId) {
   try {
     const encrypted=await encryptPayload(payload);
