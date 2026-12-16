@@ -371,6 +371,83 @@ function storageDiagnostics(user) {
   };
 }
 
+
+/* ================= SERVER-CONTROLLED STUDY TIMERS =================
+ * One individual timer per Telegram account and one shared group timer.
+ * Active state is server-side; completed sessions are logged once.
+ */
+const TIMER_LOG_SHEET = "StudyTimerSessions";
+const TIMER_LOG_HEADERS = ["SessionId","Mode","OwnerId","StartedAt","EndedAt","DurationMs","CreatedAt"];
+function timerStateKey_(mode, user) {
+  return mode === "shared" ? "STUDY_TIMER_SHARED" : "STUDY_TIMER_INDIVIDUAL_" + user.id;
+}
+function emptyTimerState_(mode) {
+  return { mode: mode, status: "idle", sessionId: "", startedAt: "", segmentStartedAt: 0, accumulatedMs: 0 };
+}
+function readTimerState_(mode, user) {
+  const raw = PropertiesService.getScriptProperties().getProperty(timerStateKey_(mode, user));
+  if (!raw) return emptyTimerState_(mode);
+  try {
+    const state = JSON.parse(raw);
+    if (!state || state.mode !== mode || !["idle", "running", "paused"].includes(state.status)) return emptyTimerState_(mode);
+    return state;
+  } catch (e) { return emptyTimerState_(mode); }
+}
+function writeTimerState_(mode, user, state) {
+  PropertiesService.getScriptProperties().setProperty(timerStateKey_(mode, user), JSON.stringify(state));
+}
+function timerElapsedMs_(state, nowMs) {
+  return Math.max(0, Number(state.accumulatedMs || 0) + (state.status === "running" ? Math.max(0, nowMs - Number(state.segmentStartedAt || nowMs)) : 0));
+}
+function timerLogSheet_() {
+  const ss = getDatabase();
+  let sheet = ss.getSheetByName(TIMER_LOG_SHEET);
+  if (!sheet) { sheet = ss.insertSheet(TIMER_LOG_SHEET); sheet.appendRow(TIMER_LOG_HEADERS); sheet.setFrozenRows(1); }
+  return sheet;
+}
+function publicTimerState_(state, nowMs) {
+  return { mode: state.mode, status: state.status, sessionId: state.sessionId || "", startedAt: state.startedAt || "", elapsedMs: timerElapsedMs_(state, nowMs), serverNow: new Date(nowMs).toISOString() };
+}
+function studyTimer(user, args) {
+  const request = args[0] || {};
+  const mode = String(request.mode || "individual");
+  const action = String(request.action || "state");
+  if (!["individual", "shared"].includes(mode)) throw new Error("Invalid timer mode.");
+  if (!["state", "start", "pause", "resume", "stop"].includes(action)) throw new Error("Invalid timer action.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const now = Date.now();
+    let state = readTimerState_(mode, user);
+    if (action === "start") {
+      if (state.status === "idle") {
+        state = { mode, status: "running", sessionId: Utilities.getUuid(), startedAt: new Date(now).toISOString(), segmentStartedAt: now, accumulatedMs: 0 };
+        writeTimerState_(mode, user, state);
+      }
+    } else if (action === "pause") {
+      if (state.status === "running") {
+        state.accumulatedMs = timerElapsedMs_(state, now);
+        state.status = "paused"; state.segmentStartedAt = 0;
+        writeTimerState_(mode, user, state);
+      }
+    } else if (action === "resume") {
+      if (state.status === "paused") {
+        state.status = "running";
+        state.segmentStartedAt = now;
+        writeTimerState_(mode, user, state);
+      }
+    } else if (action === "stop") {
+      if (state.status !== "idle") {
+        const duration = timerElapsedMs_(state, now);
+        timerLogSheet_().appendRow([state.sessionId, mode, mode === "individual" ? user.id : "SHARED", state.startedAt, new Date(now).toISOString(), duration, new Date(now).toISOString()]);
+        state = emptyTimerState_(mode);
+        writeTimerState_(mode, user, state);
+      }
+    }
+    return { ok: true, timer: publicTimerState_(state, now), controls: "Any authenticated student may control the shared timer; individual timers are account-specific." };
+  } finally { lock.releaseLock(); }
+}
+
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
@@ -379,6 +456,7 @@ function handleAction(data) {
   const user=getUser(data);
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
+  if(action==="studyTimer")return studyTimer(user,args);
   if(action==="listRecords")return listRecords(user);
   if(action==="saveRecord")return saveRecord(user,args);
   if(action==="updateRecord"||action==="deleteRecord")return updateOrDeleteRecord(user,action,args);

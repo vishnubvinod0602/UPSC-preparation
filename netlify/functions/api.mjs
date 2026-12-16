@@ -418,6 +418,11 @@ async function handler(event) {
       return json(200, await verifyPasskeyAuthentication(user, args[0]));
     }
 
+    if (action === "studyTimer") {
+      const result = await appsScript("studyTimer", args, user);
+      return json(200, result);
+    }
+
     if (action === "storageDiagnostics") {
       const admin = await requireAdmin(event);
       const result = await appsScript("storageDiagnostics", [], admin);
