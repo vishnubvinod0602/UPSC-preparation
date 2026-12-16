@@ -280,6 +280,7 @@
     /* Admin academic editor: subject filters, phase-note cards and focused edit modal */
     .admin-editor-toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:14px 0}
     .admin-editor-toolbar select,.admin-editor-toolbar input{max-width:280px;margin:0}
+    .admin-syllabus-grid{display:grid;gap:12px;margin:12px 0 18px}.admin-syllabus-subject{border:1px solid #e5ece8;border-radius:13px;background:#fbfcfb;overflow:hidden}.admin-syllabus-subject-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:#f2f7f4;border-bottom:1px solid #e5ece8}.admin-syllabus-subject-head strong{font-size:13px;color:#29443e}.admin-syllabus-subject-actions,.admin-syllabus-topic-actions{display:flex;gap:6px;flex-wrap:wrap}.admin-syllabus-subject-actions button,.admin-syllabus-topic-actions button{padding:6px 9px;font-size:10px}.admin-syllabus-topic{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.8fr) auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid #edf1ef}.admin-syllabus-topic:last-child{border-bottom:0}.admin-syllabus-topic b{font-size:11px;color:#344d47}.admin-syllabus-source{font-size:10px;color:#82918c;overflow-wrap:anywhere}.admin-syllabus-source strong{color:#60746c}.admin-syllabus-add{padding:10px 14px;border-top:1px dashed #e5ece8}
     .admin-day-list{display:grid;gap:9px;max-height:620px;overflow:auto;padding-right:3px}
     .admin-day-row{display:grid;grid-template-columns:54px 110px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid #e7edea;border-radius:12px;background:#fff}
     .admin-day-number{font-size:11px;font-weight:900;color:#286154}.admin-day-date{font-size:10px;color:#82918c}
@@ -838,9 +839,9 @@
         </div>
         <div class="card admin-card admin-master-card">
           <div class="admin-master-intro"><div><h3>Master syllabus & preparation phases</h3><p>Each student's completion history remains separate. Updating the master syllabus does not delete historical progress.</p></div><span class="admin-lock">⌑ &nbsp; Shared structure</span></div>
-          <label for="masterSyllabus">Subjects and topics</label>
-          <p class="admin-field-help">One subject per line. Format: <code>Subject: topic 1, topic 2</code></p>
-          <textarea id="masterSyllabus" rows="12" placeholder="Subject: topic 1, topic 2"></textarea>
+          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">SYLLABUS MANAGEMENT</span><h3>Subjects and topics</h3><p>Manage the same subject and topic structure used by the daily planner. Add, edit or delete individual subjects and topics, and maintain their study sources.</p></div><button class="secondary" type="button" onclick="openSyllabusEditor('subject',-1,-1)">+ Add subject</button></div>
+          <div id="adminSyllabusEditor" class="admin-syllabus-grid"><div class="admin-empty">Subjects and topics load after sign-in.</div></div>
+          <textarea id="masterSyllabus" class="hidden" rows="12" aria-hidden="true"></textarea>
           <div class="admin-plan-editor-head"><div><span class="admin-section-tag">PHASE MANAGEMENT</span><h3>Preparation phase notes</h3><p>Manage each phase note separately. These notes explain the purpose and boundaries of each preparation stage.</p></div><button class="secondary" type="button" onclick="openPhaseNoteEditor(-1)">+ Add phase note</button></div>
           <div id="adminPhaseNotes" class="admin-phase-grid"><div class="admin-empty">Preparation phase notes load after sign-in.</div></div>
           <div class="admin-plan-editor-head"><div><span class="admin-section-tag">108-DAY SCHEDULE</span><h3>Daily plan editor</h3><p>Choose a subject to filter its study days, then edit each day in a focused pop-up. Dates remain fixed from 28 Dec 2026 to 14 Apr 2027.</p></div><div class="admin-plan-count">108 <small>days</small></div></div>
@@ -1153,6 +1154,8 @@ function parseMasterSyllabus(text) {
 
 let adminPlanDraft=[];
 let adminPhaseDraft=[];
+let adminSyllabusDraft={};
+let adminSyllabusSources={};
 let adminModalMode='';
 let adminModalIndex=-1;
 function renderAdminPhaseNotes(){
@@ -1161,6 +1164,57 @@ function renderAdminPhaseNotes(){
   if(!adminPhaseDraft.length){host.innerHTML='<div class="admin-empty">No phase notes yet. Add a note to describe a preparation stage.</div>';return;}
   adminPhaseDraft.forEach((note,i)=>{const card=document.createElement('div');card.className='admin-phase-note';const body=document.createElement('div');const title=document.createElement('strong');title.textContent='Phase note '+(i+1);const p=document.createElement('p');p.textContent=note;body.append(title,p);const actions=document.createElement('div');actions.style.display='flex';actions.style.gap='5px';const edit=document.createElement('button');edit.className='secondary';edit.textContent='Edit';edit.onclick=()=>openPhaseNoteEditor(i);const del=document.createElement('button');del.className='secondary';del.textContent='×';del.title='Delete phase note';del.onclick=()=>{if(confirm('Delete this preparation phase note?')){adminPhaseDraft.splice(i,1);renderAdminPhaseNotes();}};actions.append(edit,del);card.append(body,actions);host.append(card);});
 }
+function renderAdminSyllabusEditor(){
+ const host=document.getElementById('adminSyllabusEditor');if(!host)return;host.innerHTML='';
+ const entries=Object.entries(adminSyllabusDraft||{});
+ if(!entries.length){host.innerHTML='<div class="admin-empty">No subjects yet. Add a subject to start building the shared syllabus.</div>';return;}
+ entries.forEach(([subject,topics],si)=>{
+  const card=document.createElement('section');card.className='admin-syllabus-subject';
+  const head=document.createElement('div');head.className='admin-syllabus-subject-head';
+  const title=document.createElement('strong');title.textContent=subject;
+  const actions=document.createElement('div');actions.className='admin-syllabus-subject-actions';
+  const add=document.createElement('button');add.className='secondary';add.textContent='+ Topic';add.onclick=()=>openSyllabusEditor('topic',si,-1);
+  const edit=document.createElement('button');edit.className='secondary';edit.textContent='Edit subject';edit.onclick=()=>openSyllabusEditor('subject',si,-1);
+  const del=document.createElement('button');del.className='secondary';del.textContent='Delete';del.onclick=()=>{if(confirm('Delete '+subject+' and all its topics and sources from the shared syllabus?')){delete adminSyllabusDraft[subject];delete adminSyllabusSources[subject];renderAdminSyllabusEditor();refreshAdminSubjectFilter();}};
+  actions.append(add,edit,del);head.append(title,actions);card.append(head);
+  (topics||[]).forEach((topic,ti)=>{
+   const row=document.createElement('div');row.className='admin-syllabus-topic';
+   const name=document.createElement('b');name.textContent=topic;
+   const src=document.createElement('div');src.className='admin-syllabus-source';src.textContent=adminSyllabusSources?.[subject]?.[topic]||'Source: Not added';
+   const tools=document.createElement('div');tools.className='admin-syllabus-topic-actions';
+   const e=document.createElement('button');e.className='secondary';e.textContent='Edit';e.onclick=()=>openSyllabusEditor('topic',si,ti);
+   const d=document.createElement('button');d.className='secondary';d.textContent='Delete';d.onclick=()=>{if(confirm('Delete topic "'+topic+'" and its source?')){adminSyllabusDraft[subject].splice(ti,1);if(adminSyllabusSources[subject])delete adminSyllabusSources[subject][topic];renderAdminSyllabusEditor();refreshAdminSubjectFilter();}};
+   tools.append(e,d);row.append(name,src,tools);card.append(row);
+  });
+  if(!(topics||[]).length){const empty=document.createElement('div');empty.className='admin-empty';empty.textContent='No topics yet. Use + Topic to add the first topic.';card.append(empty);}
+  host.append(card);
+ });
+}
+function openSyllabusEditor(kind,subjectIndex,topicIndex){
+ adminModalMode='syllabus';adminModalIndex=subjectIndex;window.adminSyllabusKind=kind;window.adminSyllabusTopicIndex=topicIndex;
+ const subjectNames=Object.keys(adminSyllabusDraft);const currentSubject=subjectIndex>=0?subjectNames[subjectIndex]:'';
+ const isTopic=kind==='topic';const oldTopic=isTopic&&topicIndex>=0?(adminSyllabusDraft[currentSubject]||[])[topicIndex]:'';
+ document.getElementById('adminEditorModalTitle').textContent=isTopic?(topicIndex>=0?'Edit topic and source':'Add topic and source'):(subjectIndex>=0?'Edit subject':'Add subject');
+ document.getElementById('adminEditorModalSubtitle').textContent='Changes are staged and become shared after Save shared master plan.';
+ if(isTopic){document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject</label><input id="admSyllabusSubject" value="${esc(currentSubject)}" disabled></div><div class="wide"><label>Topic</label><input id="admSyllabusTopic" value="${esc(oldTopic)}" placeholder="Enter topic name"></div><div class="wide"><label>Source (admin managed)</label><textarea id="admSyllabusSource" placeholder="Enter book, NCERT chapter, class notes, PDF page, website URL or other study source">${esc(adminSyllabusSources?.[currentSubject]?.[oldTopic]||'')}</textarea></div>`;}
+ else {document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject name</label><input id="admSyllabusSubjectName" value="${esc(currentSubject)}" placeholder="e.g. Indian Polity"></div><div class="wide"><p class="admin-field-help">Renaming a subject also updates its topics' source mapping. Existing daily-plan entries are not automatically renamed.</p></div>`;}
+ document.getElementById('adminEditorModalBackdrop').classList.add('open');
+}
+function saveSyllabusEditor(){
+ const names=Object.keys(adminSyllabusDraft);const kind=window.adminSyllabusKind;const si=adminModalIndex;
+ if(kind==='subject'){
+  const name=document.getElementById('admSyllabusSubjectName').value.trim();if(!name)return alert('Enter a subject name.');
+  const old=si>=0?names[si]:'';if(name!==old&&Object.prototype.hasOwnProperty.call(adminSyllabusDraft,name))return alert('That subject already exists.');
+  if(si<0){adminSyllabusDraft[name]=[];adminSyllabusSources[name]={};}
+  else if(name!==old){adminSyllabusDraft[name]=adminSyllabusDraft[old];delete adminSyllabusDraft[old];adminSyllabusSources[name]=adminSyllabusSources[old]||{};delete adminSyllabusSources[old];adminPlanDraft.forEach(day=>{if(day.subject===old)day.subject=name;});}
+ }else{
+  const subject=document.getElementById('admSyllabusSubject').value;const topic=document.getElementById('admSyllabusTopic').value.trim();const source=document.getElementById('admSyllabusSource').value.trim();if(!topic)return alert('Enter a topic name.');
+  const list=adminSyllabusDraft[subject]||[];const ti=window.adminSyllabusTopicIndex;const old=ti>=0?list[ti]:'';if(topic!==old&&list.includes(topic))return alert('That topic already exists under this subject.');
+  if(ti<0)list.push(topic);else list[ti]=topic;adminSyllabusDraft[subject]=list;adminSyllabusSources[subject]=adminSyllabusSources[subject]||{};if(old&&old!==topic)delete adminSyllabusSources[subject][old];if(source)adminSyllabusSources[subject][topic]=source;else delete adminSyllabusSources[subject][topic];
+ }
+ renderAdminSyllabusEditor();refreshAdminSubjectFilter();closeAdminEditorModal();
+}
+function syncAdminSyllabusDraft(){const box=document.getElementById('masterSyllabus');if(box)box.value=Object.entries(adminSyllabusDraft).map(([s,t])=>`${s}: ${t.join(', ')}`).join('\n');}
 function refreshAdminSubjectFilter(){
  const sel=document.getElementById('adminPlanSubjectFilter');if(!sel)return;const current=sel.value||'all';const subjects=[...new Set(adminPlanDraft.map(x=>x.subject).filter(Boolean))].sort((a,b)=>a.localeCompare(b));sel.innerHTML='<option value="all">All subjects · '+adminPlanDraft.length+' days</option>'+subjects.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');sel.value=subjects.includes(current)?current:'all';
 }
@@ -1183,6 +1237,7 @@ function openPhaseNoteEditor(index){
 }
 function closeAdminEditorModal(){document.getElementById('adminEditorModalBackdrop')?.classList.remove('open');}
 function saveAdminEditorModal(){
+ if(adminModalMode==='syllabus'){saveSyllabusEditor();return;}
  if(adminModalMode==='day'){const item=adminPlanDraft[adminModalIndex];if(!item)return;const phase=document.getElementById('admPhase').value.trim(),subject=document.getElementById('admSubject').value.trim(),focus=document.getElementById('admFocus').value.trim();if(!phase||!subject||!focus){alert('Phase, subject and daily topic are required.');return;}Object.assign(item,{phase,subject,focus,checkpoint:document.getElementById('admCheckpoint').value.trim()});refreshAdminSubjectFilter();renderAdminPlanEditor();}
  else if(adminModalMode==='phase'){const note=document.getElementById('admPhaseNote').value.trim();if(!note){alert('Enter a preparation phase note.');return;}if(adminModalIndex<0)adminPhaseDraft.push(note);else adminPhaseDraft[adminModalIndex]=note;renderAdminPhaseNotes();}
  closeAdminEditorModal();
@@ -1193,6 +1248,9 @@ async function loadMasterPlan() {
     const rows=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
     if(rows.length) sharedMasterPlan=rows[0].data;
     else sharedMasterPlan={syllabus:DEFAULT_SYLLABUS,phases:[]};
+    adminSyllabusDraft=JSON.parse(JSON.stringify(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS));
+    adminSyllabusSources=JSON.parse(JSON.stringify(sharedMasterPlan.sources||{}));
+    syncAdminSyllabusDraft();renderAdminSyllabusEditor();
     const box=document.getElementById('masterSyllabus');
     if(box && window.isAdmin) box.value=planLines();
     const phases=document.getElementById('masterPhases');
@@ -1214,12 +1272,13 @@ async function loadMasterPlan() {
 async function saveMasterPlan() {
   if(!window.isAdmin) return;
   try {
-    const syllabus=parseMasterSyllabus(document.getElementById('masterSyllabus').value);
-    syncAdminPlanDraft();
+    const syllabus=JSON.parse(JSON.stringify(adminSyllabusDraft));
+    if(!Object.keys(syllabus).length||Object.values(syllabus).some(a=>!Array.isArray(a)))throw new Error('Add at least one subject and ensure its topics are valid.');
+    syncAdminSyllabusDraft();syncAdminPlanDraft();
     const phases=adminPhaseDraft.map(x=>x.trim()).filter(Boolean);
     const plan108=parse108Plan(document.getElementById('masterPlan108').value);
     const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
-    const data={syllabus,phases,plan108,updatedOn:today()};
+    const data={syllabus,sources:JSON.parse(JSON.stringify(adminSyllabusSources||{})),phases,plan108,updatedOn:today()};
     if(existing) await replaceRecord(existing,data);
     else await createRecord('masterplan',data,'masterPlanStatus');
     sharedMasterPlan=data;
