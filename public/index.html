@@ -276,6 +276,27 @@
     @media(max-width:650px) { .admin-hero { padding:23px 20px; min-height:145px; } .admin-hero h2 { font-size:22px; } .admin-hero-mark { width:55px;height:55px;flex-basis:55px;border-radius:17px;font-size:27px; } .admin-reminder-grid { grid-template-columns:1fr; } .admin-section-heading,.admin-actionbar,.admin-save-row,.admin-master-intro { align-items:flex-start; flex-direction:column; } .admin-actionbar .actions,.admin-save-row .actions { width:100%; } .admin-actionbar .actions button,.admin-save-row .actions button { flex:1; } .admin-plan-textarea { min-height:330px; } }
     @media(max-width:420px) { .admin-overview-card { padding:13px; } .admin-overview-card strong { font-size:20px; } .admin-section-tag { font-size:8px; } }
 
+
+    /* Admin academic editor: subject filters, phase-note cards and focused edit modal */
+    .admin-editor-toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:14px 0}
+    .admin-editor-toolbar select,.admin-editor-toolbar input{max-width:280px;margin:0}
+    .admin-day-list{display:grid;gap:9px;max-height:620px;overflow:auto;padding-right:3px}
+    .admin-day-row{display:grid;grid-template-columns:54px 110px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid #e7edea;border-radius:12px;background:#fff}
+    .admin-day-number{font-size:11px;font-weight:900;color:#286154}.admin-day-date{font-size:10px;color:#82918c}
+    .admin-day-main{min-width:0}.admin-day-main strong{display:block;font-size:12px;color:#263f3b}.admin-day-main small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#81908b;font-size:10px;margin-top:3px}
+    .admin-day-row button,.admin-phase-note button{padding:7px 11px;font-size:10px}
+    .admin-phase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+    .admin-phase-note{padding:14px;border:1px solid #e5ece8;border-radius:12px;background:#fbfcfb;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+    .admin-phase-note p{font-size:11px;line-height:1.6;margin:5px 0 0;white-space:pre-wrap;color:#687b75}
+    .admin-phase-note strong{font-size:12px;color:#29443e}
+    .admin-modal-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(12,29,27,.58);display:none;align-items:center;justify-content:center;padding:18px}
+    .admin-modal-backdrop.open{display:flex}.admin-editor-modal{width:min(620px,100%);max-height:min(88vh,820px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 25px 90px rgba(0,0,0,.25);padding:22px}
+    .admin-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:16px}.admin-modal-head h3{margin:0;font-size:18px;color:#1f3934}.admin-modal-head p{margin:5px 0 0;font-size:11px;color:#81908b}
+    .admin-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.admin-modal-grid .wide{grid-column:1/-1}.admin-modal-grid label{display:block;font-size:10px;font-weight:800;color:#61736d;margin-bottom:5px}.admin-modal-grid input,.admin-modal-grid select,.admin-modal-grid textarea{width:100%;margin:0}.admin-modal-grid textarea{min-height:105px}
+    .admin-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;padding-top:14px;border-top:1px solid #edf1ef}.admin-modal-actions button{min-width:100px}
+    .admin-empty{padding:24px;text-align:center;color:#84938d;font-size:11px;border:1px dashed #dbe5e0;border-radius:12px}
+    @media(max-width:650px){.admin-day-row{grid-template-columns:42px 1fr auto;gap:8px}.admin-day-date{grid-column:2}.admin-day-main{grid-column:1/-1;grid-row:2}.admin-day-row button{grid-column:3;grid-row:1}.admin-phase-grid,.admin-modal-grid{grid-template-columns:1fr}.admin-modal-grid .wide{grid-column:auto}.admin-editor-modal{padding:17px}}
+
     /* MRI dashboard charts */
     .mri-chart-grid { align-items:stretch; }
     .mri-chart-card { min-width:0; padding:15px; border:1px solid #e4e7ec; border-radius:13px; background:#fff; }
@@ -820,15 +841,12 @@
           <label for="masterSyllabus">Subjects and topics</label>
           <p class="admin-field-help">One subject per line. Format: <code>Subject: topic 1, topic 2</code></p>
           <textarea id="masterSyllabus" rows="12" placeholder="Subject: topic 1, topic 2"></textarea>
-          <label for="masterPhases">Preparation phase notes</label>
-          <textarea id="masterPhases" rows="4">28 Dec 2026 – 21 Mar 2027: First coverage with selective sectional checkpoints
-22 Mar – 3 Apr 2027: Complete remaining coverage and integrated revision
-4 Apr – 14 Apr 2027: Final revision and CSAT sectional checkpoints
-15 Apr onward: Separate full-length mock phase; comprehensive tests are not part of the 108-day plan</textarea>
-          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">108-DAY SCHEDULE</span><h3>Daily plan editor</h3><p>Keep all 108 rows and dates in order. Dates remain fixed from 28 Dec 2026 to 14 Apr 2027.</p></div><div class="admin-plan-count">108 <small>days</small></div></div>
-          <label for="masterPlan108">One day per line</label>
-          <p class="admin-field-help">Format: <code>day | date | phase | subject | focus | checkpoint</code>. You can edit the phase, subject, focus and checkpoint.</p>
-          <textarea id="masterPlan108" class="admin-plan-textarea" rows="18" spellcheck="false" placeholder="The 108-day plan loads after sign-in."></textarea>
+          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">PHASE MANAGEMENT</span><h3>Preparation phase notes</h3><p>Manage each phase note separately. These notes explain the purpose and boundaries of each preparation stage.</p></div><button class="secondary" type="button" onclick="openPhaseNoteEditor(-1)">+ Add phase note</button></div>
+          <div id="adminPhaseNotes" class="admin-phase-grid"><div class="admin-empty">Preparation phase notes load after sign-in.</div></div>
+          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">108-DAY SCHEDULE</span><h3>Daily plan editor</h3><p>Choose a subject to filter its study days, then edit each day in a focused pop-up. Dates remain fixed from 28 Dec 2026 to 14 Apr 2027.</p></div><div class="admin-plan-count">108 <small>days</small></div></div>
+          <div class="admin-editor-toolbar"><select id="adminPlanSubjectFilter" aria-label="Filter daily plan by subject" onchange="renderAdminPlanEditor()"><option value="all">All subjects · 108 days</option></select><input id="adminPlanSearch" type="search" placeholder="Search subject, topic or checkpoint" oninput="renderAdminPlanEditor()"><span class="admin-lock">Edit one day at a time</span></div>
+          <div id="adminDailyPlanList" class="admin-day-list"><div class="admin-empty">The 108-day plan loads after sign-in.</div></div>
+          <textarea id="masterPlan108" class="admin-plan-textarea hidden" rows="18" spellcheck="false" aria-hidden="true"></textarea>
           <div class="admin-save-row"><div id="masterPlanStatus" class="notice admin-master-status">Master plan loads after sign-in.</div><div class="actions"><button class="secondary" onclick="loadMasterPlan()">Reload plan</button><button onclick="saveMasterPlan()">Save shared master plan</button></div></div>
         </div>
         <div class="admin-footer-note"><span>⌑</span><p><strong>Data protection</strong> · Admin controls change the shared syllabus and schedule only. Student progress records and private MRI reflections are not removed by these edits.</p></div>
@@ -1132,6 +1150,44 @@ function parseMasterSyllabus(text) {
   if(!Object.keys(out).length) throw new Error('Enter at least one subject with comma-separated topics.');
   return out;
 }
+
+let adminPlanDraft=[];
+let adminPhaseDraft=[];
+let adminModalMode='';
+let adminModalIndex=-1;
+function renderAdminPhaseNotes(){
+  const host=document.getElementById('adminPhaseNotes');if(!host)return;
+  host.innerHTML='';
+  if(!adminPhaseDraft.length){host.innerHTML='<div class="admin-empty">No phase notes yet. Add a note to describe a preparation stage.</div>';return;}
+  adminPhaseDraft.forEach((note,i)=>{const card=document.createElement('div');card.className='admin-phase-note';const body=document.createElement('div');const title=document.createElement('strong');title.textContent='Phase note '+(i+1);const p=document.createElement('p');p.textContent=note;body.append(title,p);const actions=document.createElement('div');actions.style.display='flex';actions.style.gap='5px';const edit=document.createElement('button');edit.className='secondary';edit.textContent='Edit';edit.onclick=()=>openPhaseNoteEditor(i);const del=document.createElement('button');del.className='secondary';del.textContent='×';del.title='Delete phase note';del.onclick=()=>{if(confirm('Delete this preparation phase note?')){adminPhaseDraft.splice(i,1);renderAdminPhaseNotes();}};actions.append(edit,del);card.append(body,actions);host.append(card);});
+}
+function refreshAdminSubjectFilter(){
+ const sel=document.getElementById('adminPlanSubjectFilter');if(!sel)return;const current=sel.value||'all';const subjects=[...new Set(adminPlanDraft.map(x=>x.subject).filter(Boolean))].sort((a,b)=>a.localeCompare(b));sel.innerHTML='<option value="all">All subjects · '+adminPlanDraft.length+' days</option>'+subjects.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');sel.value=subjects.includes(current)?current:'all';
+}
+function renderAdminPlanEditor(){
+ const host=document.getElementById('adminDailyPlanList');if(!host)return;const filter=document.getElementById('adminPlanSubjectFilter')?.value||'all';const query=(document.getElementById('adminPlanSearch')?.value||'').toLowerCase().trim();host.innerHTML='';
+ const rows=adminPlanDraft.map((x,i)=>({...x,_index:i})).filter(x=>(filter==='all'||x.subject===filter)&&(!query||[x.subject,x.focus,x.phase,x.checkpoint].join(' ').toLowerCase().includes(query)));
+ if(!rows.length){host.innerHTML='<div class="admin-empty">No matching study days. Change the subject filter or search term.</div>';return;}
+ rows.forEach(x=>{const row=document.createElement('div');row.className='admin-day-row';const day=document.createElement('div');day.className='admin-day-number';day.textContent='DAY '+x.day;const date=document.createElement('div');date.className='admin-day-date';date.textContent=shortDate(x.date);const main=document.createElement('div');main.className='admin-day-main';const subject=document.createElement('strong');subject.textContent=x.subject;const detail=document.createElement('small');detail.textContent=x.phase+' · '+x.focus+(x.checkpoint?' · '+x.checkpoint:'');main.append(subject,detail);const btn=document.createElement('button');btn.className='secondary';btn.textContent='Edit';btn.onclick=()=>openDailyPlanEditor(x._index);row.append(day,date,main,btn);host.append(row);});
+}
+function openDailyPlanEditor(index){
+ const item=adminPlanDraft[index];if(!item)return;adminModalMode='day';adminModalIndex=index;document.getElementById('adminEditorModalTitle').textContent='Edit Day '+item.day;document.getElementById('adminEditorModalSubtitle').textContent='Update this individual study day. The date and day number are fixed.';
+ const phases=[...new Set([...adminPlanDraft.map(x=>x.phase), 'First coverage','CSAT preparation','Revision 1','Revision 2','Final consolidation','Sectional test'])].filter(Boolean);
+ const subjects=[...new Set([...adminPlanDraft.map(x=>x.subject),...Object.keys(sharedMasterPlan.syllabus||{})])].filter(Boolean).sort();
+ document.getElementById('adminEditorModalFields').innerHTML=`<div><label>Day</label><input id="admDay" value="${item.day}" disabled></div><div><label>Date (fixed)</label><input id="admDate" value="${item.date}" disabled></div><div><label>Preparation phase</label><input id="admPhase" list="admPhaseOptions" value="${esc(item.phase)}"><datalist id="admPhaseOptions">${phases.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div><label>Subject</label><input id="admSubject" list="admSubjectOptions" value="${esc(item.subject)}"><datalist id="admSubjectOptions">${subjects.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div class="wide"><label>Daily topic / focus</label><textarea id="admFocus">${esc(item.focus)}</textarea></div><div class="wide"><label>Checkpoint / test / task (optional)</label><input id="admCheckpoint" value="${esc(item.checkpoint||'')}" placeholder="e.g. Fortune PTS sectional test + analysis"></div>`;
+ document.getElementById('adminEditorModalBackdrop').classList.add('open');
+}
+function openPhaseNoteEditor(index){
+ adminModalMode='phase';adminModalIndex=index;const existing=index>=0?adminPhaseDraft[index]:'';document.getElementById('adminEditorModalTitle').textContent=index>=0?'Edit preparation phase note':'Add preparation phase note';document.getElementById('adminEditorModalSubtitle').textContent='Keep the date range and the purpose of this preparation phase clear.';
+ document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Phase note</label><textarea id="admPhaseNote" placeholder="e.g. 28 Dec 2026 – 21 Mar 2027: First coverage with selective sectional checkpoints">${esc(existing)}</textarea></div>`;document.getElementById('adminEditorModalBackdrop').classList.add('open');
+}
+function closeAdminEditorModal(){document.getElementById('adminEditorModalBackdrop')?.classList.remove('open');}
+function saveAdminEditorModal(){
+ if(adminModalMode==='day'){const item=adminPlanDraft[adminModalIndex];if(!item)return;const phase=document.getElementById('admPhase').value.trim(),subject=document.getElementById('admSubject').value.trim(),focus=document.getElementById('admFocus').value.trim();if(!phase||!subject||!focus){alert('Phase, subject and daily topic are required.');return;}Object.assign(item,{phase,subject,focus,checkpoint:document.getElementById('admCheckpoint').value.trim()});refreshAdminSubjectFilter();renderAdminPlanEditor();}
+ else if(adminModalMode==='phase'){const note=document.getElementById('admPhaseNote').value.trim();if(!note){alert('Enter a preparation phase note.');return;}if(adminModalIndex<0)adminPhaseDraft.push(note);else adminPhaseDraft[adminModalIndex]=note;renderAdminPhaseNotes();}
+ closeAdminEditorModal();
+}
+function syncAdminPlanDraft(){const box=document.getElementById('masterPlan108');if(box)box.value=format108Plan(adminPlanDraft);}
 async function loadMasterPlan() {
   try {
     const rows=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
@@ -1140,9 +1196,17 @@ async function loadMasterPlan() {
     const box=document.getElementById('masterSyllabus');
     if(box && window.isAdmin) box.value=planLines();
     const phases=document.getElementById('masterPhases');
-    if(phases && window.isAdmin && sharedMasterPlan.phases?.length) phases.value=sharedMasterPlan.phases.join('\n');
+    if(phases) phases.value='';
+    adminPhaseDraft=(sharedMasterPlan.phases?.length?sharedMasterPlan.phases:[
+      '28 Dec 2026 – 21 Mar 2027: First coverage with selective sectional checkpoints',
+      '22 Mar – 3 Apr 2027: Complete remaining coverage and integrated revision',
+      '4 Apr – 14 Apr 2027: Final revision and CSAT sectional checkpoints',
+      '15 Apr onward: Separate full-length mock phase; comprehensive tests are not part of the 108-day plan'
+    ]).slice();renderAdminPhaseNotes();
+    adminPlanDraft=build108DayPlan().map(x=>({...x}));
     const planBox=document.getElementById('masterPlan108');
-    if(planBox && window.isAdmin) planBox.value=format108Plan(build108DayPlan());
+    if(planBox && window.isAdmin) planBox.value=format108Plan(adminPlanDraft);
+    refreshAdminSubjectFilter();renderAdminPlanEditor();
     populateSyllabusSelectors();
     renderSyllabus();
   } catch(e) { console.warn('Master plan load:',e); }
@@ -1151,7 +1215,8 @@ async function saveMasterPlan() {
   if(!window.isAdmin) return;
   try {
     const syllabus=parseMasterSyllabus(document.getElementById('masterSyllabus').value);
-    const phases=document.getElementById('masterPhases').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    syncAdminPlanDraft();
+    const phases=adminPhaseDraft.map(x=>x.trim()).filter(Boolean);
     const plan108=parse108Plan(document.getElementById('masterPlan108').value);
     const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
     const data={syllabus,phases,plan108,updatedOn:today()};
@@ -1703,5 +1768,14 @@ async function saveMRI(){
 }
 function renderMRIHistory(){const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode)} · ${esc(r.data.testName)}</b><span class="pill">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct · ${r.data.wrong} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p>`;host.appendChild(d);});}
 </script>
+
+  <div id="adminEditorModalBackdrop" class="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adminEditorModalTitle" onclick="if(event.target===this)closeAdminEditorModal()">
+    <div class="admin-editor-modal">
+      <div class="admin-modal-head"><div><h3 id="adminEditorModalTitle">Edit plan entry</h3><p id="adminEditorModalSubtitle">Changes are staged until you save the shared master plan.</p></div><button class="secondary" type="button" onclick="closeAdminEditorModal()" aria-label="Close">✕</button></div>
+      <div id="adminEditorModalFields" class="admin-modal-grid"></div>
+      <div class="admin-modal-actions"><button class="secondary" type="button" onclick="closeAdminEditorModal()">Cancel</button><button type="button" onclick="saveAdminEditorModal()">Save changes</button></div>
+    </div>
+  </div>
+
 </body>
 </html>
