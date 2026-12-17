@@ -12,6 +12,10 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <!-- Integrated UI template foundations: Adminator 4.5.1 + Hummingbird UI Kit 1.0.0 -->
+  <link rel="stylesheet" href="/vendor/adminator/style.3af23b44.css">
+  <link rel="stylesheet" href="/vendor/adminator/auth-forms.3d7da6fa.css">
+  <link rel="stylesheet" href="/vendor/hummingbird/main-CsgFyUFh.css">
   
   <style>
     :root { --ink:#17243a; --muted:#68768b; --line:#e1e7f0; --bg:#f4f7fb; --blue:#2459c5; --blue2:#eaf0ff; --green:#16794b; --red:#b42318; }
@@ -26,6 +30,8 @@
     p { color:var(--muted); }
     .muted { color:var(--muted); font-size:12px; }
     .hidden { display:none!important; }
+    /* Authentication views must never overlap, regardless of page state or cached CSS. */
+    #loginCard[hidden], #signedIn[hidden] { display:none!important; }
     .topline { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
     .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; }
     .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
@@ -1109,7 +1115,7 @@
       body.login-screen .login-access { padding:clamp(22px,6vw,36px)!important; }
     }
     @media (max-width: 360px) {
-      body.login-screen .login-brand-panel,
+      body.login-screen .login-story,
       body.login-screen .login-access { padding:18px!important; }
       body.login-screen .login-telegram-button { gap:8px; padding-inline:10px!important; font-size:12px!important; }
     }
@@ -1117,9 +1123,22 @@
       body.login-screen #loginCard.login-shell { min-height:100svh!important; }
       body.login-screen .login-access { align-items:flex-start; }
     }
-</style>
+
+    /* TEMPLATE BRIDGE: Adminator authentication primitives + Hummingbird components. */
+    body[data-auth-page] .auth-aside-body { width:100%; max-width:600px; margin-block:auto; }
+    body[data-auth-page] .auth-aside-footer { width:100%; }
+    body[data-auth-page] .auth-main-bottom { width:100%; }
+    body[data-auth-page] .auth-card { max-width:460px; }
+    body[data-auth-page] .auth-state:empty { display:none; }
+    body[data-auth-page] .auth-submit.btn { display:flex; align-items:center; }
+    #signedIn .card { background:var(--paper,#fff); border:1px solid var(--line); border-radius:14px; }
+    #signedIn .btn { min-height:40px; }
+    #signedIn .form-control { min-height:42px; }
+    #signedIn .badge, #signedIn .alert { max-width:100%; }
+    #loginCard[hidden], #signedIn[hidden], #loginCard.hidden, #signedIn.hidden { display:none!important; }
+  </style>
 </head>
-<body class="login-screen">
+<body class="login-screen" data-auth-page>
 <header class="app-header">
   <div class="header-inner">
     <div class="brand-lockup">
@@ -1139,11 +1158,12 @@
   </div>
 </header>
 <main>
-  <section id="loginCard" class="login-shell" aria-label="UPSC CSE Study Group sign in">
-    <div class="login-story">
-      <div class="login-brand"><div class="login-brand-mark">UP</div><div><span>THE PREPARATION STUDIO</span><strong>UPSC CSE <i>2027</i></strong></div></div>
+  <section id="loginCard" class="login-shell auth-shell" aria-label="UPSC CSE Study Group sign in">
+    <div class="login-story auth-aside">
+      <div class="login-brand auth-brand"><div class="login-brand-mark">UP</div><div><span>THE PREPARATION STUDIO</span><strong>UPSC CSE <i>2027</i></strong></div></div>
+      <div class="auth-aside-body">
       <div class="login-message">
-        <div class="login-eyebrow"><span></span> TWO CANDIDATES · ONE SHARED PLAN</div>
+        <div class="login-eyebrow auth-aside-eyebrow"><span></span> TWO CANDIDATES · ONE SHARED PLAN</div>
         <h2>Make every<br><em>day count.</em></h2>
         <p>A focused workspace for syllabus coverage, revision, mock analysis and steady progress towards the Civil Services Preliminary Examination.</p>
       </div>
@@ -1154,39 +1174,40 @@
         <div class="login-countdown-rule"><span></span></div>
         <p>UPSC Civil Services Preliminary Examination 2027</p>
       </div>
-      <div class="login-story-foot"><span>01 / PREPARE WITH PURPOSE</span><span>INDIA STANDARD TIME</span></div>
+      </div>
+      <div class="login-story-foot auth-aside-footer"><span>01 / PREPARE WITH PURPOSE</span><span>INDIA STANDARD TIME</span></div>
     </div>
-    <div class="login-access">
-      <div class="login-access-inner">
+    <div class="login-access auth-main">
+      <div class="login-access-inner auth-card">
         <div class="login-access-icon" aria-hidden="true">↗</div>
         <div class="login-access-kicker">YOUR STUDY SPACE</div>
         <h2>Welcome back.</h2>
-        <p class="login-access-copy">Sign in securely to continue your preparation.</p>
-        <button id="telegramLoginButton" class="login-telegram-button" onclick="startTelegramLogin()"><span class="telegram-mark">➤</span><span>Continue with Telegram</span><span class="login-button-arrow">→</span></button>
+        <p class="login-access-copy sub">Sign in securely to continue your preparation.</p>
+        <button id="telegramLoginButton" class="login-telegram-button auth-submit btn btn-primary" onclick="startTelegramLogin()"><span class="telegram-mark">➤</span><span>Continue with Telegram</span><span class="login-button-arrow">→</span></button>
         <div class="login-secure-note"><span class="login-secure-dot"></span><span>Private access · Approved Telegram accounts only</span></div>
-        <div id="status" class="login-status" role="status" aria-live="polite"></div>
-        <div class="login-divider"><span></span>SECURE SIGN-IN<span></span></div>
+        <div id="status" class="login-status auth-state" role="status" aria-live="polite"></div>
+        <div class="login-divider auth-divider"><span></span>SECURE SIGN-IN<span></span></div>
         <p class="login-help">Telegram will ask you to approve the login. Your Telegram ID is verified by the server before access is granted.</p>
       </div>
-      <div class="login-access-foot"><span>UPSC CSE STUDY GROUP</span><span>PRELIMS 2027</span></div>
+      <div class="login-access-foot auth-main-bottom"><span>UPSC CSE STUDY GROUP</span><span>PRELIMS 2027</span></div>
     </div>
   </section>
 
-  <section id="signedIn" class="hidden">
+  <section id="signedIn" class="hidden" hidden aria-hidden="true">
     <div class="card topline">
       <div><div class="muted">Signed in account</div><strong id="identity"></strong><div class="muted">Both students can view shared records; only the record owner can edit or delete their own entries.</div></div>
-      <button class="secondary" onclick="signOut()">Sign out</button>
+      <button class="secondary btn btn-subtle-neutral" onclick="signOut()">Sign out</button>
     </div>
     <div id="unlockCard" class="card">
       <h2>Unlock encrypted study records</h2>
       <p>Both students must use the same strong passphrase. It is used locally in this browser and is never sent to the spreadsheet.</p>
       <label>Shared encryption passphrase</label>
-      <input id="passphrase" type="password" autocomplete="current-password" placeholder="At least 14 characters">
-      <div class="actions"><button onclick="unlockData()">Unlock records</button></div>
+      <input class="form-control" id="passphrase" type="password" autocomplete="current-password" placeholder="At least 14 characters">
+      <div class="actions"><button onclick="unlockData()" class="btn btn-primary">Unlock records</button></div>
       <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
       <h3>Set up a device passkey</h3>
       <p class="muted">Register this Android or Apple device after signing in with Telegram. This is the first passkey setup stage; your existing passphrase remains active until encrypted records have been safely migrated.</p>
-      <div class="actions"><button class="secondary" id="registerPasskeyButton" onclick="registerPasskey()">Register passkey on this device</button><button class="secondary" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey authentication</button></div>
+      <div class="actions"><button class="secondary btn btn-subtle-neutral" id="registerPasskeyButton" onclick="registerPasskey()">Register passkey on this device</button><button class="secondary btn btn-subtle-neutral" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey authentication</button></div>
       <div id="passkeySetupStatus" class="muted" role="status" aria-live="polite"></div>
       <div class="notice warn" style="margin-top:12px">Do not remove or change your existing passphrase yet. Your historical records still depend on it.</div>
     </div>
@@ -1199,26 +1220,26 @@
       <nav class="tabs" id="workspaceSidebar" aria-label="Study workspace navigation">
         <div class="sidebar-heading">
           <span class="sidebar-heading-label">WORKSPACE</span>
-          <button type="button" class="sidebar-toggle" id="sidebarToggle" onclick="toggleWorkspaceSidebar()" aria-label="Open navigation menu" aria-expanded="false" title="Open navigation menu">☰</button>
+          <button type="button" class="sidebar-toggle btn btn-primary" id="sidebarToggle" onclick="toggleWorkspaceSidebar()" aria-label="Open navigation menu" aria-expanded="false" title="Open navigation menu">☰</button>
         </div>
-        <button class="tab active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">Overview</span></button>
-        <button class="tab" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus</span></button>
-        <button class="tab" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Subject tracker</span></button>
-        <button class="tab" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">108-day plan</span></button>
-        <button class="tab" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily log</span></button>
-        <button class="tab" data-tab="timer" onclick="showTab('timer');loadTimerState()"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study timer</span></button>
-        <button class="tab" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">MRI evaluator</span></button>
-        <button class="tab" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">GS mocks</span></button>
-        <button class="tab" data-tab="csatmock" onclick="showTab('csatmock')"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">CSAT mocks</span></button>
-        <button class="tab" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error lab</span></button>
-        <button class="tab" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT daily</span></button>
-        <button class="tab" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQs</span></button>
-        <button class="tab" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">⟳</span><span class="nav-label">Revision</span></button>
-        <button class="tab" data-tab="calendar" onclick="showTab('calendar')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Calendar</span></button>
-        <button class="tab" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Insights</span></button>
-        <button class="tab" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly report</span></button>
-        <button class="tab" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Records</span></button>
-        <button class="tab hidden" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></button>
+        <button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">Overview</span></button>
+        <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus</span></button>
+        <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Subject tracker</span></button>
+        <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">108-day plan</span></button>
+        <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily log</span></button>
+        <button class="tab btn btn-primary" data-tab="timer" onclick="showTab('timer');loadTimerState()"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study timer</span></button>
+        <button class="tab btn btn-primary" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">MRI evaluator</span></button>
+        <button class="tab btn btn-primary" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">GS mocks</span></button>
+        <button class="tab btn btn-primary" data-tab="csatmock" onclick="showTab('csatmock')"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">CSAT mocks</span></button>
+        <button class="tab btn btn-primary" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error lab</span></button>
+        <button class="tab btn btn-primary" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT daily</span></button>
+        <button class="tab btn btn-primary" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQs</span></button>
+        <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">⟳</span><span class="nav-label">Revision</span></button>
+        <button class="tab btn btn-primary" data-tab="calendar" onclick="showTab('calendar')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Calendar</span></button>
+        <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Insights</span></button>
+        <button class="tab btn btn-primary" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly report</span></button>
+        <button class="tab btn btn-primary" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Records</span></button>
+        <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></button>
       </nav>
 
       <section id="tab-dashboard" class="tabpane dashboard-v2">
@@ -1228,8 +1249,8 @@
             <h1>Good progress starts<br><em>with a clear picture.</em></h1>
             <p>One shared plan. Two individual preparation journeys. Keep your learning consistent.</p>
             <div class="dash-actions">
-              <button onclick="showTab('timer');loadTimerState()" class="dash-primary"><span aria-hidden="true">◷</span> Start study timer</button>
-              <button class="dash-secondary" onclick="showTab('weeklyReport')">View weekly report <span aria-hidden="true">↗</span></button>
+              <button onclick="showTab('timer');loadTimerState()" class="dash-primary btn btn-primary"><span aria-hidden="true">◷</span> Start study timer</button>
+              <button class="dash-secondary btn btn-primary" onclick="showTab('weeklyReport')">View weekly report <span aria-hidden="true">↗</span></button>
             </div>
           </div>
           <div class="dash-countdown-card" role="timer" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
@@ -1251,7 +1272,7 @@
         <div class="dash-main-grid">
           <div class="dash-column">
             <article class="dash-panel dash-plan-panel">
-              <div class="dash-panel-head"><div><span class="dash-section-kicker">YOUR ROADMAP</span><h2>Preparation phases</h2><p>Follow the shared plan while tracking your own progress.</p></div><button class="dash-link-button" onclick="showTab('plan108')">Open study plan ↗</button></div>
+              <div class="dash-panel-head"><div><span class="dash-section-kicker">YOUR ROADMAP</span><h2>Preparation phases</h2><p>Follow the shared plan while tracking your own progress.</p></div><button class="dash-link-button btn btn-primary" onclick="showTab('plan108')">Open study plan ↗</button></div>
               <div class="dash-phase-list">
                 <div class="dash-phase-item"><span class="dash-phase-index">01</span><div><div class="dash-phase-meta">28 DEC 2026 – 28 FEB 2027 <span class="dash-phase-tag current">FOUNDATION</span></div><h3>Complete syllabus coverage</h3><p>Build concepts and connect relevant current affairs with static topics.</p></div></div>
                 <div class="dash-phase-item"><span class="dash-phase-index">02</span><div><div class="dash-phase-meta">1 MAR – 21 MAR 2027 <span class="dash-phase-tag">REVISION 1</span></div><h3>First consolidation</h3><p>Recall, review previous-year questions and address weak areas.</p></div></div>
@@ -1261,19 +1282,19 @@
               </div>
             </article>
             <article class="dash-panel">
-              <div class="dash-panel-head"><div><span class="dash-section-kicker">TEST SCHEDULE</span><h2>Upcoming GS full-length tests</h2></div><button class="dash-link-button" onclick="showTab('mocks')">Open GS mocks ↗</button></div>
-              <div class="tablewrap dash-table"><table><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
+              <div class="dash-panel-head"><div><span class="dash-section-kicker">TEST SCHEDULE</span><h2>Upcoming GS full-length tests</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('mocks')">Open GS mocks ↗</button></div>
+              <div class="tablewrap dash-table"><table class="table"><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
             </article>
             <article class="dash-panel">
-              <div class="dash-panel-head"><div><span class="dash-section-kicker">CSAT SCHEDULE</span><h2>Upcoming CSAT full-length tests</h2></div><button class="dash-link-button" onclick="showTab('csatmock')">Open CSAT mocks ↗</button></div>
-              <div class="tablewrap dash-table"><table><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="csatScheduleRows"></tbody></table></div>
+              <div class="dash-panel-head"><div><span class="dash-section-kicker">CSAT SCHEDULE</span><h2>Upcoming CSAT full-length tests</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('csatmock')">Open CSAT mocks ↗</button></div>
+              <div class="tablewrap dash-table"><table class="table"><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="csatScheduleRows"></tbody></table></div>
               <div id="csatAdherence" class="dash-inline-note">Record at least 30 minutes of CSAT practice each day.</div>
             </article>
           </div>
           <aside class="dash-column dash-side-column">
-            <article class="dash-panel dash-timer-panel"><div class="dash-timer-symbol">◷</div><span class="dash-section-kicker">FOCUS ON THE SESSION</span><h2>Track your study time</h2><p>Start the timer when you begin preparation. Your recorded sessions feed into your weekly study-hours report.</p><button class="dash-primary dash-full-button" onclick="showTab('timer');loadTimerState()">Open study timer <span>→</span></button><div class="dash-timer-foot">Personal timer · Weekly hours analysis</div></article>
-            <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">STAY ON TRACK</span><h2>Revision reminders</h2></div><button class="dash-link-button" onclick="showTab('revision')">View all ↗</button></div><div id="dashboardReminders" class="dash-reminders"></div></article>
-            <article class="dash-panel dash-group-panel"><span class="dash-section-kicker">TWO-PERSON STUDY GROUP</span><h2>Shared direction.<br>Individual progress.</h2><p>Both students work from the same syllabus and study plan. Personal learning records and detailed notes remain private.</p><button class="dash-outline-button" onclick="showTab('analytics')">View group comparison →</button></article>
+            <article class="dash-panel dash-timer-panel"><div class="dash-timer-symbol">◷</div><span class="dash-section-kicker">FOCUS ON THE SESSION</span><h2>Track your study time</h2><p>Start the timer when you begin preparation. Your recorded sessions feed into your weekly study-hours report.</p><button class="dash-primary dash-full-button btn btn-primary" onclick="showTab('timer');loadTimerState()">Open study timer <span>→</span></button><div class="dash-timer-foot">Personal timer · Weekly hours analysis</div></article>
+            <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">STAY ON TRACK</span><h2>Revision reminders</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('revision')">View all ↗</button></div><div id="dashboardReminders" class="dash-reminders"></div></article>
+            <article class="dash-panel dash-group-panel"><span class="dash-section-kicker">TWO-PERSON STUDY GROUP</span><h2>Shared direction.<br>Individual progress.</h2><p>Both students work from the same syllabus and study plan. Personal learning records and detailed notes remain private.</p><button class="dash-outline-button btn btn-primary" onclick="showTab('analytics')">View group comparison →</button></article>
           </aside>
         </div>
 
@@ -1289,28 +1310,28 @@
         </article>
 
         <div class="dash-bottom-grid">
-          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">GROUP VIEW</span><h2>Student comparison</h2></div><button class="dash-link-button" onclick="showTab('analytics')">Full insights ↗</button></div><div class="tablewrap dash-table"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="compareRows"></tbody></table></div><p class="muted">Only agreed progress and score metrics are compared. Personal notes and detailed error explanations remain private.</p></article>
-          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">LATEST UPDATES</span><h2>Recent activity</h2></div><button class="dash-link-button" onclick="refreshAll()">Refresh ↻</button></div><div id="recentActivity" class="dash-activity"></div></article>
+          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">GROUP VIEW</span><h2>Student comparison</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('analytics')">Full insights ↗</button></div><div class="tablewrap dash-table"><table class="table"><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="compareRows"></tbody></table></div><p class="muted">Only agreed progress and score metrics are compared. Personal notes and detailed error explanations remain private.</p></article>
+          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">LATEST UPDATES</span><h2>Recent activity</h2></div><button class="dash-link-button btn btn-primary" onclick="refreshAll()">Refresh ↻</button></div><div id="recentActivity" class="dash-activity"></div></article>
         </div>
       </section>
 
       <section id="tab-plan108" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green">28 Dec 2026 – 14 Apr 2027</span></div>
+          <div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green badge">28 Dec 2026 – 14 Apr 2027</span></div>
           <p class="muted">The 108-day plan uses a realistic coverage sequence, rolling recall and dedicated revision/consolidation days. Sectional checkpoints are aligned selectively to Fortune PTS; ART and comprehensive GS tests do not control this plan. The admin can edit every day; each student records progress independently. 15 April is the transition to the full-mock phase.</p>
           <div id="plan108Summary" class="grid"></div>
           <div id="plan108Phases"></div>
-          <div class="tablewrap"><table><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
+          <div class="tablewrap"><table class="table"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
           <div class="notice" style="margin-top:12px">Daily throughout: 30 minutes of CSAT practice, current affairs and short active recall. Weekly rhythm: Wednesday peer/doubt analysis, Saturday revision and backlog repair, Sunday PYQ lab plus a short weekly quiz. Use PTS sectional tests only on the marked dates; do not add PTS ART or comprehensive GS tests to this plan. Full-length mocks belong to the separate phase after 14 April.</div>
         </div>
         <div class="card"><h2>Subject allocation · First coverage</h2><div id="plan108Subjects"></div></div>
       </section>
       <section id="tab-subjectTracker" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><div><span class="section-kicker">DAILY SUBJECT WORKSPACE</span><h2>Subject-wise study tracker</h2></div><span class="pill green">Personal progress · encrypted</span></div>
+          <div class="topline"><div><span class="section-kicker">DAILY SUBJECT WORKSPACE</span><h2>Subject-wise study tracker</h2></div><span class="pill green badge">Personal progress · encrypted</span></div>
           <p class="muted">Choose a subject to view all its chapters and topics from the syllabus and the 108-day plan together. Progress is tracked by subject and topic, not by study date. Each student's checklist is saved separately.</p>
           <div class="subject-tracker-head">
-            <div><label for="subjectTrackerSubjectSelect">Select subject</label><select id="subjectTrackerSubjectSelect" onchange="renderSubjectTracker()"></select><div class="subject-tracker-title" id="subjectTrackerSubject">Select a subject</div><div class="muted" id="subjectTrackerFocus">All chapters and plan topics for the selected subject.</div><div class="subject-tracker-meta"><span class="tracker-chip" id="subjectTrackerTopicCount">0 topics</span><span class="tracker-chip" id="subjectTrackerPlanDays">0 plan days</span></div></div>
+            <div><label for="subjectTrackerSubjectSelect">Select subject</label><select class="form-control" id="subjectTrackerSubjectSelect" onchange="renderSubjectTracker()"></select><div class="subject-tracker-title" id="subjectTrackerSubject">Select a subject</div><div class="muted" id="subjectTrackerFocus">All chapters and plan topics for the selected subject.</div><div class="subject-tracker-meta"><span class="tracker-chip" id="subjectTrackerTopicCount">0 topics</span><span class="tracker-chip" id="subjectTrackerPlanDays">0 plan days</span></div></div>
             <div><div class="muted">Overall chapter completion</div><div class="subject-tracker-title" id="subjectTrackerPercent">0%</div><div class="tracker-progress" style="width:190px"><i id="subjectTrackerBar" style="width:0%"></i></div></div>
           </div>
           <div class="tracker-kpis"><div class="tracker-kpi"><span>Chapters listed</span><strong id="trackerTotal">0</strong></div><div class="tracker-kpi"><span>Completed chapters</span><strong id="trackerDone">0</strong></div><div class="tracker-kpi"><span>Tests completed</span><strong id="trackerTests">0</strong></div><div class="tracker-kpi"><span>Pending revision ticks</span><strong id="trackerPending">0</strong></div></div>
@@ -1325,43 +1346,43 @@
           <h2>Personal syllabus completion</h2>
           <p class="muted">Each student records their own topic status. The admin maintains the shared master syllabus; changing it does not delete completed-topic history.</p>
           <div class="two">
-            <div><label>Subject</label><select id="sySubject"></select></div>
-            <div><label>Topic / subtopic</label><select id="syTopic"></select></div>
+            <div><label>Subject</label><select class="form-control" id="sySubject"></select></div>
+            <div><label>Topic / subtopic</label><select class="form-control" id="syTopic"></select></div>
           </div>
           <div class="two">
             <div><label>Completion status</label><select id="syStatus"><option>Not started</option><option>Learning</option><option>First reading complete</option><option>PYQs completed</option><option>Revision 1 complete</option><option>Revision 2 complete</option><option>Final revision complete</option></select></div>
-            <div><label>Confidence</label><select id="syConfidence"><option>Low</option><option>Moderate</option><option>High</option></select></div>
+            <div><label>Confidence</label><select class="form-control" id="syConfidence"><option>Low</option><option>Moderate</option><option>High</option></select></div>
           </div>
-          <label>Next revision date</label><input id="syNext" type="date">
+          <label>Next revision date</label><input class="form-control" id="syNext" type="date">
           <label>Personal note (private)</label><textarea id="syNote" placeholder="Doubts or next action"></textarea>
-          <div class="actions"><button onclick="saveSyllabus()">Save my topic progress</button></div><div id="syStatusMsg" class="muted"></div>
+          <div class="actions"><button onclick="saveSyllabus()" class="btn btn-primary">Save my topic progress</button></div><div id="syStatusMsg" class="muted"></div>
         </div>
         <div class="card"><h2>My syllabus progress</h2><div id="syllabusSummary"></div><div id="syllabusList"></div></div>
       </section>
 
       <section id="tab-timer" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><div><span class="section-kicker">FOCUS & CONSISTENCY</span><h2>Study timer</h2></div><span class="pill green">Server-synchronised</span></div>
+          <div class="topline"><div><span class="section-kicker">FOCUS & CONSISTENCY</span><h2>Study timer</h2></div><span class="pill green badge">Server-synchronised</span></div>
           <p class="muted">Your individual time is private to your account. A shared session counts the same elapsed duration for both students and is recorded once for combined reporting. Either student can pause, resume or end the shared session.</p>
           <div class="two">
             <div class="card" style="margin:0">
               <span class="section-kicker">INDIVIDUAL SESSION</span><h3>My study timer</h3>
               <div id="individualTimerDisplay" style="font-size:clamp(34px,6vw,52px);font-weight:800;font-variant-numeric:tabular-nums;margin:14px 0">00:00:00</div>
               <div id="individualTimerStatus" class="muted" aria-live="polite">Not running</div>
-              <div class="actions"><button id="individualStart" onclick="timerAction('individual','start')">Start</button><button class="secondary" id="individualPause" onclick="timerAction('individual','pause')">Pause</button><button class="secondary" id="individualResume" onclick="timerAction('individual','resume')">Resume</button><button class="danger" id="individualStop" onclick="timerAction('individual','stop')">End</button></div>
+              <div class="actions"><button id="individualStart" onclick="timerAction('individual','start')" class="btn btn-primary">Start</button><button class="secondary btn btn-subtle-neutral" id="individualPause" onclick="timerAction('individual','pause')">Pause</button><button class="secondary btn btn-subtle-neutral" id="individualResume" onclick="timerAction('individual','resume')">Resume</button><button class="danger btn btn-danger" id="individualStop" onclick="timerAction('individual','stop')">End</button></div>
             </div>
             <div class="card" style="margin:0">
               <span class="section-kicker">TWO-STUDENT SESSION</span><h3>Shared group timer</h3>
               <div id="sharedTimerDisplay" style="font-size:clamp(34px,6vw,52px);font-weight:800;font-variant-numeric:tabular-nums;margin:14px 0">00:00:00</div>
               <div id="sharedTimerStatus" class="muted" aria-live="polite">Not running</div>
-              <div class="actions"><button id="sharedStart" onclick="timerAction('shared','start')">Start for both</button><button class="secondary" id="sharedPause" onclick="timerAction('shared','pause')">Pause</button><button class="secondary" id="sharedResume" onclick="timerAction('shared','resume')">Resume</button><button class="danger" id="sharedStop" onclick="timerAction('shared','stop')">End for both</button></div>
+              <div class="actions"><button id="sharedStart" onclick="timerAction('shared','start')" class="btn btn-primary">Start for both</button><button class="secondary btn btn-subtle-neutral" id="sharedPause" onclick="timerAction('shared','pause')">Pause</button><button class="secondary btn btn-subtle-neutral" id="sharedResume" onclick="timerAction('shared','resume')">Resume</button><button class="danger btn btn-danger" id="sharedStop" onclick="timerAction('shared','stop')">End for both</button></div>
             </div>
           </div>
           <div id="timerMessage" class="notice" role="status" aria-live="polite">Timer state is stored on the server, so refreshes and device changes do not reset an active session.</div>
           <div class="card" style="margin-top:14px">
             <h3>Telegram group controls</h3>
             <p class="muted">Start and control individual or shared timers directly in the approved Telegram group. Only the two approved student accounts can issue commands.</p>
-            <button id="telegramTimerSetup" class="secondary" onclick="setupTelegramTimerBot()" style="display:none">Post timer buttons to Telegram group</button>
+            <button id="telegramTimerSetup" class="secondary btn btn-subtle-neutral" onclick="setupTelegramTimerBot()" style="display:none">Post timer buttons to Telegram group</button>
             <div id="telegramTimerSetupStatus" class="muted" role="status" aria-live="polite"></div>
             <p class="muted">Use the Telegram group buttons for personal and shared timer controls. The administrator can open Admin Mode for confirmed timer and record reset operations.</p>
           </div>
@@ -1372,21 +1393,21 @@
         <div class="card">
           <h2>Daily study progress</h2>
           <div class="two">
-            <div><label>Date</label><input id="pDate" type="date"></div>
-            <div><label>Subject</label><select id="pSubject"><option>Polity</option><option>History</option><option>Ancient History</option><option>Medieval History</option><option>Modern History</option><option>Art & Culture</option><option>Geography</option><option>Economy</option><option>Environment & Ecology</option><option>Science & Technology</option><option>Current Affairs</option><option>International Relations</option><option>PSIR Optional</option><option>Other</option></select></div>
+            <div><label>Date</label><input class="form-control" id="pDate" type="date"></div>
+            <div><label>Subject</label><select class="form-control" id="pSubject"><option>Polity</option><option>History</option><option>Ancient History</option><option>Medieval History</option><option>Modern History</option><option>Art & Culture</option><option>Geography</option><option>Economy</option><option>Environment & Ecology</option><option>Science & Technology</option><option>Current Affairs</option><option>International Relations</option><option>PSIR Optional</option><option>Other</option></select></div>
           </div>
-          <label>Topic covered</label><input id="pTopic" placeholder="Chapter / topic">
+          <label>Topic covered</label><input class="form-control" id="pTopic" placeholder="Chapter / topic">
           <div class="grid">
-            <div><label>MCQs attempted</label><input id="pAttempted" type="number" min="0" value="0"></div>
-            <div><label>Correct</label><input id="pCorrect" type="number" min="0" value="0"></div>
-            <div><label>Wrong</label><input id="pWrong" type="number" min="0" value="0"></div>
+            <div><label>MCQs attempted</label><input class="form-control" id="pAttempted" type="number" min="0" value="0"></div>
+            <div><label>Correct</label><input class="form-control" id="pCorrect" type="number" min="0" value="0"></div>
+            <div><label>Wrong</label><input class="form-control" id="pWrong" type="number" min="0" value="0"></div>
           </div>
           <div class="two">
             <div><label>PYQs completed?</label><select id="pPyq"><option value="No">No</option><option value="Yes">Yes</option></select></div>
             <div><label>Revision completed?</label><select id="pRevision"><option value="No">No</option><option value="Yes">Yes</option></select></div>
           </div>
-          <label>Notes / next action</label><textarea id="pNotes" placeholder="What did you learn? What needs revision?"></textarea>
-          <div class="actions"><button onclick="saveProgress()">Save daily progress</button></div><div id="progressStatus" class="muted"></div>
+          <label>Notes / next action</label><textarea class="form-control" id="pNotes" placeholder="What did you learn? What needs revision?"></textarea>
+          <div class="actions"><button onclick="saveProgress()" class="btn btn-primary">Save daily progress</button></div><div id="progressStatus" class="muted"></div>
         </div>
         <div class="card"><h2>Daily progress history</h2><div id="progressList"></div></div>
       </section>
@@ -1396,21 +1417,21 @@
           <h2>GS full-length mock analyser</h2>
           <p class="muted">UPSC Prelims GS marking: +2 for correct, −2/3 for incorrect, 0 for unattempted. Maximum marks: 200.</p>
           <div class="two">
-            <div><label>Test date</label><input id="mDate" type="date"></div>
-            <div><label>Test name / source</label><input id="mName" placeholder="Mock 1 / Test series name"></div>
+            <div><label>Test date</label><input class="form-control" id="mDate" type="date"></div>
+            <div><label>Test name / source</label><input class="form-control" id="mName" placeholder="Mock 1 / Test series name"></div>
           </div>
           <div class="grid">
-            <div><label>Attempted</label><input id="mAttempted" type="number" min="0" max="100" value="0"></div>
-            <div><label>Correct</label><input id="mCorrect" type="number" min="0" max="100" value="0"></div>
-            <div><label>Wrong</label><input id="mWrong" type="number" min="0" max="100" value="0"></div>
-            <div><label>Unattempted</label><input id="mUnattempted" type="number" min="0" max="100" value="100"></div>
+            <div><label>Attempted</label><input class="form-control" id="mAttempted" type="number" min="0" max="100" value="0"></div>
+            <div><label>Correct</label><input class="form-control" id="mCorrect" type="number" min="0" max="100" value="0"></div>
+            <div><label>Wrong</label><input class="form-control" id="mWrong" type="number" min="0" max="100" value="0"></div>
+            <div><label>Unattempted</label><input class="form-control" id="mUnattempted" type="number" min="0" max="100" value="100"></div>
           </div>
           <div class="two">
             <div><label>Weak topics</label><input id="mWeak" placeholder="Topics to revise"></div>
           </div>
           <label>Analysis and next action</label><textarea id="mAction" placeholder="Why were questions wrong? What will you revise?"></textarea>
           <div class="notice" id="mockPreview">Net score: 0 / 200 · Accuracy: 0%</div>
-          <div class="actions"><button onclick="saveMock()">Save mock analysis</button></div><div id="mockStatus" class="muted"></div>
+          <div class="actions"><button onclick="saveMock()" class="btn btn-primary">Save mock analysis</button></div><div id="mockStatus" class="muted"></div>
         </div>
         <div class="card"><h2>Mock score history</h2><div id="mockList"></div></div>
       </section>
@@ -1420,20 +1441,20 @@
           <h2>CSAT full-length mock analyser</h2>
           <p class="muted">80 questions · 2.5 marks for correct · −5/6 mark for incorrect · 200 marks total. Qualifying threshold: 66.67 marks (33.33%).</p>
           <div class="two">
-            <div><label>Test date</label><input id="cmDate" type="date"></div>
-            <div><label>Test name / source</label><input id="cmName" placeholder="CSAT Mock 1 / Test series"></div>
+            <div><label>Test date</label><input class="form-control" id="cmDate" type="date"></div>
+            <div><label>Test name / source</label><input class="form-control" id="cmName" placeholder="CSAT Mock 1 / Test series"></div>
           </div>
           <div class="grid">
-            <div><label>Correct</label><input id="cmCorrect" type="number" min="0" max="80" value="0"></div>
-            <div><label>Wrong</label><input id="cmWrong" type="number" min="0" max="80" value="0"></div>
-            <div><label>Unattempted</label><input id="cmUnattempted" type="number" min="0" max="80" value="80"></div>
-            <div><label>Comprehension correct</label><input id="cmComp" type="number" min="0" value="0"></div>
-            <div><label>Reasoning correct</label><input id="cmReason" type="number" min="0" value="0"></div>
-            <div><label>Numeracy / DI correct</label><input id="cmNumeracy" type="number" min="0" value="0"></div>
+            <div><label>Correct</label><input class="form-control" id="cmCorrect" type="number" min="0" max="80" value="0"></div>
+            <div><label>Wrong</label><input class="form-control" id="cmWrong" type="number" min="0" max="80" value="0"></div>
+            <div><label>Unattempted</label><input class="form-control" id="cmUnattempted" type="number" min="0" max="80" value="80"></div>
+            <div><label>Comprehension correct</label><input class="form-control" id="cmComp" type="number" min="0" value="0"></div>
+            <div><label>Reasoning correct</label><input class="form-control" id="cmReason" type="number" min="0" value="0"></div>
+            <div><label>Numeracy / DI correct</label><input class="form-control" id="cmNumeracy" type="number" min="0" value="0"></div>
           </div>
           <label>Weak areas and next action</label><textarea id="cmAction"></textarea>
           <div class="notice" id="csatMockPreview">Net score: 0 / 200 · Qualifying status: Not yet assessed</div>
-          <div class="actions"><button onclick="saveCsatMock()">Save CSAT mock analysis</button></div><div id="csatMockStatus" class="muted"></div>
+          <div class="actions"><button onclick="saveCsatMock()" class="btn btn-primary">Save CSAT mock analysis</button></div><div id="csatMockStatus" class="muted"></div>
         </div>
         <div class="card"><h2>CSAT mock history</h2><div id="csatMockList"></div></div>
       </section>
@@ -1443,20 +1464,20 @@
           <h2>Personal error log</h2>
           <p class="muted">Log conceptual gaps, factual errors, misreading, elimination errors and avoidable guesses. Error questions, explanations and notes are private to the student who created them.</p>
           <div class="two">
-            <div><label>Date</label><input id="eDate" type="date"></div>
-            <div><label>Subject</label><input id="eSubject" placeholder="Subject"></div>
+            <div><label>Date</label><input class="form-control" id="eDate" type="date"></div>
+            <div><label>Subject</label><input class="form-control" id="eSubject" placeholder="Subject"></div>
           </div>
-          <label>Topic</label><input id="eTopic" placeholder="Specific topic">
+          <label>Topic</label><input class="form-control" id="eTopic" placeholder="Specific topic">
           <label>Question / concept</label><textarea id="eQuestion" placeholder="Write the question or concept you got wrong"></textarea>
           <div class="two">
             <div><label>Error type</label><select id="eType"><option>Conceptual gap</option><option>Factual gap</option><option>Misreading</option><option>Wrong elimination</option><option>Blind guess</option><option>Calculation error</option><option>Time management</option><option>Revision failure</option></select></div>
-            <div><label>Revisit date</label><input id="eRevisit" type="date"></div>
+            <div><label>Revisit date</label><input class="form-control" id="eRevisit" type="date"></div>
           </div>
           <label>Why was it wrong?</label><textarea id="eWhy" placeholder="Root cause, not just the incorrect option"></textarea>
           <label>Correct rule / explanation</label><textarea id="eRule" placeholder="Write the correct concept or rule in your own words"></textarea>
-          <div class="actions"><button onclick="saveError()">Add to error log</button></div><div id="errorStatus" class="muted"></div>
+          <div class="actions"><button onclick="saveError()" class="btn btn-primary">Add to error log</button></div><div id="errorStatus" class="muted"></div>
         </div>
-        <div class="card"><div class="topline"><h2>Error log entries</h2><select id="errorFilter" style="max-width:160px" onchange="renderErrors()"><option value="all">All errors</option><option value="open">Unresolved</option><option value="resolved">Resolved</option><option value="mine">My errors</option></select></div><div id="errorList"></div></div>
+        <div class="card"><div class="topline"><h2>Error log entries</h2><select class="form-control" id="errorFilter" style="max-width:160px" onchange="renderErrors()"><option value="all">All errors</option><option value="open">Unresolved</option><option value="resolved">Resolved</option><option value="mine">My errors</option></select></div><div id="errorList"></div></div>
       </section>
 
       <section id="tab-csat" class="tabpane hidden">
@@ -1464,16 +1485,16 @@
           <h2>Daily CSAT practice</h2>
           <p class="muted">Target: 30 minutes every day throughout the preparation period, including the full-length test phase.</p>
           <div class="grid">
-            <div><label>Date</label><input id="cDate" type="date"></div>
-            <div><label>Practice minutes</label><input id="cMinutes" type="number" min="0" value="30"></div>
+            <div><label>Date</label><input class="form-control" id="cDate" type="date"></div>
+            <div><label>Practice minutes</label><input class="form-control" id="cMinutes" type="number" min="0" value="30"></div>
             <div><label>Area</label><select id="cArea"><option>Comprehension</option><option>Logical reasoning</option><option>Analytical ability</option><option>Basic numeracy</option><option>Data interpretation</option><option>Mixed practice</option></select></div>
-            <div><label>Questions attempted</label><input id="cAttempted" type="number" min="0" value="0"></div>
+            <div><label>Questions attempted</label><input class="form-control" id="cAttempted" type="number" min="0" value="0"></div>
           </div>
           <div class="two">
-            <div><label>Correct answers</label><input id="cCorrect" type="number" min="0" value="0"></div>
-            <div><label>Notes</label><input id="cNotes" placeholder="Difficulties / improvement"></div>
+            <div><label>Correct answers</label><input class="form-control" id="cCorrect" type="number" min="0" value="0"></div>
+            <div><label>Notes</label><input class="form-control" id="cNotes" placeholder="Difficulties / improvement"></div>
           </div>
-          <div class="actions"><button onclick="saveCsat()">Save CSAT practice</button></div><div id="csatStatus" class="muted"></div>
+          <div class="actions"><button onclick="saveCsat()" class="btn btn-primary">Save CSAT practice</button></div><div id="csatStatus" class="muted"></div>
         </div>
         <div class="card"><h2>CSAT practice history</h2><div id="csatList"></div></div>
       </section>
@@ -1484,16 +1505,16 @@
           <h2>PYQ completion tracker</h2>
           <p class="muted">Track previous-year questions by subject, topic and exam year. Each student owns their entries; personal notes remain private.</p>
           <div class="two">
-            <div><label>Completion date</label><input id="qDate" type="date"></div>
-            <div><label>Subject</label><select id="qSubject"><option>Polity</option><option>History</option><option>Ancient History</option><option>Medieval History</option><option>Modern History</option><option>Art & Culture</option><option>Geography</option><option>Economy</option><option>Environment & Ecology</option><option>Science & Technology</option><option>Current Affairs</option><option>International Relations</option><option>CSAT</option><option>PSIR Optional</option><option>Other</option></select></div>
+            <div><label>Completion date</label><input class="form-control" id="qDate" type="date"></div>
+            <div><label>Subject</label><select class="form-control" id="qSubject"><option>Polity</option><option>History</option><option>Ancient History</option><option>Medieval History</option><option>Modern History</option><option>Art & Culture</option><option>Geography</option><option>Economy</option><option>Environment & Ecology</option><option>Science & Technology</option><option>Current Affairs</option><option>International Relations</option><option>CSAT</option><option>PSIR Optional</option><option>Other</option></select></div>
           </div>
           <div class="two">
-            <div><label>PYQ year</label><input id="qYear" type="number" min="1995" max="2027" placeholder="e.g. 2024"></div>
-            <div><label>Questions completed</label><input id="qCount" type="number" min="0" value="0"></div>
+            <div><label>PYQ year</label><input class="form-control" id="qYear" type="number" min="1995" max="2027" placeholder="e.g. 2024"></div>
+            <div><label>Questions completed</label><input class="form-control" id="qCount" type="number" min="0" value="0"></div>
           </div>
-          <label>Topic / chapter</label><input id="qTopic" placeholder="Topic or chapter">
-          <label>Notes / mistakes to revisit</label><textarea id="qNotes"></textarea>
-          <div class="actions"><button onclick="savePyq()">Save PYQ progress</button></div><div id="pyqStatus" class="muted"></div>
+          <label>Topic / chapter</label><input class="form-control" id="qTopic" placeholder="Topic or chapter">
+          <label>Notes / mistakes to revisit</label><textarea class="form-control" id="qNotes"></textarea>
+          <div class="actions"><button onclick="savePyq()" class="btn btn-primary">Save PYQ progress</button></div><div id="pyqStatus" class="muted"></div>
         </div>
         <div class="card"><h2>PYQ coverage summary</h2><div id="pyqSummary"></div></div>
         <div class="card"><h2>PYQ history</h2><div id="pyqList"></div></div>
@@ -1504,15 +1525,15 @@
           <h2>Revision planner</h2>
           <p class="muted">Schedule active-recall revision and mark each cycle complete. Use spaced intervals as a planning aid, not a rigid rule.</p>
           <div class="two">
-            <div><label>Subject</label><select id="vSubject"><option>Polity</option><option>History</option><option>Ancient History</option><option>Medieval History</option><option>Modern History</option><option>Art & Culture</option><option>Geography</option><option>Economy</option><option>Environment & Ecology</option><option>Science & Technology</option><option>Current Affairs</option><option>International Relations</option><option>PSIR Optional</option><option>Other</option></select></div>
-            <div><label>Topic</label><input id="vTopic" placeholder="Topic to revise"></div>
+            <div><label>Subject</label><select class="form-control" id="vSubject"><option>Polity</option><option>History</option><option>Ancient History</option><option>Medieval History</option><option>Modern History</option><option>Art & Culture</option><option>Geography</option><option>Economy</option><option>Environment & Ecology</option><option>Science & Technology</option><option>Current Affairs</option><option>International Relations</option><option>PSIR Optional</option><option>Other</option></select></div>
+            <div><label>Topic</label><input class="form-control" id="vTopic" placeholder="Topic to revise"></div>
           </div>
           <div class="two">
-            <div><label>Next revision date</label><input id="vDate" type="date"></div>
+            <div><label>Next revision date</label><input class="form-control" id="vDate" type="date"></div>
             <div><label>Revision cycle</label><select id="vCycle"><option>First revision</option><option>Second revision</option><option>Third revision</option><option>Final revision</option></select></div>
           </div>
-          <label>Recall result / notes</label><textarea id="vNotes" placeholder="What could you recall? What remains weak?"></textarea>
-          <div class="actions"><button onclick="saveRevision()">Schedule revision</button></div><div id="revisionStatus" class="muted"></div>
+          <label>Recall result / notes</label><textarea class="form-control" id="vNotes" placeholder="What could you recall? What remains weak?"></textarea>
+          <div class="actions"><button onclick="saveRevision()" class="btn btn-primary">Schedule revision</button></div><div id="revisionStatus" class="muted"></div>
         </div>
         <div class="card"><h2>Due and overdue revisions</h2><div id="revisionDue"></div></div>
         <div class="card"><h2>Revision history</h2><div id="revisionList"></div></div>
@@ -1520,14 +1541,14 @@
 
       <section id="tab-calendar" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><h2>Study calendar</h2><input id="calendarMonth" type="month" style="max-width:180px" onchange="renderCalendar()"></div>
+          <div class="topline"><h2>Study calendar</h2><input class="form-control" id="calendarMonth" type="month" style="max-width:180px" onchange="renderCalendar()"></div>
           <p class="muted">Calendar combines logged study, CSAT practice, mock tests, PYQs and scheduled revision dates.</p>
           <div id="calendarView"></div>
         </div>
       </section>
 
       <section id="tab-analytics" class="tabpane hidden">
-        <div class="card"><div class="topline"><h2>Score intelligence</h2><span class="pill">Personal analysis</span></div><div id="scoreKpis" class="grid"></div></div>
+        <div class="card"><div class="topline"><h2>Score intelligence</h2><span class="pill badge">Personal analysis</span></div><div id="scoreKpis" class="grid"></div></div>
         <div class="card"><h2>Subject-wise accuracy and question performance</h2><p class="muted">Calculated from your recorded daily MCQ and PYQ entries; unlogged practice is not included.</p><div id="subjectAnalytics"></div></div>
         <div class="card"><h2>Topic-level weak-area detection</h2><p class="muted">Personal analysis based on your own daily MCQ logs, error log and latest syllabus confidence. A topic is not labelled weak without sufficient evidence. Other students’ private records are never used.</p><div id="topicWeaknessSummary"></div><div id="topicWeaknessList"></div></div>
         <div class="card"><h2>Mock-to-syllabus correlation</h2><p class="muted">Matches topic names explicitly written in your GS mock “weak topics” field to your tracked syllabus and topic records. Only exact normalized topic-name matches are linked; unmatched mock text is shown separately and is not guessed.</p><div id="mockSyllabusSummary"></div><div id="mockSyllabusList"></div></div>
@@ -1537,16 +1558,16 @@
         <div class="card"><h2>CSAT risk alerts</h2><p class="muted">Personal early-warning indicators based on your recorded CSAT mocks, daily practice and CSAT MRI diagnostics. Alerts identify preparation risks; they do not predict your exam result.</p><div id="csatRiskSummary"></div><div id="csatRiskAlerts"></div></div>
         <div class="card"><h2>CSAT qualification trend</h2><div id="csatAnalytics"></div></div>
         <div class="card"><h2>Repeated error patterns</h2><div id="errorAnalytics"></div></div>
-        <div class="card"><h2>Two-student comparison</h2><div class="tablewrap"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="analyticsCompareRows"></tbody></table></div><p class="muted">Both students can view the comparison. Personal notes, explanations and individual error details remain private.</p></div>
+        <div class="card"><h2>Two-student comparison</h2><div class="tablewrap"><table class="table"><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="analyticsCompareRows"></tbody></table></div><p class="muted">Both students can view the comparison. Personal notes, explanations and individual error details remain private.</p></div>
         <div class="card"><h2>Consistency indicators</h2><div id="workloadAnalytics"></div></div>
       </section>
       <section id="tab-weeklyReport" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><div><span class="section-kicker">WEEKLY PERFORMANCE</span><h2>Weekly UPSC report</h2></div><span class="pill green">Monday · 7:00 AM IST</span></div>
+          <div class="topline"><div><span class="section-kicker">WEEKLY PERFORMANCE</span><h2>Weekly UPSC report</h2></div><span class="pill green badge">Monday · 7:00 AM IST</span></div>
           <p class="muted">A statistics-only summary of the previous Monday–Sunday week. Your browser prepares your report after your encrypted records are unlocked; study time comes from the server-side timer log. The report separates individual and shared timer hours, shows daily averages and week-on-week timer change, and suggests evidence-based priorities for the next week. The notification bot shares combined student summaries in the Telegram group every Monday at 7:00 AM IST. Your website history shows only your own weekly report.</p>
           <div class="actions">
-            <button onclick="generateWeeklyReport()">Generate / refresh my report</button>
-            <button class="secondary" onclick="loadWeeklyReports()">Refresh report history</button>
+            <button onclick="generateWeeklyReport()" class="btn btn-primary">Generate / refresh my report</button>
+            <button class="secondary btn btn-subtle-neutral" onclick="loadWeeklyReports()">Refresh report history</button>
           </div>
           <div id="weeklyReportStatus" class="notice" role="status" aria-live="polite">Unlock your study records to generate your weekly report.</div>
           <div id="weeklyReportHistory"></div>
@@ -1554,24 +1575,24 @@
       </section>
       <section id="tab-records" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><h2>All shared records</h2><div class="actions"><button class="secondary" onclick="exportData()">Export decrypted JSON</button><button class="secondary" onclick="exportEncryptedBackup()">Encrypted backup</button></div></div>
-          <div class="filterrow"><select id="recordTypeFilter" onchange="renderAllRecords()"><option value="all">All categories</option><option value="progress">Daily progress</option><option value="mock">Mock tests</option><option value="error">Error log</option><option value="csat">CSAT</option><option value="pyq">PYQ</option><option value="revision">Revision</option><option value="syllabus">Syllabus</option><option value="csatmock">CSAT mocks</option><option value="mri">MRI evaluations</option></select><select id="recordOwnerFilter" onchange="renderAllRecords()"><option value="all">My available records</option><option value="mine">My records only</option></select></div>
+          <div class="topline"><h2>All shared records</h2><div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="exportData()">Export decrypted JSON</button><button class="secondary btn btn-subtle-neutral" onclick="exportEncryptedBackup()">Encrypted backup</button></div></div>
+          <div class="filterrow"><select class="form-control" id="recordTypeFilter" onchange="renderAllRecords()"><option value="all">All categories</option><option value="progress">Daily progress</option><option value="mock">Mock tests</option><option value="error">Error log</option><option value="csat">CSAT</option><option value="pyq">PYQ</option><option value="revision">Revision</option><option value="syllabus">Syllabus</option><option value="csatmock">CSAT mocks</option><option value="mri">MRI evaluations</option></select><select class="form-control" id="recordOwnerFilter" onchange="renderAllRecords()"><option value="all">My available records</option><option value="mine">My records only</option></select></div>
           <div id="allRecords"></div>
         </div>
       </section>
       <section id="tab-mri" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><h2>Fortune PTS · MRI evaluator</h2><span class="pill">Measure → Reflect → Improve</span></div>
+          <div class="topline"><h2>Fortune PTS · MRI evaluator</h2><span class="pill badge">Measure → Reflect → Improve</span></div>
           <p>Use MRI Sheet 2.0 for GS/ART and the CSAT diagnostic fields for CSAT tests. Each student can review their own saved evaluation history.</p>
           <div class="grid">
             <div><label>Fortune test</label><select id="mriTest" onchange="mriTestChanged()"></select></div>
-            <div><label>Test date</label><input id="mriDate" type="date"></div>
-            <div><label>Test name / code</label><input id="mriName"></div>
+            <div><label>Test date</label><input class="form-control" id="mriDate" type="date"></div>
+            <div><label>Test name / code</label><input class="form-control" id="mriName"></div>
             <div><label>Paper</label><select id="mriPaper" onchange="mriPaperChanged()"><option value="GS">GS / ART</option><option value="CSAT">CSAT</option></select></div>
           </div>
           <h3>Measure</h3><div class="grid">
-            <div><label>Attempted</label><input id="mriAttempted" type="number" min="0" max="100" oninput="updateMRI()"></div>
-            <div><label>Correct</label><input id="mriCorrect" type="number" min="0" max="100" oninput="updateMRI()"></div>
+            <div><label>Attempted</label><input class="form-control" id="mriAttempted" type="number" min="0" max="100" oninput="updateMRI()"></div>
+            <div><label>Correct</label><input class="form-control" id="mriCorrect" type="number" min="0" max="100" oninput="updateMRI()"></div>
             <div class="stat"><span>Wrong (automatic)</span><strong id="mriWrong">0</strong></div>
             <div class="stat"><span>Score (automatic)</span><strong id="mriScore">0</strong></div>
           </div>
@@ -1586,19 +1607,19 @@
             <div><label>Comprehension accuracy (correct / attempted)</label><input id="mriComp" placeholder="Correct / attempted"></div>
             <div><label>Logical reasoning & analytical ability</label><input id="mriLogic" placeholder="Correct / attempted"></div>
             <div><label>Quantitative aptitude & basic numeracy</label><input id="mriQuant" placeholder="Correct / attempted"></div>
-            <div><label>Total time (minutes)</label><input id="mriTotalTime" type="number"></div>
-            <div><label>Time on comprehension (minutes)</label><input id="mriCompTime" type="number"></div>
+            <div><label>Total time (minutes)</label><input class="form-control" id="mriTotalTime" type="number"></div>
+            <div><label>Time on comprehension (minutes)</label><input class="form-control" id="mriCompTime" type="number"></div>
             <div><label>Time management</label><select id="mriTimeManage"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
             <div><label>Stress level (1–5)</label><select id="mriStress"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
             <div><label>Choosing easiest questions</label><select id="mriEasy"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
             <div><label>Getting trapped in questions</label><select id="mriTrap"><option value="">Select</option><option>Avoided</option><option>Once or twice</option><option>Repeatedly</option></select></div>
           </div><h3>Three-round strategy</h3><div class="grid">
-            <div><label>Round 1 · Sure shots · time</label><input id="mriR1Time" type="number"></div><div><label>Round 1 · Correct / attempted</label><input id="mriR1Acc"></div>
-            <div><label>Round 2 · Moderate · time</label><input id="mriR2Time" type="number"></div><div><label>Round 2 · Correct / attempted</label><input id="mriR2Acc"></div>
-            <div><label>Round 3 · Risky · time</label><input id="mriR3Time" type="number"></div><div><label>Round 3 · Correct / attempted</label><input id="mriR3Acc"></div>
+            <div><label>Round 1 · Sure shots · time</label><input class="form-control" id="mriR1Time" type="number"></div><div><label>Round 1 · Correct / attempted</label><input id="mriR1Acc"></div>
+            <div><label>Round 2 · Moderate · time</label><input class="form-control" id="mriR2Time" type="number"></div><div><label>Round 2 · Correct / attempted</label><input id="mriR2Acc"></div>
+            <div><label>Round 3 · Risky · time</label><input class="form-control" id="mriR3Time" type="number"></div><div><label>Round 3 · Correct / attempted</label><input id="mriR3Acc"></div>
           </div></div>
           <h3>Improve</h3><div class="two"><div><label>Mentor feedback</label><textarea id="mriMentor"></textarea></div><div><label>Action plan</label><textarea id="mriAction"></textarea></div></div>
-          <div class="actions"><button onclick="saveMRI()">Save MRI evaluation</button><button class="secondary" onclick="clearMRI()">Clear form</button></div><p id="mriStatus" class="muted"></p>
+          <div class="actions"><button onclick="saveMRI()" class="btn btn-primary">Save MRI evaluation</button><button class="secondary btn btn-subtle-neutral" onclick="clearMRI()">Clear form</button></div><p id="mriStatus" class="muted"></p>
         </div><div class="card"><h2>My MRI history</h2><div id="mriHistory"></div></div>
       </section>
       <section id="tab-admin" class="tabpane hidden admin-console">
@@ -1616,10 +1637,10 @@
           <span class="admin-section-tag">ADMIN ONLY</span>
         </div>
       <section id="migrationPreflightCard" class="card" style="margin:16px 0">
-        <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill">Read-only</span></div>
+        <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill badge">Read-only</span></div>
         <p class="muted">Admin-only diagnostic. It compares the fresh records API response with the records already loaded in your dashboard, checks local decryption and ownership metadata, and tests PRF repeatability in two separate user-initiated passkey prompts. It does not change or migrate records.</p>
-        <div class="actions"><button class="secondary" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run record checks + first PRF test</button><button class="secondary" id="repeatMigrationPrfButton" onclick="confirmMigrationPrfRepeatability()" disabled>Confirm PRF repeatability</button></div>
-        <div class="actions"><button class="secondary" id="runStorageDiagnosticButton" onclick="runStorageDiagnostic()">Run read-only spreadsheet storage diagnostic</button></div><pre id="storageDiagnosticReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
+        <div class="actions"><button class="secondary btn btn-subtle-neutral" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run record checks + first PRF test</button><button class="secondary btn btn-subtle-neutral" id="repeatMigrationPrfButton" onclick="confirmMigrationPrfRepeatability()" disabled>Confirm PRF repeatability</button></div>
+        <div class="actions"><button class="secondary btn btn-subtle-neutral" id="runStorageDiagnosticButton" onclick="runStorageDiagnostic()">Run read-only spreadsheet storage diagnostic</button></div><pre id="storageDiagnosticReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
         <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with the existing passphrase.</div>
         <pre id="migrationPreflightReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
       </section>
@@ -1640,9 +1661,9 @@
             <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◷</span><span class="admin-tile-type">DAILY</span></div><h3>Daily study reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sDailyEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sDailyTime" value="07:00"></div>
             <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◉</span><span class="admin-tile-type">CSAT</span></div><h3>CSAT practice reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sCsatEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sCsatTime" value="19:00"></div>
             <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">↻</span><span class="admin-tile-type">REVISION</span></div><h3>Revision & error-log check</h3><label class="checkline admin-check"><input type="checkbox" id="sRevisionEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sRevisionTime" value="08:00"></div>
-            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">▤</span><span class="admin-tile-type">MOCK TEST</span></div><h3>GS mock reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sMockEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sMockTime" value="07:00"><label>Days before mock · 0 = same day</label><input type="number" id="sMockDays" min="0" max="14" value="1"></div>
+            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">▤</span><span class="admin-tile-type">MOCK TEST</span></div><h3>GS mock reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sMockEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sMockTime" value="07:00"><label>Days before mock · 0 = same day</label><input class="form-control" type="number" id="sMockDays" min="0" max="14" value="1"></div>
           </div>
-          <div class="admin-actionbar"><div><strong>Apply notification settings</strong><small>Changes are shared by both students.</small></div><div class="actions"><button onclick="saveTelegramSchedule()">Save schedule</button><button class="secondary" onclick="sendTelegramTest()">Send test message</button><button class="secondary" onclick="loadAdminSettings()">Reload</button></div></div>
+          <div class="admin-actionbar"><div><strong>Apply notification settings</strong><small>Changes are shared by both students.</small></div><div class="actions"><button onclick="saveTelegramSchedule()" class="btn btn-primary">Save schedule</button><button class="secondary btn btn-subtle-neutral" onclick="sendTelegramTest()">Send test message</button><button class="secondary btn btn-subtle-neutral" onclick="loadAdminSettings()">Reload</button></div></div>
           <p class="admin-security-note">Bot credentials and group destination remain stored securely in Netlify environment variables.</p>
         </div>
 
@@ -1652,16 +1673,16 @@
         </div>
         <div class="card admin-card admin-master-card">
           <div class="admin-master-intro"><div><h3>Master syllabus & preparation phases</h3><p>Each student's completion history remains separate. Updating the master syllabus does not delete historical progress.</p></div><span class="admin-lock">⌑ &nbsp; Shared structure</span></div>
-          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">SYLLABUS MANAGEMENT</span><h3>Subjects and topics</h3><p>Manage the same subject and topic structure used by the daily planner. Add, edit or delete individual subjects and topics, and maintain their study sources.</p></div><button class="secondary" type="button" onclick="openSyllabusEditor('subject',-1,-1)">+ Add subject</button></div>
+          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">SYLLABUS MANAGEMENT</span><h3>Subjects and topics</h3><p>Manage the same subject and topic structure used by the daily planner. Add, edit or delete individual subjects and topics, and maintain their study sources.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="openSyllabusEditor('subject',-1,-1)">+ Add subject</button></div>
           <div id="adminSyllabusEditor" class="admin-syllabus-grid"><div class="admin-empty">Subjects and topics load after sign-in.</div></div>
           <textarea id="masterSyllabus" class="hidden" rows="12" aria-hidden="true"></textarea>
-          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">PHASE MANAGEMENT</span><h3>Preparation phase notes</h3><p>Manage each phase note separately. These notes explain the purpose and boundaries of each preparation stage.</p></div><button class="secondary" type="button" onclick="openPhaseNoteEditor(-1)">+ Add phase note</button></div>
+          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">PHASE MANAGEMENT</span><h3>Preparation phase notes</h3><p>Manage each phase note separately. These notes explain the purpose and boundaries of each preparation stage.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="openPhaseNoteEditor(-1)">+ Add phase note</button></div>
           <div id="adminPhaseNotes" class="admin-phase-grid"><div class="admin-empty">Preparation phase notes load after sign-in.</div></div>
           <div class="admin-plan-editor-head"><div><span class="admin-section-tag">108-DAY SCHEDULE</span><h3>Daily plan editor</h3><p>Choose a subject to filter its study days, then edit each day in a focused pop-up. Dates remain fixed from 28 Dec 2026 to 14 Apr 2027.</p></div><div class="admin-plan-count">108 <small>days</small></div></div>
-          <div class="admin-editor-toolbar"><select id="adminPlanSubjectFilter" aria-label="Filter daily plan by subject" onchange="renderAdminPlanEditor()"><option value="all">All subjects · 108 days</option></select><input id="adminPlanSearch" type="search" placeholder="Search subject, topic or checkpoint" oninput="renderAdminPlanEditor()"><span class="admin-lock">Edit one day at a time</span></div>
+          <div class="admin-editor-toolbar"><select class="form-control" id="adminPlanSubjectFilter" aria-label="Filter daily plan by subject" onchange="renderAdminPlanEditor()"><option value="all">All subjects · 108 days</option></select><input class="form-control" id="adminPlanSearch" type="search" placeholder="Search subject, topic or checkpoint" oninput="renderAdminPlanEditor()"><span class="admin-lock">Edit one day at a time</span></div>
           <div id="adminDailyPlanList" class="admin-day-list"><div class="admin-empty">The 108-day plan loads after sign-in.</div></div>
           <textarea id="masterPlan108" class="admin-plan-textarea hidden" rows="18" spellcheck="false" aria-hidden="true"></textarea>
-          <div class="admin-save-row"><div id="masterPlanStatus" class="notice admin-master-status">Master plan loads after sign-in.</div><div class="actions"><button class="secondary" onclick="loadMasterPlan()">Reload plan</button><button onclick="saveMasterPlan()">Save shared master plan</button></div></div>
+          <div class="admin-save-row"><div id="masterPlanStatus" class="notice admin-master-status">Master plan loads after sign-in.</div><div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="loadMasterPlan()">Reload plan</button><button onclick="saveMasterPlan()" class="btn btn-primary">Save shared master plan</button></div></div>
         </div>
         <div class="admin-footer-note"><span>⌑</span><p><strong>Data protection</strong> · Admin controls change the shared syllabus and schedule only. Student progress records and private MRI reflections are not removed by these edits.</p></div>
       </section>
@@ -1760,14 +1781,33 @@ function initDates() {
   document.getElementById('cmDate').value=CSAT_MOCK_DATES.find(d=>!allRecords.some(r=>r.recordType==='csatmock'&&r.data&&r.data.date===d&&r.ownerEmail===currentEmail))||today();
   document.getElementById('mDate').value=MOCK_DATES.find(d=>!allRecords.some(r=>r.recordType==='mock'&&r.data&&r.data.date===d&&r.ownerEmail===currentEmail))||today();
 }
+function setAuthenticationView(isAuthenticated) {
+  const loginCard = document.getElementById('loginCard');
+  const signedIn = document.getElementById('signedIn');
+  if (!loginCard || !signedIn) return;
+
+  // Use the native hidden attribute as the source of truth, with the class
+  // retained for compatibility with the rest of the existing interface.
+  loginCard.hidden = !!isAuthenticated;
+  loginCard.inert = !!isAuthenticated;
+  loginCard.classList.toggle('hidden', !!isAuthenticated);
+  loginCard.setAttribute('aria-hidden', isAuthenticated ? 'true' : 'false');
+
+  signedIn.hidden = !isAuthenticated;
+  signedIn.inert = !isAuthenticated;
+  signedIn.classList.toggle('hidden', !isAuthenticated);
+  signedIn.setAttribute('aria-hidden', isAuthenticated ? 'false' : 'true');
+
+  document.body.classList.toggle('login-screen', !isAuthenticated);
+  document.body.toggleAttribute('data-auth-page', !isAuthenticated);
+}
+
 async function onTelegramSession(auth) {
   currentEmail=String(auth.id); studentLabel=auth.student;
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds; window.isAdmin=auth.isAdmin;
   const timerSetupButton=document.getElementById('telegramTimerSetup');
   if(timerSetupButton)timerSetupButton.style.display=window.isAdmin?'inline-flex':'none';
-  document.body.classList.remove('login-screen');
-  document.getElementById('loginCard').classList.add('hidden');
-  document.getElementById('signedIn').classList.remove('hidden');
+  setAuthenticationView(true);
   document.getElementById('identity').textContent=(auth.name||('Telegram user '+auth.id))+' · '+studentLabel;
   initDates(); initMRI();
   if(window.isAdmin) { document.getElementById('adminTabButton').classList.remove('hidden'); loadAdminSettings(); }
@@ -2064,7 +2104,7 @@ function renderWeeklyReports() {
       if (Number(s.revisionEntries || 0) === 0) actions.push("Schedule at least one active-recall revision and record its outcome.");
       if (Number(s.gsMocks || 0) === 0 && Number(s.csatMocks || 0) === 0) actions.push("Plan a timed mock or sectional test when appropriate.");
       if (!actions.length) actions.push("Maintain the current routine and review the next week's topic-level accuracy.");
-      return `<div class="entry"><div class="topline"><b>${esc(item.studentName || s.studentName || "Student")}</b><span class="pill">${Number(s.studyDays || 0)}/7 study days</span></div>
+      return `<div class="entry"><div class="topline"><b>${esc(item.studentName || s.studentName || "Student")}</b><span class="pill badge">${Number(s.studyDays || 0)}/7 study days</span></div>
         <div class="grid">
           <div class="stat"><span>MCQs attempted</span><strong>${Number(s.mcqAttempted || 0)}</strong></div>
           <div class="stat"><span>MCQ accuracy</span><strong>${accuracy}</strong></div>
@@ -2084,7 +2124,7 @@ function renderWeeklyReports() {
         <div class="notice"><b>Suggested priorities for next week</b><ul>${actions.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
       </div>`;
     }).join("");
-    return `<div class="card" style="margin-top:14px"><div class="topline"><h3>${esc(weekStart)} – ${esc(weekEnd)}</h3><span class="pill">Your report</span></div>${cards}<p class="muted">*Individual plus shared timer hours. Shared timer time is credited to each student in their personal summary and is not a separate extra group total.</p></div>`;
+    return `<div class="card" style="margin-top:14px"><div class="topline"><h3>${esc(weekStart)} – ${esc(weekEnd)}</h3><span class="pill badge">Your report</span></div>${cards}<p class="muted">*Individual plus shared timer hours. Shared timer time is credited to each student in their personal summary and is not a separate extra group total.</p></div>`;
   }).join("");
 }
 async function generateWeeklyReport() {
@@ -2367,12 +2407,12 @@ function renderRevision() {
   pending.forEach(r=>{
     const late=r.data.dueDate<today();
     const d=document.createElement('div');d.className='entry';
-    d.innerHTML=`<div class="topline"><span class="pill ${late?'red':''}">${late?'Overdue':(weakRank(r)>=30?'Weak topic priority':'Upcoming')}</span><span class="muted">${esc(r.data.dueDate)} · ${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)} · Priority score ${weakRank(r)}</div>${mine(r)?`<div class="actions"><button onclick="markRevisionDone('${r.recordId}')">Mark complete</button><button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button></div>`:''}`;
+    d.innerHTML=`<div class="topline"><span class="pill ${late?'red':''} badge">${late?'Overdue':(weakRank(r)>=30?'Weak topic priority':'Upcoming')}</span><span class="muted">${esc(r.data.dueDate)} · ${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)} · Priority score ${weakRank(r)}</div>${mine(r)?`<div class="actions"><button onclick="markRevisionDone('${r.recordId}')" class="btn btn-primary">Mark complete</button><button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button></div>`:''}`;
     due.appendChild(d);
   });
   rows.forEach(r=>{
     const d=document.createElement('div');d.className='entry';
-    d.innerHTML=`<div class="topline"><span class="pill ${r.data.completed?'green':'red'}">${r.data.completed?'Completed':'Pending'}</span><span class="muted">${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)} · Due ${esc(r.data.dueDate)}${r.data.recallScore!==undefined&&r.data.recallScore!==''?' · Retention score '+esc(r.data.recallScore)+'/100':''}</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}${mine(r)&&!r.data.completed?`<button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button>`:''}`;
+    d.innerHTML=`<div class="topline"><span class="pill ${r.data.completed?'green':'red'} badge">${r.data.completed?'Completed':'Pending'}</span><span class="muted">${esc(ownerName(r.ownerEmail))}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${esc(r.data.cycle)} · Due ${esc(r.data.dueDate)}${r.data.recallScore!==undefined&&r.data.recallScore!==''?' · Retention score '+esc(r.data.recallScore)+'/100':''}</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}${mine(r)&&!r.data.completed?`<button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button>`:''}`;
     hist.appendChild(d);
   });
 }
@@ -2387,7 +2427,7 @@ function renderPyq() {
   const tb=document.createElement('tbody');
   subjects.forEach(s=>{const a=rows.filter(r=>r.data.subject===s);const n=a.reduce((v,r)=>v+(r.data.questions||0),0);const tr=document.createElement('tr');tr.innerHTML=`<td>${esc(s)}</td><td>${n}</td><td>${a.length}</td>`;tb.appendChild(tr);});
   tbl.appendChild(tb);summary.appendChild(tbl);
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">PYQ year ${esc(r.data.year||'Not specified')} · ${r.data.questions} questions</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}${mine(r)?`<button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button>`:''}`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">PYQ year ${esc(r.data.year||'Not specified')} · ${r.data.questions} questions</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}${mine(r)?`<button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button>`:''}`;host.appendChild(d);});
 }
 function renderCalendar() {
   const month=document.getElementById('calendarMonth').value||today().slice(0,7);
@@ -2484,7 +2524,7 @@ function renderTopicWeakness() {
     if(!reasons.length)reasons.push('No performance evidence recorded yet');
     const action=x.status==='Weak area'?'Prioritise concept review, solve a focused question set and revisit unresolved errors.':x.status==='Needs attention'?'Schedule a focused practice session and review the underlying errors.':x.status==='Insufficient MCQ data'?'Record at least 5 topic-specific attempts before classifying performance.':'Continue spaced revision and periodic practice.';
     const d=document.createElement('div');d.className='entry';
-    d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${statusClass}">${esc(x.status)}</span></div><div class="muted">${reasons.map(esc).join(' · ')}</div>${x.accuracy!==null?`<div class="progressbar"><i style="width:${Math.max(0,Math.min(100,x.accuracy))}%"></i></div>`:''}<p class="muted"><b>Suggested next step:</b> ${esc(action)}</p>`;
+    d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${statusClass} badge">${esc(x.status)}</span></div><div class="muted">${reasons.map(esc).join(' · ')}</div>${x.accuracy!==null?`<div class="progressbar"><i style="width:${Math.max(0,Math.min(100,x.accuracy))}%"></i></div>`:''}<p class="muted"><b>Suggested next step:</b> ${esc(action)}</p>`;
     host.appendChild(d);
   });
 }
@@ -2517,7 +2557,7 @@ function renderMockSyllabusCorrelation() {
   summary.innerHTML=`<div class="grid"><div class="stat"><span>GS mocks scanned</span><strong>${mocks.length}</strong></div><div class="stat"><span>Topics linked</span><strong>${rows.length}</strong></div><div class="stat"><span>Repeated mock flags</span><strong>${rows.filter(x=>x.mocks.length>1).length}</strong></div><div class="stat"><span>Unmatched entries</span><strong>${unmatched.length}</strong></div></div>`;
   host.innerHTML='';
   if(!rows.length&&!unmatched.length){host.textContent='No weak-topic text recorded in GS mocks yet. Add comma- or line-separated topic names in the mock analyser to build exact topic links.';return;}
-  rows.forEach(x=>{const d=document.createElement('div');d.className='entry';const weakness=myRows('progress').filter(r=>mine(r)&&norm(r.data?.subject)===norm(x.subject)&&norm(r.data?.topic)===norm(x.topic));const att=weakness.reduce((n,r)=>n+(Number(r.data.attempted)||0),0),cor=weakness.reduce((n,r)=>n+(Number(r.data.correct)||0),0),wro=weakness.reduce((n,r)=>n+(Number(r.data.wrong)||0),0);const acc=cor+wro?`${(cor/(cor+wro)*100).toFixed(1)}%`:'not recorded';d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${x.mocks.length>1?'red':'amber'}">${x.mocks.length} mock flag${x.mocks.length===1?'':'s'}</span></div><div class="muted">Latest mock flag: ${esc(x.latestDate||'—')} · Linked daily MCQs: ${att} · Accuracy: ${acc}</div><div class="muted">${x.mocks.map(m=>`${esc(m.date)} · ${esc(m.name)} · ${m.score.toFixed(1)}/200`).join('<br>')}</div>`;host.appendChild(d);});
+  rows.forEach(x=>{const d=document.createElement('div');d.className='entry';const weakness=myRows('progress').filter(r=>mine(r)&&norm(r.data?.subject)===norm(x.subject)&&norm(r.data?.topic)===norm(x.topic));const att=weakness.reduce((n,r)=>n+(Number(r.data.attempted)||0),0),cor=weakness.reduce((n,r)=>n+(Number(r.data.correct)||0),0),wro=weakness.reduce((n,r)=>n+(Number(r.data.wrong)||0),0);const acc=cor+wro?`${(cor/(cor+wro)*100).toFixed(1)}%`:'not recorded';d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${x.mocks.length>1?'red':'amber'} badge">${x.mocks.length} mock flag${x.mocks.length===1?'':'s'}</span></div><div class="muted">Latest mock flag: ${esc(x.latestDate||'—')} · Linked daily MCQs: ${att} · Accuracy: ${acc}</div><div class="muted">${x.mocks.map(m=>`${esc(m.date)} · ${esc(m.name)} · ${m.score.toFixed(1)}/200`).join('<br>')}</div>`;host.appendChild(d);});
   if(unmatched.length){const d=document.createElement('div');d.className='entry';d.innerHTML='<b>Mock topics not linked to a tracked syllabus topic</b><p class="muted">These are preserved as entered. Rename or align the topic in your mock weak-topic field or syllabus to enable exact matching; the system does not infer a match.</p>'+unmatched.slice(0,20).map(x=>`<div class="muted">${esc(x.date)} · ${esc(x.topic)} — ${esc(x.reason||'Unmatched')}</div>`).join('');host.appendChild(d);}
 }
 
@@ -2588,7 +2628,7 @@ function renderRevisionEffectiveness() {
   });
   comparisons.sort((a,b)=>b.date.localeCompare(a.date));
   if(!comparisons.length){topicsHost.innerHTML+='<p class="muted">Not enough matched topic-specific MCQ data yet. A comparison appears only when the same subject and topic have at least 5 scored attempts in both the 14-day period before and the 14-day period after a completed revision.</p>';return;}
-  comparisons.forEach(x=>{const status=x.delta>=5?'Higher after revision':(x.delta<=-5?'Lower after revision':'No material change');const cls=x.delta>=5?'green':(x.delta<=-5?'red':'');const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${cls}">${status}</span></div><div class="muted">${esc(x.cycle)} · completed ${esc(x.date)}</div><div class="muted">Before: ${x.before.accuracy.toFixed(1)}% (${x.before.attempts} attempts) · After: ${x.after.accuracy.toFixed(1)}% (${x.after.attempts} attempts)</div><b>${x.delta>0?'+':''}${x.delta.toFixed(1)} percentage points</b>`;topicsHost.appendChild(d);});
+  comparisons.forEach(x=>{const status=x.delta>=5?'Higher after revision':(x.delta<=-5?'Lower after revision':'No material change');const cls=x.delta>=5?'green':(x.delta<=-5?'red':'');const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${cls} badge">${status}</span></div><div class="muted">${esc(x.cycle)} · completed ${esc(x.date)}</div><div class="muted">Before: ${x.before.accuracy.toFixed(1)}% (${x.before.attempts} attempts) · After: ${x.after.accuracy.toFixed(1)}% (${x.after.attempts} attempts)</div><b>${x.delta>0?'+':''}${x.delta.toFixed(1)} percentage points</b>`;topicsHost.appendChild(d);});
 }
 
 function renderAnalytics() {
@@ -2616,7 +2656,7 @@ function renderAnalytics() {
   const cs=document.getElementById('csatAnalytics'); cs.innerHTML='';
   const csatMocks=myRows('csatmock').filter(mine).sort((a,b)=>a.data.date.localeCompare(b.data.date));
   if(!csatMocks.length)cs.textContent='No CSAT mock scores available.';
-  csatMocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(r.data.name||'CSAT Mock')}</b><b>${fmt(r.data.score,2)}/200</b></div><span class="pill ${r.data.qualifying?'green':'red'}">${r.data.qualifying?'Above qualifying threshold':'Below 66.67 qualifying threshold'}</span><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · ${fmt(r.data.accuracy)}% accuracy</div>`;cs.appendChild(d);});
+  csatMocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(r.data.name||'CSAT Mock')}</b><b>${fmt(r.data.score,2)}/200</b></div><span class="pill ${r.data.qualifying?'green':'red'} badge">${r.data.qualifying?'Above qualifying threshold':'Below 66.67 qualifying threshold'}</span><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · ${fmt(r.data.accuracy)}% accuracy</div>`;cs.appendChild(d);});
   const errors=myRows('error').filter(mine), eh=document.getElementById('errorAnalytics'); eh.innerHTML='';
   if(!errors.length)eh.textContent='No error-log patterns recorded.';
   const counts={}; errors.forEach(r=>{const k=r.data.type||'Unclassified';counts[k]=(counts[k]||0)+1;});
@@ -2691,8 +2731,8 @@ function openSyllabusEditor(kind,subjectIndex,topicIndex){
  const isTopic=kind==='topic';const oldTopic=isTopic&&topicIndex>=0?(adminSyllabusDraft[currentSubject]||[])[topicIndex]:'';
  document.getElementById('adminEditorModalTitle').textContent=isTopic?(topicIndex>=0?'Edit topic and source':'Add topic and source'):(subjectIndex>=0?'Edit subject':'Add subject');
  document.getElementById('adminEditorModalSubtitle').textContent='Changes are staged and become shared after Save shared master plan.';
- if(isTopic){document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject</label><input id="admSyllabusSubject" value="${esc(currentSubject)}" disabled></div><div class="wide"><label>Topic</label><input id="admSyllabusTopic" value="${esc(oldTopic)}" placeholder="Enter topic name"></div><div class="wide"><label>Source (admin managed)</label><textarea id="admSyllabusSource" placeholder="Enter book, NCERT chapter, class notes, PDF page, website URL or other study source">${esc(adminSyllabusSources?.[currentSubject]?.[oldTopic]||'')}</textarea></div>`;}
- else {document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject name</label><input id="admSyllabusSubjectName" value="${esc(currentSubject)}" placeholder="e.g. Indian Polity"></div><div class="wide"><p class="admin-field-help">Renaming a subject also updates its topics' source mapping. Existing daily-plan entries are not automatically renamed.</p></div>`;}
+ if(isTopic){document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject</label><input class="form-control" id="admSyllabusSubject" value="${esc(currentSubject)}" disabled></div><div class="wide"><label>Topic</label><input class="form-control" id="admSyllabusTopic" value="${esc(oldTopic)}" placeholder="Enter topic name"></div><div class="wide"><label>Source (admin managed)</label><textarea id="admSyllabusSource" placeholder="Enter book, NCERT chapter, class notes, PDF page, website URL or other study source">${esc(adminSyllabusSources?.[currentSubject]?.[oldTopic]||'')}</textarea></div>`;}
+ else {document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject name</label><input class="form-control" id="admSyllabusSubjectName" value="${esc(currentSubject)}" placeholder="e.g. Indian Polity"></div><div class="wide"><p class="admin-field-help">Renaming a subject also updates its topics' source mapping. Existing daily-plan entries are not automatically renamed.</p></div>`;}
  document.getElementById('adminEditorModalBackdrop').classList.add('open');
 }
 function saveSyllabusEditor(){
@@ -2723,7 +2763,7 @@ function openDailyPlanEditor(index){
  const item=adminPlanDraft[index];if(!item)return;adminModalMode='day';adminModalIndex=index;document.getElementById('adminEditorModalTitle').textContent='Edit Day '+item.day;document.getElementById('adminEditorModalSubtitle').textContent='Update this individual study day. The date and day number are fixed.';
  const phases=[...new Set([...adminPlanDraft.map(x=>x.phase), 'First coverage','CSAT preparation','Revision 1','Revision 2','Final consolidation','Sectional test'])].filter(Boolean);
  const subjects=[...new Set([...adminPlanDraft.map(x=>x.subject),...Object.keys(sharedMasterPlan.syllabus||{})])].filter(Boolean).sort();
- document.getElementById('adminEditorModalFields').innerHTML=`<div><label>Day</label><input id="admDay" value="${item.day}" disabled></div><div><label>Date (fixed)</label><input id="admDate" value="${item.date}" disabled></div><div><label>Preparation phase</label><input id="admPhase" list="admPhaseOptions" value="${esc(item.phase)}"><datalist id="admPhaseOptions">${phases.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div><label>Subject</label><input id="admSubject" list="admSubjectOptions" value="${esc(item.subject)}"><datalist id="admSubjectOptions">${subjects.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div class="wide"><label>Daily topic / focus</label><textarea id="admFocus">${esc(item.focus)}</textarea></div><div class="wide"><label>Checkpoint / test / task (optional)</label><input id="admCheckpoint" value="${esc(item.checkpoint||'')}" placeholder="e.g. Fortune PTS sectional test + analysis"></div>`;
+ document.getElementById('adminEditorModalFields').innerHTML=`<div><label>Day</label><input id="admDay" value="${item.day}" disabled></div><div><label>Date (fixed)</label><input class="form-control" id="admDate" value="${item.date}" disabled></div><div><label>Preparation phase</label><input id="admPhase" list="admPhaseOptions" value="${esc(item.phase)}"><datalist id="admPhaseOptions">${phases.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div><label>Subject</label><input class="form-control" id="admSubject" list="admSubjectOptions" value="${esc(item.subject)}"><datalist id="admSubjectOptions">${subjects.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div class="wide"><label>Daily topic / focus</label><textarea id="admFocus">${esc(item.focus)}</textarea></div><div class="wide"><label>Checkpoint / test / task (optional)</label><input id="admCheckpoint" value="${esc(item.checkpoint||'')}" placeholder="e.g. Fortune PTS sectional test + analysis"></div>`;
  document.getElementById('adminEditorModalBackdrop').classList.add('open');
 }
 function openPhaseNoteEditor(index){
@@ -2820,7 +2860,7 @@ function renderSyllabus() {
     const complete=list.filter(topic=>latest[subject+'|'+topic]&&/complete|completed/i.test(latest[subject+'|'+topic].data.status||'')).length;
     const section=document.createElement('div');section.className='entry';
     section.innerHTML=`<div class="topline"><b>${esc(subject)}</b><span class="muted">${complete}/${list.length} milestones complete</span></div><div class="progressbar"><i style="width:${list.length?complete/list.length*100:0}%"></i></div>`+
-      list.map(topic=>{const r=latest[subject+'|'+topic],status=r?.data.status||'Not started';return `<div class="topline" style="padding:5px 0;border-top:1px solid #f0f2f6"><span>${esc(topic)}</span><span class="pill ${/complete/i.test(status)?'green':''}">${esc(status)}</span></div>${r?`<div class="muted">Confidence: ${esc(r.data.confidence||'—')} · Next revision: ${esc(r.data.nextRevision||'Not set')}</div>`:''}`}).join('');
+      list.map(topic=>{const r=latest[subject+'|'+topic],status=r?.data.status||'Not started';return `<div class="topline" style="padding:5px 0;border-top:1px solid #f0f2f6"><span>${esc(topic)}</span><span class="pill ${/complete/i.test(status)?'green':''} badge">${esc(status)}</span></div>${r?`<div class="muted">Confidence: ${esc(r.data.confidence||'—')} · Next revision: ${esc(r.data.nextRevision||'Not set')}</div>`:''}`}).join('');
     host.appendChild(section);
   });
 }
@@ -2866,7 +2906,7 @@ function renderCsatRiskAlerts() {
   summary.innerHTML=`<div class="grid"><div class="stat"><span>High-priority signals</span><strong>${high}</strong></div><div class="stat"><span>Attention signals</span><strong>${medium}</strong></div><div class="stat"><span>CSAT mocks recorded</span><strong>${mocks.length}</strong></div><div class="stat"><span>Practice minutes · last 7 days</span><strong>${minutes}</strong></div></div>`;
   if(!alerts.length){host.innerHTML='<div class="notice">No current risk signals identified in the available records. Continue regular practice and mock analysis.</div>';return;}
   const labels={high:'High priority',medium:'Needs attention',info:'Data / baseline'};
-  alerts.forEach(a=>{const el=document.createElement('div');el.className='entry';const cls=a.level==='high'?'red':a.level==='medium'?'':'green';el.innerHTML=`<div class="topline"><b>${esc(a.title)}</b><span class="pill ${cls}">${labels[a.level]}</span></div><div class="muted">${esc(a.evidence)}</div><div><b>Suggested action:</b> ${esc(a.action)}</div>`;host.appendChild(el);});
+  alerts.forEach(a=>{const el=document.createElement('div');el.className='entry';const cls=a.level==='high'?'red':a.level==='medium'?'':'green';el.innerHTML=`<div class="topline"><b>${esc(a.title)}</b><span class="pill ${cls} badge">${labels[a.level]}</span></div><div class="muted">${esc(a.evidence)}</div><div><b>Suggested action:</b> ${esc(a.action)}</div>`;host.appendChild(el);});
 }
 
 function updateCsatMockPreview() {
@@ -2887,7 +2927,7 @@ function renderCsatMocks() {
   const host=document.getElementById('csatMockList');if(!host)return;host.innerHTML='';
   const rows=allRecords.filter(r=>r.recordType==='csatmock'&&r.data).sort((a,b)=>b.data.date.localeCompare(a.data.date));
   if(!rows.length){host.textContent='No CSAT full-length mocks recorded.';return;}
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(ownerName(r.ownerEmail))} · ${esc(r.data.date)}</b><b>${fmt(r.data.score,2)}/200</b></div><span class="pill ${r.data.qualifying?'green':'red'}">${r.data.qualifying?'Qualified':'Below qualifying mark'}</span><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · ${fmt(r.data.accuracy)}% accuracy</div><p>${mine(r)?esc(r.data.action):'Personal analysis is private.'}</p>${ownerActions(r)}`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(ownerName(r.ownerEmail))} · ${esc(r.data.date)}</b><b>${fmt(r.data.score,2)}/200</b></div><span class="pill ${r.data.qualifying?'green':'red'} badge">${r.data.qualifying?'Qualified':'Below qualifying mark'}</span><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · ${fmt(r.data.accuracy)}% accuracy</div><p>${mine(r)?esc(r.data.action):'Personal analysis is private.'}</p>${ownerActions(r)}`;host.appendChild(d);});
 }
 
 function myRows(type) { return allRecords.filter(r=>r.recordType===type&&r.data); }
@@ -3159,14 +3199,14 @@ function renderDashboard() {
   MOCK_DATES.forEach((date,i)=>{
     const rec=myRows('mock').find(r=>mine(r)&&r.data.date===date);
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${date}</td><td>Full-length ${i+1}</td><td>${rec?'<span class="pill green">Completed</span>':'<span class="pill">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
+    tr.innerHTML=`<td>${date}</td><td>Full-length ${i+1}</td><td>${rec?'<span class="pill green badge">Completed</span>':'<span class="pill badge">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
     tbody.appendChild(tr);
   });
   const ctbody=document.getElementById('csatScheduleRows'); ctbody.innerHTML='';
   CSAT_MOCK_DATES.forEach((date,i)=>{
     const rec=myRows('csatmock').find(r=>mine(r)&&r.data.date===date);
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${date}</td><td>CSAT Mock ${i+1}</td><td>${rec?'<span class="pill green">Completed</span>':'<span class="pill">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
+    tr.innerHTML=`<td>${date}</td><td>CSAT Mock ${i+1}</td><td>${rec?'<span class="pill green badge">Completed</span>':'<span class="pill badge">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
     ctbody.appendChild(tr);
   });
   const start=new Date('2026-12-28T00:00:00Z'), end=new Date(today()+'T00:00:00Z');
@@ -3177,10 +3217,10 @@ function renderDashboard() {
   const reminderHost=document.getElementById('dashboardReminders'); reminderHost.innerHTML='';
   const reminders=allRecords.filter(r=>r.data&&((r.recordType==='revision'&&!r.data.completed&&r.data.dueDate<=today())||(r.recordType==='error'&&!r.data.resolved&&r.data.revisit&&r.data.revisit<=today())));
   if(!reminders.length) reminderHost.textContent='No revisions or error reviews are due today.';
-  reminders.slice(0,12).forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill red">Due</span> <b>${esc(r.data.topic||r.data.subject||'Review')}</b><div class="muted">${esc(r.recordType)} · ${esc(r.data.dueDate||r.data.revisit)} · ${esc(ownerName(r.ownerEmail))}</div>`;reminderHost.appendChild(d);});
+  reminders.slice(0,12).forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill red badge">Due</span> <b>${esc(r.data.topic||r.data.subject||'Review')}</b><div class="muted">${esc(r.recordType)} · ${esc(r.data.dueDate||r.data.revisit)} · ${esc(ownerName(r.ownerEmail))}</div>`;reminderHost.appendChild(d);});
   const recent=document.getElementById('recentActivity'); recent.innerHTML='';
   [...allRecords].filter(r=>r.recordType!=='groupstats').sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,6).forEach(r=>{
-    const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
+    const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill badge">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
   });  renderDashboardMRI();
 }
 function subjectTrackerTopics(subject){
@@ -3212,7 +3252,7 @@ function renderSubjectTracker(){
  topics.forEach((topic,i)=>{
   const r=subjectTrackerRecords(subject,topic)[0];const d=r?.data||{};const tr=document.createElement('tr');
   const checks=fields.map((f,j)=>{const checked=!!d[f];if(checked)done++;if(j===1&&checked)tests++;if(j>=2&&!checked)pending++;return `<td><input type="checkbox" id="st_${i}_${f}" ${checked?'checked':''} aria-label="${['Class completed','Sectional test completed','Revision 1 completed','Revision 2 completed','Revision 3 completed','Revision 4 completed','Short notes completed'][j]}"></td>`;}).join('');
-  tr.innerHTML=`<td>${i+1}</td><td>${esc(topic)}</td>${checks}<td><input type="text" id="st_${i}_remarks" value="${esc(d.remarks||'')}" placeholder="Remarks"></td><td><button class="secondary tracker-save" onclick="saveSubjectTrackerRow(${i})">Save</button></td>`;body.appendChild(tr);
+  tr.innerHTML=`<td>${i+1}</td><td>${esc(topic)}</td>${checks}<td><input class="form-control" type="text" id="st_${i}_remarks" value="${esc(d.remarks||'')}" placeholder="Remarks"></td><td><button class="secondary tracker-save btn btn-subtle-neutral" onclick="saveSubjectTrackerRow(${i})">Save</button></td>`;body.appendChild(tr);
  });
  const total=topics.length,pct=total?Math.round(done/(total*7)*100):0;
  document.getElementById('trackerTotal').textContent=total;document.getElementById('trackerDone').textContent=topics.filter((t,i)=>fields.every(f=>document.getElementById(`st_${i}_${f}`)?.checked)).length;
@@ -3231,13 +3271,13 @@ function renderProgress() {
   const host=document.getElementById('progressList');host.innerHTML='';
   const rows=[...myRows('progress')].filter(r=>r.data?.trackerKind!=='subjectTracker').sort((a,b)=>b.data.date.localeCompare(a.data.date));
   if(!rows.length) host.textContent='No daily progress recorded yet.';
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${r.data.attempted||0} MCQs · ${r.data.correct||0} correct · ${r.data.wrong||0} wrong · PYQ: ${esc(r.data.pyq)} · Revision: ${esc(r.data.revision)}</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}</div>`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">${r.data.attempted||0} MCQs · ${r.data.correct||0} correct · ${r.data.wrong||0} wrong · PYQ: ${esc(r.data.pyq)} · Revision: ${esc(r.data.revision)}</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}</div>`;host.appendChild(d);});
 }
 function renderMocks() {
   const host=document.getElementById('mockList');host.innerHTML='';
   const rows=[...myRows('mock')].sort((a,b)=>b.data.date.localeCompare(a.data.date));
   if(!rows.length) host.textContent='No mock tests recorded yet.';
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${esc(r.data.name)} · ${fmt(r.data.score,2)}/200</div><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · Accuracy ${fmt(r.data.accuracy)}% · Attempt rate ${fmt((r.data.attempted||0),0)}/100 · Negative marks lost ${fmt((r.data.wrong||0)*2/3,2)}</div><p>${mine(r)?'Weak topics: '+esc(r.data.weak)+' · Next action: '+esc(r.data.action):'Personal mock analysis is private.'}</p>${ownerActions(r)}</div>`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${esc(r.data.name)} · ${fmt(r.data.score,2)}/200</div><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · Accuracy ${fmt(r.data.accuracy)}% · Attempt rate ${fmt((r.data.attempted||0),0)}/100 · Negative marks lost ${fmt((r.data.wrong||0)*2/3,2)}</div><p>${mine(r)?'Weak topics: '+esc(r.data.weak)+' · Next action: '+esc(r.data.action):'Personal mock analysis is private.'}</p>${ownerActions(r)}</div>`;host.appendChild(d);});
 }
 function renderErrors() {
   const host=document.getElementById('errorList');host.innerHTML='';
@@ -3248,15 +3288,15 @@ function renderErrors() {
   if(filter==='mine') rows=rows.filter(mine);
   rows.sort((a,b)=>b.data.date.localeCompare(a.data.date));
   if(!rows.length) host.textContent='No matching error-log entries.';
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const status=r.data.resolved?'<span class="pill green">Resolved</span>':'<span class="pill red">Unresolved</span>';d.innerHTML=`<div class="topline"><span>${status} <span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data.date)}</span></span><span class="muted">${esc(r.data.type)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><p><b>Question/concept:</b> ${esc(r.data.question)}</p><p><b>Why wrong:</b> ${esc(r.data.why)}</p><p><b>Correct rule:</b> ${esc(r.data.rule)}</p><p><b>Revisit:</b> ${esc(r.data.revisit||'Not set')} ${r.data.resolutionNotes?'<br><b>Resolution:</b> '+esc(r.data.resolutionNotes):''}</p>${mine(r)?`<div class="actions"><button class="secondary" onclick="toggleResolved('${r.recordId}')">${r.data.resolved?'Reopen':'Mark resolved'}</button><button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button><button class="danger" onclick="deleteOwnRecord('${r.recordId}')">Delete</button></div>`:''}`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const status=r.data.resolved?'<span class="pill green badge">Resolved</span>':'<span class="pill red badge">Unresolved</span>';d.innerHTML=`<div class="topline"><span>${status} <span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data.date)}</span></span><span class="muted">${esc(r.data.type)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><p><b>Question/concept:</b> ${esc(r.data.question)}</p><p><b>Why wrong:</b> ${esc(r.data.why)}</p><p><b>Correct rule:</b> ${esc(r.data.rule)}</p><p><b>Revisit:</b> ${esc(r.data.revisit||'Not set')} ${r.data.resolutionNotes?'<br><b>Resolution:</b> '+esc(r.data.resolutionNotes):''}</p>${mine(r)?`<div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="toggleResolved('${r.recordId}')">${r.data.resolved?'Reopen':'Mark resolved'}</button><button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button><button class="danger btn btn-danger" onclick="deleteOwnRecord('${r.recordId}')">Delete</button></div>`:''}`;host.appendChild(d);});
 }
 function renderCsat() {
   const host=document.getElementById('csatList');host.innerHTML='';
   const rows=[...myRows('csat')].sort((a,b)=>b.data.date.localeCompare(a.data.date));
   if(!rows.length) host.textContent='No CSAT practice recorded yet.';
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${r.data.minutes} minutes · ${esc(r.data.area)}</div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}</div>`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${r.data.minutes} minutes · ${esc(r.data.area)}</div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}</div>`;host.appendChild(d);});
 }
-function ownerActions(r) { return mine(r)?`<div class="actions"><button class="secondary" onclick="editOwnRecord('${r.recordId}')">Edit</button><button class="danger" onclick="deleteOwnRecord('${r.recordId}')">Delete entry</button></div>`:''; }
+function ownerActions(r) { return mine(r)?`<div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button><button class="danger btn btn-danger" onclick="deleteOwnRecord('${r.recordId}')">Delete entry</button></div>`:''; }
 async function toggleResolved(id) {
   const r=allRecords.find(x=>x.recordId===id); if(!r||!mine(r))return;
   const data={...r.data,resolved:!r.data.resolved,resolutionNotes:r.data.resolved?'':(r.data.resolutionNotes||'Reviewed and corrected')};
@@ -3278,7 +3318,7 @@ function renderAllRecords() {
   let rows=allRecords.filter(r=>r.recordType!=='groupstats'&&(r.recordType!=='error'||mine(r))&&(tf==='all'||r.recordType===tf)&&(of==='all'||mine(r)));
   rows.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
   if(!rows.length){host.textContent='No records match the selected filters.';return;}
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const title=r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted record';d.innerHTML=`<div class="topline"><span class="pill">${esc(r.recordType)}</span><span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data?.date||'')}</span></div><div class="entry-title">${esc(title)}</div><div class="muted">${r.data?esc(r.recordType==='mock'?`${r.data.name||'Mock'} · Score ${fmt(r.data.score,2)}/200`:r.recordType==='csatmock'?`${r.data.name||'CSAT Mock'} · Score ${fmt(r.data.score,2)}/200`:r.data.topic||r.data.subject||r.data.date||'Saved record'):'Cannot decrypt with current passphrase'}</div>${ownerActions(r)}`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const title=r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted record';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(r.recordType)}</span><span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data?.date||'')}</span></div><div class="entry-title">${esc(title)}</div><div class="muted">${r.data?esc(r.recordType==='mock'?`${r.data.name||'Mock'} · Score ${fmt(r.data.score,2)}/200`:r.recordType==='csatmock'?`${r.data.name||'CSAT Mock'} · Score ${fmt(r.data.score,2)}/200`:r.data.topic||r.data.subject||r.data.date||'Saved record'):'Cannot decrypt with current passphrase'}</div>${ownerActions(r)}`;host.appendChild(d);});
 }
 
 let timerSnapshot = { individual: null, shared: null };
@@ -3366,9 +3406,7 @@ async function signOut() {
   hideExamLoader();
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
   currentEmail='';cryptoKey=null;allRecords=[];
-  document.getElementById('signedIn').classList.add('hidden');
-  document.body.classList.add('login-screen');
-  document.getElementById('loginCard').classList.remove('hidden');
+  setAuthenticationView(false);
 }
 
 async function loadAdminSettings() {
@@ -3445,7 +3483,7 @@ const MRI_RCA=['Carelessness','Overthinking','Negative mindset','Narrow mindset'
 function initMRI(){
  const s=document.getElementById('mriTest');if(!s||s.options.length)return;
  s.innerHTML=FORTUNE_PTS.map((t,i)=>`<option value="${i}">${t[0]} · ${t[2]} (${t[1]})</option>`).join('');
- document.getElementById('mriRca').innerHTML='<table style="width:100%"><thead><tr><th>Reason</th><th>Q. Nos. (optional)</th><th>Count</th></tr></thead><tbody>'+MRI_RCA.map((r,i)=>`<tr><td>${r}</td><td><input id="mriRcaQ${i}" placeholder="Optional"></td><td><input id="mriRcaC${i}" type="number" min="0" placeholder="0"></td></tr>`).join('')+'</tbody></table>';
+ document.getElementById('mriRca').innerHTML='<table class="table" style="width:100%"><thead><tr><th>Reason</th><th>Q. Nos. (optional)</th><th>Count</th></tr></thead><tbody>'+MRI_RCA.map((r,i)=>`<tr><td>${r}</td><td><input id="mriRcaQ${i}" placeholder="Optional"></td><td><input class="form-control" id="mriRcaC${i}" type="number" min="0" placeholder="0"></td></tr>`).join('')+'</tbody></table>';
  mriTestChanged();
 }
 function mriTestChanged(){const t=FORTUNE_PTS[Number(document.getElementById('mriTest').value)||0];document.getElementById('mriDate').value=t[1];document.getElementById('mriName').value=t[0]+' · '+t[2];document.getElementById('mriPaper').value=t[3];mriPaperChanged();}
@@ -3461,7 +3499,7 @@ async function saveMRI(){
  if(!data.date||!data.testName)return setText('mriStatus','Test date and name are required.');
  await createRecord('mri',data,'mriStatus');renderMRIHistory();renderDashboardMRI();
 }
-function renderMRIHistory(){const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode)} · ${esc(r.data.testName)}</b><span class="pill">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct · ${r.data.wrong} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p>`;host.appendChild(d);});}
+function renderMRIHistory(){const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode)} · ${esc(r.data.testName)}</b><span class="pill badge">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct · ${r.data.wrong} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p>`;host.appendChild(d);});}
 
 function toggleWorkspaceSidebar(){
   const sidebar=document.getElementById('workspaceSidebar');
@@ -3487,14 +3525,14 @@ function toggleWorkspaceSidebar(){
 
   <div id="adminEditorModalBackdrop" class="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adminEditorModalTitle" onclick="if(event.target===this)closeAdminEditorModal()">
     <div class="admin-editor-modal">
-      <div class="admin-modal-head"><div><h3 id="adminEditorModalTitle">Edit plan entry</h3><p id="adminEditorModalSubtitle">Changes are staged until you save the shared master plan.</p></div><button class="secondary" type="button" onclick="closeAdminEditorModal()" aria-label="Close">✕</button></div>
+      <div class="admin-modal-head"><div><h3 id="adminEditorModalTitle">Edit plan entry</h3><p id="adminEditorModalSubtitle">Changes are staged until you save the shared master plan.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="closeAdminEditorModal()" aria-label="Close">✕</button></div>
       <div id="adminEditorModalFields" class="admin-modal-grid"></div>
-      <div class="admin-modal-actions"><button class="secondary" type="button" onclick="closeAdminEditorModal()">Cancel</button><button type="button" onclick="saveAdminEditorModal()">Save changes</button></div>
+      <div class="admin-modal-actions"><button class="secondary btn btn-subtle-neutral" type="button" onclick="closeAdminEditorModal()">Cancel</button><button type="button" onclick="saveAdminEditorModal()" class="btn btn-primary">Save changes</button></div>
     </div>
   </div>
 
 
-<button id="pwaInstallButton" type="button" aria-label="Install UPSC Preparation Studio">⇩ <span>Install app</span></button>
+<button id="pwaInstallButton" type="button" aria-label="Install UPSC Preparation Studio" class="btn btn-primary">⇩ <span>Install app</span></button>
 <div id="pwaInstallStatus" class="hidden" role="status" aria-live="polite"></div>
 <script>
 (() => {
