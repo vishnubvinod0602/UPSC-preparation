@@ -379,12 +379,12 @@ function storageDiagnostics(user) {
  * Active state is server-side; completed sessions are logged once.
  */
 const TIMER_LOG_SHEET = "StudyTimerSessions";
-const TIMER_LOG_HEADERS = ["SessionId","Mode","OwnerId","StartedAt","EndedAt","DurationMs","CreatedAt","SegmentsJSON"];
+const TIMER_LOG_HEADERS = ["SessionId","Mode","OwnerId","StartedAt","EndedAt","DurationMs","CreatedAt"];
 function timerStateKey_(mode, user) {
   return mode === "shared" ? "STUDY_TIMER_SHARED" : "STUDY_TIMER_INDIVIDUAL_" + user.id;
 }
 function emptyTimerState_(mode) {
-  return { mode: mode, status: "idle", sessionId: "", startedAt: "", segmentStartedAt: 0, accumulatedMs: 0, segments: [] };
+  return { mode: mode, status: "idle", sessionId: "", startedAt: "", segmentStartedAt: 0, accumulatedMs: 0 };
 }
 function readTimerState_(mode, user) {
   const raw = PropertiesService.getScriptProperties().getProperty(timerStateKey_(mode, user));
@@ -392,7 +392,6 @@ function readTimerState_(mode, user) {
   try {
     const state = JSON.parse(raw);
     if (!state || state.mode !== mode || !["idle", "running", "paused"].includes(state.status)) return emptyTimerState_(mode);
-    if (!Array.isArray(state.segments)) state.segments = [];
     return state;
   } catch (e) { return emptyTimerState_(mode); }
 }
@@ -406,12 +405,6 @@ function timerLogSheet_() {
   const ss = getDatabase();
   let sheet = ss.getSheetByName(TIMER_LOG_SHEET);
   if (!sheet) { sheet = ss.insertSheet(TIMER_LOG_SHEET); sheet.appendRow(TIMER_LOG_HEADERS); sheet.setFrozenRows(1); }
-  // Backward-compatible schema extension: preserve all existing timer rows.
-  const lastColumn = Math.max(sheet.getLastColumn(), 1);
-  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
-  if (!headers.includes("SegmentsJSON")) {
-    sheet.getRange(1, lastColumn + 1).setValue("SegmentsJSON");
-  }
   return sheet;
 }
 function publicTimerState_(state, nowMs) {
@@ -430,14 +423,11 @@ function studyTimer(user, args) {
     let state = readTimerState_(mode, user);
     if (action === "start") {
       if (state.status === "idle") {
-        state = { mode, status: "running", sessionId: Utilities.getUuid(), startedAt: new Date(now).toISOString(), segmentStartedAt: now, accumulatedMs: 0, segments: [] };
+        state = { mode, status: "running", sessionId: Utilities.getUuid(), startedAt: new Date(now).toISOString(), segmentStartedAt: now, accumulatedMs: 0 };
         writeTimerState_(mode, user, state);
       }
     } else if (action === "pause") {
       if (state.status === "running") {
-        const segmentEnd = now;
-        const segmentStart = Number(state.segmentStartedAt || now);
-        if (segmentEnd > segmentStart) state.segments.push({ startMs: segmentStart, endMs: segmentEnd });
         state.accumulatedMs = timerElapsedMs_(state, now);
         state.status = "paused"; state.segmentStartedAt = 0;
         writeTimerState_(mode, user, state);
@@ -450,13 +440,8 @@ function studyTimer(user, args) {
       }
     } else if (action === "stop") {
       if (state.status !== "idle") {
-        if (state.status === "running") {
-          const segmentStart = Number(state.segmentStartedAt || now);
-          if (now > segmentStart) state.segments.push({ startMs: segmentStart, endMs: now });
-        }
         const duration = timerElapsedMs_(state, now);
-        const sheet = timerLogSheet_();
-        sheet.appendRow([state.sessionId, mode, mode === "individual" ? user.id : "SHARED", state.startedAt, new Date(now).toISOString(), duration, new Date(now).toISOString(), JSON.stringify(state.segments || [])]);
+        timerLogSheet_().appendRow([state.sessionId, mode, mode === "individual" ? user.id : "SHARED", state.startedAt, new Date(now).toISOString(), duration, new Date(now).toISOString()]);
         state = emptyTimerState_(mode);
         writeTimerState_(mode, user, state);
       }
@@ -541,87 +526,27 @@ function getWeeklyReportsForStudent_(user) {
     return String(item.studentId) === String(user.id);
   }).slice(0, 8);
 }
-function parseIsoDateStart_(dateText) {
-  return new Date(String(dateText) + "T00:00:00+05:30").getTime();
-}
-function parseIsoDateEnd_(dateText) {
-  return new Date(String(dateText) + "T00:00:00+05:30").getTime() + 86400000;
-}
-function overlapMs_(startMs, endMs, rangeStart, rangeEnd) {
-  return Math.max(0, Math.min(endMs, rangeEnd) - Math.max(startMs, rangeStart));
-}
-function sumSegmentsInRange_(segments, rangeStart, rangeEnd) {
-  return (Array.isArray(segments) ? segments : []).reduce(function(total, segment) {
-    const a = Number(segment && segment.startMs), b = Number(segment && segment.endMs);
-    return total + (Number.isFinite(a) && Number.isFinite(b) && b > a ? overlapMs_(a, b, rangeStart, rangeEnd) : 0);
-  }, 0);
-}
-function timerSummaryForRange_(weekStart, weekEnd, studentId) {
-  const rangeStart = parseIsoDateStart_(weekStart), rangeEnd = parseIsoDateEnd_(weekEnd);
-  if (!Number.isFinite(rangeStart) || !Number.isFinite(rangeEnd) || rangeEnd <= rangeStart) throw new Error("Invalid timer report date range.");
-  let individualMs = 0, sharedMs = 0;
-  const sheet = getDatabase().getSheetByName(TIMER_LOG_SHEET);
-  if (sheet && sheet.getLastRow() >= 2) {
-    const lastColumn = Math.max(sheet.getLastColumn(), 7);
-    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastColumn).getValues();
-    rows.forEach(function(row) {
-      const mode = String(row[1] || ""), owner = String(row[2] || "");
-      if (mode === "individual" && owner !== String(studentId)) return;
-      if (mode !== "individual" && mode !== "shared") return;
-      let segments = [];
-      try { segments = row[7] ? JSON.parse(String(row[7])) : []; } catch (e) { segments = []; }
-      if (segments.length) {
-        const total = sumSegmentsInRange_(segments, rangeStart, rangeEnd);
-        if (mode === "individual") individualMs += total; else sharedMs += total;
-      } else {
-        // Legacy sessions have no segment history. Attribute their recorded active duration
-        // to the week containing their start time; new sessions are split precisely.
-        const started = new Date(row[3]).getTime();
-        if (Number.isFinite(started) && started >= rangeStart && started < rangeEnd) {
-          if (mode === "individual") individualMs += Math.max(0, Number(row[5] || 0));
-          else sharedMs += Math.max(0, Number(row[5] || 0));
-        }
-      }
-    });
-  }
-  // Include sessions still running or paused when the report is requested.
-  const now = Date.now();
-  const modes = [{ mode: "individual", user: { id: String(studentId) } }, { mode: "shared", user: { id: String(studentId) } }];
-  modes.forEach(function(item) {
-    const state = readTimerState_(item.mode, item.user);
-    if (state.status === "idle") return;
-    const segments = (state.segments || []).slice();
-    // Preserve a timer that was already active before this segment-aware release.
-    // Older paused states have accumulatedMs but no segment history; this is a
-    // best-effort legacy estimate, while all new sessions are measured exactly.
-    if (!segments.length && Number(state.accumulatedMs || 0) > 0) {
-      const legacyStart = new Date(state.startedAt).getTime();
-      if (Number.isFinite(legacyStart)) segments.push({ startMs: legacyStart, endMs: legacyStart + Number(state.accumulatedMs) });
-    }
-    if (state.status === "running") {
-      const segmentStart = Number(state.segmentStartedAt || now);
-      if (now > segmentStart) segments.push({ startMs: segmentStart, endMs: now });
-    }
-    const total = sumSegmentsInRange_(segments, rangeStart, rangeEnd);
-    if (item.mode === "individual") individualMs += total; else sharedMs += total;
-  });
-  return { individualTimerMs: individualMs, sharedTimerMs: sharedMs };
-}
 function getWeeklyTimerSummary(user, args) {
   const request = args[0] || {};
-  const start = String(request.weekStart || ""), end = String(request.weekEnd || "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) throw new Error("Invalid timer report date range.");
-  return { ok: true, ...timerSummaryForRange_(start, end, user.id) };
-}
-function getWeeklyTimerSummaryForDelivery(args) {
-  const request = args[0] || {}, start = String(request.weekStart || ""), end = String(request.weekEnd || "");
-  const ids = Array.isArray(request.studentIds) ? request.studentIds.map(String).filter(id => /^\d+$/.test(id)).slice(0, 2) : [];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start || ids.length !== 2) throw new Error("Invalid weekly timer delivery request.");
-  const individualByStudent = {};
-  ids.forEach(function(id) { individualByStudent[id] = timerSummaryForRange_(start, end, id).individualTimerMs; });
-  // Shared sessions are group time and are returned once, not added twice to the group total.
-  const shared = timerSummaryForRange_(start, end, ids[0]).sharedTimerMs;
-  return { ok: true, individualByStudent: individualByStudent, sharedTimerMs: shared };
+  const start = String(request.weekStart || "");
+  const end = String(request.weekEnd || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error("Invalid timer report date range.");
+  const sheet = getDatabase().getSheetByName(TIMER_LOG_SHEET);
+  let individualMs = 0, sharedMs = 0;
+  if (sheet && sheet.getLastRow() >= 2) {
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+    const startMs = new Date(start + "T00:00:00+05:30").getTime();
+    const endMs = new Date(end + "T23:59:59.999+05:30").getTime();
+    rows.forEach(function(row) {
+      const mode = String(row[1] || ""), owner = String(row[2] || "");
+      const started = new Date(row[3]).getTime();
+      if (!Number.isFinite(started) || started < startMs || started > endMs) return;
+      const duration = Math.max(0, Number(row[5] || 0));
+      if (mode === "individual" && owner === String(user.id)) individualMs += duration;
+      if (mode === "shared") sharedMs += duration;
+    });
+  }
+  return { ok: true, individualTimerMs: individualMs, sharedTimerMs: sharedMs };
 }
 function weeklyReportSent_(weekStart) {
   return String(getMeta("WEEKLY_REPORT_SENT_" + String(weekStart)) || "") === "sent";
@@ -638,7 +563,6 @@ function handleAction(data) {
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="markNotificationSent")return markNotificationSent(args);
   if(action==="getWeeklyReportsForDelivery")return {ok:true,reports:getWeeklyReports_(),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
-  if(action==="getWeeklyTimerSummaryForDelivery")return getWeeklyTimerSummaryForDelivery(args);
   if(action==="markWeeklyReportSent")return markWeeklyReportSent_(args[0]&&args[0].weekStart);
   const user=getUser(data);
   if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};

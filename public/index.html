@@ -912,6 +912,7 @@
       <section id="tab-analytics" class="tabpane hidden">
         <div class="card"><div class="topline"><h2>Score intelligence</h2><span class="pill">Personal analysis</span></div><div id="scoreKpis" class="grid"></div></div>
         <div class="card"><h2>Subject-wise accuracy and question performance</h2><p class="muted">Calculated from your recorded daily MCQ and PYQ entries; unlogged practice is not included.</p><div id="subjectAnalytics"></div></div>
+        <div class="card"><h2>Topic-level weak-area detection</h2><p class="muted">Personal analysis based on your own daily MCQ logs, error log and latest syllabus confidence. A topic is not labelled weak without sufficient evidence. Other students’ private records are never used.</p><div id="topicWeaknessSummary"></div><div id="topicWeaknessList"></div></div>
         <div class="card"><h2>GS mock score trend</h2><div id="mockAnalytics"></div></div>
         <div class="card"><h2>CSAT qualification trend</h2><div id="csatAnalytics"></div></div>
         <div class="card"><h2>Repeated error patterns</h2><div id="errorAnalytics"></div></div>
@@ -1710,7 +1711,72 @@ function renderCalendar() {
   cells+='</tr></tbody></table></div>';
   document.getElementById('calendarView').innerHTML='<p class="muted">Purple = shared 108-day study plan · Amber = sectional checkpoint · Teal = daily CSAT practice. Admin changes appear here after saving the shared plan. Personal study logs and revision reminders appear alongside the plan.</p>'+cells;
 }
+function renderTopicWeakness() {
+  const summary=document.getElementById('topicWeaknessSummary');
+  const host=document.getElementById('topicWeaknessList');
+  if(!summary||!host)return;
+  const keyOf=(subject,topic)=>`${String(subject||'Other').trim().toLowerCase()}|${String(topic||'').trim().toLowerCase()}`;
+  const map=new Map();
+  const get=(subject,topic)=>{
+    const key=keyOf(subject,topic); if(!String(topic||'').trim())return null;
+    if(!map.has(key))map.set(key,{subject:String(subject||'Other').trim(),topic:String(topic).trim(),attempted:0,correct:0,wrong:0,errors:0,openErrors:0,lowConfidence:false,confidenceDate:'',revisionPending:0,sectionalTestPending:false});
+    return map.get(key);
+  };
+  // Daily topic-level MCQ evidence; subject-level totals are deliberately not spread across topics.
+  myRows('progress').filter(mine).forEach(r=>{
+    const d=r.data||{}; if(d.trackerKind==='subjectTracker')return;
+    const x=get(d.subject,d.topic); if(!x)return;
+    x.attempted+=Number(d.attempted)||0; x.correct+=Number(d.correct)||0; x.wrong+=Number(d.wrong)||0;
+  });
+  myRows('error').filter(mine).forEach(r=>{
+    const d=r.data||{},x=get(d.subject,d.topic); if(!x)return;
+    x.errors++; if(!d.resolved)x.openErrors++;
+  });
+  myRows('syllabus').filter(mine).forEach(r=>{
+    const d=r.data||{},x=get(d.subject,d.topic); if(!x)return;
+    const stamp=String(d.date||'');
+    if(stamp>=x.confidenceDate){x.confidenceDate=stamp;x.lowConfidence=String(d.confidence||'').toLowerCase()==='low';}
+  });
+  myRows('revision').filter(mine).forEach(r=>{
+    const d=r.data||{},x=get(d.subject,d.topic); if(!x)return;
+    if(!d.completed)x.revisionPending++;
+  });
+  myRows('progress').filter(mine).forEach(r=>{
+    const d=r.data||{}; if(d.trackerKind!=='subjectTracker')return;
+    const x=get(d.subject,d.topic); if(x&&!d.testDone)x.sectionalTestPending=true;
+  });
+  const rows=[...map.values()].map(x=>{
+    const decided=x.correct+x.wrong;
+    x.accuracy=decided?x.correct/decided*100:null;
+    x.status=(x.attempted>=5&&x.accuracy!==null&&x.accuracy<=60)||x.openErrors>=2||x.lowConfidence?'Weak area':
+      (x.attempted>=5&&x.accuracy!==null&&x.accuracy<=75)||x.openErrors>=1||x.lowConfidence?'Needs attention':
+      x.attempted<5?'Insufficient MCQ data':'On track';
+    x.priority=(x.status==='Weak area'?300:x.status==='Needs attention'?200:100)+x.openErrors*20+(x.lowConfidence?15:0)+(x.accuracy===null?0:Math.max(0,75-x.accuracy));
+    return x;
+  }).sort((a,b)=>b.priority-a.priority||a.subject.localeCompare(b.subject)||a.topic.localeCompare(b.topic));
+  const weak=rows.filter(x=>x.status==='Weak area').length, attention=rows.filter(x=>x.status==='Needs attention').length;
+  const totalAttempts=rows.reduce((n,x)=>n+x.attempted,0);
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Topics analysed</span><strong>${rows.length}</strong></div><div class="stat"><span>Weak areas</span><strong>${weak}</strong></div><div class="stat"><span>Needs attention</span><strong>${attention}</strong></div><div class="stat"><span>Topic MCQs logged</span><strong>${totalAttempts}</strong></div></div><p class="muted">Rules: at least 5 logged attempts and accuracy ≤60% = weak; accuracy ≤75% = needs attention. Two or more unresolved errors or a latest syllabus confidence of “Low” also flags a topic. Fewer than 5 attempts is shown as insufficient data, not as weakness.</p>`;
+  host.innerHTML='';
+  if(!rows.length){host.textContent='No topic-level records yet. Add a topic in Daily study progress, the personal error log or syllabus tracker to begin analysis.';return;}
+  rows.forEach(x=>{
+    const statusClass=x.status==='Weak area'?'red':x.status==='Needs attention'?'amber':x.status==='On track'?'green':'';
+    const reasons=[];
+    if(x.attempted)reasons.push(`${x.attempted} MCQs · ${x.accuracy===null?'accuracy unavailable':x.accuracy.toFixed(1)+'% accuracy'}`);
+    if(x.openErrors)reasons.push(`${x.openErrors} unresolved error${x.openErrors===1?'':'s'}`);
+    if(x.lowConfidence)reasons.push('Latest syllabus confidence: Low');
+    if(x.revisionPending)reasons.push(`${x.revisionPending} pending revision${x.revisionPending===1?'':'s'}`);
+    if(x.sectionalTestPending)reasons.push('Sectional test not marked complete');
+    if(!reasons.length)reasons.push('No performance evidence recorded yet');
+    const action=x.status==='Weak area'?'Prioritise concept review, solve a focused question set and revisit unresolved errors.':x.status==='Needs attention'?'Schedule a focused practice session and review the underlying errors.':x.status==='Insufficient MCQ data'?'Record at least 5 topic-specific attempts before classifying performance.':'Continue spaced revision and periodic practice.';
+    const d=document.createElement('div');d.className='entry';
+    d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${statusClass}">${esc(x.status)}</span></div><div class="muted">${reasons.map(esc).join(' · ')}</div>${x.accuracy!==null?`<div class="progressbar"><i style="width:${Math.max(0,Math.min(100,x.accuracy))}%"></i></div>`:''}<p class="muted"><b>Suggested next step:</b> ${esc(action)}</p>`;
+    host.appendChild(d);
+  });
+}
+
 function renderAnalytics() {
+  renderTopicWeakness();
   const progress=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker');
   const subjects=[...new Set(progress.map(r=>r.data.subject||'Other'))].sort();
   const host=document.getElementById('subjectAnalytics');host.innerHTML='';
