@@ -140,11 +140,14 @@ async function handler(event) {
         const user = { id: senderId, name: String(sender.first_name || "Admin"), username: String(sender.username || ""), isAdmin: true };
         const result = await appsScript("adminReset", [{ token: confirmToken }], user);
         const scope = result.scope;
+        const success = result.ok !== false && !result.partial;
+        const statusLabel = success ? "COMPLETE" : "PARTIAL / FAILED — CHECK DETAILS";
+        const errorLines = Array.isArray(result.errors) && result.errors.length ? `\nIssues: ${result.errors.join(" | ")}` : "";
         const messageText = scope === "record"
-          ? `✅ RECORD RESET COMPLETE\nPlatform data records were cleared. Student logins, passkeys, passphrases, encryption configuration and admin access were preserved.\nAudit logged: ${result.auditLogged ? "Yes" : "No — check Apps Script logs."}`
-          : `✅ ${scope.toUpperCase()} TIMER RESET COMPLETE\nDeleted sessions: ${result.deletedSessions || 0}\nCleared active timers: ${result.clearedActiveTimers || 0}\nAudit logged: ${result.auditLogged ? "Yes" : "No — check Apps Script logs."}`;
+          ? `${success ? "✅" : "⚠️"} RECORD RESET ${statusLabel}\nDeleted rows: ${JSON.stringify(result.deletedRows || {})}\nStudent logins, passkeys, passphrases, encryption salt, app configuration and admin access were preserved.\nAudit logged: ${result.auditLogged ? "Yes" : "No — check Apps Script logs."}${errorLines}`
+          : `${success ? "✅" : "⚠️"} ${scope.toUpperCase()} TIMER RESET ${statusLabel}\nDeleted sessions: ${result.deletedSessions || 0}\nCleared active timers: ${result.clearedActiveTimers || 0}\nAudit logged: ${result.auditLogged ? "Yes" : "No — check Apps Script logs."}${errorLines}`;
         await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: messageText + "\n\nAdmin controls:", reply_markup: adminKeyboard() });
-        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Reset completed.", show_alert: true });
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: result.ok === false ? "Reset had errors; review details." : "Reset processed.", show_alert: true });
         return json(200, { ok: true });
       }
     }

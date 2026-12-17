@@ -146,14 +146,15 @@ async function handler(event) {
     }
   }
 
-  // Read previously sent notification keys.
-  const sentResult = await appsScript("getSentNotificationKeys");
-  const seen = new Set(sentResult.keys || []);
-
   let sentCount = 0;
+  let skippedCount = 0;
 
   for (const item of due) {
-    if (seen.has(item.key)) continue;
+    // Atomically claim the notification key before contacting Telegram. The
+    // Apps Script lock prevents overlapping scheduled invocations from sending
+    // the same reminder. A stale claim can be reclaimed after ten minutes.
+    const claim = await appsScript("claimNotification", [item.key]);
+    if (!claim.claimed) { skippedCount++; continue; }
 
     const response = await fetch(
       `https://api.telegram.org/bot${token}/sendMessage`,
@@ -188,6 +189,7 @@ async function handler(event) {
     body: JSON.stringify({
       ok: true,
       sent: sentCount,
+      skipped: skippedCount,
       checked: due.length
     })
   };

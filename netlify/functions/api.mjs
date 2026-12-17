@@ -155,7 +155,7 @@ async function appsScript(action, args, user) {
 
 function validateRecord(record) {
   const types = [
-    "progress", "mock", "error", "csat", "pyq", "revision", "syllabus", "masterplan", "csatmock"
+    "progress", "mock", "error", "csat", "pyq", "revision", "syllabus", "masterplan", "csatmock", "mri", "groupstats"
   ];
 
   if (
@@ -556,6 +556,12 @@ Ended: ${nowIST} IST`;
       validateRecord(args[0]);
 
       const result = await appsScript("saveRecord", args, user);
+      return json(200, result);
+    }
+
+    if (action === "publishGroupStats") {
+      validateRecord({ ...(args[0] || {}), recordType: "groupstats" });
+      const result = await appsScript("publishGroupStats", args, user);
       return json(200, result);
     }
 

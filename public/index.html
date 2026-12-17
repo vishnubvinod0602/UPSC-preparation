@@ -1245,7 +1245,7 @@
       <section id="tab-records" class="tabpane hidden">
         <div class="card">
           <div class="topline"><h2>All shared records</h2><div class="actions"><button class="secondary" onclick="exportData()">Export decrypted JSON</button><button class="secondary" onclick="exportEncryptedBackup()">Encrypted backup</button></div></div>
-          <div class="filterrow"><select id="recordTypeFilter" onchange="renderAllRecords()"><option value="all">All categories</option><option value="progress">Daily progress</option><option value="mock">Mock tests</option><option value="error">Error log</option><option value="csat">CSAT</option><option value="pyq">PYQ</option><option value="revision">Revision</option><option value="syllabus">Syllabus</option><option value="csatmock">CSAT mocks</option><option value="mri">MRI evaluations</option></select><select id="recordOwnerFilter" onchange="renderAllRecords()"><option value="all">Both students</option><option value="mine">My records</option><option value="other">Other student</option></select></div>
+          <div class="filterrow"><select id="recordTypeFilter" onchange="renderAllRecords()"><option value="all">All categories</option><option value="progress">Daily progress</option><option value="mock">Mock tests</option><option value="error">Error log</option><option value="csat">CSAT</option><option value="pyq">PYQ</option><option value="revision">Revision</option><option value="syllabus">Syllabus</option><option value="csatmock">CSAT mocks</option><option value="mri">MRI evaluations</option></select><select id="recordOwnerFilter" onchange="renderAllRecords()"><option value="all">My available records</option><option value="mine">My records only</option></select></div>
           <div id="allRecords"></div>
         </div>
       </section>
@@ -1775,6 +1775,53 @@ async function generateWeeklyReport() {
   if (ok) await loadWeeklyReports();
 }
 
+function buildMyGroupStatsSnapshot() {
+  const own=allRecords.filter(r=>r.ownerEmail===currentEmail&&r.data&&r.recordType!=='groupstats');
+  const count=(type,predicate=()=>true)=>own.filter(r=>r.recordType===type&&predicate(r.data,r)).length;
+  const mocks=own.filter(r=>r.recordType==='mock'&&r.data);
+  const mockAverage=mocks.length?mocks.reduce((sum,r)=>sum+(Number(r.data.score)||0),0)/mocks.length:null;
+  const correct=mocks.reduce((sum,r)=>sum+(Number(r.data.correct)||0),0);
+  const wrong=mocks.reduce((sum,r)=>sum+(Number(r.data.wrong)||0),0);
+  const csatDays=new Set(own.filter(r=>r.recordType==='csat'&&r.data.date).map(r=>r.data.date)).size;
+  return {schemaVersion:1,generatedAt:new Date().toISOString(),studentId:currentEmail,metrics:{
+    syllabusCompleted:count('syllabus',d=>/complete|completed/i.test(String(d.status||''))),
+    revisionCompleted:count('revision',d=>d.completed===true),
+    gsMocks:mocks.length,gsMockAverage:mockAverage,gsMockAccuracy:correct+wrong?correct/(correct+wrong)*100:null,
+    csatPracticeDays:csatDays,csatMocks:count('csatmock'),csatQualifying:count('csatmock',d=>d.qualifying===true),
+    unresolvedErrors:count('error',d=>d.resolved!==true)
+  }};
+}
+async function publishGroupStatsSnapshot() {
+  if(!cryptoKey||!currentEmail)return;
+  const payload=buildMyGroupStatsSnapshot();
+  const encrypted=await encryptPayload(payload);
+  const saved=await gas('publishGroupStats',{recordType:'groupstats',...encrypted});
+  const existing=allRecords.find(r=>r.recordType==='groupstats'&&r.ownerEmail===currentEmail);
+  const row={createdAt:existing?.createdAt||saved.updatedAt,updatedAt:saved.updatedAt,ownerEmail:currentEmail,recordType:'groupstats',recordId:saved.recordId,...encrypted,data:payload,decryptError:false};
+  allRecords=allRecords.filter(r=>!(r.recordType==='groupstats'&&r.ownerEmail===currentEmail));
+  allRecords.push(row);
+}
+function groupStatsFor(owner) {
+  const row=allRecords.find(r=>r.recordType==='groupstats'&&r.ownerEmail===String(owner)&&r.data&&!r.decryptError);
+  return row?.data?.metrics||null;
+}
+function renderGroupComparison(hostId, definitions) {
+  const host=document.getElementById(hostId); if(!host)return;
+  host.innerHTML='';
+  const emails=(window.allowedOrder||[]).map(String).slice(0,2);
+  definitions.forEach(([label,key,precision=0])=>{
+    const values=emails.map(email=>{const stats=groupStatsFor(email);return !stats?'Awaiting snapshot':(stats[key]===undefined||stats[key]===null?'—':fmt(stats[key],precision));});
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(label)}</td><td>${esc(values[0]??'Awaiting snapshot')}</td><td>${esc(values[1]??'Awaiting snapshot')}</td>`;
+    host.appendChild(tr);
+  });
+}
+const GROUP_COMPARISON_METRICS=[
+  ['Syllabus milestones completed','syllabusCompleted'],['Revision cycles completed','revisionCompleted'],
+  ['GS mock tests','gsMocks'],['Average GS mock score','gsMockAverage',1],['GS mock accuracy (%)','gsMockAccuracy',1],
+  ['CSAT practice days','csatPracticeDays'],['CSAT mock tests','csatMocks'],
+  ['CSAT mocks qualifying','csatQualifying'],['Unresolved errors','unresolvedErrors']
+];
 async function refreshAll() {
   try {
     const result=await gas('listRecords');
@@ -1783,6 +1830,9 @@ async function refreshAll() {
       try { allRecords.push({...row,data:await decryptRow(row),decryptError:false}); }
       catch(e) { allRecords.push({...row,data:null,decryptError:true}); }
     }
+    // Publish only aggregate counters and averages; never share source records,
+    // notes, explanations, topic-level errors, or encrypted personal records.
+    await publishGroupStatsSnapshot();
     renderEverything(); renderMRIHistory(); await loadMasterPlan();
     if (cryptoKey && currentEmail) await syncWeeklyReportSnapshot(false);
   } catch(e) { alert(e.message); }
@@ -1879,7 +1929,7 @@ async function runMigrationPreflight() {
     const plans=rows.filter(r=>r.recordType==='masterplan'&&!r.decryptError&&r.data);
     const planCount=rows.filter(r=>r.recordType==='masterplan').length;
     const planOwners=[...new Set(plans.map(r=>String(r.ownerEmail||'')))];
-    const planCheck=planCount===0?'MISSING':(plans.length!==planCount?'DECRYPTION FAILURE':(planOwners.length===1&&planOwners[0]===String(ids[0]||'')?'PRESENT; owned by first approved account':'PRESENT; verify admin ownership manually'));
+    const planCheck=planCount===0?'MISSING':(plans.length!==planCount?'DECRYPTION FAILURE':(planOwners.length===1&&planOwners[0]===String(currentEmail||'')?'PRESENT; owned by the authenticated administrator':'PRESENT; verify admin ownership manually'));
     let prfStatus='PENDING SECOND USER-INITIATED CHECK';
     let prfDetail='The first PRF authentication will be requested now. A separate button click is required for the second authentication so the browser can present its passkey prompt reliably.';
     try {
@@ -1887,11 +1937,11 @@ async function runMigrationPreflight() {
       repeatButton.disabled=false;
       prfDetail='First passkey assertion and PRF output verified. Click “Confirm PRF repeatability” to initiate the second fresh assertion.';
     } catch(e) { prfStatus='FAIL';prfDetail=e.message||'PRF authentication check failed.';issues.push('PRF first check: '+prfDetail); }
-    const knownTypes=['progress','mock','error','csat','pyq','revision','syllabus','masterplan','csatmock','mri'];
+    const knownTypes=['progress','mock','error','csat','pyq','revision','syllabus','masterplan','csatmock','mri','groupstats'];
     const unexpectedTypes=Object.keys(typeCounts).filter(t=>!knownTypes.includes(t));
     if(unexpectedTypes.length) issues.push('Unexpected record types: '+unexpectedTypes.join(', '));
-    const summary={generatedAt:new Date().toISOString(),mode:'READ-ONLY; no spreadsheet writes or encryption changes',freshApiRecords:rows.length,dashboardLoadedRecords:dashboardRows.length,recordsByOwner:ownerCounts,recordsByType:typeCounts,recordsByOwnerAndType:ownerTypeCounts,missingOwnerRecords:missingOwner,unknownOwnerRecords:unknownOwner,duplicateOrMissingRecordIds:duplicateIds,invalidOrUnexpectedIvRecords:invalidIv,invalidOrUnexpectedCiphertextRecords:invalidCipher,sharedMasterPlan:{recordCount:planCount,decryptableCount:plans.length,ownershipCheck:planCheck},prfRepeatability:{status:prfStatus,detail:prfDetail},serverSidePrivateRecordIsolation:'NOT READY — current listRecords endpoint returns all encrypted rows to either approved account.',issues};
-    const lines=['MIGRATION PREFLIGHT — READ ONLY','Generated: '+summary.generatedAt,'Fresh API records: '+rows.length,'Dashboard-loaded records: '+dashboardRows.length,'Records: '+rows.length+' total; '+decrypted+' decrypted; '+failed+' undecryptable','By owner: '+JSON.stringify(ownerCounts),'By type: '+JSON.stringify(typeCounts),'Missing owner IDs: '+missingOwner,'Unknown owner IDs: '+unknownOwner,'Duplicate/missing record IDs: '+duplicateIds,'Invalid IVs: '+invalidIv,'Invalid ciphertexts: '+invalidCipher,'Shared master plan: '+planCount+' stored; '+plans.length+' decrypted; '+planCheck,'PRF repeatability: '+prfStatus+' — '+prfDetail,'Private-record server isolation: NOT READY — listRecords currently returns all encrypted rows to both accounts.','Migration decision: BLOCKED — complete the second PRF check and resolve all listed issues.','','Issues:',...(issues.length?issues.map(x=>'- '+x):['- No data-integrity issues found in this pass.']),'','Note: Counts and record IDs only; no decrypted study content, passphrases, encryption keys, or raw PRF output are included.'];
+    const summary={generatedAt:new Date().toISOString(),mode:'READ-ONLY; no spreadsheet writes or encryption changes; authenticated-account visibility only',freshApiRecords:rows.length,dashboardLoadedRecords:dashboardRows.length,visibilityScope:'Current student private records plus shared masterplan and aggregate groupstats only',recordsByOwner:ownerCounts,recordsByType:typeCounts,recordsByOwnerAndType:ownerTypeCounts,missingOwnerRecords:missingOwner,unknownOwnerRecords:unknownOwner,duplicateOrMissingRecordIds:duplicateIds,invalidOrUnexpectedIvRecords:invalidIv,invalidOrUnexpectedCiphertextRecords:invalidCipher,sharedMasterPlan:{recordCount:planCount,decryptableCount:plans.length,ownershipCheck:planCheck},prfRepeatability:{status:prfStatus,detail:prfDetail},serverSidePrivateRecordIsolation:'OWNER-FILTERED — caller receives their own private records plus shared masterplan and encrypted aggregate groupstats snapshots; the other student’s private source records are not returned.',issues};
+    const lines=['MIGRATION PREFLIGHT — READ ONLY','Generated: '+summary.generatedAt,'Fresh API records visible to this account: '+rows.length,'Dashboard-loaded records visible to this account: '+dashboardRows.length,'Records: '+rows.length+' total; '+decrypted+' decrypted; '+failed+' undecryptable','By owner: '+JSON.stringify(ownerCounts),'By type: '+JSON.stringify(typeCounts),'Missing owner IDs: '+missingOwner,'Unknown owner IDs: '+unknownOwner,'Duplicate/missing record IDs: '+duplicateIds,'Invalid IVs: '+invalidIv,'Invalid ciphertexts: '+invalidCipher,'Shared master plan: '+planCount+' stored; '+plans.length+' decrypted; '+planCheck,'PRF repeatability: '+prfStatus+' — '+prfDetail,'Private-record server isolation: OWNER-FILTERED — this run audits only the authenticated account’s private records plus explicitly shared masterplan and aggregate groupstats snapshots. It does not inspect the other student’s private records.','Migration decision: BLOCKED — complete the second PRF check and resolve all listed issues. This account-scoped preflight is not a whole-database audit.','','Issues:',...(issues.length?issues.map(x=>'- '+x):['- No data-integrity issues found in this pass.']),'','Note: Counts and record IDs only; no decrypted study content, passphrases, encryption keys, or raw PRF output are included.'];
     report.textContent=lines.join('\n');
     status.className='notice '+(failed||missingOwner||unknownOwner||duplicateIds||invalidIv||invalidCipher||prfStatus==='FAIL'?'warn':'ok');
     status.textContent='Record checks completed. '+(migrationPrfFirstResult?'Complete the separate second PRF check.':'PRF check needs attention.')+' No data was migrated.';
@@ -2258,19 +2308,9 @@ function renderAnalytics() {
   const avg=mocks.length?mocks.reduce((x,r)=>x+(Number(r.data.score)||0),0)/mocks.length:0, latest=mocks.length?mocks[mocks.length-1].data.score:0;
   kpis.innerHTML=`<div class="stat"><span>Logged MCQs</span><strong>${attempted}</strong></div><div class="stat"><span>Overall accuracy</span><strong>${(correct+wrong?(correct/(correct+wrong)*100):0).toFixed(1)}%</strong></div><div class="stat"><span>Average GS mock</span><strong>${avg.toFixed(1)}</strong><span>out of 200</span></div><div class="stat"><span>Latest GS mock</span><strong>${fmt(latest,1)}</strong><span>out of 200</span></div>`;
   const wh=document.getElementById('workloadAnalytics');wh.innerHTML='';
-  const students=[...new Set(allRecords.map(r=>r.ownerEmail))];
-  students.forEach(e=>{const csatDays=new Set(myRows('csat').filter(r=>r.ownerEmail===e).map(r=>r.data.date)).size,mc=myRows('mock').filter(r=>r.ownerEmail===e).length,cm=myRows('csatmock').filter(r=>r.ownerEmail===e).length;const d=document.createElement('div');d.className='entry';d.innerHTML=`<b>${esc(ownerName(e))}</b><div class="muted">${csatDays} CSAT practice days · ${mc} GS mocks · ${cm} CSAT mocks</div>`;wh.appendChild(d);});
-  const compare=document.getElementById('analyticsCompareRows'); compare.innerHTML='';
-  const emails=window.allowedOrder||students;
-  const metrics=[
-    ['Syllabus milestones completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='syllabus'&&/complete|completed/i.test(r.data?.status||'')).length],
-    ['Revision cycles completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='revision'&&r.data?.completed).length],
-    ['GS mock average',e=>{const a=myRows('mock').filter(r=>r.ownerEmail===e).map(r=>Number(r.data.score)||0);return a.length?a.reduce((x,y)=>x+y,0)/a.length:0;}],
-    ['GS mock accuracy',e=>{const a=myRows('mock').filter(r=>r.ownerEmail===e);const c=a.reduce((x,r)=>x+(r.data.correct||0),0),w=a.reduce((x,r)=>x+(r.data.wrong||0),0);return c+w?c/(c+w)*100:0;}],
-    ['CSAT qualifying mocks',e=>myRows('csatmock').filter(r=>r.ownerEmail===e&&r.data.qualifying).length],
-    ['Open error-log entries',e=>myRows('error').filter(r=>r.ownerEmail===e&&!r.data.resolved).length]
-  ];
-  metrics.forEach(([label,fn])=>{const a=emails[0]?fn(emails[0]):0,b=emails[1]?fn(emails[1]):0;const tr=document.createElement('tr');tr.innerHTML=`<td>${esc(label)}</td><td>${fmt(a,label.includes('average')||label.includes('accuracy')?1:0)}</td><td>${fmt(b,label.includes('average')||label.includes('accuracy')?1:0)}</td>`;compare.appendChild(tr);});
+  const students=(window.allowedOrder||[]).map(String);
+  students.forEach(e=>{const stats=groupStatsFor(e);const d=document.createElement('div');d.className='entry';d.innerHTML=`<b>${esc(ownerName(e))}</b><div class="muted">${stats?`${stats.csatPracticeDays} CSAT practice days · ${stats.gsMocks} GS mocks · ${stats.csatMocks} CSAT mocks`:'Aggregate snapshot not yet published'}</div>`;wh.appendChild(d);});
+  renderGroupComparison('analyticsCompareRows',GROUP_COMPARISON_METRICS);
 }
 
 function planLines() {
@@ -2793,8 +2833,8 @@ function renderDashboardMRI(){
 }
 
 function renderDashboard() {
-  document.getElementById('statTotal').textContent=allRecords.length;
-  document.getElementById('statMine').textContent=allRecords.filter(mine).length;
+  document.getElementById('statTotal').textContent=allRecords.filter(r=>r.recordType!=='groupstats').length;
+  document.getElementById('statMine').textContent=allRecords.filter(r=>mine(r)&&r.recordType!=='groupstats').length;
   document.getElementById('statMocks').textContent=`${myRows('mock').filter(mine).length}/12`;
   document.getElementById('statErrors').textContent=allRecords.filter(r=>r.recordType==='error'&&r.data&&!r.data.resolved).length;
   const tbody=document.getElementById('scheduleRows'); tbody.innerHTML='';
@@ -2815,30 +2855,13 @@ function renderDashboard() {
   const elapsed=Math.max(0,Math.min(108,Math.floor((end-start)/86400000)+1));
   const practiceDays=new Set(myRows('csat').filter(r=>mine(r)&&Number(r.data.minutes||0)>=30).map(r=>r.data.date)).size;
   document.getElementById('csatAdherence').textContent=`30-minute practice logged on ${practiceDays} day(s). 108-day study-and-revision phase elapsed: ${elapsed}/108.`;
-  const compare=document.getElementById('compareRows'); compare.innerHTML='';
-  const students=[...new Set(allRecords.map(r=>r.ownerEmail))];
-  const emails=window.allowedOrder||students;
-  const ordered=emails.length?emails:students;
-  const metrics=[
-    ['Syllabus milestones completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='syllabus'&&/complete|completed/i.test(r.data?.status||'')).length],
-    ['Revision cycles completed',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='revision'&&r.data?.completed).length],
-    ['Mock tests',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='mock').length],
-    ['Average mock score',e=>{const a=allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='mock'&&r.data).map(r=>r.data.score);return a.length?a.reduce((x,y)=>x+y,0)/a.length:0;}],
-    ['CSAT practice days',e=>new Set(allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='csat'&&r.data).map(r=>r.data.date)).size],
-    ['CSAT mock tests',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='csatmock').length],
-    ['CSAT mocks qualifying',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='csatmock'&&r.data?.qualifying).length],
-    ['Unresolved errors',e=>allRecords.filter(r=>r.ownerEmail===e&&r.recordType==='error'&&r.data&&!r.data.resolved).length]
-  ];
-  metrics.forEach(([label,fn])=>{
-    const vals=ordered.slice(0,2).map(e=>allRecords.some(r=>r.ownerEmail===e)?fn(e):0);
-    const tr=document.createElement('tr'); tr.innerHTML=`<td>${label}</td><td>${fmt(vals[0],label==='Average mock score'?1:0)}</td><td>${fmt(vals[1],label==='Average mock score'?1:0)}</td>`; compare.appendChild(tr);
-  });
+  renderGroupComparison('compareRows',GROUP_COMPARISON_METRICS);
   const reminderHost=document.getElementById('dashboardReminders'); reminderHost.innerHTML='';
   const reminders=allRecords.filter(r=>r.data&&((r.recordType==='revision'&&!r.data.completed&&r.data.dueDate<=today())||(r.recordType==='error'&&!r.data.resolved&&r.data.revisit&&r.data.revisit<=today())));
   if(!reminders.length) reminderHost.textContent='No revisions or error reviews are due today.';
   reminders.slice(0,12).forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill red">Due</span> <b>${esc(r.data.topic||r.data.subject||'Review')}</b><div class="muted">${esc(r.recordType)} · ${esc(r.data.dueDate||r.data.revisit)} · ${esc(ownerName(r.ownerEmail))}</div>`;reminderHost.appendChild(d);});
   const recent=document.getElementById('recentActivity'); recent.innerHTML='';
-  [...allRecords].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,6).forEach(r=>{
+  [...allRecords].filter(r=>r.recordType!=='groupstats').sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,6).forEach(r=>{
     const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
   });  renderDashboardMRI();
 }
@@ -2934,7 +2957,7 @@ function renderAllRecords() {
   host.innerHTML='';
   const tf=document.getElementById('recordTypeFilter')?.value||'all';
   const of=document.getElementById('recordOwnerFilter')?.value||'all';
-  let rows=allRecords.filter(r=>(r.recordType!=='error'||mine(r))&&(tf==='all'||r.recordType===tf)&&(of==='all'||(of==='mine'?mine(r):!mine(r))));
+  let rows=allRecords.filter(r=>r.recordType!=='groupstats'&&(r.recordType!=='error'||mine(r))&&(tf==='all'||r.recordType===tf)&&(of==='all'||mine(r)));
   rows.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
   if(!rows.length){host.textContent='No records match the selected filters.';return;}
   rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const title=r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted record';d.innerHTML=`<div class="topline"><span class="pill">${esc(r.recordType)}</span><span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data?.date||'')}</span></div><div class="entry-title">${esc(title)}</div><div class="muted">${r.data?esc(r.recordType==='mock'?`${r.data.name||'Mock'} · Score ${fmt(r.data.score,2)}/200`:r.recordType==='csatmock'?`${r.data.name||'CSAT Mock'} · Score ${fmt(r.data.score,2)}/200`:r.data.topic||r.data.subject||r.data.date||'Saved record'):'Cannot decrypt with current passphrase'}</div>${ownerActions(r)}`;host.appendChild(d);});

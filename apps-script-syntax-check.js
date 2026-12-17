@@ -33,7 +33,7 @@ const DEFAULT_SCHEDULE = {
 };
 const RECORD_HEADERS = ["CreatedAt","UpdatedAt","OwnerId","RecordType","RecordId","Ciphertext","IV"];
 const META_HEADERS = ["Key","Value"];
-const ALLOWED_RECORD_TYPES = ["progress","mock","error","csat","pyq","revision","syllabus","masterplan","csatmock","mri"];
+const ALLOWED_RECORD_TYPES = ["progress","mock","error","csat","pyq","revision","syllabus","masterplan","csatmock","mri","groupstats"];
 
 function jsonResponse(data) { return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON); }
 function getDatabase() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
@@ -147,28 +147,54 @@ function listRecords(user) {
     throw new Error("A verified student identity is required to read records.");
   }
   const rows = getRecordRows();
-  const visibleRows = rows.filter(row => {
+  const visible = rows.filter(row => {
     if (!row || row.length < 7) return false;
     const ownerId = String(row[2] || "");
     const recordType = String(row[3] || "");
-    // Shared master-plan data is readable by both authenticated students.
-    if (recordType === "masterplan") return true;
-    // Every other record type is private to its authenticated owner.
+    // Only the master plan and explicitly limited aggregate snapshots are shared.
+    if (recordType === "masterplan" || recordType === "groupstats") return true;
     return ownerId === String(user.id);
   });
-  const records = visibleRows.map(row => ({
-    createdAt: row[0],
-    updatedAt: row[1],
-    ownerEmail: String(row[2]),
-    recordType: String(row[3]),
-    recordId: String(row[4]),
-    ciphertext: String(row[5]),
-    iv: String(row[6])
-  }));
+  // Keep only the newest aggregate snapshot for each student.
+  const latestStats = {};
+  visible.forEach(row => {
+    if (String(row[3]) !== "groupstats") return;
+    const owner = String(row[2] || "");
+    const stamp = String(row[1] || "");
+    if (!latestStats[owner] || stamp > String(latestStats[owner][1] || "")) latestStats[owner] = row;
+  });
+  const records = visible.filter(row => String(row[3]) !== "groupstats" || latestStats[String(row[2] || "")] === row)
+    .map(row => ({
+      createdAt: row[0], updatedAt: row[1], ownerEmail: String(row[2]),
+      recordType: String(row[3]), recordId: String(row[4]),
+      ciphertext: String(row[5]), iv: String(row[6])
+    }));
   return { ok: true, currentEmail: String(user.id), records };
 }
+function publishGroupStats(user,args) {
+  const record = args[0];
+  if (!record || String(record.recordType) !== "groupstats") throw new Error("Invalid group comparison snapshot.");
+  validateRecord(record);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sheet = getSheet(RECORDS_SHEET), rows = getRecordRows();
+    let index = -1;
+    rows.forEach((row, i) => { if (String(row[2]) === String(user.id) && String(row[3]) === "groupstats" && (index < 0 || String(row[1] || "") > String(rows[index][1] || ""))) index = i; });
+    const now = new Date().toISOString();
+    if (index >= 0) {
+      const rowNumber = index + 2;
+      sheet.getRange(rowNumber, 2, 1, 6).setValues([[now, String(user.id), "groupstats", String(rows[index][4]), record.ciphertext, record.iv]]);
+      return { ok: true, recordId: String(rows[index][4]), updatedAt: now };
+    }
+    const id = Utilities.getUuid();
+    sheet.appendRow([now, now, String(user.id), "groupstats", id, record.ciphertext, record.iv]);
+    return { ok: true, recordId: id, updatedAt: now };
+  } finally { lock.releaseLock(); }
+}
+
 function saveRecord(user,args) {
   const record=args[0];validateRecord(record);
+  if(String(record.recordType)==="groupstats")throw new Error("Group comparison snapshots must use the dedicated publish action.");
   if(String(record.recordType)==="masterplan")requireAdmin_(user);
   const now=new Date().toISOString(),id=Utilities.getUuid(),lock=LockService.getScriptLock();lock.waitLock(10000);
   try{getSheet(RECORDS_SHEET).appendRow([now,now,user.id,record.recordType,id,record.ciphertext,record.iv]);}
@@ -179,6 +205,7 @@ function updateOrDeleteRecord(user,action,args) {
   const recordId=String(args[0]||""),sheet=getSheet(RECORDS_SHEET),rows=getRecordRows();
   const index=rows.findIndex(row=>String(row[4])===recordId);if(index<0)throw new Error("Record not found.");
   const row=rows[index],sheetRow=index+2,ownerId=String(row[2]),existingType=String(row[3]);
+  if(existingType==="groupstats")throw new Error("Group comparison snapshots are managed by the dedicated publish action.");
   if(existingType==="masterplan"){requireAdmin_(user);if(ownerId!==user.id)throw new Error("The shared master plan must remain owned by the administrator.");}
   else if(ownerId!==user.id)throw new Error("You can modify only your own records.");
   if(action==="deleteRecord"){sheet.deleteRow(sheetRow);return {ok:true};}
@@ -197,12 +224,38 @@ function getSentNotificationKeys() {
   const sheet=getSheet(SENT_SHEET),lastRow=sheet.getLastRow();if(lastRow<2)return {ok:true,keys:[]};
   return {ok:true,keys:sheet.getRange(2,2,lastRow-1,1).getValues().flat().map(v=>String(v||"")).filter(Boolean)};
 }
+function claimNotification(args) {
+  const key = String(args[0] || "");
+  if (!/^[a-zA-Z0-9_-]{1,150}$/.test(key)) throw new Error("Invalid notification key.");
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sheet = getOrCreateSentNotificationsSheet_();
+    const last = sheet.getLastRow();
+    if (last >= 2) {
+      const rows = sheet.getRange(2, 1, last - 1, 4).getValues();
+      for (let i = 0; i < rows.length; i++) {
+        if (String(rows[i][1]) !== key) continue;
+        const status = String(rows[i][3] || "");
+        if (status === "sent") return { ok: true, claimed: false, reason: "already_sent" };
+        const age = Date.now() - new Date(rows[i][0]).getTime();
+        if (status === "claimed" && Number.isFinite(age) && age < 10 * 60 * 1000)
+          return { ok: true, claimed: false, reason: "already_claimed" };
+        sheet.getRange(i + 2, 1).setValue(new Date().toISOString());
+        sheet.getRange(i + 2, 4).setValue("claimed");
+        return { ok: true, claimed: true, reclaimed: true };
+      }
+    }
+    sheet.appendRow([new Date().toISOString(), key, "group", "claimed"]);
+    return { ok: true, claimed: true, reclaimed: false };
+  } finally { lock.releaseLock(); }
+}
+
 function markNotificationSent(args) {
   const key=String(args[0]||"");if(!/^[a-zA-Z0-9_-]{1,150}$/.test(key))throw new Error("Invalid notification key.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const sheet=getOrCreateSentNotificationsSheet_(),lastRow=sheet.getLastRow();
-    if(lastRow>=2){const existing=sheet.getRange(2,2,lastRow-1,1).getValues().flat().map(String);if(existing.includes(key))return {ok:true,alreadySent:true};}
+    if(lastRow>=2){const rows=sheet.getRange(2,1,lastRow-1,4).getValues();for(let i=0;i<rows.length;i++){if(String(rows[i][1])!==key)continue;if(String(rows[i][3])==="sent")return {ok:true,alreadySent:true};sheet.getRange(i+2,1).setValue(new Date().toISOString());sheet.getRange(i+2,4).setValue("sent");return {ok:true,alreadySent:false};}}
     sheet.appendRow([new Date().toISOString(),key,"group","sent"]);return {ok:true,alreadySent:false};
   }finally{lock.releaseLock();}
 }
@@ -425,16 +478,43 @@ function prepareAdminReset_(user, args) {
   requireAdmin_(user);
   const scope = String((args[0] || {}).scope || "");
   if (!["day", "week", "complete", "record"].includes(scope)) throw new Error("Invalid reset scope.");
-  const token = Utilities.getUuid().replace(/-/g, "").toLowerCase();
-  const pending = { token: token, scope: scope, adminId: String(user.id), expiresAt: Date.now() + ADMIN_RESET_TOKEN_TTL_MS_ };
-  PropertiesService.getScriptProperties().setProperty(ADMIN_RESET_CONFIRM_PREFIX_ + String(user.id), JSON.stringify(pending));
-  return { ok: true, token: token, scope: scope, expiresInSeconds: Math.floor(ADMIN_RESET_TOKEN_TTL_MS_ / 1000) };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const token = Utilities.getUuid().replace(/-/g, "").toLowerCase();
+    const pending = { token: token, scope: scope, adminId: String(user.id), expiresAt: Date.now() + ADMIN_RESET_TOKEN_TTL_MS_ };
+    PropertiesService.getScriptProperties().setProperty(ADMIN_RESET_CONFIRM_PREFIX_ + String(user.id), JSON.stringify(pending));
+    return { ok: true, token: token, scope: scope, expiresInSeconds: Math.floor(ADMIN_RESET_TOKEN_TTL_MS_ / 1000) };
+  } finally { lock.releaseLock(); }
 }
 
-function cancelAdminReset_(user) {
+// Cancellation is bound to the exact token displayed on the confirmation
+// message. The same script lock serializes cancellation against confirmation,
+// so only one can consume/remove the pending operation.
+function cancelAdminReset_(user, args) {
   requireAdmin_(user);
-  PropertiesService.getScriptProperties().deleteProperty(ADMIN_RESET_CONFIRM_PREFIX_ + String(user.id));
-  return { ok: true, cancelled: true };
+  const request = args[0] || {};
+  const token = String(request.token || "");
+  if (!/^[a-f0-9]{32}$/.test(token)) throw new Error("Invalid reset cancellation token.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const key = ADMIN_RESET_CONFIRM_PREFIX_ + String(user.id);
+    const raw = props.getProperty(key);
+    if (!raw) return { ok: true, cancelled: false, reason: "not_pending" };
+    let pending;
+    try { pending = JSON.parse(raw); } catch (e) { pending = null; }
+    if (!pending || String(pending.adminId) !== String(user.id) || String(pending.token) !== token) {
+      return { ok: true, cancelled: false, reason: "not_current_confirmation" };
+    }
+    if (Number(pending.expiresAt) < Date.now()) {
+      props.deleteProperty(key);
+      return { ok: true, cancelled: false, reason: "expired" };
+    }
+    props.deleteProperty(key);
+    return { ok: true, cancelled: true, reason: "cancelled" };
+  } finally { lock.releaseLock(); }
 }
 
 function consumeAdminResetConfirmation_(user, token) {
@@ -480,9 +560,8 @@ function appendAdminResetAudit_(user, scope, result) {
     sheet.appendRow(ADMIN_RESET_AUDIT_HEADERS_);
     sheet.setFrozenRows(1);
   }
-  const details = scope === "record" ? JSON.stringify(result.deletedRows || {}) :
-    JSON.stringify({ deletedSessions: result.deletedSessions || 0, clearedActiveTimers: result.clearedActiveTimers || 0 });
-  sheet.appendRow([new Date().toISOString(), String(user.id), scope, "SUCCESS", details]);
+  const details = JSON.stringify({ deletedRows: result.deletedRows || {}, deletedSessions: result.deletedSessions || 0, clearedActiveTimers: result.clearedActiveTimers || 0, errors: result.errors || [], partial: result.partial === true });
+  sheet.appendRow([new Date().toISOString(), String(user.id), scope, result.ok === false ? "PARTIAL_OR_FAILED" : "SUCCESS", details]);
   return true;
 }
 
@@ -546,30 +625,46 @@ function resetTimerData_(scope) {
 
 function adminRecordReset_(user) {
   requireAdmin_(user);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  const result = { ok: false, scope: "record", deletedRows: {}, errors: [], authenticationPreserved: true };
   try {
     const ss = getDatabase();
-    // Only explicitly platform-owned data sheets are cleared. Never touch
-    // arbitrary/default sheets such as Sheet1, passkey credentials or AppMeta.
     const targets = [RECORDS_SHEET, TIMER_LOG_SHEET, WEEKLY_REPORT_SHEET, SENT_SHEET];
-    const deleted = {};
-    targets.forEach(function(name) {
+    // Preflight all present platform sheets before making the first destructive change.
+    const sheets = {};
+    targets.forEach(name => {
       const sheet = ss.getSheetByName(name);
-      if (!sheet || sheet.getLastRow() < 2) { deleted[name] = 0; return; }
-      const count = sheet.getLastRow() - 1;
-      sheet.deleteRows(2, count);
-      deleted[name] = count;
+      if (!sheet && (name === RECORDS_SHEET || name === TIMER_LOG_SHEET)) throw new Error("Required reset sheet is missing: " + name);
+      sheets[name] = sheet;
     });
-    const props = PropertiesService.getScriptProperties();
-    const allProps = props.getProperties();
-    Object.keys(allProps).forEach(function(key) {
-      if (key === "STUDY_TIMER_SHARED" || key.startsWith("STUDY_TIMER_INDIVIDUAL_")) props.deleteProperty(key);
+    targets.forEach(name => {
+      const sheet = sheets[name];
+      try {
+        if (!sheet) { result.deletedRows[name] = 0; return; }
+        const last = sheet.getLastRow();
+        if (last < 2) { result.deletedRows[name] = 0; return; }
+        const count = last - 1;
+        sheet.deleteRows(2, count);
+        result.deletedRows[name] = count;
+      } catch (error) {
+        result.deletedRows[name] = result.deletedRows[name] || 0;
+        result.errors.push(name + ": " + String(error && error.message || error));
+      }
     });
-    deleted.weeklyReportSentMarkers = clearWeeklyReportSentMarkers_();
-    // Preserve passkeys, AppMeta configuration (including KDF_SALT and schedules),
-    // student identities, login credentials and administrator access.
-    return { ok: true, deletedRows: deleted, authenticationPreserved: true };
+    try {
+      const props = PropertiesService.getScriptProperties(), allProps = props.getProperties();
+      Object.keys(allProps).forEach(key => {
+        if (key === "STUDY_TIMER_SHARED" || key.startsWith("STUDY_TIMER_INDIVIDUAL_")) {
+          try { props.deleteProperty(key); }
+          catch (error) { result.errors.push("Timer property " + key + ": " + String(error && error.message || error)); }
+        }
+      });
+    } catch (error) { result.errors.push("Timer properties: " + String(error && error.message || error)); }
+    try { result.deletedRows.weeklyReportSentMarkers = clearWeeklyReportSentMarkers_(); }
+    catch (error) { result.errors.push("Weekly report markers: " + String(error && error.message || error)); }
+    result.ok = result.errors.length === 0;
+    result.partial = !result.ok;
+    return result;
   } finally { lock.releaseLock(); }
 }
 
@@ -578,13 +673,18 @@ function adminReset(user, args) {
   const request = args[0] || {};
   const scope = consumeAdminResetConfirmation_(user, request.token);
   let result;
-  if (scope === "record") result = adminRecordReset_(user);
-  else result = resetTimerData_(scope);
+  try {
+    if (scope === "record") result = adminRecordReset_(user);
+    else result = resetTimerData_(scope);
+  } catch (operationError) {
+    result = { ok: false, partial: true, errors: [String(operationError && operationError.message || operationError)], deletedRows: {}, deletedSessions: 0, clearedActiveTimers: 0 };
+  }
   let auditLogged = false;
   try { auditLogged = appendAdminResetAudit_(user, scope, result); }
-  catch (auditError) { console.error("Admin reset completed but audit logging failed: " + auditError.message); }
+  catch (auditError) { console.error("Admin reset result could not be audited: " + auditError.message); result.errors = (result.errors || []).concat("Audit logging failed: " + auditError.message); result.ok = false; result.partial = true; }
   result.scope = scope;
   result.auditLogged = auditLogged;
+  if (!auditLogged) result.auditWarning = "Reset result could not be written to the audit sheet.";
   return result;
 }
 
@@ -739,6 +839,7 @@ function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
+  if(action==="claimNotification")return claimNotification(args);
   if(action==="markNotificationSent")return markNotificationSent(args);
   if(action==="getWeeklyReportsForDelivery")return {ok:true,reports:getWeeklyReports_(),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="markWeeklyReportSent")return markWeeklyReportSent_(args[0]&&args[0].weekStart);
@@ -748,11 +849,12 @@ function handleAction(data) {
   if(action==="storageDiagnostics")return storageDiagnostics(user);
   if(action==="studyTimer")return studyTimer(user,args);
   if(action==="prepareAdminReset")return prepareAdminReset_(user,args);
-  if(action==="cancelAdminReset")return cancelAdminReset_(user);
+  if(action==="cancelAdminReset")return cancelAdminReset_(user,args);
   if(action==="adminReset")return adminReset(user,args);
   if(action==="getWeeklyTimerSummary")return getWeeklyTimerSummary(user,args);
   if(action==="saveWeeklyReportSnapshot")return saveWeeklyReportSnapshot(user,args);
   if(action==="listRecords")return listRecords(user);
+  if(action==="publishGroupStats")return publishGroupStats(user,args);
   if(action==="saveRecord")return saveRecord(user,args);
   if(action==="updateRecord"||action==="deleteRecord")return updateOrDeleteRecord(user,action,args);
   if(action==="getAdminSettings")return getAdminSettings(user);
