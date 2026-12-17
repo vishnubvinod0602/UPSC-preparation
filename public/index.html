@@ -2656,8 +2656,8 @@ async function refreshGoogleCalendarStatus(){
   try{const result=await gas('googleCalendarStatus');googleCalendarConnected=!!result.connected;
     status.textContent=googleCalendarConnected?'Calendar ready · '+(result.email||'Google account'):'Email not registered';
     const input=document.getElementById('googleCalendarEmail'),connect=document.getElementById('googleCalendarConnect'),sync=document.getElementById('googleCalendarSync');
-    if(input&&result.email)input.value=result.email;if(input&&googleCalendarConnected)input.readOnly=true;
-    if(connect)connect.hidden=googleCalendarConnected;if(sync)sync.disabled=!googleCalendarConnected;
+    if(input&&result.email)input.value=result.email;if(input)input.readOnly=false;
+    if(connect){connect.hidden=false;connect.textContent=googleCalendarConnected?'Update Google email':'Save Google email & share calendars';}if(sync)sync.disabled=!googleCalendarConnected;
     googleCalendarMessage(googleCalendarConnected?'Calendar access is configured. Check Google Calendar for sharing invitations, then use Sync now.':'Enter the Google account email you want to use for this student.');
   }catch(error){status.textContent='Status unavailable';googleCalendarMessage(error.message||'Could not check Google Calendar.',true);}
 }
@@ -2666,7 +2666,7 @@ async function connectGoogleCalendar(){
   const button=document.getElementById('googleCalendarConnect');if(button){button.disabled=true;button.textContent='Saving…';}
   try{const result=await gas('googleCalendarSetEmail',{email});googleCalendarConnected=true;await refreshGoogleCalendarStatus();googleCalendarMessage(result.message||'Calendar invitations sent.');}
   catch(error){googleCalendarMessage(error.message||'Could not configure Google Calendar.',true);}
-  finally{if(button){button.disabled=false;button.textContent='Save Google email & share calendars';}}
+  finally{if(button){button.disabled=false;button.textContent=googleCalendarConnected?'Update Google email':'Save Google email & share calendars';}}
 }
 function buildGoogleCalendarEvents(){
   const events=[];const add=(sourceKey,date,summary,description='',scope='personal')=>{if(!date||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(date)))return;events.push({sourceKey:String(sourceKey),date:String(date),summary:String(summary||'UPSC study event'),description:String(description||''),scope});};
@@ -3879,8 +3879,3 @@ function toggleWorkspaceSidebar(){
 </body>
 </html>
 
-/** Run once manually in Apps Script editor to grant CalendarApp permission to the script owner. */
-function authorizeCalendarApp_() {
-  const calendars=CalendarApp.getAllCalendars();
-  Logger.log("CalendarApp authorised. Visible calendars: "+calendars.length);
-}

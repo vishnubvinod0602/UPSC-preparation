@@ -1,18 +1,13 @@
-# Implementation summary — Google Calendar via Apps Script CalendarApp
+# Google Calendar integration summary — Apps Script CalendarApp
 
-- Removed the Google OAuth start/callback endpoints and refresh-token storage flow.
-- Added an authenticated student email registration action routed through the existing Netlify session and `NETLIFY_API_SECRET` Apps Script bridge.
-- Apps Script creates one shared 108-day calendar and one personal calendar per student, all owned by the Apps Script execution account.
-- Both registered Google email addresses are invited as viewers to the shared calendar. Each student is invited only to their own personal calendar.
-- The frontend marks shared plan entries with `scope: "shared"` and personal records with `scope: "personal"`; Apps Script routes them to the matching calendar.
-- All-day event upserts use a stable app marker in the description to update existing app-created events instead of duplicating them.
+- No Google Calendar REST API credentials, OAuth client ID/secret, OAuth consent screen, or refresh-token storage are used.
+- Netlify authenticates to Apps Script using the existing `NETLIFY_API_SECRET` bridge.
+- Apps Script `CalendarApp` creates one shared 108-day calendar and one personal calendar per student, owned by the Apps Script execution account.
+- Both registered student emails are viewers of the shared calendar; each student is a viewer only of their own personal calendar.
+- Shared event keys/dates and personal event key formats are validated server-side.
+- Calendar creation and registration are protected by `LockService`.
+- App-managed events are tracked in `GoogleCalendarEventRegistry`; repeat sync updates existing events, and stale cleanup deletes only registered app-managed events.
+- Students can change their registered Google email. The previous email is removed from the relevant calendar sharing permissions; duplicate email assignment across students is rejected.
 - Timezone: Asia/Kolkata.
 
-## Static validation performed
-- Netlify API module syntax checked.
-- All inline JavaScript in `public/index.html` syntax checked.
-- Apps Script source parsed successfully with JavaScript syntax parser.
-- OAuth endpoint files removed from this package.
-
-## Not performed
-No live Apps Script authorization, calendar creation, Google sharing invitation, student account access, Netlify deployment, or real calendar sync was executed. These require the project owner's Google account and production environment. Follow `GOOGLE_CALENDAR_INTEGRATION_SETUP.md` after deployment.
+See `GOOGLE_CALENDAR_INTEGRATION_SETUP.md` for deployment and live verification. Static validation does not establish that live Google sharing or sync has been tested.

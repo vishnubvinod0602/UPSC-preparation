@@ -25,6 +25,7 @@ const PASSKEY_SHEET = "PasskeyCredentials";
 const WEEKLY_REPORT_SHEET = "WeeklyReportSnapshots";
 const GOOGLE_CALENDAR_STUDENTS_SHEET = "GoogleCalendarStudents";
 const GOOGLE_CALENDAR_SHARED_PROPERTY = "UPSC_SHARED_108_CALENDAR_ID";
+const GOOGLE_CALENDAR_EVENT_REGISTRY_SHEET = "GoogleCalendarEventRegistry";
 const WEEKLY_REPORT_HEADERS = ["WeekStart","WeekEnd","StudentId","StudentName","SnapshotJSON","UpdatedAt"];
 const DEFAULT_SCHEDULE = {
   timezone: "Asia/Kolkata",
@@ -838,6 +839,11 @@ function markWeeklyReportSent_(weekStart) {
 }
 
 
+function authorizeCalendarApp_() {
+  const calendars = CalendarApp.getAllCalendars();
+  Logger.log("CalendarApp authorised. Visible calendars: " + calendars.length);
+  return { ok: true, visibleCalendars: calendars.length };
+}
 function googleCalendarStudentsSheet_() {
   const ss=getDatabase();let sheet=ss.getSheetByName(GOOGLE_CALENDAR_STUDENTS_SHEET);
   if(!sheet){sheet=ss.insertSheet(GOOGLE_CALENDAR_STUDENTS_SHEET);sheet.appendRow(["StudentId","GoogleEmail","PersonalCalendarId","UpdatedAt"]);sheet.setFrozenRows(1);}
@@ -849,50 +855,109 @@ function googleCalendarStudentRow_(userId) {
   return {sheet,row:0,email:"",calendarId:""};
 }
 function validGoogleEmail_(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email||"")); }
+function withCalendarLock_(fn) {
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{return fn();}finally{lock.releaseLock();}
+}
 function googleCalendarGetOrCreateShared_() {
-  const props=PropertiesService.getScriptProperties();let id=props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
-  let calendar=id?CalendarApp.getCalendarById(id):null;
-  if(!calendar){calendar=CalendarApp.createCalendar("UPSC CSE · Shared 108-Day Plan",{summary:"Shared UPSC CSE 108-day study plan for both students",timeZone:"Asia/Kolkata"});props.setProperty(GOOGLE_CALENDAR_SHARED_PROPERTY,calendar.getId());}
-  return calendar;
+  return withCalendarLock_(function(){
+    const props=PropertiesService.getScriptProperties();let id=props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
+    let calendar=id?CalendarApp.getCalendarById(id):null;
+    if(!calendar){calendar=CalendarApp.createCalendar("UPSC CSE · Shared 108-Day Plan",{summary:"Shared UPSC CSE 108-day study plan for both students",timeZone:"Asia/Kolkata"});props.setProperty(GOOGLE_CALENDAR_SHARED_PROPERTY,calendar.getId());}
+    return calendar;
+  });
 }
 function googleCalendarGetOrCreatePersonal_(user) {
-  const record=googleCalendarStudentRow_(user.id);let calendar=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
-  if(!calendar){calendar=CalendarApp.createCalendar("UPSC CSE · Personal · "+(user.name||user.id),{summary:"Private personal UPSC preparation calendar",timeZone:"Asia/Kolkata"});}
-  const values=[String(user.id),record.email,calendar.getId(),new Date().toISOString()];
-  if(record.row)record.sheet.getRange(record.row,1,1,4).setValues([values]);else record.sheet.appendRow(values);
-  if(record.email){try{calendar.addViewer(record.email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}}
-  return calendar;
+  return withCalendarLock_(function(){
+    const record=googleCalendarStudentRow_(user.id);let calendar=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
+    if(!calendar){calendar=CalendarApp.createCalendar("UPSC CSE · Personal · "+(user.name||user.id),{summary:"Personal UPSC preparation calendar",timeZone:"Asia/Kolkata"});}
+    const values=[String(user.id),record.email,calendar.getId(),new Date().toISOString()];
+    if(record.row)record.sheet.getRange(record.row,1,1,4).setValues([values]);else record.sheet.appendRow(values);
+    if(record.email){try{calendar.addViewer(record.email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}}
+    return calendar;
+  });
 }
 function googleCalendarSetEmail_(user,args) {
   const email=String(args[0]&&args[0].email||"").trim().toLowerCase();
   if(!validGoogleEmail_(email))throw new Error("Enter a valid Google account email address.");
-  const record=googleCalendarStudentRow_(user.id);
-  if(record.email&&record.email!==email)throw new Error("A Google email is already registered. Ask the administrator to update the calendar mapping.");
-  const shared=googleCalendarGetOrCreateShared_();
-  const personal=googleCalendarGetOrCreatePersonal_(Object.assign({},user,{email}));
-  // Persist the email before inviting both students to the shared calendar.
-  const updated=googleCalendarStudentRow_(user.id);
-  updated.sheet.getRange(updated.row,1,1,4).setValues([[String(user.id),email,personal.getId(),new Date().toISOString()]]);
-  try{personal.addViewer(email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}
-  try{shared.addViewer(email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}
-  // Ensure all registered students have access to the common 108-day calendar.
-  const rows=googleCalendarStudentsSheet_().getDataRange().getValues();
-  rows.slice(1).forEach(r=>{const other=String(r[1]||"");if(validGoogleEmail_(other)){try{shared.addViewer(other);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}}});
-  return {ok:true,connected:true,email,sharedCalendarName:shared.getName(),personalCalendarName:personal.getName(),message:"Calendar invitations sent. The shared 108-day calendar is visible to both registered students; personal entries are routed to your individual calendar."};
+  return withCalendarLock_(function(){
+    const record=googleCalendarStudentRow_(user.id),oldEmail=record.email;
+    const registrations=googleCalendarStudentsSheet_().getDataRange().getValues();
+    if(registrations.slice(1).some(r=>String(r[0])!==String(user.id)&&String(r[1]||"").toLowerCase()===email))throw new Error("That Google email is already assigned to the other student. Each student must use a separate Google account.");
+    const props=PropertiesService.getScriptProperties();let sharedId=props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
+    let shared=sharedId?CalendarApp.getCalendarById(sharedId):null;
+    if(!shared){shared=CalendarApp.createCalendar("UPSC CSE · Shared 108-Day Plan",{summary:"Shared UPSC CSE 108-day study plan for both students",timeZone:"Asia/Kolkata"});props.setProperty(GOOGLE_CALENDAR_SHARED_PROPERTY,shared.getId());}
+    let personal=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
+    if(!personal)personal=CalendarApp.createCalendar("UPSC CSE · Personal · "+(user.name||user.id),{summary:"Personal UPSC preparation calendar",timeZone:"Asia/Kolkata"});
+    if(oldEmail&&oldEmail!==email){
+      try{personal.removeAccess(oldEmail);}catch(e){}
+      try{shared.removeAccess(oldEmail);}catch(e){}
+    }
+    // Persist mapping only after calendar objects exist; re-running is safe.
+    const values=[String(user.id),email,personal.getId(),new Date().toISOString()];
+    if(record.row)record.sheet.getRange(record.row,1,1,4).setValues([values]);else record.sheet.appendRow(values);
+    try{personal.addViewer(email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}
+    try{shared.addViewer(email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}
+    const rows=googleCalendarStudentsSheet_().getDataRange().getValues();
+    rows.slice(1).forEach(r=>{const other=String(r[1]||"");if(validGoogleEmail_(other)&&other!==email){try{shared.addViewer(other);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}}});
+    return {ok:true,connected:true,email,sharedCalendarName:shared.getName(),personalCalendarName:personal.getName(),message:(oldEmail&&oldEmail!==email?"Google account updated. ":"")+"Calendar invitations sent. The shared 108-day calendar is visible to both students; personal entries remain in your individual calendar."};
+  });
 }
 function googleCalendarStatus_(user) {
   const record=googleCalendarStudentRow_(user.id);
   return {ok:true,connected:!!record.email&&!!record.calendarId,email:record.email||"",sharedCalendarReady:!!PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY),personalCalendarReady:!!record.calendarId};
 }
-function googleCalendarUpsertAllDay_(calendar,item,userId) {
-  const date=new Date(String(item.date)+"T12:00:00+05:30");
-  const key=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(userId)+":"+String(item.sourceKey))).replace(/=+$/g,"");
-  const marker="UPSC_APP_KEY:"+key;
-  const existing=calendar.getEventsForDay(date).filter(e=>String(e.getDescription()||"").indexOf(marker)>=0)[0];
-  const description=(String(item.description||"")+"\n\n"+marker).trim();
-  if(existing){existing.setTitle(String(item.summary||"UPSC study event"));existing.setDescription(description);}
-  else calendar.createAllDayEvent(String(item.summary||"UPSC study event"),date,{description:description});
+function googleCalendarDate_(dateText) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateText||"")))throw new Error("Invalid calendar date.");
+  const d=new Date(String(dateText)+"T12:00:00+05:30");
+  if(isNaN(d.getTime())||Utilities.formatDate(d,"Asia/Kolkata","yyyy-MM-dd")!==dateText)throw new Error("Invalid calendar date.");
+  return d;
 }
+function googleCalendarValidateShared_(item) {
+  const key=String(item.sourceKey||""),date=String(item.date||"");
+  const dayMatch=key.match(/^plan108-(\d{1,3})-(study|checkpoint|csat)$/);
+  if(dayMatch){const day=Number(dayMatch[1]);if(day<1||day>108)throw new Error("Invalid shared plan day.");const expected=new Date(Date.UTC(2026,11,28+(day-1)));const expectedDate=Utilities.formatDate(expected,"UTC","yyyy-MM-dd");if(date!==expectedDate)throw new Error("Shared plan event date does not match its 108-day plan day.");return;}
+  const mockMatch=key.match(/^scheduled-gs-mock-(\d{1,2})$/);
+  const mockDates=["2027-04-15","2027-04-18","2027-04-21","2027-04-24","2027-04-27","2027-04-30","2027-05-03","2027-05-06","2027-05-09","2027-05-12","2027-05-15","2027-05-18"];
+  if(mockMatch&&Number(mockMatch[1])>=1&&Number(mockMatch[1])<=mockDates.length&&date===mockDates[Number(mockMatch[1])-1])return;
+  throw new Error("This event is not an approved shared 108-day plan event.");
+}
+function googleCalendarEventRegistry_() {
+  const ss=getDatabase();let sheet=ss.getSheetByName(GOOGLE_CALENDAR_EVENT_REGISTRY_SHEET);
+  if(!sheet){sheet=ss.insertSheet(GOOGLE_CALENDAR_EVENT_REGISTRY_SHEET);sheet.appendRow(["CalendarId","ScopeOwner","SourceKey","EventId","Marker","UpdatedAt"]);sheet.setFrozenRows(1);}
+  return sheet;
+}
+function googleCalendarUpsertAllDay_(calendar,item,identity) {
+  const date=googleCalendarDate_(item.date),registry=googleCalendarEventRegistry_();
+  const key=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(identity)+":"+String(item.sourceKey))).replace(/=+$/g,"");
+  const marker="UPSC_APP_KEY:"+key,calendarId=calendar.getId();
+  const rows=registry.getDataRange().getValues();let row=0,event=null;
+  for(let i=1;i<rows.length;i++)if(String(rows[i][0])===calendarId&&String(rows[i][1])===String(identity)&&String(rows[i][2])===String(item.sourceKey)){row=i+1;try{event=calendar.getEventById(String(rows[i][3]));}catch(e){event=null;}break;}
+  if(event){event.setTitle(String(item.summary||"UPSC study event"));event.setDescription((String(item.description||"")+"\n\n"+marker).trim());event.setAllDayDate(date);}
+  else {
+    const matches=calendar.getEventsForDay(date).filter(e=>String(e.getDescription()||"").split("\n").includes(marker));
+    if(matches.length){event=matches[0];event.setTitle(String(item.summary||"UPSC study event"));event.setDescription((String(item.description||"")+"\n\n"+marker).trim());matches.slice(1).forEach(e=>e.deleteEvent());}
+    else event=calendar.createAllDayEvent(String(item.summary||"UPSC study event"),date,{description:(String(item.description||"")+"\n\n"+marker).trim()});
+  }
+  const values=[calendarId,String(identity),String(item.sourceKey),event.getId(),marker,new Date().toISOString()];
+  if(row)registry.getRange(row,1,1,6).setValues([values]);else registry.appendRow(values);
+  return marker;
+}
+function googleCalendarRemoveStale_(calendar,identity,activeMarkers) {
+  const registry=googleCalendarEventRegistry_(),rows=registry.getDataRange().getValues(),calendarId=calendar.getId();
+  const removeRows=[];let removed=0;
+  for(let i=1;i<rows.length;i++){
+    if(String(rows[i][0])!==calendarId||String(rows[i][1])!==String(identity))continue;
+    const marker=String(rows[i][4]||"");if(activeMarkers.has(marker))continue;
+    let event=null;try{event=calendar.getEventById(String(rows[i][3]));}catch(e){}
+    if(event&&String(event.getDescription()||"").split("\n").includes(marker)){event.deleteEvent();removed++;}
+    removeRows.push(i+1);
+  }
+  // Delete registry rows bottom-up; unrelated calendar events are never searched or deleted.
+  removeRows.sort((a,b)=>b-a).forEach(row=>registry.deleteRow(row));
+  return removed;
+}
+
 function googleCalendarSync_(user,args) {
   const record=googleCalendarStudentRow_(user.id);
   if(!record.email||!record.calendarId)throw new Error("Enter your Google account email and save calendar access before syncing.");
@@ -900,15 +965,21 @@ function googleCalendarSync_(user,args) {
   if(events.length>500)throw new Error("Calendar sync accepts up to 500 events.");
   const shared=googleCalendarGetOrCreateShared_(),personal=CalendarApp.getCalendarById(record.calendarId);
   if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
-  let sharedCount=0,personalCount=0;
+  const sharedMarkers=new Set(),personalMarkers=new Set();let sharedCount=0,personalCount=0;
   events.forEach((item,i)=>{
-    const sourceKey=String(item&&item.sourceKey||"").slice(0,300),date=String(item&&item.date||"");
-    if(!sourceKey||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date))throw new Error("Invalid calendar event at position "+(i+1)+".");
+    if(!item||typeof item!=="object")throw new Error("Invalid calendar event at position "+(i+1)+".");
+    const sourceKey=String(item.sourceKey||"").slice(0,300),date=String(item.date||"");googleCalendarDate_(date);
+    if(!sourceKey)throw new Error("Invalid calendar event at position "+(i+1)+".");
     const normalized={sourceKey,date,summary:String(item.summary||"UPSC study event").slice(0,250),description:String(item.description||"").slice(0,1500)};
-    if(item.scope==="shared") {googleCalendarUpsertAllDay_(shared,normalized,"shared");sharedCount++;}
-    else {googleCalendarUpsertAllDay_(personal,normalized,user.id);personalCount++;}
+    if(item.scope==="shared") {googleCalendarValidateShared_(normalized);sharedMarkers.add(googleCalendarUpsertAllDay_(shared,normalized,"shared"));sharedCount++;}
+    else if(item.scope==="personal") {
+      if(!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey))throw new Error("Invalid personal event key.");
+      personalMarkers.add(googleCalendarUpsertAllDay_(personal,normalized,String(user.id)));personalCount++;
+    } else throw new Error("Invalid calendar event scope.");
   });
-  return {ok:true,connected:true,email:record.email,sharedSynced:sharedCount,personalSynced:personalCount,synced:sharedCount+personalCount,message:sharedCount+" shared 108-day events and "+personalCount+" personal events synced. The shared calendar is visible to both students; personal events were sent only to your individual calendar."};
+  const removedShared=googleCalendarRemoveStale_(shared,"shared",sharedMarkers);
+  const removedPersonal=googleCalendarRemoveStale_(personal,String(user.id),personalMarkers);
+  return {ok:true,connected:true,email:record.email,sharedSynced:sharedCount,personalSynced:personalCount,removedShared,removedPersonal,synced:sharedCount+personalCount,message:sharedCount+" shared 108-day events and "+personalCount+" personal events synced. Removed "+(removedShared+removedPersonal)+" obsolete app-managed events."};
 }
 
 function handleAction(data) {

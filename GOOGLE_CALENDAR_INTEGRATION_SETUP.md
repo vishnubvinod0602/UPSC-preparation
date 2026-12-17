@@ -1,35 +1,52 @@
-# Google Calendar integration — Apps Script CalendarApp (no Google API credentials)
+# Google Calendar integration — corrected Apps Script CalendarApp implementation
 
 ## Calendar design
-- One shared calendar: **UPSC CSE · Shared 108-Day Plan**. Both registered student Google accounts receive viewer access. Only shared 108-day plan entries, checkpoints, daily CSAT reminders and scheduled shared mocks are published here.
-- One individual calendar per student: **UPSC CSE · Personal**. Each student receives viewer access only to their own individual calendar. Their personal study, GS/CSAT records, PYQs, revisions and error reviews are published there.
-- The Apps Script owner account creates and owns all three calendars. The owner can access all calendars. Student 1 and Student 2 cannot see each other’s individual calendar through this integration.
-- Sync is manual and one-way from the study website to Google Calendar. Existing Google-only events are not modified or deleted. Existing app events are updated on subsequent syncs using a stable marker to avoid duplicates.
+- **One shared calendar:** `UPSC CSE · Shared 108-Day Plan`. Both registered students receive viewer access. It contains the common 108-day plan, checkpoints, daily CSAT reminders and scheduled shared GS mocks.
+- **Two personal calendars:** one for each student. A student receives viewer access only to their own personal calendar. Their personal study, mock, CSAT, PYQ, revision and error-review records are routed there.
+- All three calendars are created and owned by the Apps Script execution account. The owner can access all three calendars. Students do not receive access to each other's personal calendars through this integration.
+- Sync is manual and one-way from the website to Google Calendar. It updates app-managed events and removes obsolete app-managed events from the registry. It does not import Google-only events or delete ordinary events created manually in Google Calendar.
 
-## Required setup (no Google Calendar API / OAuth client)
-1. In the existing Google Apps Script project, replace/update `Apps_Script_Storage_Isolation.gs` with this package version.
-2. Keep the existing Script Property `NETLIFY_API_SECRET` unchanged. Do not add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, or `GOOGLE_TOKEN_ENCRYPTION_KEY`.
-3. In Apps Script, select `doPost` and run it once from the editor only if prompted for authorization is not otherwise triggered; preferably run the helper `authorizeCalendarApp_` once. Accept Google Calendar permissions for the script owner account.
-4. Deploy a new version of the existing Web App, executing as **the script owner**. Keep the existing Netlify-to-Apps-Script access arrangement and `APPS_SCRIPT_URL`.
-5. Deploy the Netlify package. No Google Cloud project, Calendar API enablement, OAuth consent screen, client ID or client secret is required.
+## Important distinction
+This implementation does **not** use the Google Calendar REST API, Google OAuth client ID/secret, OAuth consent screen, or refresh tokens. It uses the Apps Script built-in `CalendarApp` service. The existing `NETLIFY_API_SECRET` authenticates Netlify-to-Apps-Script requests; it does not grant Calendar permissions. The Apps Script owner must authorise `CalendarApp` once.
+
+## Apps Script deployment
+1. Open the **existing** Apps Script project used by the website.
+2. Replace/update `Apps_Script_Storage_Isolation.gs` with this package's version. Preserve the existing spreadsheet ID, `NETLIFY_API_SECRET`, and all existing Script Properties.
+3. In Project Settings, enable **Show `appsscript.json` manifest file**. Merge the package manifest's `timeZone`, V8 runtime and OAuth scopes into the existing manifest. Do not overwrite unrelated project settings or dependencies.
+4. In the editor, select and run `authorizeCalendarApp_`. Approve Calendar and spreadsheet permissions as the Apps Script owner. This helper is in the `.gs` file, not the website HTML.
+5. Deploy > Manage deployments > Edit the existing Web App deployment > select **New version**. Execute as **Me (the script owner)**. Keep the existing access setting required by the Netlify backend. Do not create a new spreadsheet or run `setupDatabase()`.
+6. Keep the existing Apps Script deployment URL and `NETLIFY_API_SECRET` configuration in Netlify. No new Google API secrets are required.
+7. Deploy the updated website files to Netlify.
 
 ## Student setup
-1. Each student signs in to their own UPSC dashboard account and opens **Study calendar → Google Calendar integration**.
-2. Enter the Google account email they use with Google Calendar and choose **Save Google email & share calendars**.
-3. Google Calendar sharing invitations are sent: both students receive viewer access to the shared 108-day calendar; each student receives viewer access to their own personal calendar.
-4. Accept the invitations in Google Calendar/email.
-5. Use **Sync now** whenever the shared plan or personal records change.
+1. Each student signs in with their own website account and opens **Study calendar → Google Calendar integration**.
+2. Enter a distinct Google account email for each student and select **Save Google email & share calendars**.
+3. The first registration creates the shared calendar and that student's personal calendar. The second registration reuses the same shared calendar and creates the second student's personal calendar.
+4. Accept the Google Calendar sharing invitations. Both students should see the shared 108-day calendar; each should see only their own personal calendar.
+5. Use **Sync now** after changing the shared plan or personal records. Sync is not automatic/background.
+6. If a student changes Google accounts, enter the new email and select **Update Google email**. The old email's access is revoked from that student's personal calendar and the shared calendar, then the new email is invited. Each student must use a different email.
 
-## Important access model
-The existing `NETLIFY_API_SECRET` authenticates requests from Netlify to Apps Script; it does not itself grant Google Calendar access. Calendar access is granted to the Apps Script owner when authorising `CalendarApp`. Apps Script creates and manages calendars owned by that account, then shares them with the student email addresses entered in the dashboard. The students do not individually OAuth-connect their calendars.
+## Server-side protections
+- Shared events are accepted only for recognised 108-day plan day keys and the fixed scheduled GS mock dates. A shared plan day must match its expected date.
+- Personal events must use a recognised personal record-type key and are routed only to the authenticated student's mapped calendar.
+- Calendar creation/registration uses a script lock to prevent duplicate calendars during simultaneous setup.
+- The event registry records only events created/managed by this integration. Stale cleanup deletes only registered events whose marker still matches; ordinary Google Calendar events are not deleted.
+- Event identifiers are stable, so repeated sync updates rather than duplicates app-managed entries.
 
-## Verification checklist
-- Register Student 1 email; verify shared calendar and Student 1 personal calendar invitations.
-- Register Student 2 email; verify the same shared calendar invitation and Student 2 personal calendar invitation.
-- Confirm Student 1 cannot see Student 2 personal calendar and vice versa.
-- Sync twice; verify app events are updated rather than duplicated.
-- Confirm shared 108-day events appear in the shared calendar, while personal entries appear only in the respective individual calendar.
-- Confirm timezone is Asia/Kolkata.
+## Verification checklist — required before production sign-off
+- [ ] Run `authorizeCalendarApp_` and confirm successful permission grant.
+- [ ] Register Student 1 and verify shared + Student 1 personal invitations.
+- [ ] Register Student 2 and verify the same shared calendar + Student 2 personal invitations.
+- [ ] Verify Student 1 cannot see Student 2's personal calendar, and vice versa.
+- [ ] Sync twice and confirm there are no duplicate app-managed events.
+- [ ] Change/delete an app record, sync again, and verify only the corresponding registered app event is updated/removed.
+- [ ] Create an ordinary manual Google Calendar event and verify sync never deletes it.
+- [ ] Attempt an invalid shared event through the backend and verify it is rejected.
+- [ ] Change one student's Google email and verify the old email loses access while the other student's access remains.
+- [ ] Confirm all-day dates display in Asia/Kolkata.
 
-## Safety
-Do not run `setupDatabase()`, change `KDF_SALT`, or modify/delete `EncryptedRecords`. The calendar integration adds only the `GoogleCalendarStudents` mapping sheet and Script Properties for the shared calendar ID. Static checks do not prove live Google permissions, invitations, sharing or sync; complete the checklist before production sign-off.
+## Data safety
+The integration adds `GoogleCalendarStudents`, `GoogleCalendarEventRegistry`, and one Script Property for the shared calendar ID. It does not require changing `KDF_SALT`, deleting `EncryptedRecords`, or running `setupDatabase()`. Back up the spreadsheet and existing Apps Script project before deployment.
+
+## Testing status
+Static syntax and package checks are performed on this release. Live Calendar authorisation, invitations, sharing isolation and sync require the project owner's Google account and production deployment; they cannot be honestly marked passed from a source-code inspection alone.

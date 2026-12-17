@@ -1,18 +1,17 @@
-# Final package correction
+# Final package notes
 
-The race-condition fix is included in both copies of the source files:
-- `UPSC-preparation/netlify/functions/telegram-timer.mjs`
-- `timer-work/UPSC-preparation/netlify/functions/telegram-timer.mjs`
-- `UPSC-preparation/Apps_Script_Storage_Isolation.gs`
-- `timer-work/UPSC-preparation/Apps_Script_Storage_Isolation.gs`
+This package includes the UPSC Prelims Preparation Studio source and the corrected Google Calendar integration using Apps Script `CalendarApp` (not Google Calendar API credentials or OAuth client secrets).
 
-The nested `timer-work/UPSC-preparation` directory is the Netlify deployment project. Its Telegram timer handler and Apps Script source were synchronised with the corrected top-level copies.
+## Calendar architecture
+- One shared Google Calendar for the common 108-day plan, visible to both students.
+- One individual Google Calendar per student for that student's own personal study records.
+- Calendar creation, sharing, server-side event validation, event registry and safe stale-event cleanup are implemented in Apps Script.
+- Existing `NETLIFY_API_SECRET` and Apps Script deployment URL remain in use.
 
-This package has been checked statically only. No live Telegram, Apps Script, Google Sheets, or production website actions were performed.
+## Important
+- The Apps Script owner must merge the supplied manifest scopes, run `authorizeCalendarApp_`, and deploy a new Web App version executing as the owner.
+- Each student must register a distinct Google email and accept the sharing invitations.
+- Do not run `setupDatabase()`, change `KDF_SALT`, or delete/edit `EncryptedRecords` as part of this calendar update.
+- Live Google account permissions, invitations and event sync remain deployment tests; they are not claimed as completed by static source checks.
 
-
-## Google Calendar integration
-- Added per-student Google OAuth connection and secure encrypted token storage.
-- Added manual sync of the shared 108-day plan and each student's own personal calendar events to their primary Google Calendar.
-- See `GOOGLE_CALENDAR_INTEGRATION_SETUP.md` for Google Cloud, Netlify environment variables, Apps Script deployment, and verification steps.
-- This release provides one-way website-to-Google publishing with manual sync; it does not import Google-only events or run a background one-minute sync.
+See `GOOGLE_CALENDAR_INTEGRATION_SETUP.md` for the exact procedure and checklist.
