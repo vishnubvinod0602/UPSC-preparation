@@ -581,7 +581,55 @@
     @media(max-width:900px) { .dashboard-v2 .dash-welcome { grid-template-columns:1fr; }.dashboard-v2 .dash-countdown-card { min-height:155px; }.dashboard-v2 .dash-main-grid { grid-template-columns:1fr; }.dashboard-v2 .dash-bottom-grid { grid-template-columns:1fr; } }
     @media(max-width:600px) { .dashboard-v2 .dash-welcome { padding:20px;border-radius:16px; }.dashboard-v2 .dash-metrics { grid-template-columns:repeat(2,minmax(0,1fr));gap:9px; }.dashboard-v2 .dash-metric { padding:13px; }.dashboard-v2 .dash-metric-caption { font-size:7px; }.dashboard-v2 .dash-section-heading { align-items:flex-start;flex-direction:column; }.dashboard-v2 .dash-panel { padding:15px!important; }.dashboard-v2 .dash-panel-head { align-items:flex-start; }.dashboard-v2 .dash-phase-meta { font-size:7px; } }
 
-  </style>
+  
+    /* Collapsible Hummingbird-inspired left navigation */
+    @media (min-width:1000px) {
+      #workspace {
+        grid-template-columns:250px minmax(0,1fr)!important;
+        column-gap:22px!important;
+        align-items:start;
+      }
+      #workspace > .workspace-intro { grid-column:2; grid-row:2; }
+      #workspace > #workspaceSidebar { grid-column:1; grid-row:2 / span 2; }
+      #workspace > .tabpane { grid-column:2; grid-row:3; min-width:0; }
+      #workspaceSidebar {
+        position:sticky!important; top:14px!important; align-self:start;
+        display:flex!important; flex-direction:column!important; flex-wrap:nowrap!important;
+        gap:5px!important; width:250px; max-height:calc(100vh - 28px); overflow-y:auto!important;
+        padding:12px!important; border:1px solid #e4e7ec!important; border-radius:16px!important;
+        background:#fff!important; box-shadow:0 2px 8px rgba(16,24,40,.045)!important;
+        scrollbar-width:thin;
+      }
+      #workspaceSidebar .tab { width:100%; min-height:42px; display:flex; align-items:center; gap:12px; text-align:left; white-space:nowrap; padding:10px 12px!important; }
+      #workspaceSidebar .nav-icon { width:22px; flex:0 0 22px; display:inline-flex; align-items:center; justify-content:center; font-size:16px; }
+      #workspaceSidebar .nav-label { overflow:hidden; text-overflow:ellipsis; }
+      #workspaceSidebar .sidebar-heading { display:flex; align-items:center; justify-content:space-between; padding:2px 5px 10px 9px; margin-bottom:5px; border-bottom:1px solid #eaecf0; }
+      #workspaceSidebar .sidebar-heading-label { color:#98a2b3; font-size:10px; font-weight:800; letter-spacing:.12em; }
+      #workspaceSidebar .sidebar-toggle { width:30px; height:30px; padding:0; border-radius:8px!important; display:grid; place-items:center; font-size:21px; line-height:1; background:#f2f4f7!important; color:#475467!important; box-shadow:none!important; }
+      #workspace.sidebar-collapsed { grid-template-columns:76px minmax(0,1fr)!important; }
+      #workspace.sidebar-collapsed #workspaceSidebar { width:76px; padding:10px 8px!important; }
+      #workspace.sidebar-collapsed #workspaceSidebar .sidebar-heading { justify-content:center; padding:2px 0 10px; }
+      #workspace.sidebar-collapsed #workspaceSidebar .sidebar-heading-label,
+      #workspace.sidebar-collapsed #workspaceSidebar .nav-label { display:none; }
+      #workspace.sidebar-collapsed #workspaceSidebar .tab { justify-content:center; padding:10px 5px!important; }
+      #workspace.sidebar-collapsed #workspaceSidebar .nav-icon { width:100%; flex-basis:100%; }
+      #workspace.sidebar-collapsed #workspaceSidebar .sidebar-toggle { transform:rotate(180deg); }
+    }
+    @media (max-width:999px) {
+      #workspaceSidebar { display:flex; flex-direction:row; align-items:center; gap:6px; overflow-x:auto; }
+      #workspaceSidebar .sidebar-heading { display:flex; align-items:center; gap:8px; flex:0 0 auto; padding-right:8px; border-right:1px solid #eaecf0; }
+      #workspaceSidebar .sidebar-heading-label { display:none; }
+      #workspaceSidebar .sidebar-toggle { padding:7px 10px; }
+      #workspaceSidebar .tab { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+      #workspaceSidebar .nav-icon { font-size:14px; }
+    }
+    @media (max-width:700px) {
+      #workspaceSidebar { position:sticky; top:4px; z-index:30; }
+      #workspaceSidebar.sidebar-mobile-collapsed .tab { display:none; }
+      #workspaceSidebar.sidebar-mobile-collapsed { min-height:48px; }
+      #workspaceSidebar .sidebar-toggle { min-width:34px; }
+    }
+</style>
 </head>
 <body class="login-screen">
 <header class="app-header">
@@ -660,33 +708,29 @@
         <div><span class="section-kicker">COMMAND CENTRE</span><h2>Your preparation, in focus.</h2></div>
         <p>108-day coverage · Spaced revision · Score intelligence · Shared comparison</p>
       </div>
-      <section id="migrationPreflightCard" class="card" style="margin:16px 0">
-        <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill">Read-only</span></div>
-        <p class="muted">Admin-only diagnostic. It compares the fresh records API response with the records already loaded in your dashboard, checks local decryption and ownership metadata, and tests PRF repeatability in two separate user-initiated passkey prompts. It does not change or migrate records.</p>
-        <div class="actions"><button class="secondary" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run record checks + first PRF test</button><button class="secondary" id="repeatMigrationPrfButton" onclick="confirmMigrationPrfRepeatability()" disabled>Confirm PRF repeatability</button></div>
-        <div class="actions"><button class="secondary" id="runStorageDiagnosticButton" onclick="runStorageDiagnostic()">Run read-only spreadsheet storage diagnostic</button></div><pre id="storageDiagnosticReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
-        <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with the existing passphrase.</div>
-        <pre id="migrationPreflightReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
-      </section>
-      <nav class="tabs" aria-label="Study workspace navigation">
-        <button class="tab active" data-tab="dashboard" onclick="showTab('dashboard')">◈ &nbsp;Overview</button>
-        <button class="tab" data-tab="syllabus" onclick="showTab('syllabus')">▤ &nbsp;Syllabus</button>
-        <button class="tab" data-tab="subjectTracker" onclick="showTab('subjectTracker')">▦ &nbsp;Subject tracker</button>
-        <button class="tab" data-tab="plan108" onclick="showTab('plan108')">▦ &nbsp;108-day plan</button>
-        <button class="tab" data-tab="progress" onclick="showTab('progress')">↗ &nbsp;Daily log</button>
-        <button class="tab" data-tab="timer" onclick="showTab('timer');loadTimerState()">◷ &nbsp;Study timer</button>
-        <button class="tab" data-tab="mri" onclick="showTab('mri')">◎ &nbsp;MRI evaluator</button>
-        <button class="tab" data-tab="mocks" onclick="showTab('mocks')">◎ &nbsp;GS mocks</button>
-        <button class="tab" data-tab="csatmock" onclick="showTab('csatmock')">◉ &nbsp;CSAT mocks</button>
-        <button class="tab" data-tab="errors" onclick="showTab('errors')">⚑ &nbsp;Error lab</button>
-        <button class="tab" data-tab="csat" onclick="showTab('csat')">⌁ &nbsp;CSAT daily</button>
-        <button class="tab" data-tab="pyq" onclick="showTab('pyq')">▦ &nbsp;PYQs</button>
-        <button class="tab" data-tab="revision" onclick="showTab('revision')">⟳ &nbsp;Revision</button>
-        <button class="tab" data-tab="calendar" onclick="showTab('calendar')">▣ &nbsp;Calendar</button>
-        <button class="tab" data-tab="analytics" onclick="showTab('analytics')">⌗ &nbsp;Insights</button>
-        <button class="tab" data-tab="weeklyReport" onclick="showTab('weeklyReport')">▤ &nbsp;Weekly report</button>
-        <button class="tab" data-tab="records" onclick="showTab('records')">☷ &nbsp;Records</button>
-        <button class="tab hidden" id="adminTabButton" data-tab="admin" onclick="showTab('admin')">⚙ &nbsp;Admin</button>
+      <nav class="tabs" id="workspaceSidebar" aria-label="Study workspace navigation">
+        <div class="sidebar-heading">
+          <span class="sidebar-heading-label">WORKSPACE</span>
+          <button type="button" class="sidebar-toggle" id="sidebarToggle" onclick="toggleWorkspaceSidebar()" aria-label="Collapse navigation" aria-expanded="true" title="Collapse sidebar">‹</button>
+        </div>
+        <button class="tab active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">Overview</span></button>
+        <button class="tab" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus</span></button>
+        <button class="tab" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Subject tracker</span></button>
+        <button class="tab" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">108-day plan</span></button>
+        <button class="tab" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily log</span></button>
+        <button class="tab" data-tab="timer" onclick="showTab('timer');loadTimerState()"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study timer</span></button>
+        <button class="tab" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">MRI evaluator</span></button>
+        <button class="tab" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">GS mocks</span></button>
+        <button class="tab" data-tab="csatmock" onclick="showTab('csatmock')"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">CSAT mocks</span></button>
+        <button class="tab" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error lab</span></button>
+        <button class="tab" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT daily</span></button>
+        <button class="tab" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQs</span></button>
+        <button class="tab" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">⟳</span><span class="nav-label">Revision</span></button>
+        <button class="tab" data-tab="calendar" onclick="showTab('calendar')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Calendar</span></button>
+        <button class="tab" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Insights</span></button>
+        <button class="tab" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly report</span></button>
+        <button class="tab" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Records</span></button>
+        <button class="tab hidden" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></button>
       </nav>
 
       <section id="tab-dashboard" class="tabpane dashboard-v2">
@@ -1079,6 +1123,18 @@
           <div class="admin-hero-mark" aria-hidden="true">✦</div>
         </div>
 
+        <div class="admin-section-heading">
+          <div><div class="admin-eyebrow dark">03 / SECURITY & ACCESS</div><h2>Encryption migration diagnostics</h2><p>Administrator-only, read-only checks for record isolation and passkey migration readiness.</p></div>
+          <span class="admin-section-tag">ADMIN ONLY</span>
+        </div>
+      <section id="migrationPreflightCard" class="card" style="margin:16px 0">
+        <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill">Read-only</span></div>
+        <p class="muted">Admin-only diagnostic. It compares the fresh records API response with the records already loaded in your dashboard, checks local decryption and ownership metadata, and tests PRF repeatability in two separate user-initiated passkey prompts. It does not change or migrate records.</p>
+        <div class="actions"><button class="secondary" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run record checks + first PRF test</button><button class="secondary" id="repeatMigrationPrfButton" onclick="confirmMigrationPrfRepeatability()" disabled>Confirm PRF repeatability</button></div>
+        <div class="actions"><button class="secondary" id="runStorageDiagnosticButton" onclick="runStorageDiagnostic()">Run read-only spreadsheet storage diagnostic</button></div><pre id="storageDiagnosticReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
+        <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with the existing passphrase.</div>
+        <pre id="migrationPreflightReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
+      </section>
         <div class="admin-overview-grid">
           <div class="admin-overview-card"><span class="admin-overview-label">MASTER PLAN</span><strong>108 days</strong><small>28 Dec 2026 – 14 Apr 2027</small></div>
           <div class="admin-overview-card"><span class="admin-overview-label">MOCK PHASE</span><strong>15 Apr</strong><small>Full-length tests begin</small></div>
@@ -2878,6 +2934,38 @@ async function saveMRI(){
  await createRecord('mri',data,'mriStatus');renderMRIHistory();renderDashboardMRI();
 }
 function renderMRIHistory(){const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode)} · ${esc(r.data.testName)}</b><span class="pill">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct · ${r.data.wrong} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p>`;host.appendChild(d);});}
+
+function toggleWorkspaceSidebar(){
+  const workspace=document.getElementById('workspace');
+  const sidebar=document.getElementById('workspaceSidebar');
+  const button=document.getElementById('sidebarToggle');
+  if(!workspace||!sidebar||!button)return;
+  if(window.matchMedia('(min-width:1000px)').matches){
+    workspace.classList.toggle('sidebar-collapsed');
+    const collapsed=workspace.classList.contains('sidebar-collapsed');
+    button.setAttribute('aria-expanded',String(!collapsed));
+    button.setAttribute('aria-label',collapsed?'Expand navigation':'Collapse navigation');
+    button.title=collapsed?'Expand sidebar':'Collapse sidebar';
+    button.textContent=collapsed?'›':'‹';
+    try{localStorage.setItem('upscSidebarCollapsed',String(collapsed));}catch(e){}
+  }else{
+    sidebar.classList.toggle('sidebar-mobile-collapsed');
+    const collapsed=sidebar.classList.contains('sidebar-mobile-collapsed');
+    button.setAttribute('aria-expanded',String(!collapsed));
+    button.setAttribute('aria-label',collapsed?'Expand navigation':'Collapse navigation');
+    button.title=collapsed?'Expand navigation':'Collapse navigation';
+    button.textContent=collapsed?'☰':'✕';
+  }
+}
+(function initWorkspaceSidebar(){
+  try{
+    if(localStorage.getItem('upscSidebarCollapsed')==='true'){
+      document.getElementById('workspace')?.classList.add('sidebar-collapsed');
+      const b=document.getElementById('sidebarToggle');
+      if(b){b.setAttribute('aria-expanded','false');b.setAttribute('aria-label','Expand navigation');b.title='Expand sidebar';b.textContent='›';}
+    }
+  }catch(e){}
+})();
 </script>
 
   <div id="adminEditorModalBackdrop" class="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adminEditorModalTitle" onclick="if(event.target===this)closeAdminEditorModal()">

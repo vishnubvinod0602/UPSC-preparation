@@ -6,7 +6,7 @@
 - Admin Mode is available from the timer panel. Only `ADMIN_TELEGRAM_ID` can open and use it.
 
 ## Admin reset controls
-Every reset is a two-step action: choose a reset, review its scope, then press **CONFIRM RESET**. Cancel returns without changing data.
+Every reset is a two-step action: choose a reset, review its scope, then press **CONFIRM RESET**. The backend issues a confirmation token bound to the admin and selected scope; it expires after five minutes and can be used once. Cancel or Back invalidates the pending token.
 
 - **Day Reset**: deletes timer sessions whose start date is today in Asia/Kolkata and clears active timer state started today.
 - **Week Reset**: deletes timer sessions whose start date falls in the current Monday–Sunday week in Asia/Kolkata and clears active timer state started in that week.
@@ -24,4 +24,4 @@ Every reset is a two-step action: choose a reset, review its scope, then press *
 ## Important
 - Reset operations are destructive and cannot be undone from the bot. Back up the spreadsheet before production use.
 - Record Reset preserves login/authentication infrastructure intentionally. It clears encrypted records and learning/report history, not login accounts or encryption configuration.
-- Day/Week reset uses session start date, not overlap duration. A session started before the selected period is not partially split.
+- Day/Week reset uses session start date, not overlap duration. A session started before the selected period is not partially split. Week boundaries are calculated using the Asia/Kolkata timezone explicitly, independent of the Apps Script project timezone.

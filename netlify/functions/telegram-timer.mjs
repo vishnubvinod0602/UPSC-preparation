@@ -51,10 +51,10 @@ function adminKeyboard() {
     [{ text: "↩ Back to Timer Controls", callback_data: "admin|back" }]
   ] };
 }
-function confirmKeyboard(scope) {
+function confirmKeyboard(token) {
   return { inline_keyboard: [
-    [{ text: "⚠ CONFIRM RESET", callback_data: `admin|confirm|${scope}` }],
-    [{ text: "Cancel", callback_data: "admin|cancel" }]
+    [{ text: "⚠ CONFIRM RESET", callback_data: `admin|confirm|${token}` }],
+    [{ text: "Cancel", callback_data: `admin|cancel|${token}` }]
   ] };
 }
 function timerPanelText(details = "Choose an action below.") {
@@ -93,41 +93,56 @@ async function handler(event) {
     }
 
     const data = String(callback.data || "");
-    const adminMatch = /^admin\|(open|back|cancel|reset\|(day|week|complete|record)|confirm\|(day|week|complete|record))$/.exec(data);
+    const adminMatch = /^admin\|(open|back|reset\|(day|week|complete|record)|confirm\|([a-f0-9]{32})|cancel\|([a-f0-9]{32}))$/.exec(data);
     if (adminMatch) {
       const isAdmin = senderId === String(env("ADMIN_TELEGRAM_ID"));
       if (!isAdmin) {
         await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Administrator access only.", show_alert: true });
         return json(200, { ok: true, ignored: true });
       }
-      const [, command, resetScope, confirmScope] = adminMatch;
+      const [, command, resetScope, confirmToken, cancelToken] = adminMatch;
       if (command === "open") {
         await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id,
           text: "⚙ UPSC ADMIN MODE\n\nChoose a reset operation. Every operation requires a separate confirmation.\n\n• Day Reset: today's timer data only\n• Week Reset: this week's timer data only\n• Complete Timer Reset: all timer data\n• Record Reset: all learning records, MRI and timer data; logins and authentication are preserved.", reply_markup: adminKeyboard() });
         await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Admin mode opened." });
         return json(200, { ok: true });
       }
-      if (command === "back" || command === "cancel") {
+      if (command === "back") {
         await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id,
-          text: timerPanelText(command === "cancel" ? "Reset cancelled. No data was changed." : "Choose an action below."), reply_markup: timerKeyboard() });
-        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: command === "cancel" ? "Reset cancelled." : "Back to timer controls." });
+          text: timerPanelText("Choose an action below."), reply_markup: timerKeyboard() });
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Back to timer controls." });
         return json(200, { ok: true });
+      }
+      if (command.startsWith("cancel|")) {
+        const cancelUser = { id: senderId, name: String(sender.first_name || "Admin"), username: String(sender.username || ""), isAdmin: true };
+        const cancellation = await appsScript("cancelAdminReset", [{ token: cancelToken }], cancelUser);
+        const cancelled = cancellation.cancelled === true;
+        const notice = cancelled
+          ? "Reset cancelled. No data was changed."
+          : "This confirmation is no longer pending. It may have expired or the reset may already have started.";
+        await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id,
+          text: `⚙ UPSC ADMIN MODE\n\n${notice}\n\nChoose a reset operation.`, reply_markup: adminKeyboard() });
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id,
+          text: cancelled ? "Reset cancelled." : "Cancellation was too late or this confirmation is no longer active.", show_alert: !cancelled });
+        return json(200, { ok: true, cancelled });
       }
       if (command.startsWith("reset|")) {
         const scope = resetScope;
         const labels = { day: "TODAY'S TIMER DATA", week: "THIS WEEK'S TIMER DATA", complete: "ALL TIMER DATA", record: "ALL PLATFORM RECORDS INCLUDING MRI AND TIMER DATA" };
+        const user = { id: senderId, name: String(sender.first_name || "Admin"), username: String(sender.username || ""), isAdmin: true };
+        const prepared = await appsScript("prepareAdminReset", [{ scope }], user);
         await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id,
-          text: `⚠ CONFIRM ${labels[scope]} RESET\n\n${scope === "record" ? "This permanently deletes both students' saved learning records, mock results, revision data, MRI, timer history and weekly report snapshots. Login accounts, passkeys, passphrases, encryption salt and admin access remain." : "This permanently deletes the selected timer data and may clear active timer sessions in the selected period."}\n\nAre you sure?`, reply_markup: confirmKeyboard(scope) });
+          text: `⚠ CONFIRM ${labels[scope]} RESET\n\n${scope === "record" ? "This permanently deletes both students' saved learning records, mock results, revision data, MRI, timer history, weekly report snapshots and sent-notification history. Login accounts, passkeys, passphrases, encryption salt, app configuration and admin access remain." : "This permanently deletes the selected timer data and may clear active timer sessions in the selected period."}\n\nThis confirmation expires in 5 minutes and can be used only once. Are you sure?`, reply_markup: confirmKeyboard(prepared.token) });
         await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Review the reset scope and confirm." });
         return json(200, { ok: true });
       }
       if (command.startsWith("confirm|")) {
-        const scope = confirmScope;
         const user = { id: senderId, name: String(sender.first_name || "Admin"), username: String(sender.username || ""), isAdmin: true };
-        const result = await appsScript("adminReset", [{ scope }], user);
+        const result = await appsScript("adminReset", [{ token: confirmToken }], user);
+        const scope = result.scope;
         const messageText = scope === "record"
-          ? "✅ RECORD RESET COMPLETE\nAll saved learning and timer records were cleared. Student logins, passkeys, passphrases, encryption configuration and admin access were preserved."
-          : `✅ ${scope.toUpperCase()} TIMER RESET COMPLETE\nDeleted sessions: ${result.deletedSessions || 0}\nCleared active timers: ${result.clearedActiveTimers || 0}`;
+          ? `✅ RECORD RESET COMPLETE\nPlatform data records were cleared. Student logins, passkeys, passphrases, encryption configuration and admin access were preserved.\nAudit logged: ${result.auditLogged ? "Yes" : "No — check Apps Script logs."}`
+          : `✅ ${scope.toUpperCase()} TIMER RESET COMPLETE\nDeleted sessions: ${result.deletedSessions || 0}\nCleared active timers: ${result.clearedActiveTimers || 0}\nAudit logged: ${result.auditLogged ? "Yes" : "No — check Apps Script logs."}`;
         await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: messageText + "\n\nAdmin controls:", reply_markup: adminKeyboard() });
         await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Reset completed.", show_alert: true });
         return json(200, { ok: true });

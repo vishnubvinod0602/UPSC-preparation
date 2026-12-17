@@ -411,28 +411,137 @@ function publicTimerState_(state, nowMs) {
   return { mode: state.mode, status: state.status, sessionId: state.sessionId || "", startedAt: state.startedAt || "", elapsedMs: timerElapsedMs_(state, nowMs), serverNow: new Date(nowMs).toISOString() };
 }
 /* ================= ADMIN RESET CONTROLS =================
- * Destructive operations are invoked only after a second,
- * explicit confirmation in the authorised Telegram admin flow.
- * Authentication, passkeys, KDF_SALT and app configuration are preserved.
+ * Destructive operations require a server-issued, single-use confirmation
+ * token bound to the authenticated admin and operation. Tokens expire after
+ * five minutes. Authentication, passkeys, KDF_SALT and app configuration
+ * are preserved.
  */
+const ADMIN_RESET_CONFIRM_PREFIX_ = "ADMIN_RESET_CONFIRM_";
+const ADMIN_RESET_AUDIT_SHEET_ = "AdminResetAudit";
+const ADMIN_RESET_AUDIT_HEADERS_ = ["Timestamp", "AdminId", "Scope", "Result", "Details"];
+const ADMIN_RESET_TOKEN_TTL_MS_ = 5 * 60 * 1000;
+
+function prepareAdminReset_(user, args) {
+  requireAdmin_(user);
+  const scope = String((args[0] || {}).scope || "");
+  if (!["day", "week", "complete", "record"].includes(scope)) throw new Error("Invalid reset scope.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const token = Utilities.getUuid().replace(/-/g, "").toLowerCase();
+    const pending = { token: token, scope: scope, adminId: String(user.id), expiresAt: Date.now() + ADMIN_RESET_TOKEN_TTL_MS_ };
+    PropertiesService.getScriptProperties().setProperty(ADMIN_RESET_CONFIRM_PREFIX_ + String(user.id), JSON.stringify(pending));
+    return { ok: true, token: token, scope: scope, expiresInSeconds: Math.floor(ADMIN_RESET_TOKEN_TTL_MS_ / 1000) };
+  } finally { lock.releaseLock(); }
+}
+
+// Cancellation is bound to the exact token displayed on the confirmation
+// message. The same script lock serializes cancellation against confirmation,
+// so only one can consume/remove the pending operation.
+function cancelAdminReset_(user, args) {
+  requireAdmin_(user);
+  const request = args[0] || {};
+  const token = String(request.token || "");
+  if (!/^[a-f0-9]{32}$/.test(token)) throw new Error("Invalid reset cancellation token.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const key = ADMIN_RESET_CONFIRM_PREFIX_ + String(user.id);
+    const raw = props.getProperty(key);
+    if (!raw) return { ok: true, cancelled: false, reason: "not_pending" };
+    let pending;
+    try { pending = JSON.parse(raw); } catch (e) { pending = null; }
+    if (!pending || String(pending.adminId) !== String(user.id) || String(pending.token) !== token) {
+      return { ok: true, cancelled: false, reason: "not_current_confirmation" };
+    }
+    if (Number(pending.expiresAt) < Date.now()) {
+      props.deleteProperty(key);
+      return { ok: true, cancelled: false, reason: "expired" };
+    }
+    props.deleteProperty(key);
+    return { ok: true, cancelled: true, reason: "cancelled" };
+  } finally { lock.releaseLock(); }
+}
+
+function consumeAdminResetConfirmation_(user, token) {
+  requireAdmin_(user);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const key = ADMIN_RESET_CONFIRM_PREFIX_ + String(user.id);
+    const raw = props.getProperty(key);
+    if (!raw) throw new Error("Reset confirmation expired or already used. Start the reset again.");
+    let pending;
+    try { pending = JSON.parse(raw); } catch (e) { pending = null; }
+    if (!pending || String(pending.adminId) !== String(user.id) || String(pending.token) !== String(token || "") || Number(pending.expiresAt) < Date.now()) {
+      props.deleteProperty(key);
+      throw new Error("Reset confirmation is invalid, expired or already used. Start the reset again.");
+    }
+    // Consume before performing the destructive action so callback replays cannot repeat it.
+    props.deleteProperty(key);
+    return String(pending.scope);
+  } finally { lock.releaseLock(); }
+}
+
+function resetWeekBounds_(now) {
+  const today = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
+  const startDate = new Date(today + "T00:00:00+05:30");
+  // ISO weekday (Monday=1 ... Sunday=7) explicitly in Asia/Kolkata;
+  // do not depend on the Apps Script project's configured timezone.
+  const isoWeekday = Number(Utilities.formatDate(startDate, "Asia/Kolkata", "u"));
+  const daysSinceMonday = isoWeekday - 1;
+  const startMs = startDate.getTime() - daysSinceMonday * 86400000;
+  return { startMs: startMs, endMs: startMs + 7 * 86400000 };
+}
+
+function appendAdminResetAudit_(user, scope, result) {
+  const ss = getDatabase();
+  let sheet = ss.getSheetByName(ADMIN_RESET_AUDIT_SHEET_);
+  if (!sheet) {
+    sheet = ss.insertSheet(ADMIN_RESET_AUDIT_SHEET_);
+    sheet.appendRow(ADMIN_RESET_AUDIT_HEADERS_);
+    sheet.setFrozenRows(1);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(ADMIN_RESET_AUDIT_HEADERS_);
+    sheet.setFrozenRows(1);
+  }
+  const details = scope === "record" ? JSON.stringify(result.deletedRows || {}) :
+    JSON.stringify({ deletedSessions: result.deletedSessions || 0, clearedActiveTimers: result.clearedActiveTimers || 0 });
+  sheet.appendRow([new Date().toISOString(), String(user.id), scope, "SUCCESS", details]);
+  return true;
+}
+
+function clearWeeklyReportSentMarkers_() {
+  const sheet = getSheet(META_SHEET);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  const values = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+  let removed = 0;
+  for (let i = values.length - 1; i >= 0; i--) {
+    if (String(values[i][0] || "").startsWith("WEEKLY_REPORT_SENT_")) {
+      sheet.deleteRow(i + 2);
+      removed++;
+    }
+  }
+  return removed;
+}
+
 function resetTimerData_(scope) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const now = new Date();
     let startMs = null, endMs = null;
-    if (scope === "day" || scope === "week") {
+    if (scope === "day") {
       const today = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
-      const startDate = new Date(today + "T00:00:00+05:30");
-      if (scope === "day") {
-        startMs = startDate.getTime();
-        endMs = startMs + 24 * 60 * 60 * 1000;
-      } else {
-        const weekday = startDate.getDay();
-        const daysSinceMonday = (weekday + 6) % 7;
-        startMs = startDate.getTime() - daysSinceMonday * 86400000;
-        endMs = startMs + 7 * 86400000;
-      }
+      startMs = new Date(today + "T00:00:00+05:30").getTime();
+      endMs = startMs + 86400000;
+    } else if (scope === "week") {
+      const bounds = resetWeekBounds_(now);
+      startMs = bounds.startMs;
+      endMs = bounds.endMs;
     } else if (scope !== "complete") {
       throw new Error("Invalid timer reset scope.");
     }
@@ -440,7 +549,7 @@ function resetTimerData_(scope) {
     const ss = getDatabase();
     const sheet = ss.getSheetByName(TIMER_LOG_SHEET);
     if (sheet && sheet.getLastRow() >= 2) {
-      const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+      const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, TIMER_LOG_HEADERS.length).getValues();
       for (let i = rows.length - 1; i >= 0; i--) {
         const started = new Date(rows[i][3]).getTime();
         const inScope = scope === "complete" || (Number.isFinite(started) && started >= startMs && started < endMs);
@@ -461,13 +570,16 @@ function resetTimerData_(scope) {
     return { ok: true, scope: scope, deletedSessions: deletedSessions, clearedActiveTimers: clearedActive };
   } finally { lock.releaseLock(); }
 }
+
 function adminRecordReset_(user) {
   requireAdmin_(user);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const ss = getDatabase();
-    const targets = [RECORDS_SHEET, TIMER_LOG_SHEET, WEEKLY_REPORT_SHEET, SENT_SHEET, "Sheet1"];
+    // Only explicitly platform-owned data sheets are cleared. Never touch
+    // arbitrary/default sheets such as Sheet1, passkey credentials or AppMeta.
+    const targets = [RECORDS_SHEET, TIMER_LOG_SHEET, WEEKLY_REPORT_SHEET, SENT_SHEET];
     const deleted = {};
     targets.forEach(function(name) {
       const sheet = ss.getSheetByName(name);
@@ -481,16 +593,26 @@ function adminRecordReset_(user) {
     Object.keys(allProps).forEach(function(key) {
       if (key === "STUDY_TIMER_SHARED" || key.startsWith("STUDY_TIMER_INDIVIDUAL_")) props.deleteProperty(key);
     });
-    // Preserve passkeys, AppMeta (including KDF_SALT and schedules), logins and admin access.
+    deleted.weeklyReportSentMarkers = clearWeeklyReportSentMarkers_();
+    // Preserve passkeys, AppMeta configuration (including KDF_SALT and schedules),
+    // student identities, login credentials and administrator access.
     return { ok: true, deletedRows: deleted, authenticationPreserved: true };
   } finally { lock.releaseLock(); }
 }
+
 function adminReset(user, args) {
   requireAdmin_(user);
   const request = args[0] || {};
-  const scope = String(request.scope || "");
-  if (scope === "record") return adminRecordReset_(user);
-  return resetTimerData_(scope);
+  const scope = consumeAdminResetConfirmation_(user, request.token);
+  let result;
+  if (scope === "record") result = adminRecordReset_(user);
+  else result = resetTimerData_(scope);
+  let auditLogged = false;
+  try { auditLogged = appendAdminResetAudit_(user, scope, result); }
+  catch (auditError) { console.error("Admin reset completed but audit logging failed: " + auditError.message); }
+  result.scope = scope;
+  result.auditLogged = auditLogged;
+  return result;
 }
 
 function studyTimer(user, args) {
@@ -652,6 +774,8 @@ function handleAction(data) {
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
   if(action==="studyTimer")return studyTimer(user,args);
+  if(action==="prepareAdminReset")return prepareAdminReset_(user,args);
+  if(action==="cancelAdminReset")return cancelAdminReset_(user,args);
   if(action==="adminReset")return adminReset(user,args);
   if(action==="getWeeklyTimerSummary")return getWeeklyTimerSummary(user,args);
   if(action==="saveWeeklyReportSnapshot")return saveWeeklyReportSnapshot(user,args);
