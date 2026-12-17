@@ -877,35 +877,124 @@ function googleCalendarGetOrCreatePersonal_(user) {
     return calendar;
   });
 }
-function googleCalendarSetEmail_(user,args) {
-  const email=String(args[0]&&args[0].email||"").trim().toLowerCase();
-  if(!validGoogleEmail_(email))throw new Error("Enter a valid Google account email address.");
-  return withCalendarLock_(function(){
-    const record=googleCalendarStudentRow_(user.id),oldEmail=record.email;
-    const registrations=googleCalendarStudentsSheet_().getDataRange().getValues();
-    if(registrations.slice(1).some(r=>String(r[0])!==String(user.id)&&String(r[1]||"").toLowerCase()===email))throw new Error("That Google email is already assigned to the other student. Each student must use a separate Google account.");
-    const props=PropertiesService.getScriptProperties();let sharedId=props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
-    let shared=sharedId?CalendarApp.getCalendarById(sharedId):null;
-    if(!shared){shared=CalendarApp.createCalendar("UPSC CSE · Shared 108-Day Plan",{summary:"Shared UPSC CSE 108-day study plan for both students",timeZone:"Asia/Kolkata"});props.setProperty(GOOGLE_CALENDAR_SHARED_PROPERTY,shared.getId());}
-    let personal=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
-    if(!personal)personal=CalendarApp.createCalendar("UPSC CSE · Personal · "+(user.name||user.id),{summary:"Personal UPSC preparation calendar",timeZone:"Asia/Kolkata"});
-    if(oldEmail&&oldEmail!==email){
-      try{personal.removeAccess(oldEmail);}catch(e){}
-      try{shared.removeAccess(oldEmail);}catch(e){}
+function googleCalendarAddViewer_(calendar, email, label) {
+  try {
+    calendar.addViewer(email);
+    console.log("Google Calendar sharing succeeded: " + label + " -> " + email);
+    return { ok: true, alreadyShared: false };
+  } catch (error) {
+    const message = String(error && error.message || error);
+    if (message.toLowerCase().includes("already")) {
+      console.log("Google Calendar access already exists: " + label + " -> " + email);
+      return { ok: true, alreadyShared: true };
     }
-    // Persist mapping only after calendar objects exist; re-running is safe.
-    const values=[String(user.id),email,personal.getId(),new Date().toISOString()];
-    if(record.row)record.sheet.getRange(record.row,1,1,4).setValues([values]);else record.sheet.appendRow(values);
-    try{personal.addViewer(email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}
-    try{shared.addViewer(email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}
-    const rows=googleCalendarStudentsSheet_().getDataRange().getValues();
-    rows.slice(1).forEach(r=>{const other=String(r[1]||"");if(validGoogleEmail_(other)&&other!==email){try{shared.addViewer(other);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}}});
-    return {ok:true,connected:true,email,sharedCalendarName:shared.getName(),personalCalendarName:personal.getName(),message:(oldEmail&&oldEmail!==email?"Google account updated. ":"")+"Calendar invitations sent. The shared 108-day calendar is visible to both students; personal entries remain in your individual calendar."};
+    console.error("Google Calendar sharing failed: " + label + " -> " + email + " | " + message);
+    throw new Error("Could not share " + label + " with " + email + ": " + message);
+  }
+}
+
+function googleCalendarSetEmail_(user,args) {
+  const email = String(args[0] && args[0].email || "").trim().toLowerCase();
+  if (!validGoogleEmail_(email)) throw new Error("Enter a valid Google account email address.");
+
+  return withCalendarLock_(function() {
+    const record = googleCalendarStudentRow_(user.id);
+    const oldEmail = record.email;
+    const registrations = googleCalendarStudentsSheet_().getDataRange().getValues();
+
+    if (registrations.slice(1).some(function(row) {
+      return String(row[0]) !== String(user.id) &&
+        String(row[1] || "").trim().toLowerCase() === email;
+    })) {
+      throw new Error("That Google email is already assigned to the other student. Each student must use a separate Google account.");
+    }
+
+    const props = PropertiesService.getScriptProperties();
+    let sharedId = props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
+    let shared = sharedId ? CalendarApp.getCalendarById(sharedId) : null;
+
+    if (!shared) {
+      shared = CalendarApp.createCalendar("UPSC CSE · Shared 108-Day Plan", {
+        summary: "Shared UPSC CSE 108-day study plan for both students",
+        timeZone: "Asia/Kolkata"
+      });
+      props.setProperty(GOOGLE_CALENDAR_SHARED_PROPERTY, shared.getId());
+      console.log("Created shared UPSC calendar: " + shared.getId());
+    }
+
+    let personal = record.calendarId ? CalendarApp.getCalendarById(record.calendarId) : null;
+    if (!personal) {
+      personal = CalendarApp.createCalendar("UPSC CSE · Personal · " + (user.name || user.id), {
+        summary: "Personal UPSC preparation calendar",
+        timeZone: "Asia/Kolkata"
+      });
+      console.log("Created personal UPSC calendar for student " + user.id + ": " + personal.getId());
+    }
+
+    // Save the calendar ID first, but do not save the new email until every
+    // required sharing operation succeeds. This makes a failed attempt retryable
+    // without falsely reporting the student as connected.
+    const sheet = googleCalendarStudentsSheet_();
+    const pendingValues = [String(user.id), oldEmail || "", personal.getId(), new Date().toISOString()];
+    if (record.row) {
+      sheet.getRange(record.row, 1, 1, 4).setValues([pendingValues]);
+    } else {
+      sheet.appendRow(pendingValues);
+    }
+
+    console.log("Starting calendar registration for student " + user.id + " and email " + email);
+    googleCalendarAddViewer_(personal, email, "personal calendar");
+    googleCalendarAddViewer_(shared, email, "shared 108-day calendar");
+
+    // Ensure the other registered student also has access to the shared plan.
+    registrations.slice(1).forEach(function(row) {
+      const otherStudentId = String(row[0] || "");
+      const otherEmail = String(row[1] || "").trim().toLowerCase();
+      if (otherStudentId !== String(user.id) && validGoogleEmail_(otherEmail)) {
+        googleCalendarAddViewer_(shared, otherEmail, "shared 108-day calendar");
+      }
+    });
+
+    // Commit the new email only after all sharing calls have succeeded.
+    const committedValues = [String(user.id), email, personal.getId(), new Date().toISOString()];
+    const current = googleCalendarStudentRow_(user.id);
+    if (current.row) {
+      current.sheet.getRange(current.row, 1, 1, 4).setValues([committedValues]);
+    } else {
+      sheet.appendRow(committedValues);
+    }
+
+    // Remove the previous address only after the new address has been granted access.
+    if (oldEmail && oldEmail !== email) {
+      try {
+        personal.removeAccess(oldEmail);
+        console.log("Removed previous personal-calendar access for " + oldEmail);
+      } catch (error) {
+        console.error("Could not remove previous personal-calendar access for " + oldEmail + ": " + String(error && error.message || error));
+      }
+      try {
+        shared.removeAccess(oldEmail);
+        console.log("Removed previous shared-calendar access for " + oldEmail);
+      } catch (error) {
+        console.error("Could not remove previous shared-calendar access for " + oldEmail + ": " + String(error && error.message || error));
+      }
+    }
+
+    console.log("Calendar registration completed for student " + user.id + " and email " + email);
+    return {
+      ok: true,
+      connected: true,
+      email: email,
+      sharedCalendarName: shared.getName(),
+      personalCalendarName: personal.getName(),
+      message: "Calendar access was granted. Google Calendar may require the recipient to accept the invitation or open the invitation using the registered Google account."
+    };
   });
 }
 function googleCalendarStatus_(user) {
   const record=googleCalendarStudentRow_(user.id);
-  return {ok:true,connected:!!record.email&&!!record.calendarId,email:record.email||"",sharedCalendarReady:!!PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY),personalCalendarReady:!!record.calendarId};
+  const registered=!!record.email&&!!record.calendarId;
+  return {ok:true,connected:registered,registrationSaved:registered,email:record.email||"",sharedCalendarReady:!!PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY),personalCalendarReady:!!record.calendarId,sharingAcceptanceVerified:false,sharingStatus:registered?"Registration is saved. Google Calendar invitation acceptance and recipient visibility have not been independently verified.":"No Google Calendar email is registered."};
 }
 function googleCalendarDate_(dateText) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateText||"")))throw new Error("Invalid calendar date.");
@@ -959,27 +1048,56 @@ function googleCalendarRemoveStale_(calendar,identity,activeMarkers) {
 }
 
 function googleCalendarSync_(user,args) {
-  const record=googleCalendarStudentRow_(user.id);
-  if(!record.email||!record.calendarId)throw new Error("Enter your Google account email and save calendar access before syncing.");
-  const events=args[0]&&Array.isArray(args[0].events)?args[0].events:[];
-  if(events.length>500)throw new Error("Calendar sync accepts up to 500 events.");
-  const shared=googleCalendarGetOrCreateShared_(),personal=CalendarApp.getCalendarById(record.calendarId);
-  if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
-  const sharedMarkers=new Set(),personalMarkers=new Set();let sharedCount=0,personalCount=0;
-  events.forEach((item,i)=>{
-    if(!item||typeof item!=="object")throw new Error("Invalid calendar event at position "+(i+1)+".");
-    const sourceKey=String(item.sourceKey||"").slice(0,300),date=String(item.date||"");googleCalendarDate_(date);
-    if(!sourceKey)throw new Error("Invalid calendar event at position "+(i+1)+".");
-    const normalized={sourceKey,date,summary:String(item.summary||"UPSC study event").slice(0,250),description:String(item.description||"").slice(0,1500)};
-    if(item.scope==="shared") {googleCalendarValidateShared_(normalized);sharedMarkers.add(googleCalendarUpsertAllDay_(shared,normalized,"shared"));sharedCount++;}
-    else if(item.scope==="personal") {
-      if(!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey))throw new Error("Invalid personal event key.");
-      personalMarkers.add(googleCalendarUpsertAllDay_(personal,normalized,String(user.id)));personalCount++;
-    } else throw new Error("Invalid calendar event scope.");
+  return withCalendarLock_(function() {
+    const record=googleCalendarStudentRow_(user.id);
+    if(!record.email||!record.calendarId)throw new Error("Enter your Google account email and save calendar access before syncing.");
+    const events=args[0]&&Array.isArray(args[0].events)?args[0].events:[];
+    if(events.length===0)throw new Error("No calendar events were supplied. Nothing was changed.");
+    if(events.length>500)throw new Error("Calendar sync accepts up to 500 events.");
+
+    // Validate the full payload before changing any calendar events.
+    const seen=new Set();let planStudy=0,planCsat=0;
+    events.forEach(function(item,i) {
+      if(!item||typeof item!=="object")throw new Error("Invalid calendar event at position "+(i+1)+".");
+      const sourceKey=String(item.sourceKey||"").slice(0,300),date=String(item.date||"");
+      googleCalendarDate_(date);
+      if(!sourceKey)throw new Error("Invalid calendar event at position "+(i+1)+".");
+      const scope=String(item.scope||"");
+      const unique=scope+":"+sourceKey;
+      if(seen.has(unique))throw new Error("Duplicate calendar event key: "+sourceKey);
+      seen.add(unique);
+      if(scope==="shared") {
+        googleCalendarValidateShared_({sourceKey,date});
+        if(/^plan108-\d{1,3}-study$/.test(sourceKey))planStudy++;
+        if(/^plan108-\d{1,3}-csat$/.test(sourceKey))planCsat++;
+      } else if(scope==="personal") {
+        if(!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey))throw new Error("Invalid personal event key.");
+      } else throw new Error("Invalid calendar event scope.");
+    });
+
+    // Never run shared stale-event cleanup from a partial plan upload.
+    if(planStudy!==108||planCsat!==108)throw new Error("The complete 108-day plan was not supplied (108 study and 108 CSAT entries are required). Nothing was changed.");
+
+    const props=PropertiesService.getScriptProperties();
+    const sharedId=props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
+    const shared=sharedId?CalendarApp.getCalendarById(sharedId):null;
+    if(!shared)throw new Error("The shared 108-day calendar is unavailable. Re-register calendar access before syncing.");
+    const personal=CalendarApp.getCalendarById(record.calendarId);
+    if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
+
+    const sharedMarkers=new Set(),personalMarkers=new Set();let sharedCount=0,personalCount=0;
+    events.forEach(function(item) {
+      const normalized={sourceKey:String(item.sourceKey).slice(0,300),date:String(item.date),summary:String(item.summary||"UPSC study event").slice(0,250),description:String(item.description||"").slice(0,1500)};
+      if(item.scope==="shared") {sharedMarkers.add(googleCalendarUpsertAllDay_(shared,normalized,"shared"));sharedCount++;}
+      else {personalMarkers.add(googleCalendarUpsertAllDay_(personal,normalized,String(user.id)));personalCount++;}
+    });
+
+    // Shared cleanup is safe only after the complete canonical plan was validated.
+    const removedShared=googleCalendarRemoveStale_(shared,"shared",sharedMarkers);
+    // Personal records can be temporarily absent while the dashboard is loading;
+    // therefore personal events are upserted but never bulk-deleted by a sync.
+    return {ok:true,connected:true,email:record.email,sharedSynced:sharedCount,personalSynced:personalCount,removedShared,removedPersonal:0,synced:sharedCount+personalCount,message:sharedCount+" shared and "+personalCount+" personal events synced. Removed "+removedShared+" obsolete shared-plan events. Personal calendar entries were preserved."};
   });
-  const removedShared=googleCalendarRemoveStale_(shared,"shared",sharedMarkers);
-  const removedPersonal=googleCalendarRemoveStale_(personal,String(user.id),personalMarkers);
-  return {ok:true,connected:true,email:record.email,sharedSynced:sharedCount,personalSynced:personalCount,removedShared,removedPersonal,synced:sharedCount+personalCount,message:sharedCount+" shared 108-day events and "+personalCount+" personal events synced. Removed "+(removedShared+removedPersonal)+" obsolete app-managed events."};
 }
 
 function handleAction(data) {
@@ -1017,13 +1135,53 @@ function handleAction(data) {
   throw new Error("Unknown Apps Script action.");
 }
 function doPost(e) {
-  try{
-    const data=JSON.parse(e&&e.postData&&e.postData.contents?e.postData.contents:"{}");
-    const suppliedSecret=String(data.secret||""),expectedSecret=getSecret();
-    if(!constantTimeEqual_(suppliedSecret,expectedSecret))return jsonResponse({ok:false,error:"Unauthorized request."});
-    return jsonResponse(handleAction(data));
-  }catch(error){return jsonResponse({ok:false,error:error&&error.message?error.message:"Request failed."});}
+  let action = "unknown";
+  try {
+    const data = JSON.parse(
+      e && e.postData && e.postData.contents
+        ? e.postData.contents
+        : "{}"
+    );
+
+    action = String(data.action || "unknown");
+    const suppliedSecret = String(data.secret || "");
+    const expectedSecret = getSecret();
+
+    if (!constantTimeEqual_(suppliedSecret, expectedSecret)) {
+      console.warn("Rejected unauthorised Apps Script request. Action: " + action);
+      return jsonResponse({ ok: false, error: "Unauthorized request." });
+    }
+
+    const result = handleAction(data);
+    return jsonResponse(result);
+
+  } catch (error) {
+    const message = String(error && error.message || error);
+    const stack = String(error && error.stack || "");
+    console.error(
+      "Apps Script API failure. Action: " + action +
+      " | Error: " + message +
+      " | Stack: " + stack
+    );
+
+    return jsonResponse({
+      ok: false,
+      error: message || "Request failed."
+    });
+  }
 }
 function doGet() {
   return jsonResponse({ok:true,service:APP_TITLE,message:"API is running. Authenticated POST requests are required."});
+}
+function authorizeCalendarApp() {
+  const calendars = CalendarApp.getAllCalendars();
+
+  Logger.log("Google Calendar access successful.");
+  Logger.log("Visible calendars: " + calendars.length);
+
+  return {
+    ok: true,
+    authorized: true,
+    visibleCalendars: calendars.length
+  };
 }

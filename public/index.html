@@ -2654,11 +2654,11 @@ function googleCalendarMessage(text,isError=false){const node=document.getElemen
 async function refreshGoogleCalendarStatus(){
   const status=document.getElementById('googleCalendarStatus');if(!status)return;
   try{const result=await gas('googleCalendarStatus');googleCalendarConnected=!!result.connected;
-    status.textContent=googleCalendarConnected?'Calendar ready · '+(result.email||'Google account'):'Email not registered';
+    status.textContent=googleCalendarConnected?'Email registered · '+(result.email||'Google account'):'Email not registered';
     const input=document.getElementById('googleCalendarEmail'),connect=document.getElementById('googleCalendarConnect'),sync=document.getElementById('googleCalendarSync');
     if(input&&result.email)input.value=result.email;if(input)input.readOnly=false;
     if(connect){connect.hidden=false;connect.textContent=googleCalendarConnected?'Update Google email':'Save Google email & share calendars';}if(sync)sync.disabled=!googleCalendarConnected;
-    googleCalendarMessage(googleCalendarConnected?'Calendar access is configured. Check Google Calendar for sharing invitations, then use Sync now.':'Enter the Google account email you want to use for this student.');
+    googleCalendarMessage(googleCalendarConnected?(result.sharingStatus||'Registration is saved. Check Google Calendar for sharing invitations before syncing.'):'Enter the Google account email you want to use for this student.');
   }catch(error){status.textContent='Status unavailable';googleCalendarMessage(error.message||'Could not check Google Calendar.',true);}
 }
 async function connectGoogleCalendar(){
@@ -3509,31 +3509,15 @@ function renderDashboard() {
     const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill badge">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
   });  renderDashboardMRI();
 }
-// The shared master syllabus is the single source of truth for Subject Tracker.
-// The 108-day plan is a schedule, not a second syllabus: its daily focus labels
-// must not be appended as extra chapters (that caused duplicate/repeated topics).
-function subjectTrackerTopicKey(value){
- return String(value||'').normalize('NFKC').toLocaleLowerCase()
-  .replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
-}
 function subjectTrackerTopics(subject){
  const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
- const source=Array.isArray(syllabus[subject])?syllabus[subject]:[];
- const seen=new Set();
- return source.map(x=>String(x||'').trim()).filter(topic=>{
-  const key=subjectTrackerTopicKey(topic);
-  if(!key||seen.has(key))return false;
-  seen.add(key);return true;
- });
+ const topics=[...(syllabus[subject]||[])];
+ build108DayPlan().filter(x=>x.subject===subject).forEach(x=>{if(x.focus&&!topics.some(t=>t.toLowerCase()===x.focus.toLowerCase()))topics.push(x.focus);});
+ return topics;
 }
 function subjectTrackerSubjects(){
  const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
- const seen=new Set();
- return Object.keys(syllabus).map(s=>String(s||'').trim()).filter(subject=>{
-  const key=subjectTrackerTopicKey(subject);
-  if(!key||seen.has(key))return false;
-  seen.add(key);return true;
- }).sort((a,b)=>a.localeCompare(b));
+ return [...new Set([...Object.keys(syllabus),...build108DayPlan().map(x=>x.subject)])].filter(Boolean).sort((a,b)=>a.localeCompare(b));
 }
 function subjectTrackerRecords(subject,topic){
  return myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='subjectTracker'&&r.data.subject===subject&&r.data.topic===topic)

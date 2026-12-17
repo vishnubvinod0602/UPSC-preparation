@@ -29,12 +29,12 @@ This implementation does **not** use the Google Calendar REST API, Google OAuth 
 ## Server-side protections
 - Shared events are accepted only for recognised 108-day plan day keys and the fixed scheduled GS mock dates. A shared plan day must match its expected date.
 - Personal events must use a recognised personal record-type key and are routed only to the authenticated student's mapped calendar.
-- Calendar creation/registration uses a script lock to prevent duplicate calendars during simultaneous setup.
-- The event registry records only events created/managed by this integration. Stale cleanup deletes only registered events whose marker still matches; ordinary Google Calendar events are not deleted.
+- Calendar creation/registration and the complete sync operation use a script lock to prevent concurrent calendar mutations.
+- The event registry records only events created/managed by this integration. Shared stale cleanup runs only after the full 108-day plan payload is validated; ordinary Google Calendar events are not deleted. Personal events are upserted but are not bulk-deleted during sync, preventing accidental loss when a student record list is temporarily incomplete.
 - Event identifiers are stable, so repeated sync updates rather than duplicates app-managed entries.
 
 ## Verification checklist — required before production sign-off
-- [ ] Run `authorizeCalendarApp_` and confirm successful permission grant.
+- [ ] Run the public `authorizeCalendarApp` function and confirm successful permission grant.
 - [ ] Register Student 1 and verify shared + Student 1 personal invitations.
 - [ ] Register Student 2 and verify the same shared calendar + Student 2 personal invitations.
 - [ ] Verify Student 1 cannot see Student 2's personal calendar, and vice versa.
@@ -50,3 +50,6 @@ The integration adds `GoogleCalendarStudents`, `GoogleCalendarEventRegistry`, an
 
 ## Testing status
 Static syntax and package checks are performed on this release. Live Calendar authorisation, invitations, sharing isolation and sync require the project owner's Google account and production deployment; they cannot be honestly marked passed from a source-code inspection alone.
+
+## Status interpretation
+The dashboard labels a saved email as **Email registered**, not as a verified calendar connection. The Apps Script backend cannot confirm that the recipient accepted the invitation or that the student account can see the calendar. Verify visibility while signed into each student Google account.
