@@ -509,7 +509,79 @@
     .tracker-kpi span{display:block;font-size:10px;color:#718078}.tracker-kpi strong{display:block;font-size:21px;color:#173e68;margin-top:3px}
     @media(max-width:700px){.subject-tracker-head{grid-template-columns:1fr}.tracker-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-</style>
+
+    /* Hummingbird-inspired dashboard redesign: calm surfaces, clear hierarchy, responsive cards. */
+    .dashboard-v2 { --dash-ink:#172b35; --dash-muted:#71818a; --dash-line:#e6eceb; --dash-bg:#f7faf9; --dash-primary:#285f57; --dash-primary-soft:#edf5f2; }
+    .dashboard-v2 .dash-welcome { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(245px,.72fr);gap:22px;align-items:stretch;margin:0 0 28px;padding:30px;border:1px solid #e3ebe7;border-radius:22px;background:linear-gradient(120deg,#fff 0%,#f4f8f5 100%);overflow:hidden; }
+    .dashboard-v2 .dash-eyebrow,.dashboard-v2 .dash-section-kicker { color:#6f8580;font-size:9px;font-weight:850;letter-spacing:.15em; }
+    .dashboard-v2 .dash-eyebrow { display:flex;align-items:center;gap:9px;color:#47776d; }
+    .dashboard-v2 .dash-live-dot,.dashboard-v2 .dash-secure i { width:7px;height:7px;border-radius:50%;background:#4a9b78;display:inline-block;box-shadow:0 0 0 4px #e2f1e9; }
+    .dashboard-v2 .dash-welcome h1 { margin:18px 0 9px;color:#1d353b;font-size:clamp(28px,3.3vw,43px);line-height:1.08;letter-spacing:-.055em;font-weight:780; }
+    .dashboard-v2 .dash-welcome h1 em { color:#39786c;font-style:normal; }
+    .dashboard-v2 .dash-welcome-copy>p { max-width:520px;margin:0;color:#74848a;font-size:13px;line-height:1.7; }
+    .dashboard-v2 .dash-actions { display:flex;gap:10px;flex-wrap:wrap;margin-top:22px; }
+    .dashboard-v2 .dash-primary,.dashboard-v2 .dash-secondary,.dashboard-v2 .dash-outline-button { display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:0 16px;border-radius:10px;font-size:11px;font-weight:800; }
+    .dashboard-v2 .dash-primary { background:#285f57!important;color:white!important;box-shadow:0 5px 13px #285f5722; }
+    .dashboard-v2 .dash-secondary { background:#fff!important;color:#355b54!important;border:1px solid #dce7e2!important; }
+    .dashboard-v2 .dash-countdown-card { display:flex;flex-direction:column;justify-content:center;padding:22px 24px;border-radius:16px;background:#173d40;color:#fff;box-shadow:0 10px 25px #183f4020; }
+    .dashboard-v2 .dash-countdown-label { color:#a8c8bd;font-size:9px;font-weight:850;letter-spacing:.14em; }
+    .dashboard-v2 .dash-countdown-number { display:flex;align-items:baseline;gap:9px;margin:11px 0 3px; }
+    .dashboard-v2 .dash-countdown-number strong { color:#fff;font-size:57px;line-height:1;font-weight:750;letter-spacing:-.07em; }
+    .dashboard-v2 .dash-countdown-number span { color:#c0d8cf;font-size:9px;font-weight:850;letter-spacing:.13em; }
+    .dashboard-v2 .dash-countdown-date { color:#c0d1cb;font-size:10px; }
+    .dashboard-v2 .dash-countdown-track { height:4px;margin-top:19px;border-radius:20px;background:#ffffff20;overflow:hidden; }
+    .dashboard-v2 .dash-countdown-track i { display:block;width:62%;height:100%;border-radius:20px;background:#b6d5a9; }
+    .dashboard-v2 .dash-section-heading,.dashboard-v2 .dash-panel-head { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+    .dashboard-v2 .dash-section-heading { margin:0 2px 13px; }
+    .dashboard-v2 .dash-section-heading h2,.dashboard-v2 .dash-panel h2 { margin:4px 0 0;color:#1d353b;font-size:18px;font-weight:780;letter-spacing:-.035em; }
+    .dashboard-v2 .dash-secure { display:flex;align-items:center;gap:8px;color:#7a8987;font-size:10px; }
+    .dashboard-v2 .dash-secure i { width:6px;height:6px;box-shadow:none; }
+    .dashboard-v2 .dash-metrics { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:22px; }
+    .dashboard-v2 .dash-metric { min-width:0;padding:17px 18px 15px;border:1px solid var(--dash-line);border-radius:15px;background:#fff;box-shadow:0 2px 8px #183b3510; }
+    .dashboard-v2 .dash-metric-top { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+    .dashboard-v2 .dash-metric-icon { display:grid;place-items:center;width:31px;height:31px;border-radius:9px;font-size:14px;font-weight:800; }
+    .dashboard-v2 .dash-metric-icon.indigo { background:#eef0ff;color:#5964a8; }.dashboard-v2 .dash-metric-icon.teal { background:#e9f5f1;color:#39816d; }.dashboard-v2 .dash-metric-icon.amber { background:#fbf3e6;color:#a77b36; }.dashboard-v2 .dash-metric-icon.rose { background:#f9eeed;color:#b56b60; }
+    .dashboard-v2 .dash-metric-caption { color:#98a5a4;font-size:8px;font-weight:850;letter-spacing:.12em; }
+    .dashboard-v2 .dash-metric>strong { display:block;margin:12px 0 1px;color:#1e3b40;font-size:29px;line-height:1.05;letter-spacing:-.06em; }
+    .dashboard-v2 .dash-metric-name { display:block;color:#40575b;font-size:11px;font-weight:750; }
+    .dashboard-v2 .dash-metric-foot { margin-top:8px;color:#9aa6a5;font-size:9px; }
+    .dashboard-v2 .dash-main-grid { display:grid;grid-template-columns:minmax(0,1.55fr) minmax(250px,.72fr);gap:17px;align-items:start; }
+    .dashboard-v2 .dash-column { display:grid;gap:16px;min-width:0; }
+    .dashboard-v2 .dash-panel { min-width:0;margin:0!important;padding:20px!important;border:1px solid var(--dash-line)!important;border-radius:16px!important;background:#fff!important;box-shadow:0 2px 8px #183b3509!important; }
+    .dashboard-v2 .dash-panel-head { margin-bottom:14px; }
+    .dashboard-v2 .dash-panel-head p { margin:5px 0 0;font-size:10px; }
+    .dashboard-v2 .dash-link-button { padding:5px 0!important;background:transparent!important;color:#47776d!important;font-size:10px!important;font-weight:800!important;white-space:nowrap; }
+    .dashboard-v2 .dash-phase-list { display:grid;gap:0; }
+    .dashboard-v2 .dash-phase-item { display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:13px 0;border-top:1px solid #edf1ef; }
+    .dashboard-v2 .dash-phase-item:first-child { border-top:0; }
+    .dashboard-v2 .dash-phase-index { display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#f0f5f2;color:#548174;font-size:10px;font-weight:850; }
+    .dashboard-v2 .dash-phase-meta { display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#8b9997;font-size:8px;font-weight:850;letter-spacing:.09em; }
+    .dashboard-v2 .dash-phase-tag { padding:3px 7px;border-radius:20px;background:#f2f5f4;color:#71837e;font-size:7px; }
+    .dashboard-v2 .dash-phase-tag.current { background:#e8f4ed;color:#398060; }
+    .dashboard-v2 .dash-phase-item h3 { margin:5px 0 2px;color:#2c4548;font-size:12px;font-weight:800; }
+    .dashboard-v2 .dash-phase-item p { margin:0;color:#83918f;font-size:10px;line-height:1.55; }
+    .dashboard-v2 .dash-table { border:1px solid #edf1ef;border-radius:11px; }
+    .dashboard-v2 .dash-table th { background:#f8faf9;color:#8b9997;font-size:8px;letter-spacing:.09em; }
+    .dashboard-v2 .dash-table td,.dashboard-v2 .dash-table th { padding:10px 12px; }
+    .dashboard-v2 .dash-timer-panel { background:linear-gradient(145deg,#f0f6f2,#fff)!important; }
+    .dashboard-v2 .dash-timer-symbol { display:grid;place-items:center;width:43px;height:43px;margin-bottom:14px;border-radius:13px;background:#dcece3;color:#397767;font-size:23px; }
+    .dashboard-v2 .dash-timer-panel h2 { margin-top:6px;font-size:20px; }
+    .dashboard-v2 .dash-timer-panel p,.dashboard-v2 .dash-group-panel p { color:#7b8b87;font-size:11px;line-height:1.7; }
+    .dashboard-v2 .dash-full-button { width:100%;margin-top:8px; }
+    .dashboard-v2 .dash-timer-foot { margin-top:12px;padding-top:11px;border-top:1px solid #e2ebe5;color:#8a9992;font-size:9px; }
+    .dashboard-v2 .dash-inline-note { margin-top:13px;padding:11px 13px;border-radius:10px;background:#f4f8f6;color:#60766e;font-size:10px; }
+    .dashboard-v2 .dash-reminders .entry { padding:12px 0; }.dashboard-v2 .dash-reminders .entry:first-child { padding-top:0; }
+    .dashboard-v2 .dash-group-panel { background:#173d40!important;color:#fff; }.dashboard-v2 .dash-group-panel .dash-section-kicker { color:#a8c8bd; }.dashboard-v2 .dash-group-panel h2 { color:#fff;font-size:21px;line-height:1.2; }.dashboard-v2 .dash-group-panel p { color:#c0d1cb; }
+    .dashboard-v2 .dash-outline-button { margin-top:7px;background:transparent!important;border:1px solid #ffffff45!important;color:#fff!important; }
+    .dashboard-v2 .dash-mri-panel { margin-top:17px!important; }.dashboard-v2 .dash-private-tag { padding:6px 9px;border-radius:20px;background:#f0f5f2;color:#6c8179;font-size:8px;font-weight:850;letter-spacing:.08em; }
+    .dashboard-v2 .mri-chart-card { padding:14px;border:1px solid #edf1ef;border-radius:12px;background:#fcfdfc; }
+    .dashboard-v2 .dash-bottom-grid { display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:17px;margin-top:17px; }
+    .dashboard-v2 .dash-activity .entry { padding:11px 0; }.dashboard-v2 .dash-activity .entry:first-child { padding-top:0; }
+    .dashboard-v2 .dash-activity .entry-title { font-size:11px; }
+    @media(max-width:900px) { .dashboard-v2 .dash-welcome { grid-template-columns:1fr; }.dashboard-v2 .dash-countdown-card { min-height:155px; }.dashboard-v2 .dash-main-grid { grid-template-columns:1fr; }.dashboard-v2 .dash-bottom-grid { grid-template-columns:1fr; } }
+    @media(max-width:600px) { .dashboard-v2 .dash-welcome { padding:20px;border-radius:16px; }.dashboard-v2 .dash-metrics { grid-template-columns:repeat(2,minmax(0,1fr));gap:9px; }.dashboard-v2 .dash-metric { padding:13px; }.dashboard-v2 .dash-metric-caption { font-size:7px; }.dashboard-v2 .dash-section-heading { align-items:flex-start;flex-direction:column; }.dashboard-v2 .dash-panel { padding:15px!important; }.dashboard-v2 .dash-panel-head { align-items:flex-start; }.dashboard-v2 .dash-phase-meta { font-size:7px; } }
+
+  </style>
 </head>
 <body class="login-screen">
 <header class="app-header">
@@ -617,47 +689,64 @@
         <button class="tab hidden" id="adminTabButton" data-tab="admin" onclick="showTab('admin')">⚙ &nbsp;Admin</button>
       </nav>
 
-      <section id="tab-dashboard" class="tabpane">
-        <div class="prelims-countdown dashboard-countdown" role="timer" aria-live="off" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
-          <div class="prelims-countdown-copy"><div class="prelims-countdown-kicker">Your target · stay consistent</div><h2>UPSC CSE Prelims 2027</h2><p>Sunday, 23 May 2027 · Every day counts</p></div>
-          <div class="prelims-countdown-number"><strong id="dashboardPrelimsDays">—</strong><span id="dashboardPrelimsLabel">DAYS TO GO</span></div>
-        </div>
-        <div class="card">
-          <div class="topline"><h2>Group dashboard</h2><span class="pill green">Encrypted database connected</span></div>
-          <div class="grid">
-            <div class="stat"><span>Total study records</span><strong id="statTotal">0</strong></div>
-            <div class="stat"><span>My records</span><strong id="statMine">0</strong></div>
-            <div class="stat"><span>GS mocks logged</span><strong id="statMocks">0/12</strong></div>
-            <div class="stat"><span>Open errors</span><strong id="statErrors">0</strong></div>
+      <section id="tab-dashboard" class="tabpane dashboard-v2">
+        <div class="dash-welcome">
+          <div class="dash-welcome-copy">
+            <div class="dash-eyebrow"><span class="dash-live-dot"></span> YOUR PREPARATION WORKSPACE</div>
+            <h1>Good progress starts<br><em>with a clear picture.</em></h1>
+            <p>One shared plan. Two individual preparation journeys. Keep your learning consistent.</p>
+            <div class="dash-actions">
+              <button onclick="showTab('timer');loadTimerState()" class="dash-primary"><span aria-hidden="true">◷</span> Start study timer</button>
+              <button class="dash-secondary" onclick="showTab('weeklyReport')">View weekly report <span aria-hidden="true">↗</span></button>
+            </div>
+          </div>
+          <div class="dash-countdown-card" role="timer" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
+            <div class="dash-countdown-label">UPSC CSE · PRELIMS 2027</div>
+            <div class="dash-countdown-number"><strong id="dashboardPrelimsDays">—</strong><span id="dashboardPrelimsLabel">DAYS TO GO</span></div>
+            <div class="dash-countdown-date">Target examination · 23 May 2027</div>
+            <div class="dash-countdown-track"><i></i></div>
           </div>
         </div>
-        <div class="card">
-          <h2>Preparation phases</h2>
-          <div class="phase"><strong>28 Dec 2026 – 28 Feb 2027 · Foundation</strong><div class="muted">First coverage of the complete Prelims syllabus; build concepts and connect current affairs.</div></div>
-          <div class="phase"><strong>1 Mar – 21 Mar · Revision cycle 1</strong><div class="muted">Active recall, PYQs and first-round weak-area correction.</div></div>
-          <div class="phase"><strong>22 Mar – 4 Apr · Revision cycle 2</strong><div class="muted">Mixed revision, sectional MCQs and factual consolidation.</div></div>
-          <div class="phase"><strong>5 Apr – 14 Apr · Final consolidation</strong><div class="muted">Rapid revision, maps, current affairs and error-log review.</div></div>
-          <div class="phase"><strong>15 Apr – 20 May · Full-length test phase</strong><div class="muted">12 scheduled GS full-length tests and 6 CSAT full-length tests, with 30 minutes of CSAT practice every day.</div></div>
+
+        <div class="dash-section-heading"><div><span class="dash-section-kicker">AT A GLANCE</span><h2>Preparation overview</h2></div><span class="dash-secure"><i></i> Encrypted records connected</span></div>
+        <div class="dash-metrics">
+          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon indigo">▤</span><span class="dash-metric-caption">GROUP ACTIVITY</span></div><strong id="statTotal">0</strong><span class="dash-metric-name">Total study records</span><div class="dash-metric-foot">Shared group records</div></article>
+          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon teal">◉</span><span class="dash-metric-caption">MY PREPARATION</span></div><strong id="statMine">0</strong><span class="dash-metric-name">My study records</span><div class="dash-metric-foot">Your individual activity</div></article>
+          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon amber">▥</span><span class="dash-metric-caption">GS PERFORMANCE</span></div><strong id="statMocks">0/12</strong><span class="dash-metric-name">GS mocks logged</span><div class="dash-metric-foot">Recorded full-length tests</div></article>
+          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon rose">⚑</span><span class="dash-metric-caption">NEEDS ATTENTION</span></div><strong id="statErrors">0</strong><span class="dash-metric-name">Open errors</span><div class="dash-metric-foot">Pending error review</div></article>
         </div>
-        <div class="card">
-          <h2>Scheduled full-length GS tests</h2>
-          <div class="tablewrap"><table><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
+
+        <div class="dash-main-grid">
+          <div class="dash-column">
+            <article class="dash-panel dash-plan-panel">
+              <div class="dash-panel-head"><div><span class="dash-section-kicker">YOUR ROADMAP</span><h2>Preparation phases</h2><p>Follow the shared plan while tracking your own progress.</p></div><button class="dash-link-button" onclick="showTab('plan108')">Open study plan ↗</button></div>
+              <div class="dash-phase-list">
+                <div class="dash-phase-item"><span class="dash-phase-index">01</span><div><div class="dash-phase-meta">28 DEC 2026 – 28 FEB 2027 <span class="dash-phase-tag current">FOUNDATION</span></div><h3>Complete syllabus coverage</h3><p>Build concepts and connect relevant current affairs with static topics.</p></div></div>
+                <div class="dash-phase-item"><span class="dash-phase-index">02</span><div><div class="dash-phase-meta">1 MAR – 21 MAR 2027 <span class="dash-phase-tag">REVISION 1</span></div><h3>First consolidation</h3><p>Recall, review previous-year questions and address weak areas.</p></div></div>
+                <div class="dash-phase-item"><span class="dash-phase-index">03</span><div><div class="dash-phase-meta">22 MAR – 4 APR 2027 <span class="dash-phase-tag">REVISION 2</span></div><h3>Strengthen retention</h3><p>Consolidate difficult topics and revisit recurring mistakes.</p></div></div>
+                <div class="dash-phase-item"><span class="dash-phase-index">04</span><div><div class="dash-phase-meta">5 APR – 14 APR 2027 <span class="dash-phase-tag">FINAL REVIEW</span></div><h3>Final consolidation</h3><p>Rapid revision, maps, current affairs and error-log review.</p></div></div>
+                <div class="dash-phase-item"><span class="dash-phase-index">05</span><div><div class="dash-phase-meta">15 APR – 20 MAY 2027 <span class="dash-phase-tag">MOCK PHASE</span></div><h3>Full-length test analysis</h3><p>Review scheduled GS and CSAT tests and use the results to guide revision.</p></div></div>
+              </div>
+            </article>
+            <article class="dash-panel">
+              <div class="dash-panel-head"><div><span class="dash-section-kicker">TEST SCHEDULE</span><h2>Upcoming GS full-length tests</h2></div><button class="dash-link-button" onclick="showTab('mocks')">Open GS mocks ↗</button></div>
+              <div class="tablewrap dash-table"><table><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
+            </article>
+            <article class="dash-panel">
+              <div class="dash-panel-head"><div><span class="dash-section-kicker">CSAT SCHEDULE</span><h2>Upcoming CSAT full-length tests</h2></div><button class="dash-link-button" onclick="showTab('csatmock')">Open CSAT mocks ↗</button></div>
+              <div class="tablewrap dash-table"><table><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="csatScheduleRows"></tbody></table></div>
+              <div id="csatAdherence" class="dash-inline-note">Record at least 30 minutes of CSAT practice each day.</div>
+            </article>
+          </div>
+          <aside class="dash-column dash-side-column">
+            <article class="dash-panel dash-timer-panel"><div class="dash-timer-symbol">◷</div><span class="dash-section-kicker">FOCUS ON THE SESSION</span><h2>Track your study time</h2><p>Start the timer when you begin preparation. Your recorded sessions feed into your weekly study-hours report.</p><button class="dash-primary dash-full-button" onclick="showTab('timer');loadTimerState()">Open study timer <span>→</span></button><div class="dash-timer-foot">Personal timer · Weekly hours analysis</div></article>
+            <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">STAY ON TRACK</span><h2>Revision reminders</h2></div><button class="dash-link-button" onclick="showTab('revision')">View all ↗</button></div><div id="dashboardReminders" class="dash-reminders"></div></article>
+            <article class="dash-panel dash-group-panel"><span class="dash-section-kicker">TWO-PERSON STUDY GROUP</span><h2>Shared direction.<br>Individual progress.</h2><p>Both students work from the same syllabus and study plan. Personal learning records and detailed notes remain private.</p><button class="dash-outline-button" onclick="showTab('analytics')">View group comparison →</button></article>
+          </aside>
         </div>
-        <div class="card">
-          <h2>Scheduled CSAT full-length tests</h2>
-          <div class="tablewrap"><table><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="csatScheduleRows"></tbody></table></div>
-        </div>
-        <div class="card">
-          <h2>Daily CSAT consistency</h2>
-          <div id="csatAdherence" class="notice">Record at least 30 minutes of CSAT practice each day.</div>
-        </div>
-        <div class="card">
-          <h2>Revision reminders</h2>
-          <div id="dashboardReminders"></div>
-        </div>
-        <div class="card" id="dashboardMriAnalytics">
-          <div class="topline"><h2>MRI analyser · visual insights</h2><span class="pill">My evaluations</span></div>
-          <p class="muted">Graphs are calculated from your saved MRI evaluations only. Personal reflections, mentor feedback and action plans are not shown here or shared with the other student.</p>
+
+        <article class="dash-panel dash-mri-panel" id="dashboardMriAnalytics">
+          <div class="dash-panel-head"><div><span class="dash-section-kicker">MEASURE · REFLECT · IMPROVE</span><h2>My performance insights</h2><p>Personal MRI analysis based on your saved evaluations.</p></div><span class="dash-private-tag">PRIVATE TO YOU</span></div>
           <div class="two mri-chart-grid">
             <div class="mri-chart-card"><h3>Test score trend</h3><p class="muted">GS / ART and CSAT · score out of 200</p><div id="mriScoreTrendChart" class="mri-chart" role="img" aria-label="MRI test score trend"></div></div>
             <div class="mri-chart-card"><h3>Self-assessment profile</h3><p class="muted">Average rating across saved GS / ART evaluations · 1 to 5</p><div id="mriSelfAssessmentChart" class="mri-chart" role="img" aria-label="MRI self-assessment ratings"></div></div>
@@ -665,15 +754,11 @@
             <div class="mri-chart-card"><h3>CSAT diagnostic profile</h3><p class="muted">Average self-ratings and three-round accuracy</p><div class="muted" style="margin-top:8px">Self-ratings · 1 to 5</div><div id="mriCsatRatingsChart" class="mri-chart" role="img" aria-label="MRI CSAT self-ratings"></div><div class="muted" style="margin-top:8px">Three-round accuracy · percentage</div><div id="mriCsatRoundsChart" class="mri-chart" role="img" aria-label="MRI CSAT three-round accuracy"></div></div>
           </div>
           <div id="mriDashboardSummary" class="notice" style="margin-top:14px">Save MRI evaluations to populate these graphs.</div>
-        </div>
-        <div class="card">
-          <h2>Student comparison</h2>
-          <div class="tablewrap"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="compareRows"></tbody></table></div>
-          <p class="muted">Both students can view agreed progress and score metrics. Personal notes, private explanations and individual error-log details are not shared in comparison views.</p>
-        </div>
-        <div class="card">
-          <div class="topline"><h2>Recent activity</h2><button class="secondary" onclick="refreshAll()">Refresh</button></div>
-          <div id="recentActivity"></div>
+        </article>
+
+        <div class="dash-bottom-grid">
+          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">GROUP VIEW</span><h2>Student comparison</h2></div><button class="dash-link-button" onclick="showTab('analytics')">Full insights ↗</button></div><div class="tablewrap dash-table"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="compareRows"></tbody></table></div><p class="muted">Only agreed progress and score metrics are compared. Personal notes and detailed error explanations remain private.</p></article>
+          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">LATEST UPDATES</span><h2>Recent activity</h2></div><button class="dash-link-button" onclick="refreshAll()">Refresh ↻</button></div><div id="recentActivity" class="dash-activity"></div></article>
         </div>
       </section>
 
