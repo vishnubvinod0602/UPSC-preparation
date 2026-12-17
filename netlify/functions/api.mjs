@@ -11,8 +11,11 @@ import {
 
 const ISSUER = "https://oauth.telegram.org";
 const JWKS = new URL("https://oauth.telegram.org/.well-known/jwks.json");
-const WEBAUTHN_RP_ID = "upscvishnuprep.netlify.app";
-const WEBAUTHN_ORIGIN = "https://upscvishnuprep.netlify.app";
+// Set these per deployment context in Netlify. Production defaults are retained
+// for the existing site; deploy previews must use their own matching RP ID/origin
+// or passkey operations will intentionally fail rather than trust an arbitrary host.
+const WEBAUTHN_RP_ID = process.env.WEBAUTHN_RP_ID || "upscvishnuprep.netlify.app";
+const WEBAUTHN_ORIGIN = process.env.WEBAUTHN_ORIGIN || "https://upscvishnuprep.netlify.app";
 const WEBAUTHN_RP_NAME = "UPSC CSE Study Group";
 
 const DEFAULT_SCHEDULE = {
