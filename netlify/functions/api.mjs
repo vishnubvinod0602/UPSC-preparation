@@ -144,9 +144,14 @@ async function appsScript(action, args, user) {
   if (parsedEndpoint.protocol !== "https:") {
     throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must use HTTPS.");
   }
-  if (!/script\\.google\\.com|script\\.googleusercontent\\.com$/i.test(parsedEndpoint.hostname)) {
+  const allowedAppsScriptHosts = new Set(["script.google.com", "script.googleusercontent.com"]);
+  if (!allowedAppsScriptHosts.has(parsedEndpoint.hostname.toLowerCase())) {
     throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must be the deployed Google Apps Script Web App URL.");
   }
+  if (!/^\/macros\/s\/[^/]+\/exec\/?$/.test(parsedEndpoint.pathname)) {
+    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must point to a deployed Web App path ending in /exec (not /dev).");
+  }
+
   if (secret.length < 32) {
     throw new Error("[Apps Script configuration] NETLIFY_API_SECRET must contain at least 32 characters.");
   }
