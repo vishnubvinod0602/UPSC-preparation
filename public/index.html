@@ -3509,15 +3509,31 @@ function renderDashboard() {
     const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill badge">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
   });  renderDashboardMRI();
 }
+// The shared master syllabus is the single source of truth for Subject Tracker.
+// The 108-day plan is a schedule, not a second syllabus: its daily focus labels
+// must not be appended as extra chapters (that caused duplicate/repeated topics).
+function subjectTrackerTopicKey(value){
+ return String(value||'').normalize('NFKC').toLocaleLowerCase()
+  .replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
+}
 function subjectTrackerTopics(subject){
  const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
- const topics=[...(syllabus[subject]||[])];
- build108DayPlan().filter(x=>x.subject===subject).forEach(x=>{if(x.focus&&!topics.some(t=>t.toLowerCase()===x.focus.toLowerCase()))topics.push(x.focus);});
- return topics;
+ const source=Array.isArray(syllabus[subject])?syllabus[subject]:[];
+ const seen=new Set();
+ return source.map(x=>String(x||'').trim()).filter(topic=>{
+  const key=subjectTrackerTopicKey(topic);
+  if(!key||seen.has(key))return false;
+  seen.add(key);return true;
+ });
 }
 function subjectTrackerSubjects(){
  const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
- return [...new Set([...Object.keys(syllabus),...build108DayPlan().map(x=>x.subject)])].filter(Boolean).sort((a,b)=>a.localeCompare(b));
+ const seen=new Set();
+ return Object.keys(syllabus).map(s=>String(s||'').trim()).filter(subject=>{
+  const key=subjectTrackerTopicKey(subject);
+  if(!key||seen.has(key))return false;
+  seen.add(key);return true;
+ }).sort((a,b)=>a.localeCompare(b));
 }
 function subjectTrackerRecords(subject,topic){
  return myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='subjectTracker'&&r.data.subject===subject&&r.data.topic===topic)
