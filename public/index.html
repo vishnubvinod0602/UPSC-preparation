@@ -913,7 +913,11 @@
         <div class="card"><div class="topline"><h2>Score intelligence</h2><span class="pill">Personal analysis</span></div><div id="scoreKpis" class="grid"></div></div>
         <div class="card"><h2>Subject-wise accuracy and question performance</h2><p class="muted">Calculated from your recorded daily MCQ and PYQ entries; unlogged practice is not included.</p><div id="subjectAnalytics"></div></div>
         <div class="card"><h2>Topic-level weak-area detection</h2><p class="muted">Personal analysis based on your own daily MCQ logs, error log and latest syllabus confidence. A topic is not labelled weak without sufficient evidence. Other students’ private records are never used.</p><div id="topicWeaknessSummary"></div><div id="topicWeaknessList"></div></div>
+        <div class="card"><h2>Mock-to-syllabus correlation</h2><p class="muted">Matches topic names explicitly written in your GS mock “weak topics” field to your tracked syllabus and topic records. Only exact normalized topic-name matches are linked; unmatched mock text is shown separately and is not guessed.</p><div id="mockSyllabusSummary"></div><div id="mockSyllabusList"></div></div>
+        <div class="card"><h2>Prelims Readiness Index</h2><p class="muted">A personal evidence-based indicator from 0–100. Components with no records are excluded and the evidence-coverage figure is shown separately. This is a preparation diagnostic, not a probability of clearing Prelims or an AIR prediction. CSAT qualification is shown as a separate gate.</p><div id="prelimsReadinessSummary"></div><div id="prelimsReadinessComponents"></div><div id="prelimsReadinessActions"></div></div>
+        <div class="card"><h2>Revision effectiveness</h2><p class="muted">Uses your completed revision records and optional 0–100 recall scores. Where enough topic-specific MCQ data exists, it compares the 14 days before and after a revision completion. This is an observed association, not proof that revision alone caused a change.</p><div id="revisionEffectivenessSummary"></div><div id="revisionEffectivenessCycles"></div><div id="revisionEffectivenessTopics"></div></div>
         <div class="card"><h2>GS mock score trend</h2><div id="mockAnalytics"></div></div>
+        <div class="card"><h2>CSAT risk alerts</h2><p class="muted">Personal early-warning indicators based on your recorded CSAT mocks, daily practice and CSAT MRI diagnostics. Alerts identify preparation risks; they do not predict your exam result.</p><div id="csatRiskSummary"></div><div id="csatRiskAlerts"></div></div>
         <div class="card"><h2>CSAT qualification trend</h2><div id="csatAnalytics"></div></div>
         <div class="card"><h2>Repeated error patterns</h2><div id="errorAnalytics"></div></div>
         <div class="card"><h2>Two-student comparison</h2><div class="tablewrap"><table><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="analyticsCompareRows"></tbody></table></div><p class="muted">Both students can view the comparison. Personal notes, explanations and individual error details remain private.</p></div>
@@ -922,7 +926,7 @@
       <section id="tab-weeklyReport" class="tabpane hidden">
         <div class="card">
           <div class="topline"><div><span class="section-kicker">WEEKLY PERFORMANCE</span><h2>Weekly UPSC report</h2></div><span class="pill green">Monday · 7:00 AM IST</span></div>
-          <p class="muted">A statistics-only summary of the previous Monday–Sunday week. Your browser prepares your own report after your encrypted records are unlocked. The notification bot shares the combined student summaries in the Telegram group every Monday at 7:00 AM IST. Your website history shows only your own weekly report.</p>
+          <p class="muted">A statistics-only summary of the previous Monday–Sunday week. Your browser prepares your report after your encrypted records are unlocked; study time comes from the server-side timer log. The report separates individual and shared timer hours, shows daily averages and week-on-week timer change, and suggests evidence-based priorities for the next week. The notification bot shares combined student summaries in the Telegram group every Monday at 7:00 AM IST. Your website history shows only your own weekly report.</p>
           <div class="actions">
             <button onclick="generateWeeklyReport()">Generate / refresh my report</button>
             <button class="secondary" onclick="loadWeeklyReports()">Refresh report history</button>
@@ -1407,17 +1411,40 @@ function renderWeeklyReports() {
       const weak = (s.weakSubjects || []).length
         ? s.weakSubjects.map(x => `${esc(x.subject)} (${Number(x.accuracy).toFixed(0)}%)`).join(", ")
         : "No weak subject flagged from available MCQ data";
-      const hours = ((Number(s.individualTimerMs || 0) + Number(s.sharedTimerMs || 0)) / 3600000).toFixed(1);
+      const individualHours = Number(s.individualTimerMs || 0) / 3600000;
+      const sharedHours = Number(s.sharedTimerMs || 0) / 3600000;
+      const hours = individualHours + sharedHours;
+      const dailyAverage = hours / 7;
+      const previous = weeklyReportsCache.filter(x => x.weekStart < weekStart).sort((a,b) => b.weekStart.localeCompare(a.weekStart))[0];
+      const previousSnapshot = previous?.snapshot || null;
+      const previousHours = previousSnapshot ? (Number(previousSnapshot.individualTimerMs || 0) + Number(previousSnapshot.sharedTimerMs || 0)) / 3600000 : null;
+      const hourDelta = previousHours === null ? "No previous-week comparison" : `${hours-previousHours>=0?"+":""}${(hours-previousHours).toFixed(1)} h vs previous report`;
+      const dayDelta = previousSnapshot ? `${Number(s.studyDays||0)-Number(previousSnapshot.studyDays||0)>=0?"+":""}${Number(s.studyDays||0)-Number(previousSnapshot.studyDays||0)} study days vs previous report` : "";
+      const actions = [];
+      if (Number(s.studyDays || 0) < 5) actions.push("Improve study-day consistency across the week.");
+      if (Number(s.mcqAttempted || 0) === 0) actions.push("Add topic-wise MCQ practice and record results.");
+      if ((s.weakSubjects || []).length) actions.push(`Prioritise ${s.weakSubjects.slice(0,2).map(x=>x.subject).join(" and ")} based on recorded MCQ accuracy.`);
+      if (Number(s.revisionEntries || 0) === 0) actions.push("Schedule at least one active-recall revision and record its outcome.");
+      if (Number(s.gsMocks || 0) === 0 && Number(s.csatMocks || 0) === 0) actions.push("Plan a timed mock or sectional test when appropriate.");
+      if (!actions.length) actions.push("Maintain the current routine and review the next week's topic-level accuracy.");
       return `<div class="entry"><div class="topline"><b>${esc(item.studentName || s.studentName || "Student")}</b><span class="pill">${Number(s.studyDays || 0)}/7 study days</span></div>
         <div class="grid">
           <div class="stat"><span>MCQs attempted</span><strong>${Number(s.mcqAttempted || 0)}</strong></div>
           <div class="stat"><span>MCQ accuracy</span><strong>${accuracy}</strong></div>
           <div class="stat"><span>GS mock average</span><strong>${Number(s.avgGsScore || 0).toFixed(1)}/200</strong></div>
-          <div class="stat"><span>Timer hours*</span><strong>${hours}</strong></div>
+          <div class="stat"><span>Total timer hours*</span><strong>${hours.toFixed(1)}</strong></div>
         </div>
-        <p class="muted">Progress logs: ${Number(s.progressEntries || 0)} · Topics covered: ${Number(s.topicsCovered || 0)} · GS mocks: ${Number(s.gsMocks || 0)} · CSAT: ${Number(s.csatEntries || 0)} logs / ${Number(s.csatMocks || 0)} mocks · PYQs: ${Number(s.pyqEntries || 0)} · Revisions: ${Number(s.revisionEntries || 0)} · Errors logged: ${Number(s.errorsLogged || 0)}</p>
+        <div class="grid">
+          <div class="stat"><span>Individual timer</span><strong>${individualHours.toFixed(1)} h</strong></div>
+          <div class="stat"><span>Shared timer</span><strong>${sharedHours.toFixed(1)} h</strong></div>
+          <div class="stat"><span>Daily timer average</span><strong>${dailyAverage.toFixed(1)} h</strong></div>
+          <div class="stat"><span>Timer change</span><strong>${esc(hourDelta)}</strong></div>
+        </div>
+        <p class="muted">${esc(dayDelta)}</p>
+        <p class="muted">Progress logs: ${Number(s.progressEntries || 0)} · Topics covered: ${Number(s.topicsCovered || 0)} · GS mocks: ${Number(s.gsMocks || 0)} · CSAT: ${Number(s.csatEntries || 0)} logs / ${Number(s.csatMocks || 0)} mocks · PYQs: ${Number(s.pyqEntries || 0)} · Revisions: ${Number(s.revisionEntries || 0)} · Errors logged: ${Number(s.errorsLogged || 0)} · MRI tests: ${Number(s.mriTests || 0)}</p>
         <p class="muted"><b>Weak subjects:</b> ${weak}</p>
         <p class="muted"><b>Subject focus:</b> ${(s.focusSubjects || []).map(esc).join(", ") || "No subject data"}</p>
+        <div class="notice"><b>Suggested priorities for next week</b><ul>${actions.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
       </div>`;
     }).join("");
     return `<div class="card" style="margin-top:14px"><div class="topline"><h3>${esc(weekStart)} – ${esc(weekEnd)}</h3><span class="pill">Your report</span></div>${cards}<p class="muted">*Individual plus shared timer hours. Shared timer time is credited to each student in their personal summary and is not a separate extra group total.</p></div>`;
@@ -1775,8 +1802,113 @@ function renderTopicWeakness() {
   });
 }
 
+function renderMockSyllabusCorrelation() {
+  const summary=document.getElementById('mockSyllabusSummary'),host=document.getElementById('mockSyllabusList');
+  if(!summary||!host)return;
+  const norm=v=>String(v||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const topicMap=new Map();
+  const addTopic=(subject,topic)=>{const k=norm(topic);if(!k)return;if(!topicMap.has(k))topicMap.set(k,[]);if(!topicMap.get(k).some(x=>x.subject===String(subject||'Other')))topicMap.get(k).push({subject:subject||'Other',topic:String(topic).trim(),key:k});};
+  const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
+  Object.entries(syllabus).forEach(([subject,topics])=>(topics||[]).forEach(topic=>addTopic(subject,topic)));
+  myRows('progress').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
+  myRows('error').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
+  myRows('revision').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
+  const mocks=myRows('mock').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const matched=new Map(),unmatched=[];
+  mocks.forEach(r=>{
+    const raw=String(r.data?.weak||'').trim();if(!raw)return;
+    const pieces=raw.split(/[\n,;|]+/).map(x=>x.trim()).filter(Boolean);
+    pieces.forEach(piece=>{
+      const k=norm(piece);if(!k)return;
+      const candidates=topicMap.get(k)||[];
+      const exact=candidates.length===1?candidates[0]:null;
+      if(exact){if(!matched.has(k))matched.set(k,{...exact,mocks:[],latestDate:''});const x=matched.get(k);x.mocks.push({date:r.data.date||'',name:r.data.name||'GS mock',score:Number(r.data.score)||0});if(String(r.data.date||'')>x.latestDate)x.latestDate=String(r.data.date||'');}
+      else unmatched.push({date:r.data.date||'',name:r.data.name||'GS mock',topic:piece,reason:candidates.length>1?'Ambiguous topic name across subjects':'No exact tracked-topic match'});
+    });
+  });
+  const rows=[...matched.values()].sort((a,b)=>b.mocks.length-a.mocks.length||a.topic.localeCompare(b.topic));
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>GS mocks scanned</span><strong>${mocks.length}</strong></div><div class="stat"><span>Topics linked</span><strong>${rows.length}</strong></div><div class="stat"><span>Repeated mock flags</span><strong>${rows.filter(x=>x.mocks.length>1).length}</strong></div><div class="stat"><span>Unmatched entries</span><strong>${unmatched.length}</strong></div></div>`;
+  host.innerHTML='';
+  if(!rows.length&&!unmatched.length){host.textContent='No weak-topic text recorded in GS mocks yet. Add comma- or line-separated topic names in the mock analyser to build exact topic links.';return;}
+  rows.forEach(x=>{const d=document.createElement('div');d.className='entry';const weakness=myRows('progress').filter(r=>mine(r)&&norm(r.data?.subject)===norm(x.subject)&&norm(r.data?.topic)===norm(x.topic));const att=weakness.reduce((n,r)=>n+(Number(r.data.attempted)||0),0),cor=weakness.reduce((n,r)=>n+(Number(r.data.correct)||0),0),wro=weakness.reduce((n,r)=>n+(Number(r.data.wrong)||0),0);const acc=cor+wro?`${(cor/(cor+wro)*100).toFixed(1)}%`:'not recorded';d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${x.mocks.length>1?'red':'amber'}">${x.mocks.length} mock flag${x.mocks.length===1?'':'s'}</span></div><div class="muted">Latest mock flag: ${esc(x.latestDate||'—')} · Linked daily MCQs: ${att} · Accuracy: ${acc}</div><div class="muted">${x.mocks.map(m=>`${esc(m.date)} · ${esc(m.name)} · ${m.score.toFixed(1)}/200`).join('<br>')}</div>`;host.appendChild(d);});
+  if(unmatched.length){const d=document.createElement('div');d.className='entry';d.innerHTML='<b>Mock topics not linked to a tracked syllabus topic</b><p class="muted">These are preserved as entered. Rename or align the topic in your mock weak-topic field or syllabus to enable exact matching; the system does not infer a match.</p>'+unmatched.slice(0,20).map(x=>`<div class="muted">${esc(x.date)} · ${esc(x.topic)} — ${esc(x.reason||'Unmatched')}</div>`).join('');host.appendChild(d);}
+}
+
+function renderPrelimsReadiness() {
+  const summary=document.getElementById('prelimsReadinessSummary'),componentsHost=document.getElementById('prelimsReadinessComponents'),actionsHost=document.getElementById('prelimsReadinessActions');
+  if(!summary||!componentsHost||!actionsHost)return;
+  const rows=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker');
+  const decided=rows.reduce((n,r)=>n+(Number(r.data.correct)||0)+(Number(r.data.wrong)||0),0),correct=rows.reduce((n,r)=>n+(Number(r.data.correct)||0),0);
+  const mocks=myRows('mock').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const revisions=myRows('revision').filter(mine),completed=revisions.filter(r=>r.data?.completed),scored=completed.filter(r=>r.data.recallScore!==''&&r.data.recallScore!=null&&Number.isFinite(Number(r.data.recallScore))&&Number(r.data.recallScore)>=0&&Number(r.data.recallScore)<=100);
+  const errors=myRows('error').filter(mine),syllabusRows=myRows('syllabus').filter(mine);
+  const latestSyllabus=new Map();syllabusRows.forEach(r=>{const k=`${String(r.data.subject||'').toLowerCase()}|${String(r.data.topic||'').toLowerCase()}`;if(!latestSyllabus.has(k)||String(r.data.date||'')>=String(latestSyllabus.get(k).data.date||''))latestSyllabus.set(k,r);});
+  const master=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;let totalTopics=0,completedTopics=0,trackedTopics=0;
+  Object.entries(master).forEach(([subject,topics])=>(topics||[]).forEach(topic=>{totalTopics++;const r=latestSyllabus.get(`${subject.toLowerCase()}|${String(topic).toLowerCase()}`);if(r){trackedTopics++;if(/complete|completed/i.test(r.data.status||''))completedTopics++;}}));
+  const csatMocks=myRows('csatmock').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const csatLatest=csatMocks[0],csatTwo=csatMocks.slice(0,2);
+  const readinessDaysAgo=iso=>{if(!iso)return null;const d=new Date(String(iso)+'T00:00:00');return Number.isNaN(d.getTime())?null:Math.floor((new Date(today()+'T00:00:00')-d)/86400000);};
+  const studyDays=new Set(rows.filter(r=>r.data.date&&readinessDaysAgo(r.data.date)!==null&&readinessDaysAgo(r.data.date)>=0&&readinessDaysAgo(r.data.date)<28).map(r=>r.data.date)).size;
+  const components=[];
+  const add=(name,weight,score,evidence,action)=>{if(score===null||!Number.isFinite(score))return;components.push({name,weight,score:Math.max(0,Math.min(100,score)),evidence,action});};
+  if(mocks.length){const recent=mocks.slice(0,3),mean=recent.reduce((n,r)=>n+Math.max(0,Math.min(200,Number(r.data.score)||0)),0)/recent.length;add('GS mock performance',25,mean/200*100,`${recent.length} latest mock(s); average ${mean.toFixed(1)}/200`,'Review the latest mock and address the lowest-scoring areas.');}
+  if(decided>=5)add('Topic MCQ accuracy',20,correct/decided*100,`${decided} decided topic-level MCQs; ${(correct/decided*100).toFixed(1)}% accuracy`,'Practise weak topics with timed, topic-specific MCQ sets.');
+  if(totalTopics>0&&trackedTopics>0){const progressScore=completedTopics/totalTopics*100;add('Syllabus milestone coverage',15,progressScore,`${completedTopics}/${totalTopics} master-syllabus topics marked complete; ${trackedTopics} tracked`,'Update topic status and confidence only after completing the milestone.');}
+  if(scored.length){const mean=scored.reduce((n,r)=>n+Number(r.data.recallScore),0)/scored.length;add('Revision recall',15,mean,`${scored.length} completed revisions with recall scores; average ${mean.toFixed(1)}/100`,'Use active recall and record a score after each completed revision.');}
+  const pyqs=myRows('pyq').filter(mine),pyqTopics=new Set(pyqs.map(r=>`${String(r.data.subject||'').toLowerCase()}|${String(r.data.topic||'').toLowerCase()}`).filter(k=>!k.endsWith('|')));
+  if(pyqs.length)add('PYQ engagement',10,Math.min(100,pyqTopics.size/Math.max(1,totalTopics)*100),`${pyqs.length} PYQ log(s) across ${pyqTopics.size} distinct subject-topic pair(s); no unlogged PYQs assumed`,'Continue PYQs topic-wise and log years and question counts accurately.');
+  if(errors.length){const resolved=errors.filter(r=>r.data?.resolved).length;add('Error-resolution discipline',10,resolved/errors.length*100,`${resolved}/${errors.length} logged errors marked resolved`,'Revisit unresolved errors and mark them resolved only after correcting the underlying concept.');}
+  if(rows.length){add('Study consistency',5,studyDays/28*100,`${studyDays} distinct study-log days in the last 28 days`,'Build a sustainable, regular study rhythm and log study days.');}
+  const totalWeight=components.reduce((n,c)=>n+c.weight,0),index=totalWeight?components.reduce((n,c)=>n+c.score*c.weight,0)/totalWeight:null,coverage=totalWeight/100*100;
+  const status=index===null?'Insufficient data':index>=75?'Strong recorded preparation':index>=60?'Developing readiness':'Needs focused improvement';
+  let csatStatus='No CSAT mock recorded';if(csatLatest)csatStatus=Number(csatLatest.data.score)>=66.67?'Latest mock above qualifying mark':'Latest mock below qualifying mark';
+  if(csatTwo.length===2&&csatTwo.every(r=>Number(r.data.score)<66.67))csatStatus='Two latest mocks below qualifying mark';
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Prelims Readiness Index</span><strong>${index===null?'—':index.toFixed(1)+'/100'}</strong><span>${esc(status)}</span></div><div class="stat"><span>Evidence coverage</span><strong>${coverage.toFixed(0)}%</strong><span>${components.length}/7 components available</span></div><div class="stat"><span>GS mocks used</span><strong>${mocks.length}</strong></div><div class="stat"><span>CSAT gate</span><strong style="font-size:1rem">${esc(csatStatus)}</strong><span>Qualifying benchmark: 66.67/200</span></div></div><p class="muted">Index = weighted average of available components only. Missing components are not scored as zero. Coverage is the share of the full 100-point weight supported by data. GS mock component uses up to the latest 3 recorded scores; topic MCQ component requires at least 5 decided attempts. PYQ engagement measures the share of master-syllabus topics with at least one logged PYQ entry; it does not measure how many historical questions exist or have been solved.</p>`;
+  componentsHost.innerHTML='';components.forEach(c=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(c.name)}</b><b>${c.score.toFixed(1)}/100</b></div><div class="muted">Weight ${c.weight}% · ${esc(c.evidence)}</div><div class="progressbar"><i style="width:${c.score}%"></i></div>`;componentsHost.appendChild(d);});
+  const latestMri=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')))[0];
+  const actions=[];if(latestMri){const md=latestMri.data||{},diag=md.csatDiagnostics||{};if((diag.preparationRating!==''&&diag.preparationRating!=null&&Number(diag.preparationRating)<=2)||(diag.practiceRating!==''&&diag.practiceRating!=null&&Number(diag.practiceRating)<=2)||diag.timeManagement==='Poor'||(diag.stress!==''&&diag.stress!=null&&Number(diag.stress)>=4))actions.push('Review the latest MRI diagnostic signals and complete its recorded improvement action plan.');}if(!mocks.length)actions.push('Record GS full-length mock scores to establish the exam-performance baseline.');if(decided<5)actions.push('Log at least five topic-specific decided MCQs before accuracy is used in the index.');if(totalTopics&&!trackedTopics)actions.push('Start updating the master-syllabus topic tracker.');if(!scored.length)actions.push('Record recall scores when completing revisions.');if(!pyqs.length)actions.push('Begin logging topic-wise PYQ work.');if(!errors.length)actions.push('Use the error lab to capture recurring mistakes; no errors is not assumed to mean zero errors.');if(!csatLatest||Number(csatLatest.data.score)<66.67)actions.push('Treat CSAT as a separate qualifying gate and work towards consistent scores above 66.67/200.');if(!actions.length)actions.push('Maintain the routine, review weak topics, and verify readiness across multiple fresh mocks.');
+  actionsHost.innerHTML='<h3>Next actions from recorded evidence</h3>'+actions.map(a=>`<div class="entry">${esc(a)}</div>`).join('');
+}
+
+function renderRevisionEffectiveness() {
+  const summary=document.getElementById('revisionEffectivenessSummary');
+  const cyclesHost=document.getElementById('revisionEffectivenessCycles');
+  const topicsHost=document.getElementById('revisionEffectivenessTopics');
+  if(!summary||!cyclesHost||!topicsHost)return;
+  const revisions=myRows('revision').filter(r=>mine(r)&&r.data?.completed);
+  const scored=revisions.filter(r=>r.data.recallScore!==undefined&&r.data.recallScore!==''&&Number.isFinite(Number(r.data.recallScore))&&Number(r.data.recallScore)>=0&&Number(r.data.recallScore)<=100);
+  const avg=scored.length?scored.reduce((a,r)=>a+Number(r.data.recallScore),0)/scored.length:null;
+  const totalScheduled=myRows('revision').filter(r=>mine(r)).length;
+  const completion=totalScheduled?revisions.length/totalScheduled*100:0;
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Completed revisions</span><strong>${revisions.length}</strong></div><div class="stat"><span>Completion rate</span><strong>${completion.toFixed(1)}%</strong></div><div class="stat"><span>Recall scores recorded</span><strong>${scored.length}/${revisions.length}</strong></div><div class="stat"><span>Average recall score</span><strong>${avg===null?'—':avg.toFixed(1)+'/100'}</strong></div></div>`;
+  cyclesHost.innerHTML='<h3>Recall by revision cycle</h3>';
+  if(!scored.length) cyclesHost.innerHTML+='<p class="muted">No completed revision has a recorded recall score yet. When marking a revision complete, enter a score from 0 to 100 to build this analysis.</p>';
+  const cycleMap=new Map();
+  scored.forEach(r=>{const k=r.data.cycle||'Unspecified cycle';if(!cycleMap.has(k))cycleMap.set(k,[]);cycleMap.get(k).push(Number(r.data.recallScore));});
+  [...cycleMap.entries()].forEach(([cycle,values])=>{const mean=values.reduce((a,b)=>a+b,0)/values.length;const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(cycle)}</b><b>${mean.toFixed(1)}/100</b></div><div class="muted">${values.length} scored revision(s)</div><div class="progressbar"><i style="width:${Math.max(0,Math.min(100,mean))}%"></i></div>`;cyclesHost.appendChild(d);});
+  topicsHost.innerHTML='<h3>Topic practice before vs. after revision</h3>';
+  const progress=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker'&&r.data?.topic&&r.data?.date);
+  const comparisons=[];
+  revisions.forEach(rev=>{
+    const d=rev.data, completed=d.completedAt||'';
+    if(!completed||!d.topic)return;
+    const same=progress.filter(p=>String(p.data.subject||'').trim().toLowerCase()===String(d.subject||'').trim().toLowerCase()&&String(p.data.topic||'').trim().toLowerCase()===String(d.topic||'').trim().toLowerCase());
+    const before=same.filter(p=>p.data.date<completed&&p.data.date>=isoAddDays(completed,-14));
+    const after=same.filter(p=>p.data.date>completed&&p.data.date<=isoAddDays(completed,14));
+    const stats=arr=>{const c=arr.reduce((a,p)=>a+(Number(p.data.correct)||0),0),w=arr.reduce((a,p)=>a+(Number(p.data.wrong)||0),0);return {attempts:c+w,accuracy:c+w?c/(c+w)*100:null};};
+    const b=stats(before),a=stats(after);
+    if(b.attempts>=5&&a.attempts>=5)comparisons.push({subject:d.subject||'Other',topic:d.topic,before:b,after:a,delta:a.accuracy-b.accuracy,date:completed,cycle:d.cycle||'Revision'});
+  });
+  comparisons.sort((a,b)=>b.date.localeCompare(a.date));
+  if(!comparisons.length){topicsHost.innerHTML+='<p class="muted">Not enough matched topic-specific MCQ data yet. A comparison appears only when the same subject and topic have at least 5 scored attempts in both the 14-day period before and the 14-day period after a completed revision.</p>';return;}
+  comparisons.forEach(x=>{const status=x.delta>=5?'Higher after revision':(x.delta<=-5?'Lower after revision':'No material change');const cls=x.delta>=5?'green':(x.delta<=-5?'red':'');const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${cls}">${status}</span></div><div class="muted">${esc(x.cycle)} · completed ${esc(x.date)}</div><div class="muted">Before: ${x.before.accuracy.toFixed(1)}% (${x.before.attempts} attempts) · After: ${x.after.accuracy.toFixed(1)}% (${x.after.attempts} attempts)</div><b>${x.delta>0?'+':''}${x.delta.toFixed(1)} percentage points</b>`;topicsHost.appendChild(d);});
+}
+
 function renderAnalytics() {
   renderTopicWeakness();
+  renderMockSyllabusCorrelation();
+  renderPrelimsReadiness();
+  renderRevisionEffectiveness();
   const progress=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker');
   const subjects=[...new Set(progress.map(r=>r.data.subject||'Other'))].sort();
   const host=document.getElementById('subjectAnalytics');host.innerHTML='';
@@ -1793,6 +1925,7 @@ function renderAnalytics() {
   const mh=document.getElementById('mockAnalytics');mh.innerHTML='';
   if(!mocks.length)mh.textContent='No GS mock scores available.';
   mocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(r.data.name||'GS Mock')}</b><b>${fmt(r.data.score,2)}/200</b></div><div class="muted">${r.data.correct||0} correct · ${r.data.wrong||0} wrong · ${r.data.unattempted||0} unattempted · ${fmt(r.data.accuracy)}% accuracy · ${fmt((r.data.wrong||0)*2/3,2)} negative marks lost</div><div class="progressbar"><i style="width:${Math.max(0,Math.min(100,r.data.score/200*100))}%"></i></div>`;mh.appendChild(d);});
+  renderCsatRiskAlerts();
   const cs=document.getElementById('csatAnalytics'); cs.innerHTML='';
   const csatMocks=myRows('csatmock').filter(mine).sort((a,b)=>a.data.date.localeCompare(b.data.date));
   if(!csatMocks.length)cs.textContent='No CSAT mock scores available.';
@@ -2014,6 +2147,51 @@ function renderSyllabus() {
     host.appendChild(section);
   });
 }
+function renderCsatRiskAlerts() {
+  const summary=document.getElementById('csatRiskSummary'), host=document.getElementById('csatRiskAlerts');
+  if(!summary||!host)return;
+  summary.innerHTML=''; host.innerHTML='';
+  const mocks=myRows('csatmock').filter(mine).filter(r=>r.data?.date).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
+  const practice=myRows('csat').filter(mine).filter(r=>r.data?.date);
+  const mri=myRows('mri').filter(mine).filter(r=>r.data?.paper==='CSAT'&&r.data?.date).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
+  const now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const daysAgo=iso=>{if(!iso)return null;const d=new Date(String(iso)+'T00:00:00');return Number.isNaN(d.getTime())?null:Math.floor((today-d)/86400000);};
+  const last7=practice.filter(r=>{const n=daysAgo(r.data.date);return n!==null&&n>=0&&n<7;});
+  const activeDays=new Set(last7.map(r=>r.data.date)).size;
+  const minutes=last7.reduce((sum,r)=>sum+Math.max(0,Number(r.data.minutes)||0),0);
+  const alerts=[];
+  const add=(level,title,evidence,action)=>alerts.push({level,title,evidence,action});
+  if(mocks.length){
+    const latest=mocks[0].data, score=Number(latest.score);
+    if(Number.isFinite(score)&&score<66.67)add('high','Latest full-length mock is below the qualifying mark',`${latest.date}: ${score.toFixed(2)}/200; qualifying benchmark 66.67/200.`, 'Review the paper, identify avoidable errors and schedule a timed sectional retest.');
+    if(mocks.length>=2){
+      const prev=Number(mocks[1].data.score);
+      if(Number.isFinite(score)&&Number.isFinite(prev)&&score<66.67&&prev<66.67)add('high','Repeated non-qualifying mock results',`The two latest recorded CSAT mocks are both below 66.67/200 (${prev.toFixed(2)} and ${score.toFixed(2)}).`,'Prioritise a focused recovery cycle before the next full-length mock.');
+      if(Number.isFinite(score)&&Number.isFinite(prev)&&prev-score>=10)add('medium','Recent CSAT score decline',`Latest score is ${(prev-score).toFixed(2)} marks lower than the preceding mock.`,'Compare time allocation, question selection and error types across both papers.');
+    }
+  } else add('info','No full-length CSAT mock data yet','Qualification risk cannot be assessed without a saved CSAT mock.','Record a full-length mock when one is completed; do not treat missing data as failure.');
+  if(last7.length){
+    if(activeDays<5||minutes<150)add('medium','CSAT practice below the weekly target',`Last 7 days: ${activeDays}/7 practice days and ${minutes} minutes; minimum consistency floor is 5 days and 150 minutes; the ideal routine remains 30 minutes daily.`,'Restore a daily 30-minute routine and track one weak area per session.');
+  } else if(practice.length){
+    const latestPractice=practice.map(r=>r.data.date).sort().at(-1), gap=daysAgo(latestPractice);
+    if(gap!==null&&gap>=3)add('medium','Recent CSAT practice gap',`Latest recorded practice: ${latestPractice} (${gap} days ago).`,'Resume with a short, timed practice session and log the result.');
+  } else add('info','No daily CSAT practice records','Practice consistency cannot be assessed from the available records.','Log practice minutes and attempted/correct questions after each session.');
+  if(mri.length){
+    const d=mri[0].data.csatDiagnostics||{}, date=mri[0].data.date, low=[];
+    [['Preparation',d.preparationRating],['Practice',d.practiceRating]].forEach(([label,val])=>{const n=Number(val);if(val!==''&&val!=null&&Number.isFinite(n)&&n<=2)low.push(label+' self-rating '+n+'/5');});
+    const stress=Number(d.stress);
+    if(d.stress!==''&&d.stress!=null&&Number.isFinite(stress)&&stress>=4)low.push('stress rating '+stress+'/5');
+    if(d.timeManagement==='Poor')low.push('poor time management');
+    if(d.trapped==='Repeatedly')low.push('repeatedly getting trapped in questions');
+    if(low.length)add('medium','CSAT diagnostic warning',`${date}: ${low.join('; ')}.`,`Use the MRI action plan and reflection to address these specific issues.`);
+  }
+  const high=alerts.filter(a=>a.level==='high').length, medium=alerts.filter(a=>a.level==='medium').length;
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>High-priority signals</span><strong>${high}</strong></div><div class="stat"><span>Attention signals</span><strong>${medium}</strong></div><div class="stat"><span>CSAT mocks recorded</span><strong>${mocks.length}</strong></div><div class="stat"><span>Practice minutes · last 7 days</span><strong>${minutes}</strong></div></div>`;
+  if(!alerts.length){host.innerHTML='<div class="notice">No current risk signals identified in the available records. Continue regular practice and mock analysis.</div>';return;}
+  const labels={high:'High priority',medium:'Needs attention',info:'Data / baseline'};
+  alerts.forEach(a=>{const el=document.createElement('div');el.className='entry';const cls=a.level==='high'?'red':a.level==='medium'?'':'green';el.innerHTML=`<div class="topline"><b>${esc(a.title)}</b><span class="pill ${cls}">${labels[a.level]}</span></div><div class="muted">${esc(a.evidence)}</div><div><b>Suggested action:</b> ${esc(a.action)}</div>`;host.appendChild(el);});
+}
+
 function updateCsatMockPreview() {
   const c=num('cmCorrect'),w=num('cmWrong'),u=num('cmUnattempted');
   const score=2.5*c-(5/6)*w, attempted=c+w;
