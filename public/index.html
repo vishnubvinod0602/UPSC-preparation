@@ -1288,6 +1288,14 @@ body.is-authenticated #signedIn > .topline .muted { display:none!important; }
 body.is-authenticated #signedIn > .topline strong { font-size:14px!important; }
 body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min-height:38px!important; }
 
+
+.calendar-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#calendarMonth[hidden]{display:none!important}
+.calendar-plan-summary{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#calendarView .tablewrap{overflow:auto}
+#calendarView table{min-width:900px}
+#calendarView th,#calendarView td{padding:9px 10px;vertical-align:top}
+
 </style>
 </head>
 <body class="login-screen" data-auth-page>
@@ -1695,8 +1703,14 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 
       <section id="tab-calendar" class="tabpane hidden">
         <div class="card">
-          <div class="topline"><h2>Study calendar</h2><input class="form-control" id="calendarMonth" type="month" style="max-width:180px" onchange="renderCalendar()"></div>
-          <p class="muted">Calendar combines logged study, CSAT practice, mock tests, PYQs and scheduled revision dates.</p>
+          <div class="topline"><h2>Study calendar</h2>
+            <div class="actions calendar-controls">
+              <button type="button" class="btn btn-primary" id="calendarMonthMode" aria-pressed="true" onclick="setCalendarMode('month')">Monthly calendar</button>
+              <button type="button" class="btn btn-secondary" id="calendarPlanMode" aria-pressed="false" onclick="setCalendarMode('plan108')">Full 108-day plan</button>
+              <input class="form-control" id="calendarMonth" type="month" style="max-width:180px" onchange="renderCalendar()">
+            </div>
+          </div>
+          <p class="muted">Switch between the monthly activity calendar and the complete shared 108-day study plan. Planned study is shared; logged activity remains personal.</p>
           <div id="calendarView"></div>
         </div>
       </section>
@@ -2584,7 +2598,52 @@ function renderPyq() {
   tbl.appendChild(tb);summary.appendChild(tbl);
   rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><div class="muted">PYQ year ${esc(r.data.year||'Not specified')} · ${r.data.questions} questions</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}${mine(r)?`<button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button>`:''}`;host.appendChild(d);});
 }
+
+let calendarMode='month';
+function setCalendarMode(mode){
+  calendarMode=mode==='plan108'?'plan108':'month';
+  const monthButton=document.getElementById('calendarMonthMode');
+  const planButton=document.getElementById('calendarPlanMode');
+  const monthPicker=document.getElementById('calendarMonth');
+  if(monthButton){monthButton.classList.toggle('btn-primary',calendarMode==='month');monthButton.classList.toggle('btn-secondary',calendarMode!=='month');monthButton.setAttribute('aria-pressed',String(calendarMode==='month'));}
+  if(planButton){planButton.classList.toggle('btn-primary',calendarMode==='plan108');planButton.classList.toggle('btn-secondary',calendarMode!=='plan108');planButton.setAttribute('aria-pressed',String(calendarMode==='plan108'));}
+  if(monthPicker)monthPicker.hidden=calendarMode==='plan108';
+  if(calendarMode==='plan108')render108DayPlanCalendar();else renderCalendar();
+}
+function render108DayPlanCalendar(){
+  const host=document.getElementById('calendarView'); if(!host)return;
+  const plan=build108DayPlan();
+  const fmt=value=>{if(!value)return '—';const d=new Date(`${value}T00:00:00`);return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});};
+  const personalByDate={};
+  (allRecords||[]).filter(r=>r&&r.data&&mine(r)).forEach(r=>{
+    const d=r.data||{};
+    const date=d.date||d.dueDate||d.revisit;
+    if(!date)return;
+    (personalByDate[date] ||= []).push(r);
+  });
+  const first=plan[0]?.date||'';
+  const last=plan[plan.length-1]?.date||'';
+  const loggedDays=plan.filter(item=>(personalByDate[item.date]||[]).length>0).length;
+  let rows='';
+  plan.forEach(item=>{
+    const activity=personalByDate[item.date]||[];
+    const kinds=[...new Set(activity.map(r=>r.recordType))];
+    const activityText=activity.length?`${activity.length} personal record${activity.length===1?'':'s'} · ${kinds.map(esc).join(', ')}`:'No personal activity logged';
+    rows+=`<tr><td>${item.day}</td><td>${fmt(item.date)}</td><td>${esc(item.phase||'')}</td><td>${esc(item.subject||'')}</td><td>${esc(item.focus||'')}</td><td>30-minute practice</td><td>${item.checkpoint?`<span class="pill badge">${esc(item.checkpoint)}</span>`:'—'}</td><td><span class="muted">${activityText}</span></td></tr>`;
+  });
+  const phaseCounts={};plan.forEach(item=>phaseCounts[item.phase||'Other']=(phaseCounts[item.phase||'Other']||0)+1);
+  host.innerHTML=`<div class="grid calendar-plan-summary">
+    <div class="stat"><span>Plan duration</span><strong>108 days</strong></div>
+    <div class="stat"><span>Schedule dates</span><strong>${fmt(first)} – ${fmt(last)}</strong></div>
+    <div class="stat"><span>Days with personal records</span><strong>${loggedDays}/108</strong></div>
+    <div class="stat"><span>Plan checkpoints</span><strong>${plan.filter(x=>x.checkpoint).length}</strong></div>
+  </div>
+  <div class="actions" style="margin:12px 0;flex-wrap:wrap"><span class="pill badge">Shared plan</span><span class="muted">Study dates and topics are common to both students. Activity indicators show only your own records.</span></div>
+  <div class="tablewrap"><table class="calendar"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th><th>Daily CSAT</th><th>Checkpoint</th><th>Your activity</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="card" style="margin-top:14px"><h3>Plan phase distribution</h3><div class="grid">${Object.entries(phaseCounts).map(([phase,count])=>`<div class="stat"><span>${esc(phase)}</span><strong>${count} days</strong></div>`).join('')}</div></div>`;
+}
 function renderCalendar() {
+  if(calendarMode==='plan108'){render108DayPlanCalendar();return;}
   const month=document.getElementById('calendarMonth').value||today().slice(0,7);
   const [yy,mm]=month.split('-').map(Number), first=new Date(yy,mm-1,1), days=new Date(yy,mm,0).getDate();
   const events={};
