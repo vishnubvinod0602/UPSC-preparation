@@ -125,34 +125,69 @@ async function requireAdmin(event) {
 }
 
 async function appsScript(action, args, user) {
-  const response = await fetch(env("APPS_SCRIPT_URL"), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      secret: env("NETLIFY_API_SECRET"),
-      action,
-      args,
-      user
-    })
-  });
+  let endpoint;
+  let secret;
+  try {
+    endpoint = env("APPS_SCRIPT_URL").trim();
+    secret = env("NETLIFY_API_SECRET");
+  } catch (error) {
+    throw new Error(`[Apps Script configuration] ${error.message || "Required environment variable is missing."}`);
+  }
 
-  const text = await response.text();
+  let parsedEndpoint;
+  try {
+    parsedEndpoint = new URL(endpoint);
+  } catch {
+    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL is not a valid absolute URL.");
+  }
 
+  if (parsedEndpoint.protocol !== "https:") {
+    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must use HTTPS.");
+  }
+  if (!/script\\.google\\.com|script\\.googleusercontent\\.com$/i.test(parsedEndpoint.hostname)) {
+    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must be the deployed Google Apps Script Web App URL.");
+  }
+  if (secret.length < 32) {
+    throw new Error("[Apps Script configuration] NETLIFY_API_SECRET must contain at least 32 characters.");
+  }
+
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      redirect: "follow",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret, action, args, user })
+    });
+  } catch (error) {
+    throw new Error(`[Apps Script network] Could not reach the Apps Script Web App: ${error.message || "network request failed"}`);
+  }
+
+  const responseText = await response.text();
   let data;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(responseText);
   } catch {
+    const contentType = response.headers.get("content-type") || "unknown";
+    const preview = responseText.replace(/\s+/g, " ").slice(0, 180);
     throw new Error(
-      "Apps Script returned an invalid response. Check the Web App deployment and URL."
+      `[Apps Script response] Expected JSON for action "${action}" but received HTTP ${response.status} (${contentType}). ` +
+      `Check that APPS_SCRIPT_URL points to the deployed /exec URL and that the Web App is accessible. Response: ${preview || "(empty)"}`
     );
   }
 
   if (!response.ok || data.ok === false) {
-    throw new Error(data.error || `Apps Script request failed (${response.status}).`);
+    const detail = data.error || data.message || `HTTP ${response.status}`;
+    const requestId = data.diagnostic?.requestId || data.requestDiagnostic?.requestId;
+    throw new Error(
+      `[Apps Script ${response.status}] Action "${action}" failed: ${detail}` +
+      (requestId ? ` (request ${requestId})` : "")
+    );
   }
 
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error(`[Apps Script response] Action "${action}" returned an unexpected JSON value.`);
+  }
   return data;
 }
 
@@ -447,6 +482,28 @@ async function handler(event) {
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
     if (action === "googleCalendarSetEmail") return json(200, await googleCalendarSetEmail_(user,args));
     if (action === "googleCalendarSync") return json(200, await googleCalendarSync_(user,args));
+    if (action === "googleCalendarDiagnostics") {
+      if (!user.isAdmin) throw new Error("Administrator access only.");
+      const configured = {
+        appsScriptUrlPresent: !!process.env.APPS_SCRIPT_URL,
+        appsScriptSecretPresent: !!process.env.NETLIFY_API_SECRET,
+        appsScriptSecretLengthValid: !!process.env.NETLIFY_API_SECRET && process.env.NETLIFY_API_SECRET.length >= 32
+      };
+      const status = await appsScript("googleCalendarStatus", [], user);
+      return json(200, {
+        ok: true,
+        diagnostic: "Apps Script endpoint responded successfully.",
+        configuration: configured,
+        statusResponseReceived: true,
+        studentCalendarStatus: {
+          connected: !!status.connected,
+          sharedCalendarReady: !!status.sharedCalendarReady,
+          personalCalendarReady: !!status.personalCalendarReady,
+          sharingRepairAttempted: !!status.sharingRepairAttempted
+        },
+        requestDiagnostic: status.requestDiagnostic || null
+      });
+    }
 
     if (action === "passkeyRegistrationOptions") {
       return json(200, await passkeyRegistrationOptions(user));

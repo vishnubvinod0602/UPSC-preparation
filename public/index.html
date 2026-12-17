@@ -2659,7 +2659,20 @@ async function refreshGoogleCalendarStatus(){
     if(input&&result.email)input.value=result.email;if(input)input.readOnly=false;
     if(connect){connect.hidden=false;connect.textContent=googleCalendarConnected?'Update Google email':'Save Google email & share calendars';}if(sync)sync.disabled=!googleCalendarConnected;
     googleCalendarMessage(googleCalendarConnected?(result.sharingStatus||'Registration is saved. Check Google Calendar for sharing invitations before syncing.'):'Enter the Google account email you want to use for this student.');
-  }catch(error){status.textContent='Status unavailable';googleCalendarMessage(error.message||'Could not check Google Calendar.',true);}
+  }catch(error){
+    status.textContent='Status check failed';
+    googleCalendarConnected=false;
+    const sync=document.getElementById('googleCalendarSync');if(sync)sync.disabled=true;
+    const detail=String(error&&error.message||'Could not check Google Calendar.');
+    googleCalendarMessage(detail,true);
+    console.error('[Google Calendar status]',detail);
+  }
+}
+async function diagnoseGoogleCalendarConnection(){
+  const result=await gas('googleCalendarDiagnostics');
+  console.info('[Google Calendar diagnostics]',result);
+  googleCalendarMessage(result.diagnostic||'Google Calendar diagnostics completed.');
+  return result;
 }
 async function connectGoogleCalendar(){
   const input=document.getElementById('googleCalendarEmail'),email=String(input?.value||'').trim();if(!email){googleCalendarMessage('Enter your Google account email first.',true);return;}
