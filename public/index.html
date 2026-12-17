@@ -606,9 +606,9 @@
       padding-top:58px!important;
     }
     #workspaceSidebar {
-      position:absolute!important;
-      top:0!important;
-      left:0!important;
+      position:fixed!important;
+      top:calc(env(safe-area-inset-top, 0px) + 8px)!important;
+      left:12px!important;
       z-index:100!important;
       display:flex!important;
       flex-direction:column!important;
@@ -692,15 +692,26 @@
     }
     @media (max-width:700px) {
       #workspaceSidebar {
-        position:absolute!important;
-        top:0!important;
-        left:0!important;
+        position:fixed!important;
+        top:calc(env(safe-area-inset-top, 0px) + 8px)!important;
+        left:12px!important;
         width:min(250px, calc(100vw - 32px))!important;
         max-height:calc(100vh - 24px)!important;
       }
       #workspace > .workspace-intro {
         padding-top:58px!important;
       }
+    }
+
+    /* Authenticated navigation is pinned to the very top of the page. */
+    body.is-authenticated .app-header {
+      padding-top:calc(66px + env(safe-area-inset-top, 0px))!important;
+    }
+    body.is-authenticated #workspaceSidebar {
+      z-index:1200!important;
+    }
+    body.is-authenticated #workspaceSidebar.menu-open {
+      max-height:calc(100dvh - 24px - env(safe-area-inset-top, 0px))!important;
     }
 
     /* Clean UI refresh — calmer surfaces, clearer hierarchy and simpler sign-in. */
@@ -1799,6 +1810,7 @@ function setAuthenticationView(isAuthenticated) {
   signedIn.setAttribute('aria-hidden', isAuthenticated ? 'false' : 'true');
 
   document.body.classList.toggle('login-screen', !isAuthenticated);
+  document.body.classList.toggle('is-authenticated', !!isAuthenticated);
   document.body.toggleAttribute('data-auth-page', !isAuthenticated);
 }
 
