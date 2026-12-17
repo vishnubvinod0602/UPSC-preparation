@@ -1147,6 +1147,69 @@
     #signedIn .form-control { min-height:42px; }
     #signedIn .badge, #signedIn .alert { max-width:100%; }
     #loginCard[hidden], #signedIn[hidden], #loginCard.hidden, #signedIn.hidden { display:none!important; }
+
+    /* Clean responsive layout pass: prevent horizontal overflow and tighten hierarchy. */
+    html, body { width:100%; max-width:100%; overflow-x:clip; }
+    body { -webkit-text-size-adjust:100%; }
+    main, #signedIn, #workspace, .tabpane, .card, .dashboard-v2,
+    .header-inner, .login-shell, .login-story, .login-access { min-width:0; max-width:100%; }
+    .app-header { width:100%; padding-left:max(16px,env(safe-area-inset-left)); padding-right:max(16px,env(safe-area-inset-right)); }
+    .header-inner { width:100%; flex-wrap:wrap; }
+    .brand-lockup { min-width:0; max-width:100%; }
+    .brand-lockup > div:last-child { min-width:0; }
+    .app-header h1 { overflow-wrap:anywhere; }
+    .app-header p { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+    .header-meta { flex-wrap:wrap; row-gap:6px; }
+    #signedIn > .card:first-child { display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; }
+    #signedIn > .card:first-child > * { min-width:0; }
+    #signedIn .topline { width:100%; align-items:flex-start; }
+    #workspace { width:100%; }
+    #workspace > .workspace-intro { min-width:0; }
+    .workspace-intro h2 { overflow-wrap:anywhere; }
+    .tabs { min-width:0; }
+    .tabpane > *, .tabpane .card { min-width:0; max-width:100%; }
+    .grid, .two { min-width:0; }
+    .tablewrap, .tracker-table-wrap { max-width:100%; }
+    img, svg, canvas, video { max-width:100%; }
+    #workspaceSidebar { top:calc(env(safe-area-inset-top, 0px) + 8px)!important; }
+    body.is-authenticated .app-header { padding-top:calc(66px + env(safe-area-inset-top, 0px))!important; }
+    @media (max-width:760px) {
+      main { width:100%; margin:14px auto 40px!important; padding-left:14px!important; padding-right:14px!important; }
+      .app-header { padding-top:calc(72px + env(safe-area-inset-top, 0px))!important; padding-bottom:16px!important; }
+      .header-inner { align-items:flex-start; flex-direction:column; gap:10px; }
+      .brand-lockup { gap:10px; }
+      .brand-mark { flex:0 0 40px; width:40px; height:40px; }
+      .app-header h1 { font-size:clamp(18px,5vw,22px)!important; line-height:1.15; }
+      .app-header p { font-size:12px!important; line-height:1.4; }
+      .header-meta { margin-left:50px; font-size:9px; }
+      #signedIn > .card:first-child { padding:15px!important; }
+      #signedIn .topline { flex-direction:column; }
+      .workspace-intro { display:block!important; margin:16px 2px 12px!important; }
+      .workspace-intro h2 { font-size:clamp(21px,6vw,26px)!important; line-height:1.12; }
+      .workspace-intro p { margin-top:6px!important; line-height:1.5; overflow-wrap:anywhere; }
+      .card { padding:15px!important; border-radius:12px!important; }
+      .stat { padding:12px!important; }
+      .stat strong { font-size:clamp(20px,6vw,26px)!important; }
+      .login-shell { grid-template-columns:minmax(0,1fr)!important; }
+      .login-story { min-height:auto!important; padding:25px 20px!important; }
+      .login-message { margin:36px 0 22px!important; }
+      .login-message h2 { font-size:clamp(43px,12vw,64px)!important; }
+      .login-countdown-panel { max-width:none; }
+      .login-story-foot { margin-top:22px!important; }
+      .login-access { min-height:auto!important; padding:32px 20px!important; }
+      .login-access-inner { max-width:480px!important; }
+    }
+    @media (max-width:380px) {
+      main { padding-left:10px!important; padding-right:10px!important; }
+      .header-meta { margin-left:0; }
+      .login-journey-steps { gap:6px!important; font-size:8px!important; }
+      .login-journey-steps i { width:12px!important; }
+      .grid { gap:8px!important; }
+      .stat span { overflow-wrap:anywhere; }
+    }
+    @media (min-width:761px) {
+      body.is-authenticated .app-header { padding-top:calc(72px + env(safe-area-inset-top, 0px))!important; }
+    }
   </style>
 </head>
 <body class="login-screen" data-auth-page>
