@@ -18,14 +18,31 @@ async function handler(event) {
     const base = new URL(event.rawUrl).origin;
     const webhookUrl = `${base}/.netlify/functions/telegram-timer`;
     const tokenBot = env("TELEGRAM_TIMER_BOT_TOKEN");
-    const response = await fetch(`https://api.telegram.org/bot${tokenBot}/setWebhook`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ url:webhookUrl, secret_token:webhookSecret, allowed_updates:["message"], drop_pending_updates:false }) });
+    const response = await fetch(`https://api.telegram.org/bot${tokenBot}/setWebhook`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ url:webhookUrl, secret_token:webhookSecret, allowed_updates:["callback_query"], drop_pending_updates:false }) });
     const result = await response.json();
     if (!response.ok || result.ok !== true) return json(502,{ok:false,error:result.description || "Telegram webhook registration failed."});
     const meResponse = await fetch(`https://api.telegram.org/bot${tokenBot}/getMe`);
     const me = await meResponse.json();
     if (!meResponse.ok || me.ok !== true) return json(502,{ok:false,error:"Webhook registered, but bot identity lookup failed."});
-    await fetch(`https://api.telegram.org/bot${tokenBot}/setMyCommands`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ commands:[{command:"timer",description:"Start, pause, resume, stop or check a study timer"}] }) });
-    return json(200,{ok:true,webhookRegistered:true,botUsername:me.result.username,webhookPath:"/.netlify/functions/telegram-timer",groupChatConfigured:true,instructions:`In the group, use /timer@${me.result.username} help. Do not disable Telegram privacy mode.`});
+    const panelResponse = await fetch(`https://api.telegram.org/bot${tokenBot}/sendMessage`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        chat_id:env("TELEGRAM_GROUP_CHAT_ID"),
+        text:"📚 UPSC STUDY TIMER\n\nChoose an action below.\n\n👤 My timer is private to the student who taps its buttons.\n👥 Shared timer is one session counted for both students (logged once).\n\nOnly the two authorised student accounts can use these controls.",
+        reply_markup:{inline_keyboard:[
+          [{text:"👤 MY TIMER",callback_data:"timer|individual|state"}],
+          [{text:"▶ Start",callback_data:"timer|individual|start"},{text:"⏸ Pause",callback_data:"timer|individual|pause"}],
+          [{text:"▶ Resume",callback_data:"timer|individual|resume"},{text:"⏹ Stop",callback_data:"timer|individual|stop"},{text:"↻ Status",callback_data:"timer|individual|state"}],
+          [{text:"👥 SHARED TIMER",callback_data:"timer|shared|state"}],
+          [{text:"▶ Start",callback_data:"timer|shared|start"},{text:"⏸ Pause",callback_data:"timer|shared|pause"}],
+          [{text:"▶ Resume",callback_data:"timer|shared|resume"},{text:"⏹ Stop",callback_data:"timer|shared|stop"},{text:"↻ Status",callback_data:"timer|shared|state"}],
+          [{text:"⚙ Admin Mode",callback_data:"admin|open"}]
+        ]}
+      })
+    });
+    const panel = await panelResponse.json();
+    if (!panelResponse.ok || panel.ok !== true) return json(502,{ok:false,error:panel.description || "Webhook connected, but the timer button panel could not be posted to the group."});
+    return json(200,{ok:true,webhookRegistered:true,buttonPanelPosted:true,botUsername:me.result.username,webhookPath:"/.netlify/functions/telegram-timer",groupChatConfigured:true,instructions:"The timer control panel has been posted to the Telegram group. Use its buttons; no timer commands are needed."});
   } catch (error) { return json(500,{ok:false,error:error && error.message ? error.message : "Webhook setup failed."}); }
 }
 export default adapt(handler);

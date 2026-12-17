@@ -26,19 +26,43 @@ async function telegram(method, payload) {
   if (!response.ok || result.ok !== true) throw new Error(result.description || `Telegram ${method} failed.`);
   return result.result;
 }
-function parseCommand(text) {
-  const parts = String(text || "").trim().split(/\s+/);
-  if (!parts.length || !/^\/timer(?:@[A-Za-z0-9_]+)?$/i.test(parts[0])) return null;
-  const action = String(parts[1] || "help").toLowerCase();
-  const target = String(parts[2] || "").toLowerCase();
-  if (action === "help" && !target) return { action, mode: "" };
-  const mode = ["me", "individual", "personal"].includes(target) ? "individual" : ["group", "shared", "both"].includes(target) ? "shared" : "";
-  if (!mode || !["start", "pause", "resume", "stop", "status"].includes(action)) return { invalid: true };
-  return { action, mode };
+function timerKeyboard() {
+  const rows = [];
+  for (const [mode, label] of [["individual", "👤 MY TIMER"], ["shared", "👥 SHARED TIMER"]]) {
+    rows.push([{ text: label, callback_data: `timer|${mode}|state` }]);
+    rows.push([
+      { text: "▶ Start", callback_data: `timer|${mode}|start` },
+      { text: "⏸ Pause", callback_data: `timer|${mode}|pause` }
+    ]);
+    rows.push([
+      { text: "▶ Resume", callback_data: `timer|${mode}|resume` },
+      { text: "⏹ Stop", callback_data: `timer|${mode}|stop` },
+      { text: "↻ Status", callback_data: `timer|${mode}|state` }
+    ]);
+  }
+  rows.push([{ text: "⚙ Admin Mode", callback_data: "admin|open" }]);
+  return { inline_keyboard: rows };
 }
-function helpText(botUsername) {
-  const cmd = `/timer@${botUsername}`;
-  return `Study timer commands\n\nIndividual timer (only your own):\n${cmd} start me\n${cmd} pause me\n${cmd} resume me\n${cmd} stop me\n${cmd} status me\n\nShared timer (counts equally for both; logged once):\n${cmd} start group\n${cmd} pause group\n${cmd} resume group\n${cmd} stop group\n${cmd} status group\n\nOnly the two approved student Telegram accounts can control timers.`;
+function adminKeyboard() {
+  return { inline_keyboard: [
+    [{ text: "🗓 Day Reset", callback_data: "admin|reset|day" }, { text: "📅 Week Reset", callback_data: "admin|reset|week" }],
+    [{ text: "⏱ Complete Timer Reset", callback_data: "admin|reset|complete" }],
+    [{ text: "🗑 Record Reset (ALL DATA)", callback_data: "admin|reset|record" }],
+    [{ text: "↩ Back to Timer Controls", callback_data: "admin|back" }]
+  ] };
+}
+function confirmKeyboard(scope) {
+  return { inline_keyboard: [
+    [{ text: "⚠ CONFIRM RESET", callback_data: `admin|confirm|${scope}` }],
+    [{ text: "Cancel", callback_data: "admin|cancel" }]
+  ] };
+}
+function timerPanelText(details = "Choose an action below.") {
+  return `📚 UPSC STUDY TIMER\n\n${details}\n\n👤 My timer is private to the student who taps its buttons.\n👥 Shared timer is one session counted for both students (logged once).\n\nOnly the two authorised student accounts can use these controls.`;
+}
+function parseTimerCallback(data) {
+  const match = /^timer\|(individual|shared)\|(state|start|pause|resume|stop)$/.exec(String(data || ""));
+  return match ? { mode: match[1], action: match[2] } : null;
 }
 function duration(ms) {
   const s = Math.floor(Math.max(0, Number(ms || 0)) / 1000);
@@ -51,49 +75,91 @@ async function handler(event) {
     const supplied = event.headers["x-telegram-bot-api-secret-token"] || event.headers["X-Telegram-Bot-Api-Secret-Token"] || "";
     if (supplied !== expected) return json(401, { ok: false, error: "Unauthorized webhook." });
     const update = JSON.parse(event.body || "{}");
-    const message = update.message || update.edited_message;
-    if (!message || !message.chat || !message.from || !message.text) return json(200, { ok: true, ignored: true });
+    const callback = update.callback_query;
+    const message = callback?.message;
+    const sender = callback?.from;
+    if (!callback || !message?.chat || !sender) return json(200, { ok: true, ignored: true });
+
     const expectedChat = String(env("TELEGRAM_GROUP_CHAT_ID"));
-    const senderId = String(message.from.id);
-    // Diagnostic metadata only: no message text, tokens, secrets, or record data are logged.
-    console.info("[telegram-timer] incoming Telegram message", {
-      chatId: String(message.chat.id),
-      chatType: String(message.chat.type || "unknown"),
-      senderId,
-      groupIdMatches: String(message.chat.id) === expectedChat,
-      senderIsBot: Boolean(message.from.is_bot)
+    const senderId = String(sender.id);
+    console.info("[telegram-timer] incoming Telegram button", {
+      chatId: String(message.chat.id), chatType: String(message.chat.type || "unknown"),
+      senderId, groupIdMatches: String(message.chat.id) === expectedChat,
+      senderIsBot: Boolean(sender.is_bot)
     });
-    if (String(message.chat.id) !== expectedChat) {
-      console.info("[telegram-timer] ignored: configured group ID does not match");
+    if (String(message.chat.id) !== expectedChat || !allowedIds().includes(senderId) || sender.is_bot) {
+      await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "This control is not available to this account.", show_alert: true });
       return json(200, { ok: true, ignored: true });
     }
-    if (!allowedIds().includes(senderId) || message.from.is_bot) {
-      console.info("[telegram-timer] ignored: sender is not an approved student");
+
+    const data = String(callback.data || "");
+    const adminMatch = /^admin\|(open|back|cancel|reset\|(day|week|complete|record)|confirm\|(day|week|complete|record))$/.exec(data);
+    if (adminMatch) {
+      const isAdmin = senderId === String(env("ADMIN_TELEGRAM_ID"));
+      if (!isAdmin) {
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Administrator access only.", show_alert: true });
+        return json(200, { ok: true, ignored: true });
+      }
+      const [, command, resetScope, confirmScope] = adminMatch;
+      if (command === "open") {
+        await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id,
+          text: "⚙ UPSC ADMIN MODE\n\nChoose a reset operation. Every operation requires a separate confirmation.\n\n• Day Reset: today's timer data only\n• Week Reset: this week's timer data only\n• Complete Timer Reset: all timer data\n• Record Reset: all learning records, MRI and timer data; logins and authentication are preserved.", reply_markup: adminKeyboard() });
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Admin mode opened." });
+        return json(200, { ok: true });
+      }
+      if (command === "back" || command === "cancel") {
+        await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id,
+          text: timerPanelText(command === "cancel" ? "Reset cancelled. No data was changed." : "Choose an action below."), reply_markup: timerKeyboard() });
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: command === "cancel" ? "Reset cancelled." : "Back to timer controls." });
+        return json(200, { ok: true });
+      }
+      if (command.startsWith("reset|")) {
+        const scope = resetScope;
+        const labels = { day: "TODAY'S TIMER DATA", week: "THIS WEEK'S TIMER DATA", complete: "ALL TIMER DATA", record: "ALL PLATFORM RECORDS INCLUDING MRI AND TIMER DATA" };
+        await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id,
+          text: `⚠ CONFIRM ${labels[scope]} RESET\n\n${scope === "record" ? "This permanently deletes both students' saved learning records, mock results, revision data, MRI, timer history and weekly report snapshots. Login accounts, passkeys, passphrases, encryption salt and admin access remain." : "This permanently deletes the selected timer data and may clear active timer sessions in the selected period."}\n\nAre you sure?`, reply_markup: confirmKeyboard(scope) });
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Review the reset scope and confirm." });
+        return json(200, { ok: true });
+      }
+      if (command.startsWith("confirm|")) {
+        const scope = confirmScope;
+        const user = { id: senderId, name: String(sender.first_name || "Admin"), username: String(sender.username || ""), isAdmin: true };
+        const result = await appsScript("adminReset", [{ scope }], user);
+        const messageText = scope === "record"
+          ? "✅ RECORD RESET COMPLETE\nAll saved learning and timer records were cleared. Student logins, passkeys, passphrases, encryption configuration and admin access were preserved."
+          : `✅ ${scope.toUpperCase()} TIMER RESET COMPLETE\nDeleted sessions: ${result.deletedSessions || 0}\nCleared active timers: ${result.clearedActiveTimers || 0}`;
+        await telegram("editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: messageText + "\n\nAdmin controls:", reply_markup: adminKeyboard() });
+        await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Reset completed.", show_alert: true });
+        return json(200, { ok: true });
+      }
+    }
+    const selection = parseTimerCallback(callback.data);
+    if (!selection) {
+      await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Invalid timer button.", show_alert: true });
       return json(200, { ok: true, ignored: true });
     }
-    const command = parseCommand(message.text);
-    if (!command) return json(200, { ok: true, ignored: true });
-    const botInfo = await telegram("getMe", {});
-    let reply;
-    if (command.action === "help" && !command.invalid) {
-      reply = helpText(botInfo.username);
-    } else if (command.invalid) {
-      reply = `Invalid timer command.\nUse /timer@${botInfo.username} help`;
-    } else {
-      const user = { id: senderId, name: String(message.from.first_name || "Student"), username: String(message.from.username || ""), isAdmin: senderId === String(env("ADMIN_TELEGRAM_ID")) };
-      const action = command.action === "status" ? "state" : command.action;
-      const result = await appsScript("studyTimer", [{ mode: command.mode, action }], user);
-      const timer = result.timer;
-      const label = command.mode === "shared" ? "Shared group timer" : "Your individual timer";
-      const state = timer.status === "running" ? "RUNNING" : timer.status === "paused" ? "PAUSED" : "NOT RUNNING";
-      reply = `${label}\nStatus: ${state}\nElapsed: ${duration(timer.elapsedMs)}\n${command.mode === "shared" ? "This is one shared session for both students; combined time is counted once." : "This session belongs only to you."}`;
-    }
-    await telegram("sendMessage", { chat_id: message.chat.id, text: reply, reply_to_message_id: message.message_id, allow_sending_without_reply: true });
+    const user = {
+      id: senderId,
+      name: String(sender.first_name || "Student"),
+      username: String(sender.username || ""),
+      isAdmin: senderId === String(env("ADMIN_TELEGRAM_ID"))
+    };
+    const result = await appsScript("studyTimer", [{ mode: selection.mode, action: selection.action }], user);
+    const timer = result.timer;
+    const label = selection.mode === "shared" ? "👥 Shared group timer" : "👤 Your individual timer";
+    const state = timer.status === "running" ? "🟢 RUNNING" : timer.status === "paused" ? "🟡 PAUSED" : "⚪ NOT RUNNING";
+    const details = `${label}\nStatus: ${state}\nElapsed: ${duration(timer.elapsedMs)}\nAction: ${selection.action.toUpperCase()}`;
+    await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: `${selection.mode === "shared" ? "Shared" : "Personal"} timer: ${timer.status}.` });
+    await telegram("editMessageText", {
+      chat_id: message.chat.id,
+      message_id: message.message_id,
+      text: timerPanelText(details),
+      reply_markup: timerKeyboard()
+    });
     return json(200, { ok: true });
   } catch (error) {
-    // Keep diagnostic details in private Netlify logs; never send them to the Telegram group.
-    console.error("[telegram-timer] processing failed", error && error.message ? error.message : "Unknown error");
-    return json(200, { ok: false, error: error && error.message ? error.message : "Timer command failed." });
+    console.error("[telegram-timer] button processing failed", error && error.message ? error.message : "Unknown error");
+    return json(200, { ok: false, error: error && error.message ? error.message : "Timer button failed." });
   }
 }
 export default adapt(handler);

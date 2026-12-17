@@ -829,9 +829,9 @@
           <div class="card" style="margin-top:14px">
             <h3>Telegram group controls</h3>
             <p class="muted">Start and control individual or shared timers directly in the approved Telegram group. Only the two approved student accounts can issue commands.</p>
-            <button id="telegramTimerSetup" class="secondary" onclick="setupTelegramTimerBot()" style="display:none">Connect timer commands to Telegram group</button>
+            <button id="telegramTimerSetup" class="secondary" onclick="setupTelegramTimerBot()" style="display:none">Post timer buttons to Telegram group</button>
             <div id="telegramTimerSetupStatus" class="muted" role="status" aria-live="polite"></div>
-            <p class="muted">Commands: <code>/timer@BOT_USERNAME start me</code> or <code>/timer@BOT_USERNAME start group</code>. Use pause, resume, stop or status in place of start.</p>
+            <p class="muted">Use the Telegram group buttons for personal and shared timer controls. The administrator can open Admin Mode for confirmed timer and record reset operations.</p>
           </div>
           <p class="muted" style="margin-top:12px">The shared timer is one session, not two separate timers. Its duration will be attributed to both students in individual reports and counted once in the combined group total.</p>
         </div>
@@ -2748,7 +2748,7 @@ async function setupTelegramTimerBot() {
     const response=await fetch('/.netlify/functions/telegram-timer-setup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     const result=await response.json();
     if(!response.ok||result.ok!==true)throw new Error(result.error||'Telegram setup failed.');
-    if(status)status.textContent=`Connected to @${result.botUsername}. In the group, send /timer@${result.botUsername} help.`;
+    if(status)status.textContent=`Connected to @${result.botUsername}. Timer button panel posted in the Telegram group.`;
   } catch(e) { if(status)status.textContent='Telegram setup failed: '+e.message; }
   finally { if(button)button.disabled=false; }
 }

@@ -410,6 +410,89 @@ function timerLogSheet_() {
 function publicTimerState_(state, nowMs) {
   return { mode: state.mode, status: state.status, sessionId: state.sessionId || "", startedAt: state.startedAt || "", elapsedMs: timerElapsedMs_(state, nowMs), serverNow: new Date(nowMs).toISOString() };
 }
+/* ================= ADMIN RESET CONTROLS =================
+ * Destructive operations are invoked only after a second,
+ * explicit confirmation in the authorised Telegram admin flow.
+ * Authentication, passkeys, KDF_SALT and app configuration are preserved.
+ */
+function resetTimerData_(scope) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const now = new Date();
+    let startMs = null, endMs = null;
+    if (scope === "day" || scope === "week") {
+      const today = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
+      const startDate = new Date(today + "T00:00:00+05:30");
+      if (scope === "day") {
+        startMs = startDate.getTime();
+        endMs = startMs + 24 * 60 * 60 * 1000;
+      } else {
+        const weekday = startDate.getDay();
+        const daysSinceMonday = (weekday + 6) % 7;
+        startMs = startDate.getTime() - daysSinceMonday * 86400000;
+        endMs = startMs + 7 * 86400000;
+      }
+    } else if (scope !== "complete") {
+      throw new Error("Invalid timer reset scope.");
+    }
+    let deletedSessions = 0;
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName(TIMER_LOG_SHEET);
+    if (sheet && sheet.getLastRow() >= 2) {
+      const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const started = new Date(rows[i][3]).getTime();
+        const inScope = scope === "complete" || (Number.isFinite(started) && started >= startMs && started < endMs);
+        if (inScope) { sheet.deleteRow(i + 2); deletedSessions++; }
+      }
+    }
+    const props = PropertiesService.getScriptProperties();
+    const allProps = props.getProperties();
+    let clearedActive = 0;
+    Object.keys(allProps).forEach(function(key) {
+      if (key !== "STUDY_TIMER_SHARED" && !key.startsWith("STUDY_TIMER_INDIVIDUAL_")) return;
+      let state = {};
+      try { state = JSON.parse(allProps[key] || "{}"); } catch (e) {}
+      const started = new Date(state.startedAt || "").getTime();
+      const inScope = scope === "complete" || (Number.isFinite(started) && started >= startMs && started < endMs);
+      if (inScope) { props.deleteProperty(key); clearedActive++; }
+    });
+    return { ok: true, scope: scope, deletedSessions: deletedSessions, clearedActiveTimers: clearedActive };
+  } finally { lock.releaseLock(); }
+}
+function adminRecordReset_(user) {
+  requireAdmin_(user);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = getDatabase();
+    const targets = [RECORDS_SHEET, TIMER_LOG_SHEET, WEEKLY_REPORT_SHEET, SENT_SHEET, "Sheet1"];
+    const deleted = {};
+    targets.forEach(function(name) {
+      const sheet = ss.getSheetByName(name);
+      if (!sheet || sheet.getLastRow() < 2) { deleted[name] = 0; return; }
+      const count = sheet.getLastRow() - 1;
+      sheet.deleteRows(2, count);
+      deleted[name] = count;
+    });
+    const props = PropertiesService.getScriptProperties();
+    const allProps = props.getProperties();
+    Object.keys(allProps).forEach(function(key) {
+      if (key === "STUDY_TIMER_SHARED" || key.startsWith("STUDY_TIMER_INDIVIDUAL_")) props.deleteProperty(key);
+    });
+    // Preserve passkeys, AppMeta (including KDF_SALT and schedules), logins and admin access.
+    return { ok: true, deletedRows: deleted, authenticationPreserved: true };
+  } finally { lock.releaseLock(); }
+}
+function adminReset(user, args) {
+  requireAdmin_(user);
+  const request = args[0] || {};
+  const scope = String(request.scope || "");
+  if (scope === "record") return adminRecordReset_(user);
+  return resetTimerData_(scope);
+}
+
 function studyTimer(user, args) {
   const request = args[0] || {};
   const mode = String(request.mode || "individual");
@@ -569,6 +652,7 @@ function handleAction(data) {
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
   if(action==="studyTimer")return studyTimer(user,args);
+  if(action==="adminReset")return adminReset(user,args);
   if(action==="getWeeklyTimerSummary")return getWeeklyTimerSummary(user,args);
   if(action==="saveWeeklyReportSnapshot")return saveWeeklyReportSnapshot(user,args);
   if(action==="listRecords")return listRecords(user);
