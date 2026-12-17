@@ -1296,6 +1296,14 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 #calendarView table{min-width:900px}
 #calendarView th,#calendarView td{padding:9px 10px;vertical-align:top}
 
+
+.calendar-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0 16px}
+.calendar-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#64748b)}
+.calendar-legend-item i{display:inline-block;width:9px;height:9px;border-radius:3px;flex:0 0 9px}
+.calendar-event{white-space:normal;margin-top:5px;padding:5px 7px;border-left:4px solid var(--event-color,#64748b);border-radius:4px;background:#f8fafc;color:#263238;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.calendar-plan-summary .stat{min-width:0}
+@media(max-width:700px){#calendarView .calendar-legend{gap:7px 10px}.calendar-event{font-size:11px}}
+
 </style>
 </head>
 <body class="login-screen" data-auth-page>
@@ -2610,16 +2618,45 @@ function setCalendarMode(mode){
   if(monthPicker)monthPicker.hidden=calendarMode==='plan108';
   if(calendarMode==='plan108')render108DayPlanCalendar();else renderCalendar();
 }
+function calendarEventMeta(record){
+  const d=record.data||{};
+  switch(record.recordType){
+    case 'progress':
+      if(d.trackerKind==='subjectTracker')return null;
+      return {date:d.date,label:`Study · ${d.subject||''}${d.topic?' — '+d.topic:''}`,kind:'personal-study'};
+    case 'mock': return {date:d.date,label:`GS mock${d.score!=null?' · '+d.score:''}`,kind:'personal-mock'};
+    case 'csat': return {date:d.date,label:`CSAT practice · ${d.minutes||0} min`,kind:'personal-csat'};
+    case 'pyq': return {date:d.date,label:`PYQ · ${d.subject||''}${d.topic?' — '+d.topic:''}`,kind:'personal-pyq'};
+    case 'revision': return {date:d.dueDate,label:`Revision · ${d.topic||d.subject||''}${d.completed?' · completed':' · due'}`,kind:'personal-revision'};
+    case 'error': return {date:d.revisit,label:`Error review · ${d.topic||d.subject||''}`,kind:'personal-error'};
+    default:return null;
+  }
+}
+function calendarEventColor(kind){
+  return ({
+    'planned-study':'#4f46e5','planned-checkpoint':'#d97706','planned-csat':'#0d9488',
+    'personal-study':'#2563eb','personal-mock':'#7c3aed','personal-csat':'#0f766e',
+    'personal-pyq':'#0284c7','personal-revision':'#ca8a04','personal-error':'#dc2626'
+  })[kind]||'#64748b';
+}
+function calendarLegend(){
+  const items=[
+    ['#4f46e5','Shared 108-day plan'],['#d97706','Checkpoint'],['#0d9488','Planned daily CSAT'],
+    ['#2563eb','Your study'],['#7c3aed','Your GS mock'],['#0f766e','Your CSAT'],
+    ['#0284c7','Your PYQ'],['#ca8a04','Your revision'],['#dc2626','Your error review']
+  ];
+  return `<div class="calendar-legend">${items.map(([color,label])=>`<span class="calendar-legend-item"><i style="background:${color}"></i>${esc(label)}</span>`).join('')}</div>`;
+}
 function render108DayPlanCalendar(){
   const host=document.getElementById('calendarView'); if(!host)return;
   const plan=build108DayPlan();
   const fmt=value=>{if(!value)return '—';const d=new Date(`${value}T00:00:00`);return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});};
   const personalByDate={};
+  // Personal records are deliberately filtered to the signed-in student's account.
   (allRecords||[]).filter(r=>r&&r.data&&mine(r)).forEach(r=>{
-    const d=r.data||{};
-    const date=d.date||d.dueDate||d.revisit;
-    if(!date)return;
-    (personalByDate[date] ||= []).push(r);
+    const event=calendarEventMeta(r);
+    if(!event||!event.date)return;
+    (personalByDate[event.date] ||= []).push(event);
   });
   const first=plan[0]?.date||'';
   const last=plan[plan.length-1]?.date||'';
@@ -2627,19 +2664,21 @@ function render108DayPlanCalendar(){
   let rows='';
   plan.forEach(item=>{
     const activity=personalByDate[item.date]||[];
-    const kinds=[...new Set(activity.map(r=>r.recordType))];
-    const activityText=activity.length?`${activity.length} personal record${activity.length===1?'':'s'} · ${kinds.map(esc).join(', ')}`:'No personal activity logged';
-    rows+=`<tr><td>${item.day}</td><td>${fmt(item.date)}</td><td>${esc(item.phase||'')}</td><td>${esc(item.subject||'')}</td><td>${esc(item.focus||'')}</td><td>30-minute practice</td><td>${item.checkpoint?`<span class="pill badge">${esc(item.checkpoint)}</span>`:'—'}</td><td><span class="muted">${activityText}</span></td></tr>`;
+    const activityHtml=activity.length?activity.map(event=>`<div class="calendar-event calendar-${event.kind}" style="--event-color:${calendarEventColor(event.kind)}">${esc(event.label)}</div>`).join(''):'<span class="muted">No personal activity logged</span>';
+    const planned=`<div class="calendar-event calendar-planned-study" style="--event-color:${calendarEventColor('planned-study')}">${esc(item.subject||'')} · ${esc(item.focus||'')}</div>`;
+    const csat=`<div class="calendar-event calendar-planned-csat" style="--event-color:${calendarEventColor('planned-csat')}">30-minute practice</div>`;
+    const checkpoint=item.checkpoint?`<div class="calendar-event calendar-planned-checkpoint" style="--event-color:${calendarEventColor('planned-checkpoint')}">${esc(item.checkpoint)}</div>`:'—';
+    rows+=`<tr><td>${item.day}</td><td>${fmt(item.date)}</td><td>${esc(item.phase||'')}</td><td>${planned}</td><td>${csat}</td><td>${checkpoint}</td><td>${activityHtml}</td></tr>`;
   });
   const phaseCounts={};plan.forEach(item=>phaseCounts[item.phase||'Other']=(phaseCounts[item.phase||'Other']||0)+1);
-  host.innerHTML=`<div class="grid calendar-plan-summary">
+  host.innerHTML=`${calendarLegend()}<div class="grid calendar-plan-summary">
     <div class="stat"><span>Plan duration</span><strong>108 days</strong></div>
     <div class="stat"><span>Schedule dates</span><strong>${fmt(first)} – ${fmt(last)}</strong></div>
-    <div class="stat"><span>Days with personal records</span><strong>${loggedDays}/108</strong></div>
+    <div class="stat"><span>Days with your activity</span><strong>${loggedDays}/108</strong></div>
     <div class="stat"><span>Plan checkpoints</span><strong>${plan.filter(x=>x.checkpoint).length}</strong></div>
   </div>
-  <div class="actions" style="margin:12px 0;flex-wrap:wrap"><span class="pill badge">Shared plan</span><span class="muted">Study dates and topics are common to both students. Activity indicators show only your own records.</span></div>
-  <div class="tablewrap"><table class="calendar"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th><th>Daily CSAT</th><th>Checkpoint</th><th>Your activity</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="actions" style="margin:12px 0;flex-wrap:wrap"><span class="pill badge">Shared plan</span><span class="muted">Each row shows the shared plan and every personal record you logged for that date. Other students' private records are not displayed.</span></div>
+  <div class="tablewrap"><table class="calendar"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Planned study</th><th>Daily CSAT</th><th>Checkpoint</th><th>Your personal items</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="card" style="margin-top:14px"><h3>Plan phase distribution</h3><div class="grid">${Object.entries(phaseCounts).map(([phase,count])=>`<div class="stat"><span>${esc(phase)}</span><strong>${count} days</strong></div>`).join('')}</div></div>`;
 }
 function renderCalendar() {
@@ -2658,13 +2697,9 @@ function renderCalendar() {
     add(item.date,'DAILY CSAT · 30-minute practice','Planned CSAT');
   });
 
-  allRecords.forEach(r=>{if(!r.data)return;const d=r.data;
-    if(r.recordType==='progress'&&d.trackerKind!=='subjectTracker')add(d.date,`${ownerName(r.ownerEmail)} · Study: ${d.subject||''}`,'Study');
-    if(r.recordType==='mock')add(d.date,`${ownerName(r.ownerEmail)} · Mock test`,'Mock');
-    if(r.recordType==='csat')add(d.date,`${ownerName(r.ownerEmail)} · CSAT ${d.minutes||0}m`,'CSAT');
-    if(r.recordType==='pyq')add(d.date,`${ownerName(r.ownerEmail)} · PYQ ${d.subject||''}`,'PYQ');
-    if(r.recordType==='revision')add(d.dueDate,`${ownerName(r.ownerEmail)} · Revision ${d.topic||''}${d.completed?' (done)':''}`,'Revision');
-    if(r.recordType==='error')add(d.revisit,`${ownerName(r.ownerEmail)} · Revisit error ${d.topic||''}`,'Error review');
+  allRecords.filter(r=>r&&r.data&&mine(r)).forEach(r=>{
+    const event=calendarEventMeta(r);
+    if(event)add(event.date,event.label,event.kind);
   });
   MOCK_DATES.forEach((d,i)=>add(d,`Scheduled GS full-length mock ${i+1}`,'Planned mock'));
   const start=(first.getDay()+6)%7;
@@ -2673,11 +2708,11 @@ function renderCalendar() {
   for(let day=1;day<=days;day++){
     const date=`${month}-${String(day).padStart(2,'0')}`;
     const ev=events[date]||[];
-    cells+=`<td style="vertical-align:top;min-width:145px;height:120px"><b>${day}</b>${ev.map(e=>`<div class="muted" style="white-space:normal;margin-top:4px;padding:3px 5px;border-left:3px solid ${e.kind==='Planned checkpoint'?'#d97706':e.kind==='Planned CSAT'?'#0d9488':e.kind==='Planned study'?'#4f46e5':'#cbd5e1'};background:#f8fafc">${esc(e.label)}</div>`).join('')}</td>`;
+    cells+=`<td style="vertical-align:top;min-width:145px;height:120px"><b>${day}</b>${ev.map(e=>{const color=calendarEventColor(e.kind==='Planned study'?'planned-study':e.kind==='Planned checkpoint'?'planned-checkpoint':e.kind==='Planned CSAT'?'planned-csat':e.kind);return `<div class="calendar-event" style="--event-color:${color}">${esc(e.label)}</div>`;}).join('')}</td>`;
     if((start+day)%7===0 && day!==days)cells+='</tr><tr>';
   }
   cells+='</tr></tbody></table></div>';
-  document.getElementById('calendarView').innerHTML='<p class="muted">Purple = shared 108-day study plan · Amber = sectional checkpoint · Teal = daily CSAT practice. Admin changes appear here after saving the shared plan. Personal study logs and revision reminders appear alongside the plan.</p>'+cells;
+  document.getElementById('calendarView').innerHTML=calendarLegend()+'<p class="muted">The shared 108-day plan appears alongside your own recorded activities. Other students’ personal records are hidden.</p>'+cells;
 }
 function renderTopicWeakness() {
   const summary=document.getElementById('topicWeaknessSummary');
