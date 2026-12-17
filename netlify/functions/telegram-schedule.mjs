@@ -1,5 +1,6 @@
 
 import { adapt } from "./_compat.mjs";
+import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
 
 const MOCK = [
   "2027-04-15",
@@ -17,14 +18,11 @@ const MOCK = [
 ];
 
 async function appsScript(action, args = []) {
-  const url = process.env.APPS_SCRIPT_URL;
-  const secret = process.env.NETLIFY_API_SECRET;
-
-  if (!url || !secret) {
-    throw new Error("Apps Script configuration is missing.");
-  }
+  const { url } = getAppsScriptConfig();
+  const secret = getAppsScriptSecret();
 
   const response = await fetch(url, {
+    redirect: "follow",
     method: "POST",
     headers: {
       "Content-Type": "application/json"

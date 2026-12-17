@@ -1,5 +1,6 @@
 
 import { adapt } from "./_compat.mjs";
+import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
 import { jwtVerify } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import {
@@ -124,48 +125,58 @@ async function requireAdmin(event) {
   return user;
 }
 
+async function postToAppsScriptPreservingMethod(url, bodyText) {
+  // Apps Script ContentService may redirect its response to script.googleusercontent.com.
+  // Fetch's automatic 302 handling can turn a POST into a GET. Follow only trusted
+  // Google Apps Script redirects manually and resend the original POST body.
+  let currentUrl = new URL(url);
+  const allowedHosts = new Set(["script.google.com", "script.googleusercontent.com"]);
+
+  for (let hop = 0; hop <= 5; hop++) {
+    if (currentUrl.protocol !== "https:" || !allowedHosts.has(currentUrl.hostname.toLowerCase())) {
+      throw new Error("Apps Script returned a redirect to an untrusted URL.");
+    }
+
+    const response = await fetch(currentUrl, {
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: bodyText,
+      signal: AbortSignal.timeout(25000)
+    });
+
+    if (![301, 302, 303, 307, 308].includes(response.status)) {
+      return response;
+    }
+
+    const location = response.headers.get("location");
+    if (!location) {
+      throw new Error("Apps Script returned a redirect without a Location header.");
+    }
+    if (hop === 5) {
+      throw new Error("Apps Script exceeded the maximum trusted redirect count.");
+    }
+
+    currentUrl = new URL(location, currentUrl);
+  }
+
+  throw new Error("Apps Script redirect handling stopped unexpectedly.");
+}
+
 async function appsScript(action, args, user) {
-  let endpoint;
-  let secret;
-  try {
-    endpoint = env("APPS_SCRIPT_URL").trim();
-    secret = env("NETLIFY_API_SECRET");
-  } catch (error) {
-    throw new Error(`[Apps Script configuration] ${error.message || "Required environment variable is missing."}`);
-  }
-
-  let parsedEndpoint;
-  try {
-    parsedEndpoint = new URL(endpoint);
-  } catch {
-    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL is not a valid absolute URL.");
-  }
-
-  if (parsedEndpoint.protocol !== "https:") {
-    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must use HTTPS.");
-  }
-  const allowedAppsScriptHosts = new Set(["script.google.com", "script.googleusercontent.com"]);
-  if (!allowedAppsScriptHosts.has(parsedEndpoint.hostname.toLowerCase())) {
-    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must be the deployed Google Apps Script Web App URL.");
-  }
-  if (!/^\/macros\/s\/[^/]+\/exec\/?$/.test(parsedEndpoint.pathname)) {
-    throw new Error("[Apps Script configuration] APPS_SCRIPT_URL must point to a deployed Web App path ending in /exec (not /dev).");
-  }
-
-  if (secret.length < 32) {
-    throw new Error("[Apps Script configuration] NETLIFY_API_SECRET must contain at least 32 characters.");
-  }
-
+  const config = getAppsScriptConfig();
+  const secret = getAppsScriptSecret();
   let response;
   try {
-    response = await fetch(endpoint, {
-      method: "POST",
-      redirect: "follow",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ secret, action, args, user })
-    });
+    response = await postToAppsScriptPreservingMethod(
+      config.url,
+      JSON.stringify({ secret, action, args, user })
+    );
   } catch (error) {
-    throw new Error(`[Apps Script network] Could not reach the Apps Script Web App: ${error.message || "network request failed"}`);
+    throw new Error(`[Apps Script network] Could not reach the deployed Web App: ${error.message || "network request failed"}`);
   }
 
   const responseText = await response.text();
@@ -177,10 +188,13 @@ async function appsScript(action, args, user) {
     const preview = responseText.replace(/\s+/g, " ").slice(0, 180);
     throw new Error(
       `[Apps Script response] Expected JSON for action "${action}" but received HTTP ${response.status} (${contentType}). ` +
-      `Check that APPS_SCRIPT_URL points to the deployed /exec URL and that the Web App is accessible. Response: ${preview || "(empty)"}`
+      `The Web App may not be deployed for access by the Netlify service. Response: ${preview || "(empty)"}`
     );
   }
 
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error(`[Apps Script response] Action "${action}" returned an unexpected JSON value.`);
+  }
   if (!response.ok || data.ok === false) {
     const detail = data.error || data.message || `HTTP ${response.status}`;
     const requestId = data.diagnostic?.requestId || data.requestDiagnostic?.requestId;
@@ -188,10 +202,6 @@ async function appsScript(action, args, user) {
       `[Apps Script ${response.status}] Action "${action}" failed: ${detail}` +
       (requestId ? ` (request ${requestId})` : "")
     );
-  }
-
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new Error(`[Apps Script response] Action "${action}" returned an unexpected JSON value.`);
   }
   return data;
 }
@@ -474,13 +484,30 @@ async function googleCalendarSync_(user,args) {
 
 async function handler(event) {
   try {
+    const requestUrl = new URL(event.rawUrl);
+    const requestedAction = requestUrl.searchParams.get("action");
+    if (event.httpMethod === "GET" && requestedAction === "health") {
+      const config = getAppsScriptConfig();
+      const secret = String(process.env.NETLIFY_API_SECRET || "");
+      return json(200, {
+        ok: true,
+        service: "UPSC Prelims Studio API",
+        appsScriptConfigured: true,
+        appsScriptUrlSource: config.source,
+        environmentUrlPresent: config.configuredUrlPresent,
+        environmentUrlMatchesPinned: config.configuredUrlValid,
+        resolvedHost: new URL(config.url).hostname,
+        resolvedPathValid: /^\/macros\/s\/[^/]+\/exec\/?$/.test(new URL(config.url).pathname),
+        apiSecretConfigured: secret.length >= 32
+      });
+    }
     if (event.httpMethod !== "POST") {
       return json(405, { error: "POST required." });
     }
 
     const body = JSON.parse(event.body || "{}");
     const args = Array.isArray(body.args) ? body.args : [];
-    const action = new URL(event.rawUrl).searchParams.get("action");
+    const action = requestedAction;
 
     const user = await sessionUser(event);
 
@@ -489,10 +516,13 @@ async function handler(event) {
     if (action === "googleCalendarSync") return json(200, await googleCalendarSync_(user,args));
     if (action === "googleCalendarDiagnostics") {
       if (!user.isAdmin) throw new Error("Administrator access only.");
+      const resolved = getAppsScriptConfig();
       const configured = {
-        appsScriptUrlPresent: !!process.env.APPS_SCRIPT_URL,
+        appsScriptUrlPresent: resolved.configuredUrlPresent,
+        appsScriptUrlMatchesPinned: resolved.configuredUrlValid,
+        appsScriptUrlSource: resolved.source,
         appsScriptSecretPresent: !!process.env.NETLIFY_API_SECRET,
-        appsScriptSecretLengthValid: !!process.env.NETLIFY_API_SECRET && process.env.NETLIFY_API_SECRET.length >= 32
+        appsScriptSecretLengthValid: !!process.env.NETLIFY_API_SECRET && process.env.NETLIFY_API_SECRET.trim().length >= 32
       };
       const status = await appsScript("googleCalendarStatus", [], user);
       return json(200, {

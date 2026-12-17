@@ -4,11 +4,13 @@ function env(name) {
   return value;
 }
 async function appsScript(action, args) {
-  const response = await fetch(env("APPS_SCRIPT_URL"), {
+  const { url } = getAppsScriptConfig();
+  const response = await fetch(url, {
     method: "POST",
+    redirect: "follow",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      secret: env("NETLIFY_API_SECRET"),
+      secret: getAppsScriptSecret(),
       action,
       args: Array.isArray(args) ? args : [],
       user: null

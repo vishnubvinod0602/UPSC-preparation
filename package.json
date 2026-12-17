@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "netlify dev",
-    "build": "echo 'Static site and Netlify Functions ready'"
+    "build": "node scripts/validate-build.mjs"
   },
   "dependencies": {
     "googleapis": "^144.0.0",

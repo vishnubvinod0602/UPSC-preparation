@@ -1,4 +1,5 @@
 import { adapt } from "./_compat.mjs";
+import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
 
 function json(statusCode, body) {
   return { statusCode, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, body: JSON.stringify(body) };
@@ -10,9 +11,10 @@ function allowedIds() {
   return ids;
 }
 async function appsScript(action, args, user) {
-  const response = await fetch(env("APPS_SCRIPT_URL"), {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ secret: env("NETLIFY_API_SECRET"), action, args, user })
+  const { url } = getAppsScriptConfig();
+  const response = await fetch(url, {
+    method: "POST", redirect: "follow", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: getAppsScriptSecret(), action, args, user })
   });
   const result = await response.json();
   if (!response.ok || result.ok !== true) throw new Error(result.error || "Timer service request failed.");
