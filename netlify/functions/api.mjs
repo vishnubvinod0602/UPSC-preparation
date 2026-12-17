@@ -1,7 +1,7 @@
 
 import { adapt } from "./_compat.mjs";
 import { jwtVerify } from "jose";
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -417,6 +417,21 @@ async function verifyPasskeyAuthentication(user, response) {
   return { ok: true, verified: true };
 }
 
+
+async function googleCalendarStatus_(user) {
+  return await appsScript("googleCalendarStatus", [], user);
+}
+async function googleCalendarSetEmail_(user,args) {
+  const email=String(args[0]?.email||"").trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid Google account email address.");
+  return await appsScript("googleCalendarSetEmail", [{email}], user);
+}
+async function googleCalendarSync_(user,args) {
+  const events=args[0]?.events;
+  if(!Array.isArray(events)||events.length>500) throw new Error("Calendar sync accepts up to 500 events.");
+  return await appsScript("googleCalendarSync", [{events}], user);
+}
+
 async function handler(event) {
   try {
     if (event.httpMethod !== "POST") {
@@ -428,6 +443,10 @@ async function handler(event) {
     const action = new URL(event.rawUrl).searchParams.get("action");
 
     const user = await sessionUser(event);
+
+    if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
+    if (action === "googleCalendarSetEmail") return json(200, await googleCalendarSetEmail_(user,args));
+    if (action === "googleCalendarSync") return json(200, await googleCalendarSync_(user,args));
 
     if (action === "passkeyRegistrationOptions") {
       return json(200, await passkeyRegistrationOptions(user));
