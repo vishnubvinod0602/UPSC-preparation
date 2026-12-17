@@ -3,7 +3,15 @@
 <head>
   <base href="/">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#19373b">
+  <meta name="description" content="Private two-student UPSC CSE Prelims study and progress dashboard.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="UPSC Studio">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   
   <style>
     :root { --ink:#17243a; --muted:#68768b; --line:#e1e7f0; --bg:#f4f7fb; --blue:#2459c5; --blue2:#eaf0ff; --green:#16794b; --red:#b42318; }
@@ -807,6 +815,308 @@
       main { padding-left:14px;padding-right:14px; }
     }
 
+
+
+    /* Responsive login rebuild — prevents fixed-column and injected-badge overflow. */
+    *,*::before,*::after { box-sizing:border-box; }
+    html { width:100%; min-width:320px; overflow-x:clip; }
+    body.login-screen { width:100%; min-width:320px; margin:0; overflow-x:clip!important; }
+    body.login-screen > main { width:100%!important; max-width:none!important; min-width:0!important; min-height:100svh; margin:0!important; padding:0!important; display:block!important; }
+    body.login-screen #loginCard.login-shell {
+      width:100%!important; max-width:100%!important; min-width:0!important;
+      min-height:100svh!important; height:auto!important;
+      display:grid!important; grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr)!important;
+      align-items:stretch; gap:0; overflow:clip!important; background:#f2f4f1!important;
+    }
+    body.login-screen .login-story {
+      width:100%; min-width:0!important; min-height:100svh!important; height:auto!important;
+      padding:clamp(24px,4.5vw,64px)!important; gap:clamp(22px,4vh,44px);
+      display:flex; flex-direction:column; justify-content:center; overflow:hidden;
+    }
+    body.login-screen .login-brand, body.login-screen .login-message,
+    body.login-screen .login-journey-note, body.login-screen .login-countdown-panel,
+    body.login-screen .login-story-foot { width:100%; max-width:620px; min-width:0; }
+    body.login-screen .login-message { margin:clamp(8px,2vh,24px) 0!important; }
+    body.login-screen .login-message h2 { max-width:100%; font-size:clamp(42px,5.5vw,76px)!important; line-height:.99!important; overflow-wrap:anywhere; }
+    body.login-screen .login-message p { max-width:48ch; font-size:clamp(12px,1.15vw,14px); }
+    body.login-screen .login-journey-note { margin:0!important; }
+    body.login-screen .login-journey-steps { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; min-width:0; }
+    body.login-screen .login-journey-steps b { white-space:normal; }
+    body.login-screen .login-journey-steps i { flex:0 1 22px; }
+    body.login-screen .login-countdown-panel { padding:clamp(14px,2vw,22px)!important; }
+    body.login-screen .login-countdown-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+    body.login-screen .login-date-chip { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+    body.login-screen .login-countdown-main { display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 12px; min-width:0; }
+    body.login-screen .login-countdown-main strong { font-size:clamp(48px,7vw,78px)!important; line-height:1; }
+    body.login-screen .login-countdown-main span { font-size:clamp(9px,1vw,11px); }
+    body.login-screen .login-countdown-panel p { font-size:clamp(10px,1vw,12px); line-height:1.5; overflow-wrap:anywhere; }
+    body.login-screen .login-story-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; margin-top:0!important; line-height:1.5; }
+    body.login-screen .login-access { width:100%; min-width:0!important; min-height:100svh!important; height:auto!important; padding:clamp(20px,4vw,58px)!important; display:flex; flex-direction:column; justify-content:center; align-items:center; }
+    body.login-screen .login-access-inner { width:100%!important; max-width:440px!important; min-width:0!important; padding:clamp(20px,3vw,38px)!important; }
+    body.login-screen .login-access h2 { font-size:clamp(30px,3.4vw,42px)!important; line-height:1.08; overflow-wrap:anywhere; }
+    body.login-screen .login-access-copy { font-size:clamp(12px,1.1vw,14px); }
+    body.login-screen .login-telegram-button { width:100%; min-width:0; min-height:54px!important; gap:clamp(8px,1.2vw,14px); padding-inline:clamp(10px,1.5vw,17px)!important; }
+    body.login-screen .login-telegram-button > span:nth-child(2) { min-width:0; text-align:left; overflow-wrap:anywhere; }
+    body.login-screen .login-button-arrow { flex:0 0 auto; }
+    body.login-screen .login-secure-note { min-width:0; align-items:flex-start; }
+    body.login-screen .login-secure-note > span:last-child { min-width:0; overflow-wrap:anywhere; }
+    body.login-screen .login-access-foot { width:100%; max-width:440px; flex-wrap:wrap; justify-content:space-between; gap:8px 12px; line-height:1.5; }
+    body.login-screen .login-status { max-width:100%; overflow-wrap:anywhere; }
+    /* Hide optional hosting badge overlays that can cover the sign-in action. */
+    body.login-screen #netlify-badge, body.login-screen .netlify-badge,
+    body.login-screen .netlify-identity-widget, body.login-screen [data-netlify-badge] { display:none!important; }
+    @media (max-width:900px) {
+      body.login-screen #loginCard.login-shell { grid-template-columns:minmax(0,1fr) minmax(0,.92fr)!important; }
+      body.login-screen .login-story { padding:28px!important; }
+      body.login-screen .login-access { padding:22px!important; }
+    }
+    @media (max-width:700px) {
+      body.login-screen #loginCard.login-shell { display:flex!important; flex-direction:column!important; min-height:100svh!important; }
+      body.login-screen .login-story { min-height:0!important; height:auto!important; padding:clamp(22px,6vw,32px) clamp(18px,5vw,28px)!important; gap:20px; }
+      body.login-screen .login-brand-mark { flex:0 0 42px; }
+      body.login-screen .login-message { margin:8px 0 2px!important; }
+      body.login-screen .login-message h2 { font-size:clamp(42px,11vw,60px)!important; margin:14px 0!important; }
+      body.login-screen .login-message p { font-size:13px; line-height:1.65; }
+      body.login-screen .login-journey-note > span { font-size:8px; }
+      body.login-screen .login-journey-steps { gap:7px; font-size:9px; }
+      body.login-screen .login-journey-steps i { flex-basis:14px; }
+      body.login-screen .login-countdown-panel { padding:15px!important; }
+      body.login-screen .login-countdown-main strong { font-size:clamp(48px,14vw,64px)!important; }
+      body.login-screen .login-story-foot { font-size:8px; }
+      body.login-screen .login-access { min-height:0!important; height:auto!important; padding:22px clamp(16px,5vw,28px) 30px!important; }
+      body.login-screen .login-access-inner { padding:clamp(20px,5vw,28px)!important; }
+      body.login-screen .login-access-icon { margin-bottom:18px!important; }
+      body.login-screen .login-access h2 { font-size:clamp(30px,8vw,36px)!important; }
+      body.login-screen .login-access-copy { margin-bottom:20px!important; }
+      body.login-screen .login-access-foot { margin-top:18px!important; }
+    }
+    @media (max-width:360px) {
+      body.login-screen .login-journey-steps { font-size:8px; gap:6px; }
+      body.login-screen .login-journey-steps i { flex-basis:9px; }
+      body.login-screen .login-telegram-button { font-size:11px!important; }
+      body.login-screen .login-date-chip { font-size:7px; }
+    }
+    @media (max-height:680px) and (min-width:701px) {
+      body.login-screen .login-story { justify-content:flex-start; gap:14px; }
+      body.login-screen .login-message { margin:4px 0!important; }
+      body.login-screen .login-message h2 { font-size:clamp(38px,4.5vw,58px)!important; margin:10px 0!important; }
+      body.login-screen .login-countdown-panel { padding:12px 16px!important; }
+      body.login-screen .login-access { padding-block:18px!important; }
+    }
+    @media(prefers-reduced-motion:reduce) { body.login-screen * { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+
+
+    /* Installable web-app affordance */
+    #pwaInstallButton {
+      position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(16px,env(safe-area-inset-bottom));
+      z-index:9998; display:none; align-items:center; gap:9px; padding:12px 16px;
+      border:1px solid rgba(255,255,255,.18); border-radius:999px; background:#19373b; color:#fff;
+      box-shadow:0 8px 28px rgba(16,42,46,.24); font-family:inherit; font-size:13px; font-weight:700; line-height:1.2; cursor:pointer;
+    }
+    #pwaInstallButton.visible { display:inline-flex; }
+    #pwaInstallButton:focus-visible { outline:3px solid #d7b477; outline-offset:3px; }
+    @media(max-width:420px) { #pwaInstallButton { right:12px; bottom:max(12px,env(safe-area-inset-bottom)); padding:11px 14px; } }
+
+    /* LOGIN REDESIGN v2 — Adminator-inspired auth composition, adapted to Telegram-only access. */
+    body.login-screen {
+      --auth-ink:#1e3036; --auth-muted:#68797b; --auth-line:#e1e8e5;
+      --auth-paper:#ffffff; --auth-canvas:#f3f6f4; --auth-green:#1e514b;
+      --auth-gold:#d6b77f;
+      min-width:320px; min-height:100vh; margin:0; overflow-x:hidden!important;
+      background:var(--auth-canvas)!important; color:var(--auth-ink);
+    }
+    body.login-screen *, body.login-screen *::before, body.login-screen *::after { box-sizing:border-box; }
+    body.login-screen > header.app-header { display:none!important; }
+    body.login-screen > main {
+      display:block!important; width:100%!important; max-width:none!important;
+      min-width:0!important; min-height:100vh; margin:0!important; padding:0!important;
+    }
+    body.login-screen #loginCard.login-shell {
+      display:grid!important; grid-template-columns:minmax(0,1.04fr) minmax(360px,.96fr)!important;
+      align-items:stretch; gap:0; width:100%!important; max-width:none!important;
+      min-width:0!important; min-height:100vh!important; height:auto!important;
+      overflow:clip!important; background:var(--auth-paper)!important;
+    }
+    body.login-screen .login-story {
+      position:relative; isolation:isolate; display:flex; flex-direction:column;
+      justify-content:space-between; align-items:flex-start; gap:clamp(22px,4vh,42px);
+      width:100%; min-width:0; min-height:100vh!important; height:auto!important;
+      padding:clamp(28px,4.8vw,68px)!important; overflow:hidden;
+      color:#f7faf8; background:
+        radial-gradient(ellipse at 82% 12%,rgba(214,183,127,.18),transparent 27rem),
+        linear-gradient(145deg,#142f36 0%,#1a4548 58%,#23594f 100%)!important;
+    }
+    body.login-screen .login-story::before,
+    body.login-screen .login-story::after {
+      content:""; position:absolute; z-index:-1; pointer-events:none;
+      border:1px solid rgba(231,213,178,.15); border-radius:50%;
+    }
+    body.login-screen .login-story::before { width:min(58vw,680px); aspect-ratio:1; right:-24%; top:16%; }
+    body.login-screen .login-story::after { width:min(40vw,470px); aspect-ratio:1; right:-13%; top:28%; }
+    body.login-screen .login-brand { display:flex; align-items:center; gap:12px; width:100%; min-width:0; }
+    body.login-screen .login-brand-mark {
+      display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px;
+      border:1px solid rgba(255,255,255,.26); border-radius:12px;
+      color:#1b3c3d!important; background:linear-gradient(145deg,#f0d9ad,#c49a60)!important;
+      box-shadow:0 8px 24px rgba(0,0,0,.12); font-size:14px; font-weight:900;
+    }
+    body.login-screen .login-brand span { display:block; margin:0 0 4px; color:#d9c49d!important; font-size:9px; font-weight:800; letter-spacing:.17em; line-height:1.4; }
+    body.login-screen .login-brand strong { display:block; color:#fff!important; font-size:17px; font-weight:750; letter-spacing:-.035em; line-height:1.25; }
+    body.login-screen .login-brand strong i { color:#e3c58e!important; font-style:normal; }
+    body.login-screen .login-message { width:100%; max-width:600px; min-width:0; margin:clamp(8px,2vh,24px) 0!important; }
+    body.login-screen .login-eyebrow { display:flex; align-items:center; flex-wrap:wrap; gap:9px; color:#dfc18b!important; font-size:9px; font-weight:800; letter-spacing:.16em; line-height:1.6; }
+    body.login-screen .login-eyebrow span { display:inline-block; flex:0 0 22px; width:22px; height:1px; background:#dfc18b; }
+    body.login-screen .login-message h2 {
+      max-width:100%; margin:19px 0 17px!important; color:#fff!important;
+      font-size:clamp(44px,5.8vw,78px)!important; font-weight:760!important;
+      line-height:.99!important; letter-spacing:-.065em!important; overflow-wrap:anywhere;
+    }
+    body.login-screen .login-message h2 em { color:#e2c48f!important; font-family:Georgia,serif; font-weight:500; }
+    body.login-screen .login-message p { max-width:48ch; margin:0; color:#c7d7d2!important; font-size:clamp(12px,1.1vw,14px); line-height:1.8; }
+    body.login-screen .login-journey-note { width:100%; max-width:600px; min-width:0; margin:0!important; }
+    body.login-screen .login-journey-note > span { display:block; margin-bottom:13px; color:#9fbab2; font-size:9px; font-weight:800; letter-spacing:.17em; line-height:1.5; }
+    body.login-screen .login-journey-steps { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-width:0; color:#e4eee9; }
+    body.login-screen .login-journey-steps b { font-size:clamp(9px,1vw,11px); font-weight:800; letter-spacing:.11em; line-height:1.5; white-space:normal; }
+    body.login-screen .login-journey-steps i { display:block; flex:0 1 26px; width:26px; height:1px; background:rgba(255,255,255,.3); }
+    body.login-screen .login-countdown-panel {
+      width:100%; max-width:600px; min-width:0; padding:clamp(15px,2vw,22px)!important;
+      border:1px solid rgba(255,255,255,.16)!important; border-radius:14px!important;
+      background:rgba(8,28,33,.28)!important; box-shadow:0 12px 34px rgba(0,0,0,.08)!important;
+      backdrop-filter:blur(8px);
+    }
+    body.login-screen .login-countdown-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 14px; color:#e2c58f!important; font-size:9px; font-weight:850; letter-spacing:.16em; line-height:1.5; }
+    body.login-screen .login-date-chip { max-width:100%; padding:6px 9px; border:1px solid rgba(226,197,143,.35); border-radius:30px; color:#f1e4ca!important; font-size:8px; letter-spacing:.1em; line-height:1.4; overflow-wrap:anywhere; }
+    body.login-screen .login-countdown-main { display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 13px; min-width:0; margin:9px 0 7px!important; }
+    body.login-screen .login-countdown-main strong { color:#fff!important; font-size:clamp(52px,7vw,82px)!important; font-weight:850; line-height:.98; letter-spacing:-.075em; font-variant-numeric:tabular-nums; }
+    body.login-screen .login-countdown-main span { color:#e5c58e!important; font-size:10px; font-weight:850; letter-spacing:.16em; }
+    body.login-screen .login-countdown-rule { height:3px; margin:11px 0 12px; background:rgba(255,255,255,.15); }
+    body.login-screen .login-countdown-rule span { background:#d6b77f; }
+    body.login-screen .login-countdown-panel p { margin:0; color:#c6d8d1!important; font-size:clamp(10px,1vw,12px); line-height:1.5; overflow-wrap:anywhere; }
+    body.login-screen .login-story-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; width:100%; max-width:600px; margin:0!important; color:#9bb8b0!important; font-size:8px; font-weight:800; letter-spacing:.14em; line-height:1.6; }
+    body.login-screen .login-access {
+      display:flex; flex-direction:column; justify-content:center; align-items:center;
+      width:100%; min-width:0; min-height:100vh!important; height:auto!important;
+      padding:clamp(22px,4vw,64px)!important; background:#f4f6f3!important;
+    }
+    body.login-screen .login-access-inner {
+      width:100%!important; max-width:430px!important; min-width:0; margin:auto;
+      padding:clamp(22px,3vw,38px)!important; border:1px solid #e3e9e5;
+      border-radius:18px; background:#fff; box-shadow:0 18px 48px rgba(25,48,42,.07);
+    }
+    body.login-screen .login-access-icon {
+      display:grid; place-items:center; width:46px; height:46px; margin:0 0 27px!important;
+      border:1px solid #e4ece7; border-radius:13px; background:#eff4f0!important;
+      color:#245a50!important; font-size:22px;
+    }
+    body.login-screen .login-access-kicker { margin-bottom:9px; color:#8b7959!important; font-size:9px; font-weight:850; letter-spacing:.17em; line-height:1.5; }
+    body.login-screen .login-access h2 { margin:0 0 9px!important; color:#20383b!important; font-size:clamp(31px,3.3vw,42px)!important; font-weight:760; line-height:1.08; letter-spacing:-.055em!important; overflow-wrap:anywhere; }
+    body.login-screen .login-access-copy { margin:0 0 27px!important; color:#788581!important; font-size:13px; line-height:1.65; }
+    body.login-screen .login-telegram-button {
+      display:flex; align-items:center; justify-content:flex-start; gap:12px;
+      width:100%; min-width:0; min-height:56px!important; padding:0 16px!important;
+      border:1px solid #214e49!important; border-radius:10px!important;
+      background:#214e49!important; color:#fff!important; box-shadow:0 8px 18px rgba(33,78,73,.13)!important;
+      font-size:13px!important; font-weight:750; line-height:1.35; white-space:normal;
+      transition:background .16s ease,box-shadow .16s ease,transform .16s ease;
+    }
+    body.login-screen .login-telegram-button:hover { background:#2b6258!important; box-shadow:0 11px 22px rgba(33,78,73,.18)!important; transform:translateY(-1px); }
+    body.login-screen .login-telegram-button:active { transform:translateY(0); }
+    body.login-screen .telegram-mark { display:grid; place-items:center; flex:0 0 28px; width:28px; height:28px; border-radius:50%; background:#fff!important; color:#287b82!important; font-size:14px; }
+    body.login-screen .login-telegram-button > span:nth-child(2) { min-width:0; text-align:left; overflow-wrap:anywhere; }
+    body.login-screen .login-button-arrow { flex:0 0 auto; margin-left:auto; color:#e6c58e!important; font-size:20px; }
+    body.login-screen .login-secure-note { display:flex; align-items:flex-start; gap:10px; min-width:0; margin-top:17px; color:#71807a!important; font-size:11px; line-height:1.55; }
+    body.login-screen .login-secure-dot { flex:0 0 7px; width:7px; height:7px; margin:5px 0 0; border-radius:50%; background:#4b9a70; box-shadow:0 0 0 4px rgba(75,154,112,.12); }
+    body.login-screen .login-secure-note > span:last-child { min-width:0; overflow-wrap:anywhere; }
+    body.login-screen .login-status { min-height:18px; max-width:100%; margin-top:12px; color:#a9433b!important; font-size:12px!important; line-height:1.5; overflow-wrap:anywhere; }
+    body.login-screen .login-divider { display:flex; align-items:center; gap:12px; margin:23px 0 12px!important; color:#9aa6a0!important; font-size:8px; font-weight:850; letter-spacing:.16em; }
+    body.login-screen .login-divider span { flex:1; height:1px; background:#e5ebe7; }
+    body.login-screen .login-help { margin:0; color:#77847e!important; font-size:11px; line-height:1.75; }
+    body.login-screen .login-access-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 14px; width:100%; max-width:430px; margin:21px auto 0!important; color:#8a9891!important; font-size:8px; font-weight:800; letter-spacing:.13em; line-height:1.6; }
+    body.login-screen #loginCard #netlify-badge,
+    body.login-screen #loginCard .netlify-badge,
+    body.login-screen #loginCard [data-netlify-badge] { display:none!important; }
+    body.login-screen :is(a,button,input,[tabindex]):focus-visible { outline:3px solid rgba(48,111,94,.35); outline-offset:3px; }
+    @media(max-width:900px) {
+      body.login-screen #loginCard.login-shell { grid-template-columns:minmax(0,1fr) minmax(0,.9fr)!important; }
+      body.login-screen .login-story { padding:28px!important; }
+      body.login-screen .login-access { padding:24px!important; }
+      body.login-screen .login-access-inner { padding:25px!important; }
+    }
+    @media(max-width:720px) {
+      body.login-screen #loginCard.login-shell { display:flex!important; flex-direction:column!important; min-height:100svh!important; }
+      body.login-screen .login-story { min-height:0!important; height:auto!important; padding:25px clamp(18px,5vw,30px) 22px!important; gap:21px; }
+      body.login-screen .login-message { margin:5px 0 0!important; }
+      body.login-screen .login-message h2 { font-size:clamp(43px,10vw,60px)!important; margin:14px 0!important; }
+      body.login-screen .login-message p { font-size:13px; }
+      body.login-screen .login-journey-note > span { margin-bottom:9px; }
+      body.login-screen .login-journey-steps { gap:6px 9px; }
+      body.login-screen .login-journey-steps i { flex-basis:14px; width:14px; }
+      body.login-screen .login-countdown-panel { padding:15px!important; }
+      body.login-screen .login-countdown-main strong { font-size:clamp(49px,13vw,65px)!important; }
+      body.login-screen .login-story-foot { font-size:7px; }
+      body.login-screen .login-access { min-height:0!important; padding:24px clamp(16px,5vw,28px) 28px!important; }
+      body.login-screen .login-access-inner { max-width:500px!important; padding:24px!important; }
+      body.login-screen .login-access-icon { margin-bottom:20px!important; }
+      body.login-screen .login-access h2 { font-size:34px!important; }
+      body.login-screen .login-access-foot { max-width:500px; margin-top:16px!important; }
+    }
+    @media(max-width:380px) {
+      body.login-screen .login-story { padding-inline:16px!important; }
+      body.login-screen .login-journey-steps { gap:6px; }
+      body.login-screen .login-journey-steps b { font-size:8px; letter-spacing:.07em; }
+      body.login-screen .login-journey-steps i { flex-basis:9px; width:9px; }
+      body.login-screen .login-countdown-top { font-size:8px; }
+      body.login-screen .login-date-chip { font-size:7px; }
+      body.login-screen .login-access { padding-inline:14px!important; }
+      body.login-screen .login-access-inner { padding:20px!important; }
+      body.login-screen .login-telegram-button { gap:8px; padding-inline:11px!important; font-size:12px!important; }
+    }
+    @media(max-height:700px) and (min-width:721px) {
+      body.login-screen .login-story { justify-content:flex-start; gap:18px; }
+      body.login-screen .login-message { margin:0!important; }
+      body.login-screen .login-message h2 { font-size:clamp(40px,5vw,60px)!important; margin:12px 0!important; }
+      body.login-screen .login-access-inner { padding:24px!important; }
+      body.login-screen .login-access-icon { margin-bottom:16px!important; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      body.login-screen .login-telegram-button { transition:none; }
+      body.login-screen .login-telegram-button:hover { transform:none; }
+    }
+
+
+    /* LOGIN RESPONSIVE CONTRACT: final, consolidated layout overrides for all viewport sizes. */
+    body.login-screen #loginCard.login-shell {
+      display:grid!important;
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+      width:100%!important; max-width:none!important; min-width:0!important;
+      min-height:100svh!important; height:auto!important; overflow:hidden!important;
+    }
+    body.login-screen #loginCard.login-shell > * { min-width:0; }
+    body.login-screen .login-story,
+    body.login-screen .login-access { min-width:0; width:100%; }
+    body.login-screen .login-access { display:flex; align-items:center; justify-content:center; padding:clamp(20px,4vw,64px); }
+    body.login-screen .login-access-inner { width:100%; max-width:460px; min-width:0; }
+    body.login-screen .login-telegram-button { width:100%; max-width:100%; min-width:0; white-space:normal; }
+    body.login-screen .login-telegram-button span { min-width:0; overflow-wrap:anywhere; }
+    body.login-screen h1, body.login-screen h2, body.login-screen p,
+    body.login-screen .login-help, body.login-screen .login-secure-note { overflow-wrap:anywhere; }
+    @media (max-width: 900px) {
+      body.login-screen #loginCard.login-shell { grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr)!important; }
+    }
+    @media (max-width: 680px) {
+      body.login-screen #loginCard.login-shell { grid-template-columns:minmax(0,1fr)!important; min-height:100svh!important; }
+      body.login-screen .login-story { min-height:clamp(190px,30svh,270px); padding:clamp(22px,6vw,36px)!important; }
+      body.login-screen .login-access { padding:clamp(22px,6vw,36px)!important; }
+    }
+    @media (max-width: 360px) {
+      body.login-screen .login-brand-panel,
+      body.login-screen .login-access { padding:18px!important; }
+      body.login-screen .login-telegram-button { gap:8px; padding-inline:10px!important; font-size:12px!important; }
+    }
+    @media (max-height: 620px) and (min-width: 681px) {
+      body.login-screen #loginCard.login-shell { min-height:100svh!important; }
+      body.login-screen .login-access { align-items:flex-start; }
+    }
 </style>
 </head>
 <body class="login-screen">
@@ -1470,11 +1780,19 @@ async function checkExistingSession() {
     const auth = await gas('authenticate');
     await onTelegramSession(auth);
   } catch (e) {
-    const loginError = new URLSearchParams(location.search).get('login_error');
-    document.getElementById('status').textContent =
-      loginError
-        ? 'Telegram login failed: ' + loginError
-        : 'Session check failed: ' + (e.message || 'Unknown error');
+    const loginUrl = new URL(window.location.href);
+    const loginError = loginUrl.searchParams.get('login_error');
+    if (loginError) {
+      // Show the callback error once, then remove it so refreshes do not replay it.
+      loginUrl.searchParams.delete('login_error');
+      window.history.replaceState({}, document.title, loginUrl.pathname + loginUrl.search + loginUrl.hash);
+    }
+    const safeLoginError = loginError
+      ? String(loginError).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)
+      : '';
+    document.getElementById('status').textContent = safeLoginError
+      ? 'Telegram login failed: ' + safeLoginError
+      : 'Session check failed: ' + (e.message || 'Unknown error');
     hideExamLoader();
   }
 }
@@ -3175,5 +3493,50 @@ function toggleWorkspaceSidebar(){
     </div>
   </div>
 
+
+<button id="pwaInstallButton" type="button" aria-label="Install UPSC Preparation Studio">⇩ <span>Install app</span></button>
+<div id="pwaInstallStatus" class="hidden" role="status" aria-live="polite"></div>
+<script>
+(() => {
+  const installButton = document.getElementById('pwaInstallButton');
+  if (!installButton) return;
+  let installPrompt = null;
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent) && !window.MSStream;
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((error) => {
+      console.warn('App shell could not be registered for offline launch:', error);
+    }));
+  }
+  if (isStandalone()) return;
+  if (isIOS) {
+    installButton.classList.add('visible');
+    installButton.addEventListener('click', () => {
+      window.alert('To install UPSC Preparation Studio on iPhone/iPad:\n\n1. Open this website in Safari.\n2. Tap the Share button.\n3. Choose “Add to Home Screen”.\n4. Tap Add.');
+    });
+    return;
+  }
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    installButton.classList.add('visible');
+  });
+  installButton.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installButton.disabled = true;
+    try {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch (error) {
+      console.warn('Install prompt was not completed:', error);
+    } finally {
+      installPrompt = null;
+      installButton.disabled = false;
+      installButton.classList.remove('visible');
+    }
+  });
+  window.addEventListener('appinstalled', () => installButton.classList.remove('visible'));
+})();
+</script>
 </body>
 </html>
