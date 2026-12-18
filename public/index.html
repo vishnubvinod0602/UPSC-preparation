@@ -1375,22 +1375,6 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     </div>
 
     <div id="workspace" class="hidden">
-      <div class="card" id="passkeyManagementCard" style="margin-bottom:16px">
-        <h3>Passkey devices</h3>
-        <p class="muted">Add a PRF-enabled passkey for this Telegram account. The passkey unlocks the existing encrypted study-record key on this device.</p>
-        <div class="actions"><button class="secondary btn btn-subtle-neutral" id="registerPasskeyButton" onclick="registerPasskey()">Register new passkey</button><button class="secondary btn btn-subtle-neutral" id="linkPasskeyButton" onclick="linkPasskeyToStudyKey()">Link existing passkey to records</button><button class="secondary btn btn-subtle-neutral" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey</button></div>
-        <div id="passkeySetupStatus" class="muted" role="status" aria-live="polite"></div>
-        <div class="divider" style="margin:12px 0"></div>
-        <h4>Registered devices</h4>
-        <div id="passkeyDeviceList" class="muted">Load registered devices to manage them.</div>
-        <div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="loadPasskeyDevices()">Refresh devices</button><button class="secondary btn btn-subtle-neutral" onclick="startPasskeyRecovery()">Start recovery (QR)</button><button class="secondary btn btn-subtle-neutral" onclick="checkPasskeyRecovery()">Check recovery approval</button></div>
-        <div id="passkeyRecoveryPanel" class="hidden" style="margin-top:12px">
-          <p class="muted">This one-time QR request expires in five minutes. Show it only to the authorised administrator. Approval only authorises passkey registration; it does not reveal or decrypt study data.</p>
-          <div id="passkeyRecoveryQr" style="background:#fff;padding:12px;display:inline-block"></div>
-          <p><code id="passkeyRecoveryTokenText"></code></p>
-          <div id="passkeyRecoveryStatus" class="muted" role="status" aria-live="polite"></div>
-        </div>
-      </div>
       <div class="workspace-intro">
         <div><span class="section-kicker">COMMAND CENTRE</span><h2>Your preparation, in focus.</h2></div>
         <p>108-day coverage · Spaced revision · Score intelligence · Shared comparison</p>
@@ -1418,6 +1402,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Insights</span></button>
         <button class="tab btn btn-primary" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly report</span></button>
         <button class="tab btn btn-primary" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Records</span></button>
+        <button class="tab btn btn-primary" data-tab="settings" onclick="showTab('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Settings</span></button>
         <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></button>
       </div>
       </nav>
@@ -1773,6 +1758,28 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
           <div id="weeklyReportStatus" class="notice" role="status" aria-live="polite">Unlock your study records to generate your weekly report.</div>
           <div id="weeklyReportHistory"></div>
         </div>
+      </section>
+      <section id="tab-settings" class="tabpane hidden">
+        <div class="workspace-intro">
+          <div><span class="section-kicker">ACCOUNT & SECURITY</span><h2>Settings</h2></div>
+          <p>Manage the passkeys registered to your Telegram account and review device access.</p>
+        </div>
+      <div class="card" id="passkeyManagementCard" style="margin-bottom:16px">
+        <h3>Passkey devices</h3>
+        <p class="muted">Add a PRF-enabled passkey for this Telegram account. The passkey unlocks the existing encrypted study-record key on this device.</p>
+        <div class="actions"><button class="secondary btn btn-subtle-neutral" id="registerPasskeyButton" onclick="registerPasskey()">Register new passkey</button><button class="secondary btn btn-subtle-neutral" id="linkPasskeyButton" onclick="linkPasskeyToStudyKey()">Link existing passkey to records</button><button class="secondary btn btn-subtle-neutral" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey</button></div>
+        <div id="passkeySetupStatus" class="muted" role="status" aria-live="polite"></div>
+        <div class="divider" style="margin:12px 0"></div>
+        <h4>Registered devices</h4>
+        <div id="passkeyDeviceList" class="muted">Load registered devices to manage them.</div>
+        <div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="loadPasskeyDevices()">Refresh devices</button><button class="secondary btn btn-subtle-neutral" onclick="startPasskeyRecovery()">Start recovery (QR)</button><button class="secondary btn btn-subtle-neutral" onclick="checkPasskeyRecovery()">Check recovery approval</button></div>
+        <div id="passkeyRecoveryPanel" class="hidden" style="margin-top:12px">
+          <p class="muted">This one-time QR request expires in five minutes. Show it only to the authorised administrator. Approval only authorises passkey registration; it does not reveal or decrypt study data.</p>
+          <div id="passkeyRecoveryQr" style="background:#fff;padding:12px;display:inline-block"></div>
+          <p><code id="passkeyRecoveryTokenText"></code></p>
+          <div id="passkeyRecoveryStatus" class="muted" role="status" aria-live="polite"></div>
+        </div>
+      </div>
       </section>
       <section id="tab-records" class="tabpane hidden">
         <div class="card">
@@ -3888,6 +3895,7 @@ function showTab(name) {
   setWorkspaceMenuOpen(false);
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
+  if (name === 'settings') loadPasskeyDevices();
 }
 function exportEncryptedBackup() {
   const payload={backupType:'UPSC encrypted backup',version:1,exportedAt:new Date().toISOString(),records:allRecords.map(({createdAt,updatedAt,ownerEmail,recordType,recordId,ciphertext,iv})=>({createdAt,updatedAt,ownerEmail,recordType,recordId,ciphertext,iv}))};
