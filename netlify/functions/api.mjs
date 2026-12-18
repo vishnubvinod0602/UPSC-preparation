@@ -332,9 +332,16 @@ function credentialForWebAuthn(item) {
   };
 }
 
-async function passkeyRegistrationOptions(user) {
+async function passkeyRegistrationOptions(user, args = []) {
   assertWebAuthnConfig();
   const existing = await appsScript("listPasskeys", [], user);
+  if ((existing.credentials || []).length) {
+    const recoveryToken = String(args[0]?.recoveryToken || "");
+    if (!/^[A-Za-z0-9_-]{32,128}$/.test(recoveryToken)) {
+      throw new Error("Administrator-approved QR recovery is required before registering an additional passkey.");
+    }
+    await appsScript("consumeApprovedPasskeyRecovery", [{ token: recoveryToken }], user);
+  }
   const options = await generateRegistrationOptions({
     rpName: WEBAUTHN_RP_NAME,
     rpID: WEBAUTHN_RP_ID,
@@ -601,8 +608,56 @@ async function handler(event) {
       });
     }
 
+    if (action === "listPasskeys") {
+      return json(200, await appsScript("listPasskeys", [], user));
+    }
+
+    if (action === "savePasskeyKeyWrap") {
+      const item = args[0] || {};
+      if (!/^[A-Za-z0-9_-]{20,1024}$/.test(String(item.credentialId || ""))) throw new Error("Invalid passkey credential ID.");
+      return json(200, await appsScript("savePasskeyKeyWrap", [{ credentialId: String(item.credentialId), version: Number(item.version), iv: String(item.iv || ""), wrappedKey: String(item.wrappedKey || "") }], user));
+    }
+
+    if (action === "getPasskeyKeyWrap") {
+      const item = args[0] || {};
+      if (!/^[A-Za-z0-9_-]{20,1024}$/.test(String(item.credentialId || ""))) throw new Error("Invalid passkey credential ID.");
+      return json(200, await appsScript("getPasskeyKeyWrap", [{ credentialId: String(item.credentialId) }], user));
+    }
+
+    if (action === "createPasskeyRecoveryRequest") {
+      const token = String(args[0]?.token || "");
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) throw new Error("Invalid recovery token.");
+      return json(200, await appsScript("createPasskeyRecoveryRequest", [{ token }], user));
+    }
+    if (action === "getPasskeyRecoveryStatus") {
+      const token = String(args[0]?.token || "");
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) throw new Error("Invalid recovery token.");
+      return json(200, await appsScript("getPasskeyRecoveryStatus", [{ token }], user));
+    }
+    if (action === "listPasskeyRecoveryRequests") {
+      if (!user.isAdmin) throw new Error("Administrator access only.");
+      return json(200, await appsScript("listPasskeyRecoveryRequests", [], user));
+    }
+    if (action === "inspectPasskeyRecoveryRequest") {
+      if (!user.isAdmin) throw new Error("Administrator access only.");
+      const token = String(args[0]?.token || "");
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) throw new Error("Invalid QR recovery token.");
+      return json(200, await appsScript("inspectPasskeyRecoveryRequest", [{ token }], user));
+    }
+    if (action === "approvePasskeyRecoveryRequest") {
+      if (!user.isAdmin) throw new Error("Administrator access only.");
+      const token = String(args[0]?.token || "");
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) throw new Error("Invalid recovery token.");
+      return json(200, await appsScript("approvePasskeyRecoveryRequest", [{ token }], user));
+    }
+    if (action === "revokePasskey") {
+      const credentialId = String(args[0]?.credentialId || "");
+      if (!/^[A-Za-z0-9_-]{20,1024}$/.test(credentialId)) throw new Error("Invalid credential ID.");
+      return json(200, await appsScript("revokePasskey", [{ credentialId }], user));
+    }
+
     if (action === "passkeyRegistrationOptions") {
-      return json(200, await passkeyRegistrationOptions(user));
+      return json(200, await passkeyRegistrationOptions(user, args));
     }
 
     if (action === "passkeyRegistrationVerify") {

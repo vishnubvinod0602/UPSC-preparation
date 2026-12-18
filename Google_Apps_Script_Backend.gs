@@ -4,7 +4,7 @@
  *
  * Uses the original hardcoded Spreadsheet ID.
  * Keeps existing encrypted records and KDF_SALT unchanged.
- * Adds passkey credential/challenge storage for Phase 1.
+ * Stores passkey credentials, short-lived challenges, and per-credential encrypted study-key wrappers.
  *
  * REQUIRED SCRIPT PROPERTY:
  * NETLIFY_API_SECRET
@@ -22,6 +22,7 @@ const RECORDS_SHEET = "EncryptedRecords";
 const META_SHEET = "AppMeta";
 const SENT_SHEET = "SentNotifications";
 const PASSKEY_SHEET = "PasskeyCredentials";
+const PASSKEY_WRAP_SHEET = "PasskeyKeyWraps";
 const WEEKLY_REPORT_SHEET = "WeeklyReportSnapshots";
 const GOOGLE_CALENDAR_STUDENTS_SHEET = "GoogleCalendarStudents";
 const GOOGLE_CALENDAR_SHARED_PROPERTY = "UPSC_SHARED_108_CALENDAR_ID";
@@ -338,6 +339,32 @@ function savePasskey(user,args) {
   }finally{lock.releaseLock();}
   return {ok:true};
 }
+function getPasskeyWrapSheet_() {
+  const ss=getDatabase();let sheet=ss.getSheetByName(PASSKEY_WRAP_SHEET);
+  if(!sheet){sheet=ss.insertSheet(PASSKEY_WRAP_SHEET);sheet.appendRow(["UserId","CredentialId","Version","IV","WrappedKey","CreatedAt","UpdatedAt"]);sheet.setFrozenRows(1);}
+  return sheet;
+}
+function savePasskeyKeyWrap(user,args) {
+  const item=args[0]||{},credentialId=String(item.credentialId||""),iv=String(item.iv||""),wrappedKey=String(item.wrappedKey||"");
+  if(!/^[A-Za-z0-9_-]{20,1024}$/.test(credentialId)||!/^[A-Za-z0-9_-]{16,64}$/.test(iv)||!/^[A-Za-z0-9_-]{40,256}$/.test(wrappedKey)||Number(item.version)!==1)throw new Error("Invalid passkey key-wrap payload.");
+  const creds=listPasskeys(user).credentials||[];if(!creds.some(c=>c.credentialId===credentialId))throw new Error("Passkey is not registered to this student.");
+  const sheet=getPasskeyWrapSheet_(),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const last=sheet.getLastRow(),rows=last<2?[]:sheet.getRange(2,1,last-1,7).getValues();
+    const index=rows.findIndex(r=>String(r[0])===user.id&&String(r[1])===credentialId),now=new Date().toISOString();
+    const row=[user.id,credentialId,1,iv,wrappedKey,index>=0?rows[index][5]:now,now];
+    if(index>=0)sheet.getRange(index+2,1,1,7).setValues([row]);else sheet.appendRow(row);
+  } finally {lock.releaseLock();}
+  return {ok:true,saved:true};
+}
+function getPasskeyKeyWrap(user,args) {
+  const credentialId=String((args[0]||{}).credentialId||"");
+  if(!credentialId)throw new Error("Credential ID is required.");
+  const creds=listPasskeys(user).credentials||[];if(!creds.some(c=>c.credentialId===credentialId))throw new Error("Passkey is not registered to this student.");
+  const sheet=getPasskeyWrapSheet_(),last=sheet.getLastRow();if(last<2)return {ok:true,wrap:null};
+  const rows=sheet.getRange(2,1,last-1,7).getValues(),r=rows.find(x=>String(x[0])===user.id&&String(x[1])===credentialId);
+  return {ok:true,wrap:r?{version:Number(r[2]),iv:String(r[3]),wrappedKey:String(r[4])}:null};
+}
 function updatePasskeyCounter(user,args) {
   const c=args[0]||{},sheet=getPasskeySheet_(),last=sheet.getLastRow();if(last<2)throw new Error("Passkey not found.");
   const rows=sheet.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues();
@@ -348,6 +375,22 @@ function updatePasskeyCounter(user,args) {
   return {ok:true};
 }
 
+
+
+/* ================= PASSKEY RECOVERY & DEVICE MANAGEMENT =================
+ * QR carries a random, short-lived bearer token only. Sheets store its SHA-256
+ * hash. Approval never reveals or transfers a study-record encryption key.
+ */
+const PASSKEY_RECOVERY_SHEET="PasskeyRecoveryRequests";
+function recoverySheet_(){const ss=getDatabase();let sh=ss.getSheetByName(PASSKEY_RECOVERY_SHEET);if(!sh){sh=ss.insertSheet(PASSKEY_RECOVERY_SHEET);sh.appendRow(["RequestId","TokenHash","UserId","Status","CreatedAt","ExpiresAt","ApprovedBy","ApprovedAt","RequestType"]);sh.setFrozenRows(1);}return sh;}
+function recoveryHash_(token){return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(token),Utilities.Charset.UTF_8)).replace(/=+$/g,"");}
+function createPasskeyRecoveryRequest(user,args){const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Invalid recovery token.");const sh=recoverySheet_(),now=Date.now(),lock=LockService.getScriptLock();lock.waitLock(10000);try{const last=sh.getLastRow();if(last>=2){const rows=sh.getRange(2,1,last-1,9).getValues();if(rows.some(r=>String(r[2])===user.id&&String(r[3])==="PENDING"&&Number(r[5])>now))throw new Error("You already have a pending recovery request.");}const id=Utilities.getUuid();sh.appendRow([id,recoveryHash_(token),user.id,"PENDING",new Date(now).toISOString(),now+5*60*1000,"","","RECOVERY"]);return {ok:true,requestId:id,expiresAt:now+5*60*1000};}finally{lock.releaseLock();}}
+function getPasskeyRecoveryStatus(user,args){const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Invalid recovery token.");const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)return {ok:true,status:"NOT_FOUND"};const rows=sh.getRange(2,1,last-1,9).getValues(),r=rows.find(x=>String(x[1])===recoveryHash_(token)&&String(x[2])===user.id);if(!r)return {ok:true,status:"NOT_FOUND"};if(Number(r[5])<Date.now()&&String(r[3])==="PENDING")return {ok:true,status:"EXPIRED"};return {ok:true,status:String(r[3])};}
+function consumeApprovedPasskeyRecovery(user,args){const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Administrator approval is required to add another passkey.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Approved recovery request not found.");const rows=sh.getRange(2,1,last-1,9).getValues(),i=rows.findIndex(r=>String(r[1])===recoveryHash_(token)&&String(r[2])===user.id);if(i<0)throw new Error("Approved recovery request not found.");const r=rows[i];if(String(r[3])!=="APPROVED"||Number(r[5])<Date.now())throw new Error("Recovery request is not approved or has expired.");sh.getRange(i+2,4).setValue("CONSUMED");return {ok:true,approved:true};}finally{lock.releaseLock();}}
+function listPasskeyRecoveryRequests(user){if(!user.isAdmin)throw new Error("Administrator access only.");const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)return {ok:true,requests:[]};const rows=sh.getRange(2,1,last-1,9).getValues();return {ok:true,requests:rows.filter(r=>String(r[3])==="PENDING"&&Number(r[5])>Date.now()).map(r=>({requestId:String(r[0]),studentId:String(r[2]),createdAt:String(r[4]),expiresAt:Number(r[5]),type:String(r[8])}))};}
+function inspectPasskeyRecoveryRequest(user,args){if(!user.isAdmin)throw new Error("Administrator access only.");const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Invalid QR recovery token.");const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Recovery request not found.");const rows=sh.getRange(2,1,last-1,9).getValues(),r=rows.find(x=>String(x[1])===recoveryHash_(token));if(!r||String(r[3])!=="PENDING"||Number(r[5])<Date.now())throw new Error("Recovery request not found, expired or already processed.");return {ok:true,studentId:String(r[2]),createdAt:String(r[4]),expiresAt:Number(r[5]),status:String(r[3])};}
+function approvePasskeyRecoveryRequest(user,args){if(!user.isAdmin)throw new Error("Administrator access only.");const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Invalid QR recovery token.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Recovery request not found.");const rows=sh.getRange(2,1,last-1,9).getValues(),hash=recoveryHash_(token),i=rows.findIndex(r=>String(r[1])===hash);if(i<0)throw new Error("Recovery request not found or token already used.");const r=rows[i];if(String(r[3])!=="PENDING"||Number(r[5])<Date.now())throw new Error("Recovery request expired or already processed.");sh.getRange(i+2,4,1,5).setValues([["APPROVED",r[4],r[5],user.id,new Date().toISOString()]]);return {ok:true,approved:true,studentId:String(r[2])};}finally{lock.releaseLock();}}
+function revokePasskey(user,args){const credentialId=String((args[0]||{}).credentialId||"");if(!/^[A-Za-z0-9_-]{20,1024}$/.test(credentialId))throw new Error("Invalid credential ID.");const sh=getPasskeySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Passkey not found.");const rows=sh.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues(),i=rows.findIndex(r=>String(r[0])===user.id&&String(r[1])===credentialId);if(i<0)throw new Error("Passkey not found for this account.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{sh.deleteRow(i+2);const ws=getPasskeyWrapSheet_(),wl=ws.getLastRow();if(wl>=2){const wr=ws.getRange(2,1,wl-1,7).getValues();for(let n=wr.length-1;n>=0;n--)if(String(wr[n][0])===user.id&&String(wr[n][1])===credentialId)ws.deleteRow(n+2);}}finally{lock.releaseLock();}return {ok:true,revoked:true};}
 
 /**
  * READ-ONLY ADMIN STORAGE DIAGNOSTIC
@@ -1424,6 +1467,15 @@ function handleAction(data) {
   if(action==="consumePasskeyChallenge")return consumePasskeyChallenge(user,args);
   if(action==="savePasskey")return savePasskey(user,args);
   if(action==="updatePasskeyCounter")return updatePasskeyCounter(user,args);
+  if(action==="savePasskeyKeyWrap")return savePasskeyKeyWrap(user,args);
+  if(action==="getPasskeyKeyWrap")return getPasskeyKeyWrap(user,args);
+  if(action==="createPasskeyRecoveryRequest")return createPasskeyRecoveryRequest(user,args);
+  if(action==="listPasskeyRecoveryRequests")return listPasskeyRecoveryRequests(user);
+  if(action==="getPasskeyRecoveryStatus")return getPasskeyRecoveryStatus(user,args);
+  if(action==="consumeApprovedPasskeyRecovery")return consumeApprovedPasskeyRecovery(user,args);
+  if(action==="inspectPasskeyRecoveryRequest")return inspectPasskeyRecoveryRequest(user,args);
+  if(action==="approvePasskeyRecoveryRequest")return approvePasskeyRecoveryRequest(user,args);
+  if(action==="revokePasskey")return revokePasskey(user,args);
   throw new Error("Unknown Apps Script action.");
 }
 function doPost(e) {
