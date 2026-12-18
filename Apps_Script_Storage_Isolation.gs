@@ -1114,10 +1114,10 @@ function googleCalendarSync_(user,args) {
   const events = Array.isArray(payload.events) ? payload.events : [];
   const batchIndex = Math.max(0, Number(payload.batchIndex) || 0);
   const totalBatches = Math.max(1, Number(payload.totalBatches) || 1);
-  const maxBatchSize = 5;
+  const maxBatchSize = 1;
 
   if (events.length > maxBatchSize) {
-    throw new Error("Calendar sync batch is too large. Maximum 5 events per request.");
+    throw new Error("Calendar sync batch is too large. Maximum 1 event per request.");
   }
   if (batchIndex >= totalBatches || totalBatches > 1000) {
     throw new Error("Invalid calendar sync batch metadata.");

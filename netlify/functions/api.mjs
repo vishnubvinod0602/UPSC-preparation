@@ -489,7 +489,7 @@ async function googleCalendarSetEmail_(user,args) {
 async function googleCalendarSync_(user,args) {
   const payload=args[0]||{};
   const events=payload.events;
-  if(!Array.isArray(events)||events.length>5) throw new Error("Calendar sync accepts up to 5 events per batch.");
+  if(!Array.isArray(events)||events.length>1) throw new Error("Calendar sync accepts up to 1 event per batch.");
   const batchIndex=Math.max(0,Number(payload.batchIndex)||0);
   const totalBatches=Math.max(1,Number(payload.totalBatches)||1);
   return await appsScript("googleCalendarSync", [{events,batchIndex,totalBatches}], user);

@@ -1,10 +1,9 @@
-# Sequential calendar sync
+# One-event sequential calendar sync
 
-- The Sync button builds the event list once and sends at most 5 events per request.
-- Each request is awaited before the next batch is sent. The next batch is never dispatched until the previous batch returns success.
-- The frontend shows completed batch count, confirmed event count, percentage and a progress bar.
-- Apps Script and Netlify enforce the same 5-event maximum.
-- A failed batch stops the sequence. The user can retry; source-key upsert behavior makes completed batches safe to repeat.
-- Stale-event deletion remains disabled during incremental batches, so a partial sync cannot delete events omitted from later batches.
+- The frontend sends exactly one event in each request.
+- Each request is awaited before the next request begins.
+- Netlify and Apps Script both enforce a maximum of one event per request.
+- Progress reports confirmed events and request number only after a successful response.
+- Failed requests stop the sequence; rerunning sync reuses stable source keys and does not bulk-delete existing events.
 
-Static validation only; deploy and test against the live Google Calendar before treating runtime behavior as verified.
+This deliberately prioritizes compatibility with older deployed 5-event guards. Deploy the Apps Script new version and the Netlify package together. Static validation only; no live calendar call was made.

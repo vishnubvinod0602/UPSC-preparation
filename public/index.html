@@ -2706,7 +2706,7 @@ async function syncGoogleCalendar(){
   if(button){button.disabled=true;button.textContent='Syncing…';}
   try{
     const events=buildGoogleCalendarEvents();
-    const batchSize=5; // intentionally small to avoid Apps Script request-size/time limits
+    const batchSize=1; // one event per request for maximum compatibility with deployed server limits
     const totalBatches=Math.max(1,Math.ceil(events.length/batchSize));
     let synced=0;
     googleCalendarProgress(0,events.length,0,totalBatches,'Starting');
