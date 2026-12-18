@@ -1740,6 +1740,11 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <div class="card"><h2>Topic-level weak-area detection</h2><p class="muted">Personal analysis based on your own daily MCQ logs, error log and latest syllabus confidence. A topic is not labelled weak without sufficient evidence. Other students’ private records are never used.</p><div id="topicWeaknessSummary"></div><div id="topicWeaknessList"></div></div>
         <div class="card"><h2>Mock-to-syllabus correlation</h2><p class="muted">Matches topic names explicitly written in your GS mock “weak topics” field to your tracked syllabus and topic records. Only exact normalized topic-name matches are linked; unmatched mock text is shown separately and is not guessed.</p><div id="mockSyllabusSummary"></div><div id="mockSyllabusList"></div></div>
         <div class="card"><h2>Prelims Readiness Index</h2><p class="muted">A personal evidence-based indicator from 0–100. Components with no records are excluded and the evidence-coverage figure is shown separately. This is a preparation diagnostic, not a probability of clearing Prelims or an AIR prediction. CSAT qualification is shown as a separate gate.</p><div id="prelimsReadinessSummary"></div><div id="prelimsReadinessComponents"></div><div id="prelimsReadinessActions"></div></div>
+        <div class="insight-grid">
+          <div class="card"><div class="insight-heading"><div><span class="section-kicker">PERFORMANCE QUALITY</span><h2>Mock Test Trend &amp; Stability</h2></div><span class="pill badge">GS + CSAT</span></div><p class="muted">Recent score movement, average and variability. Requires multiple recorded mocks; no score is inferred.</p><div id="mockStabilitySummary"></div><div id="mockStabilityDetails"></div></div>
+          <div class="card"><div class="insight-heading"><div><span class="section-kicker">NEXT BEST ACTION</span><h2>Weakness-to-Action Engine</h2></div><span class="pill badge">Evidence-led</span></div><p class="muted">Turns weak topics, unresolved errors and pending revisions into specific tasks. Suggestions do not modify your records.</p><div id="weaknessActionSummary"></div><div id="weaknessActionList"></div></div>
+          <div class="card"><div class="insight-heading"><div><span class="section-kicker">WORKLOAD HEALTH</span><h2>Consistency &amp; Backlog Monitor</h2></div><span class="pill badge">Personal records</span></div><p class="muted">Tracks study-log frequency and pending revision/error work. A missing log is not assumed to mean a missed study day.</p><div id="consistencyBacklogSummary"></div><div id="consistencyBacklogDetails"></div></div>
+        </div>
         <div class="card"><h2>Revision effectiveness</h2><p class="muted">Uses your completed revision records and optional 0–100 recall scores. Where enough topic-specific MCQ data exists, it compares the 14 days before and after a revision completion. This is an observed association, not proof that revision alone caused a change.</p><div id="revisionEffectivenessSummary"></div><div id="revisionEffectivenessCycles"></div><div id="revisionEffectivenessTopics"></div></div>
         <div class="card"><h2>GS mock score trend</h2><div id="mockAnalytics"></div></div>
         <div class="card"><h2>CSAT risk alerts</h2><p class="muted">Personal early-warning indicators based on your recorded CSAT mocks, daily practice and CSAT MRI diagnostics. Alerts identify preparation risks; they do not predict your exam result.</p><div id="csatRiskSummary"></div><div id="csatRiskAlerts"></div></div>
@@ -2383,7 +2388,7 @@ async function buildWeeklyReportSnapshot(range) {
     .sort((a,b) => a.accuracy - b.accuracy).slice(0,5)
     .map(x => ({ subject: x.subject, accuracy: Number(x.accuracy.toFixed(1)), attempted: x.attempted }));
   const timer = await gas("getWeeklyTimerSummary", range);
-  const avg = rows => rows.length ? rows.reduce((sum,r) => sum + Number(r.data.score || 0),0) / rows.length : 0;
+  const avg = rows => {const scored=rows.filter(hasValidExamScore);return scored.length?scored.reduce((sum,r)=>sum+Number(r.data.score),0)/scored.length:null;};
   return {
     ...range,
     studentName: studentLabel || "Student",
@@ -2391,10 +2396,10 @@ async function buildWeeklyReportSnapshot(range) {
     progressEntries: progress.length,
     topicsCovered: new Set(progress.map(r => String(r.data.topic || "").trim()).filter(Boolean)).size,
     mcqAttempted: attempted, mcqCorrect: correct, mcqWrong: wrong,
-    gsMocks: mocks.length, avgGsScore: Number(avg(mocks).toFixed(1)),
+    gsMocks: mocks.filter(hasValidExamScore).length, avgGsScore: avg(mocks)===null?null:Number(avg(mocks).toFixed(1)),
     csatEntries: csat.length, csatMocks: csatMocks.length,
     pyqEntries: pyqs.length, revisionEntries: revisions.length, errorsLogged: errors.length,
-    mriTests: mri.length, avgMriScore: Number(avg(mri).toFixed(1)),
+    mriTests: mri.filter(hasValidExamScore).length, avgMriScore: avg(mri)===null?null:Number(avg(mri).toFixed(1)),
     individualTimerMs: Number(timer.individualTimerMs || 0),
     sharedTimerMs: Number(timer.sharedTimerMs || 0),
     weakSubjects,
@@ -2500,12 +2505,13 @@ function buildMyGroupStatsSnapshot() {
   const own=allRecords.filter(r=>r.ownerEmail===currentEmail&&r.data&&r.recordType!=='groupstats');
   const count=(type,predicate=()=>true)=>own.filter(r=>r.recordType===type&&predicate(r.data,r)).length;
   const mocks=own.filter(r=>r.recordType==='mock'&&r.data);
-  const mockAverage=mocks.length?mocks.reduce((sum,r)=>sum+(Number(r.data.score)||0),0)/mocks.length:null;
+  const scoredMocks=mocks.filter(hasValidExamScore);
+  const mockAverage=scoredMocks.length?scoredMocks.reduce((sum,r)=>sum+Number(r.data.score),0)/scoredMocks.length:null;
   const correct=mocks.reduce((sum,r)=>sum+(Number(r.data.correct)||0),0);
   const wrong=mocks.reduce((sum,r)=>sum+(Number(r.data.wrong)||0),0);
   const csatDays=new Set(own.filter(r=>r.recordType==='csat'&&r.data.date).map(r=>r.data.date)).size;
   return {schemaVersion:1,generatedAt:new Date().toISOString(),studentId:currentEmail,metrics:{
-    syllabusCompleted:count('syllabus',d=>/complete|completed/i.test(String(d.status||''))),
+    syllabusCompleted:count('syllabus',d=>isSyllabusStatusComplete(d.status)),
     revisionCompleted:count('revision',d=>d.completed===true),
     gsMocks:mocks.length,gsMockAverage:mockAverage,gsMockAccuracy:correct+wrong?correct/(correct+wrong)*100:null,
     csatPracticeDays:csatDays,csatMocks:count('csatmock'),csatQualifying:count('csatmock',d=>d.qualifying===true),
@@ -3107,7 +3113,7 @@ function renderMockSyllabusCorrelation() {
   myRows('progress').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
   myRows('error').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
   myRows('revision').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
-  const mocks=myRows('mock').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const mocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
   const matched=new Map(),unmatched=[];
   mocks.forEach(r=>{
     const raw=String(r.data?.weak||'').trim();if(!raw)return;
@@ -3133,19 +3139,19 @@ function renderPrelimsReadiness() {
   if(!summary||!componentsHost||!actionsHost)return;
   const rows=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker');
   const decided=rows.reduce((n,r)=>n+(Number(r.data.correct)||0)+(Number(r.data.wrong)||0),0),correct=rows.reduce((n,r)=>n+(Number(r.data.correct)||0),0);
-  const mocks=myRows('mock').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const mocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
   const revisions=myRows('revision').filter(mine),completed=revisions.filter(r=>r.data?.completed),scored=completed.filter(r=>r.data.recallScore!==''&&r.data.recallScore!=null&&Number.isFinite(Number(r.data.recallScore))&&Number(r.data.recallScore)>=0&&Number(r.data.recallScore)<=100);
   const errors=myRows('error').filter(mine),syllabusRows=myRows('syllabus').filter(mine);
   const latestSyllabus=new Map();syllabusRows.forEach(r=>{const k=`${String(r.data.subject||'').toLowerCase()}|${String(r.data.topic||'').toLowerCase()}`;if(!latestSyllabus.has(k)||String(r.data.date||'')>=String(latestSyllabus.get(k).data.date||''))latestSyllabus.set(k,r);});
   const master=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;let totalTopics=0,completedTopics=0,trackedTopics=0;
-  Object.entries(master).forEach(([subject,topics])=>(topics||[]).forEach(topic=>{totalTopics++;const r=latestSyllabus.get(`${subject.toLowerCase()}|${String(topic).toLowerCase()}`);if(r){trackedTopics++;if(/complete|completed/i.test(r.data.status||''))completedTopics++;}}));
-  const csatMocks=myRows('csatmock').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  Object.entries(master).forEach(([subject,topics])=>(topics||[]).forEach(topic=>{totalTopics++;const r=latestSyllabus.get(`${subject.toLowerCase()}|${String(topic).toLowerCase()}`);if(r){trackedTopics++;if(isSyllabusStatusComplete(r.data.status))completedTopics++;}}));
+  const csatMocks=myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
   const csatLatest=csatMocks[0],csatTwo=csatMocks.slice(0,2);
   const readinessDaysAgo=iso=>{if(!iso)return null;const d=new Date(String(iso)+'T00:00:00');return Number.isNaN(d.getTime())?null:Math.floor((new Date(today()+'T00:00:00')-d)/86400000);};
   const studyDays=new Set(rows.filter(r=>r.data.date&&readinessDaysAgo(r.data.date)!==null&&readinessDaysAgo(r.data.date)>=0&&readinessDaysAgo(r.data.date)<28).map(r=>r.data.date)).size;
   const components=[];
   const add=(name,weight,score,evidence,action)=>{if(score===null||!Number.isFinite(score))return;components.push({name,weight,score:Math.max(0,Math.min(100,score)),evidence,action});};
-  if(mocks.length){const recent=mocks.slice(0,3),mean=recent.reduce((n,r)=>n+Math.max(0,Math.min(200,Number(r.data.score)||0)),0)/recent.length;add('GS mock performance',25,mean/200*100,`${recent.length} latest mock(s); average ${mean.toFixed(1)}/200`,'Review the latest mock and address the lowest-scoring areas.');}
+  if(mocks.length){const recent=mocks.slice(0,3),mean=recent.reduce((n,r)=>n+Number(r.data.score),0)/recent.length;add('GS mock performance',25,mean/200*100,`${recent.length} latest mock(s); average ${mean.toFixed(1)}/200`,'Review the latest mock and address the lowest-scoring areas.');}
   if(decided>=5)add('Topic MCQ accuracy',20,correct/decided*100,`${decided} decided topic-level MCQs; ${(correct/decided*100).toFixed(1)}% accuracy`,'Practise weak topics with timed, topic-specific MCQ sets.');
   if(totalTopics>0&&trackedTopics>0){const progressScore=completedTopics/totalTopics*100;add('Syllabus milestone coverage',15,progressScore,`${completedTopics}/${totalTopics} master-syllabus topics marked complete; ${trackedTopics} tracked`,'Update topic status and confidence only after completing the milestone.');}
   if(scored.length){const mean=scored.reduce((n,r)=>n+Number(r.data.recallScore),0)/scored.length;add('Revision recall',15,mean,`${scored.length} completed revisions with recall scores; average ${mean.toFixed(1)}/100`,'Use active recall and record a score after each completed revision.');}
@@ -3157,7 +3163,7 @@ function renderPrelimsReadiness() {
   const status=index===null?'Insufficient data':index>=75?'Strong recorded preparation':index>=60?'Developing readiness':'Needs focused improvement';
   let csatStatus='No CSAT mock recorded';if(csatLatest)csatStatus=Number(csatLatest.data.score)>=66.67?'Latest mock above qualifying mark':'Latest mock below qualifying mark';
   if(csatTwo.length===2&&csatTwo.every(r=>Number(r.data.score)<66.67))csatStatus='Two latest mocks below qualifying mark';
-  summary.innerHTML=`<div class="grid"><div class="stat"><span>Prelims Readiness Index</span><strong>${index===null?'—':index.toFixed(1)+'/100'}</strong><span>${esc(status)}</span></div><div class="stat"><span>Evidence coverage</span><strong>${coverage.toFixed(0)}%</strong><span>${components.length}/7 components available</span></div><div class="stat"><span>GS mocks used</span><strong>${mocks.length}</strong></div><div class="stat"><span>CSAT gate</span><strong style="font-size:1rem">${esc(csatStatus)}</strong><span>Qualifying benchmark: 66.67/200</span></div></div><p class="muted">Index = weighted average of available components only. Missing components are not scored as zero. Coverage is the share of the full 100-point weight supported by data. GS mock component uses up to the latest 3 recorded scores; topic MCQ component requires at least 5 decided attempts. PYQ engagement measures the share of master-syllabus topics with at least one logged PYQ entry; it does not measure how many historical questions exist or have been solved.</p>`;
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Prelims Readiness Index</span><strong>${index===null?'—':index.toFixed(1)+'/100'}</strong><span>${esc(status)}</span></div><div class="stat"><span>Evidence coverage</span><strong>${coverage.toFixed(0)}%</strong><span>${components.length}/7 components available</span></div><div class="stat"><span>GS mocks used</span><strong>${Math.min(mocks.length,3)}</strong><span>${mocks.length} valid score(s) logged</span></div><div class="stat"><span>CSAT gate</span><strong style="font-size:1rem">${esc(csatStatus)}</strong><span>Qualifying benchmark: 66.67/200</span></div></div><p class="muted">Index = weighted average of available components only. Missing components are not scored as zero. Coverage is the share of the full 100-point weight supported by data. GS mock component uses up to the latest 3 recorded scores; topic MCQ component requires at least 5 decided attempts. PYQ engagement measures the share of master-syllabus topics with at least one logged PYQ entry; it does not measure how many historical questions exist or have been solved.</p>`;
   componentsHost.innerHTML='';components.forEach(c=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(c.name)}</b><b>${c.score.toFixed(1)}/100</b></div><div class="muted">Weight ${c.weight}% · ${esc(c.evidence)}</div><div class="progressbar"><i style="width:${c.score}%"></i></div>`;componentsHost.appendChild(d);});
   const latestMri=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')))[0];
   const actions=[];if(latestMri){const md=latestMri.data||{},diag=md.csatDiagnostics||{};if((diag.preparationRating!==''&&diag.preparationRating!=null&&Number(diag.preparationRating)<=2)||(diag.practiceRating!==''&&diag.practiceRating!=null&&Number(diag.practiceRating)<=2)||diag.timeManagement==='Poor'||(diag.stress!==''&&diag.stress!=null&&Number(diag.stress)>=4))actions.push('Review the latest MRI diagnostic signals and complete its recorded improvement action plan.');}if(!mocks.length)actions.push('Record GS full-length mock scores to establish the exam-performance baseline.');if(decided<5)actions.push('Log at least five topic-specific decided MCQs before accuracy is used in the index.');if(totalTopics&&!trackedTopics)actions.push('Start updating the master-syllabus topic tracker.');if(!scored.length)actions.push('Record recall scores when completing revisions.');if(!pyqs.length)actions.push('Begin logging topic-wise PYQ work.');if(!errors.length)actions.push('Use the error lab to capture recurring mistakes; no errors is not assumed to mean zero errors.');if(!csatLatest||Number(csatLatest.data.score)<66.67)actions.push('Treat CSAT as a separate qualifying gate and work towards consistent scores above 66.67/200.');if(!actions.length)actions.push('Maintain the routine, review weak topics, and verify readiness across multiple fresh mocks.');
@@ -3198,11 +3204,71 @@ function renderRevisionEffectiveness() {
   comparisons.forEach(x=>{const status=x.delta>=5?'Higher after revision':(x.delta<=-5?'Lower after revision':'No material change');const cls=x.delta>=5?'green':(x.delta<=-5?'red':'');const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(x.subject)} · ${esc(x.topic)}</b><span class="pill ${cls} badge">${status}</span></div><div class="muted">${esc(x.cycle)} · completed ${esc(x.date)}</div><div class="muted">Before: ${x.before.accuracy.toFixed(1)}% (${x.before.attempts} attempts) · After: ${x.after.accuracy.toFixed(1)}% (${x.after.attempts} attempts)</div><b>${x.delta>0?'+':''}${x.delta.toFixed(1)} percentage points</b>`;topicsHost.appendChild(d);});
 }
 
+function renderMockStability() {
+  const summary=document.getElementById('mockStabilitySummary'), details=document.getElementById('mockStabilityDetails');
+  if(!summary||!details)return;
+  const renderSet=(label,type)=>{
+    const rows=myRows(type).filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(a.data.date).localeCompare(String(b.data.date)));
+    if(!rows.length)return {label,html:`<div class="entry"><b>${label}</b><div class="muted">No scores recorded.</div></div>`};
+    const recent=rows.slice(-5),scores=recent.map(r=>Number(r.data.score)),avg=scores.reduce((a,b)=>a+b,0)/scores.length;
+    const min=Math.min(...scores),max=Math.max(...scores),sd=Math.sqrt(scores.reduce((a,b)=>a+(b-avg)**2,0)/scores.length);
+    const delta=scores.length>1?scores[scores.length-1]-scores[0]:null;
+    const trend=delta===null?'Need another mock':delta>=3?'Improving':delta<=-3?'Declining':' broadly stable';
+    const safeTrend=trend.trim();
+    return {label,html:`<div class="entry"><div class="topline"><b>${label}</b><span class="pill ${delta===null?'':delta>=3?'green':delta<=-3?'red':''} badge">${esc(safeTrend)}</span></div><div class="insight-metrics"><div><span>Latest</span><strong>${scores.at(-1).toFixed(1)}</strong></div><div><span>Mean</span><strong>${avg.toFixed(1)}</strong></div><div><span>Range</span><strong>${(max-min).toFixed(1)}</strong></div><div><span>Variation</span><strong>±${sd.toFixed(1)}</strong></div></div><div class="muted">${recent.length} latest test(s) · ${esc(recent[0].data.date)} to ${esc(recent.at(-1).data.date)} · ${delta===null?'Record more mocks to assess trend':`Change across this window: ${delta>0?'+':''}${delta.toFixed(1)} marks`}</div></div>`};
+  };
+  const gs=renderSet('GS full-length mocks','mock'),cs=renderSet('CSAT full-length mocks','csatmock');
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>GS tests logged</span><strong>${myRows('mock').filter(mine).length}</strong></div><div class="stat"><span>CSAT tests logged</span><strong>${myRows('csatmock').filter(mine).length}</strong></div></div>`;
+  details.innerHTML=gs.html+cs.html+'<p class="muted">Variation is population standard deviation across up to five latest scores. A small sample is descriptive only, not a forecast.</p>';
+}
+
+function renderWeaknessActions() {
+  const summary=document.getElementById('weaknessActionSummary'),host=document.getElementById('weaknessActionList');
+  if(!summary||!host)return;
+  const topicMap=new Map(), key=(s,t)=>`${String(s||'Other').trim().toLowerCase()}|${String(t||'').trim().toLowerCase()}`;
+  const get=(s,t)=>{if(!String(t||'').trim())return null;const k=key(s,t);if(!topicMap.has(k))topicMap.set(k,{subject:String(s||'Other'),topic:String(t),correct:0,wrong:0,errors:0,open:0,low:false,pending:0});return topicMap.get(k);};
+  myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker').forEach(r=>{const x=get(r.data.subject,r.data.topic);if(x){x.correct+=Number(r.data.correct)||0;x.wrong+=Number(r.data.wrong)||0;}});
+  myRows('error').filter(mine).forEach(r=>{const x=get(r.data?.subject,r.data?.topic);if(x){x.errors++;if(!r.data.resolved)x.open++;}});
+  const latest=new Map();myRows('syllabus').filter(mine).forEach(r=>{const k=key(r.data?.subject,r.data?.topic);if(!latest.has(k)||String(r.data.date||'')>=String(latest.get(k).data.date||''))latest.set(k,r);});
+  latest.forEach(r=>{const x=get(r.data.subject,r.data.topic);if(x)x.low=String(r.data.confidence||'').toLowerCase()==='low';});
+  myRows('revision').filter(mine).forEach(r=>{if(!r.data.completed){const x=get(r.data.subject,r.data.topic);if(x)x.pending++;}});
+  const tasks=[];
+  topicMap.forEach(x=>{const n=x.correct+x.wrong,acc=n?x.correct/n*100:null;let priority=0,why=[];
+    if(n>=5&&acc<=60){priority+=100;why.push(`${acc.toFixed(1)}% accuracy across ${n} decided MCQs`);}else if(n>=5&&acc<=75){priority+=55;why.push(`${acc.toFixed(1)}% accuracy across ${n} decided MCQs`);}
+    if(x.open){priority+=x.open*25;why.push(`${x.open} unresolved error(s)`);}if(x.low){priority+=35;why.push('latest confidence is Low');}if(x.pending){priority+=Math.min(30,x.pending*10);why.push(`${x.pending} pending revision(s)`);}
+    if(priority)tasks.push({priority,subject:x.subject,topic:x.topic,why,action:n>=5&&acc<=60?'Revise the core concept, then solve 10–15 fresh topic MCQs and review every wrong answer.':x.open?'Revisit the unresolved error(s), write the correct rule, and attempt a short verification set.':x.low?'Rebuild the topic from the primary source and complete active recall.':'Complete the scheduled revision and test recall without notes.'});
+  });
+  const dueErrors=myRows('error').filter(r=>mine(r)&&!r.data.resolved&&r.data.revisit&&r.data.revisit<=today());
+  dueErrors.forEach(r=>{if(!tasks.some(t=>key(t.subject,t.topic)===key(r.data.subject,r.data.topic)))tasks.push({priority:40,subject:r.data.subject||'General',topic:r.data.topic||'Error log',why:['unresolved error revisit is due'],action:'Revisit the logged mistake, record the correct reasoning, and mark resolved only after verification.'});});
+  tasks.sort((a,b)=>b.priority-a.priority);
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Actionable topics</span><strong>${tasks.length}</strong></div><div class="stat"><span>Due unresolved errors</span><strong>${dueErrors.length}</strong></div></div>`;
+  host.innerHTML=tasks.length?tasks.slice(0,10).map((t,i)=>`<div class="entry"><div class="topline"><b>${i+1}. ${esc(t.subject)} · ${esc(t.topic)}</b><span class="pill ${t.priority>=80?'red':'badge'}">${t.priority>=80?'High priority':'Review'}</span></div><div class="muted">${esc(t.why.join(' · '))}</div><p>${esc(t.action)}</p></div>`).join(''):'<div class="notice">No actionable weakness is supported by the current records. Continue logging topic-level MCQs, confidence, revisions and errors so the engine has enough evidence.</div>';
+}
+
+function renderConsistencyBacklog() {
+  const summary=document.getElementById('consistencyBacklogSummary'),details=document.getElementById('consistencyBacklogDetails');
+  if(!summary||!details)return;
+  const logs=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker'&&r.data?.date);
+  const dateSet=new Set(logs.map(r=>r.data.date));
+  const daysAgo=iso=>{const d=new Date(String(iso)+'T00:00:00');return Number.isNaN(d.getTime())?9999:Math.floor((new Date(today()+'T00:00:00')-d)/86400000);};
+  const last7=new Set([...dateSet].filter(d=>daysAgo(d)>=0&&daysAgo(d)<7)).size,last28=new Set([...dateSet].filter(d=>daysAgo(d)>=0&&daysAgo(d)<28)).size;
+  const revisions=myRows('revision').filter(r=>mine(r)&&!r.data.completed),overdue=revisions.filter(r=>r.data.dueDate&&r.data.dueDate<today()),upcoming=revisions.filter(r=>r.data.dueDate&&r.data.dueDate>=today());
+  const openErrors=myRows('error').filter(r=>mine(r)&&!r.data.resolved),dueErrors=openErrors.filter(r=>r.data.revisit&&r.data.revisit<=today());
+  const latestSyllabus=new Map();myRows('syllabus').filter(mine).forEach(r=>{const k=String(r.data.subject||'')+'|'+String(r.data.topic||'');if(!latestSyllabus.has(k)||String(r.data.date||'')>=String(latestSyllabus.get(k).data.date||''))latestSyllabus.set(k,r);});
+  let incompleteTopics=0,totalTopics=0;Object.entries(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS).forEach(([subject,topics])=>(topics||[]).forEach(topic=>{totalTopics++;const r=latestSyllabus.get(subject+'|'+topic);if(!r||!isSyllabusStatusComplete(r.data.status))incompleteTopics++;}));
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Study-log days · 7d</span><strong>${last7}/7</strong></div><div class="stat"><span>Study-log days · 28d</span><strong>${last28}/28</strong></div><div class="stat"><span>Overdue revisions</span><strong>${overdue.length}</strong></div><div class="stat"><span>Open errors</span><strong>${openErrors.length}</strong></div></div>`;
+  details.innerHTML=`<div class="entry"><div class="topline"><b>Revision backlog</b><b>${revisions.length} pending</b></div><div class="muted">${overdue.length} overdue · ${upcoming.length} upcoming</div><div class="progressbar"><i style="width:${revisions.length?overdue.length/revisions.length*100:0}%"></i></div></div><div class="entry"><div class="topline"><b>Error-resolution backlog</b><b>${openErrors.length} unresolved</b></div><div class="muted">${dueErrors.length} revisit date(s) due</div></div><div class="entry"><div class="topline"><b>Syllabus milestones</b><b>${incompleteTopics}/${totalTopics} not yet marked complete</b></div><div class="muted">Includes topics with no progress record; it is a tracking backlog, not proof they have not been studied.</div></div><div class="notice">Study consistency counts distinct dates with a personal daily progress record. It does not infer study activity from timer data or assume unlogged days were missed.</div>`;
+}
+
+let analyticsNeedsRender=true;
 function renderAnalytics() {
   renderTopicWeakness();
   renderMockSyllabusCorrelation();
   renderPrelimsReadiness();
   renderRevisionEffectiveness();
+  renderMockStability();
+  renderWeaknessActions();
+  renderConsistencyBacklog();
   const progress=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker');
   const subjects=[...new Set(progress.map(r=>r.data.subject||'Other'))].sort();
   const host=document.getElementById('subjectAnalytics');host.innerHTML='';
@@ -3215,13 +3281,13 @@ function renderAnalytics() {
     d.innerHTML=`<div class="topline"><b>${esc(subject)}</b><b>${accuracy.toFixed(1)}% accuracy</b></div><div class="muted">${attempted} attempted · ${correct} correct · ${wrong} wrong · ${Math.max(0,attempted-correct-wrong)} unattempted · ${negative.toFixed(2)} negative marks</div><div class="progressbar"><i style="width:${Math.min(100,accuracy)}%"></i></div>`;
     host.appendChild(d);
   });
-  const mocks=myRows('mock').filter(mine).sort((a,b)=>a.data.date.localeCompare(b.data.date));
+  const mocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(a.data.date||'').localeCompare(String(b.data.date||'')));
   const mh=document.getElementById('mockAnalytics');mh.innerHTML='';
   if(!mocks.length)mh.textContent='No GS mock scores available.';
   mocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(r.data.name||'GS Mock')}</b><b>${fmt(r.data.score,2)}/200</b></div><div class="muted">${r.data.correct||0} correct · ${r.data.wrong||0} wrong · ${r.data.unattempted||0} unattempted · ${fmt(r.data.accuracy)}% accuracy · ${fmt((r.data.wrong||0)*2/3,2)} negative marks lost</div><div class="progressbar"><i style="width:${Math.max(0,Math.min(100,r.data.score/200*100))}%"></i></div>`;mh.appendChild(d);});
   renderCsatRiskAlerts();
   const cs=document.getElementById('csatAnalytics'); cs.innerHTML='';
-  const csatMocks=myRows('csatmock').filter(mine).sort((a,b)=>a.data.date.localeCompare(b.data.date));
+  const csatMocks=myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(a.data.date||'').localeCompare(String(b.data.date||'')));
   if(!csatMocks.length)cs.textContent='No CSAT mock scores available.';
   csatMocks.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.date)} · ${esc(r.data.name||'CSAT Mock')}</b><b>${fmt(r.data.score,2)}/200</b></div><span class="pill ${r.data.qualifying?'green':'red'} badge">${r.data.qualifying?'Above qualifying threshold':'Below 66.67 qualifying threshold'}</span><div class="muted">${r.data.correct} correct · ${r.data.wrong} wrong · ${r.data.unattempted} unattempted · ${fmt(r.data.accuracy)}% accuracy</div>`;cs.appendChild(d);});
   const errors=myRows('error').filter(mine), eh=document.getElementById('errorAnalytics'); eh.innerHTML='';
@@ -3230,12 +3296,13 @@ function renderAnalytics() {
   Object.entries(counts).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(k)}</b><b>${v}</b></div><div class="progressbar"><i style="width:${Math.min(100,v/Math.max(1,errors.length)*100)}%"></i></div>`;eh.appendChild(d);});
   const kpis=document.getElementById('scoreKpis');
   const attempted=progress.reduce((x,r)=>x+(r.data.attempted||0),0),correct=progress.reduce((x,r)=>x+(r.data.correct||0),0),wrong=progress.reduce((x,r)=>x+(r.data.wrong||0),0);
-  const avg=mocks.length?mocks.reduce((x,r)=>x+(Number(r.data.score)||0),0)/mocks.length:0, latest=mocks.length?mocks[mocks.length-1].data.score:0;
-  kpis.innerHTML=`<div class="stat"><span>Logged MCQs</span><strong>${attempted}</strong></div><div class="stat"><span>Overall accuracy</span><strong>${(correct+wrong?(correct/(correct+wrong)*100):0).toFixed(1)}%</strong></div><div class="stat"><span>Average GS mock</span><strong>${avg.toFixed(1)}</strong><span>out of 200</span></div><div class="stat"><span>Latest GS mock</span><strong>${fmt(latest,1)}</strong><span>out of 200</span></div>`;
+  const avg=mocks.length?mocks.reduce((x,r)=>x+Number(r.data.score),0)/mocks.length:null, latest=mocks.length?mocks[mocks.length-1].data.score:null;
+  kpis.innerHTML=`<div class="stat"><span>Logged MCQs</span><strong>${attempted}</strong></div><div class="stat"><span>Overall accuracy</span><strong>${(correct+wrong?(correct/(correct+wrong)*100):0).toFixed(1)}%</strong></div><div class="stat"><span>Average GS mock</span><strong>${avg===null?'—':avg.toFixed(1)}</strong><span>out of 200</span></div><div class="stat"><span>Latest GS mock</span><strong>${latest===null?'—':fmt(latest,1)}</strong><span>out of 200</span></div>`;
   const wh=document.getElementById('workloadAnalytics');wh.innerHTML='';
   const students=(window.allowedOrder||[]).map(String);
   students.forEach(e=>{const stats=groupStatsFor(e);const d=document.createElement('div');d.className='entry';d.innerHTML=`<b>${esc(ownerName(e))}</b><div class="muted">${stats?`${stats.csatPracticeDays} CSAT practice days · ${stats.gsMocks} GS mocks · ${stats.csatMocks} CSAT mocks`:'Aggregate snapshot not yet published'}</div>`;wh.appendChild(d);});
   renderGroupComparison('analyticsCompareRows',GROUP_COMPARISON_METRICS);
+  analyticsNeedsRender=false;
 }
 
 function planLines() {
@@ -3420,14 +3487,14 @@ function renderSyllabus() {
   const rows=allRecords.filter(r=>r.recordType==='syllabus'&&r.data&&mine(r));
   const latest={}; rows.sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt))).forEach(r=>latest[r.data.subject+'|'+r.data.topic]=r);
   const total=Object.values(topics).reduce((n,a)=>n+a.length,0);
-  const done=Object.values(latest).filter(r=>/complete|completed/i.test(r.data.status||'')).length;
+  const done=Object.values(latest).filter(r=>isSyllabusStatusComplete(r.data.status)).length;
   summary.innerHTML=`<div class="grid"><div class="stat"><span>Master topics</span><strong>${total}</strong></div><div class="stat"><span>My topics tracked</span><strong>${Object.keys(latest).length}</strong></div><div class="stat"><span>Revision / completion milestones</span><strong>${done}</strong></div><div class="stat"><span>Overall tracked completion</span><strong>${total?Math.round(done/total*100):0}%</strong></div></div>`;
   host.innerHTML='';
   Object.entries(topics).forEach(([subject,list])=>{
-    const complete=list.filter(topic=>latest[subject+'|'+topic]&&/complete|completed/i.test(latest[subject+'|'+topic].data.status||'')).length;
+    const complete=list.filter(topic=>latest[subject+'|'+topic]&&isSyllabusStatusComplete(latest[subject+'|'+topic].data.status)).length;
     const section=document.createElement('div');section.className='entry';
     section.innerHTML=`<div class="topline"><b>${esc(subject)}</b><span class="muted">${complete}/${list.length} milestones complete</span></div><div class="progressbar"><i style="width:${list.length?complete/list.length*100:0}%"></i></div>`+
-      list.map(topic=>{const r=latest[subject+'|'+topic],status=r?.data.status||'Not started';return `<div class="topline" style="padding:5px 0;border-top:1px solid #f0f2f6"><span>${esc(topic)}</span><span class="pill ${/complete/i.test(status)?'green':''} badge">${esc(status)}</span></div>${r?`<div class="muted">Confidence: ${esc(r.data.confidence||'—')} · Next revision: ${esc(r.data.nextRevision||'Not set')}</div>`:''}`}).join('');
+      list.map(topic=>{const r=latest[subject+'|'+topic],status=r?.data.status||'Not started';return `<div class="topline" style="padding:5px 0;border-top:1px solid #f0f2f6"><span>${esc(topic)}</span><span class="pill ${isSyllabusStatusComplete(status)?'green':''} badge">${esc(status)}</span></div>${r?`<div class="muted">Confidence: ${esc(r.data.confidence||'—')} · Next revision: ${esc(r.data.nextRevision||'Not set')}</div>`:''}`}).join('');
     host.appendChild(section);
   });
 }
@@ -3435,7 +3502,7 @@ function renderCsatRiskAlerts() {
   const summary=document.getElementById('csatRiskSummary'), host=document.getElementById('csatRiskAlerts');
   if(!summary||!host)return;
   summary.innerHTML=''; host.innerHTML='';
-  const mocks=myRows('csatmock').filter(mine).filter(r=>r.data?.date).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
+  const mocks=myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
   const practice=myRows('csat').filter(mine).filter(r=>r.data?.date);
   const mri=myRows('mri').filter(mine).filter(r=>r.data?.paper==='CSAT'&&r.data?.date).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
   const now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -3499,6 +3566,11 @@ function renderCsatMocks() {
 
 function myRows(type) { return allRecords.filter(r=>r.recordType===type&&r.data); }
 function mine(r) { return r.ownerEmail===currentEmail; }
+// Only explicit completed milestones count. In particular, 'Incomplete' must never match.
+function isSyllabusStatusComplete(status) { const value=String(status||'').trim().toLowerCase();return ['complete','completed','first reading complete','pyqs completed','revision 1 complete','revision 2 complete','final revision complete'].includes(value); }
+// Blank strings coerce to zero in JavaScript; reject them before numeric validation.
+function isValidExamScore(value) { if(value===null||value===undefined||String(value).trim()==='')return false;const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=200; }
+function hasValidExamScore(record) { return !!record&&isValidExamScore(record.data?.score)&&!!record.data?.date; }
 function ownerName(id) { if(String(id)===String(currentEmail)) return 'You'; const i=(window.allowedOrder||[]).indexOf(String(id)); return i===0?'Student 1':(i===1?'Student 2':'Study partner'); }
 function esc(s) { return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function fmt(n,d=1) { return Number(n||0).toFixed(d); }
@@ -3684,7 +3756,7 @@ function build108DayPlan() {
 }
 function render108DayPlan() {
   const plan=build108DayPlan();
-  const done=allRecords.filter(r=>r.recordType==='syllabus'&&r.data&&mine(r)&&/complete|completed/i.test(r.data.status||'')).length;
+  const done=allRecords.filter(r=>r.recordType==='syllabus'&&r.data&&mine(r)&&isSyllabusStatusComplete(r.data.status)).length;
   const total=Object.values(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS).reduce((n,a)=>n+a.length,0);
   const k=document.getElementById('plan108Summary'); if(!k)return;
   k.innerHTML=`<div class="stat"><span>Total plan days</span><strong>108</strong></div><div class="stat"><span>Coverage and sectional checkpoints</span><strong>${plan.filter(x=>x.phase==='First coverage'||x.phase==='CSAT preparation').length} days</strong></div><div class="stat"><span>Revision / consolidation</span><strong>${plan.filter(x=>/Revision|Final consolidation/.test(x.phase)).length} days</strong></div><div class="stat"><span>Topics completed (logged)</span><strong>${done}/${total}</strong></div>`;
@@ -3711,7 +3783,8 @@ async function createSpacedRevisionRecords(subject,topic,baseDate) {
 
 
 function renderEverything() {
-  renderDashboard(); renderSyllabus(); render108DayPlan(); renderSubjectTracker(); renderCsatMocks(); renderProgress(); renderMocks(); renderErrors(); renderCsat(); renderPyq(); renderRevision(); renderCalendar(); renderAnalytics(); renderAllRecords();
+  analyticsNeedsRender=true;
+  renderDashboard(); renderSyllabus(); render108DayPlan(); renderSubjectTracker(); renderCsatMocks(); renderProgress(); renderMocks(); renderErrors(); renderCsat(); renderPyq(); renderRevision(); renderCalendar(); renderAllRecords();
   initDates();
 }
 function mriSvgEmpty(message){return `<div class="mri-chart-empty">${esc(message)}</div>`;}
@@ -3736,7 +3809,7 @@ function mriRatioAccuracy(value){
 }
 function renderDashboardMRI(){
   const host=document.getElementById('mriScoreTrendChart');if(!host)return;
-  const rows=myRows('mri').filter(mine).filter(r=>r.data&&Number.isFinite(Number(r.data.score))&&r.data.date).sort((a,b)=>String(a.data.date).localeCompare(String(b.data.date))).map(r=>r.data);
+  const rows=myRows('mri').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(a.data.date).localeCompare(String(b.data.date))).map(r=>r.data);
   host.innerHTML=mriLineChart(rows);
   const gs=rows.filter(r=>r.paper!=='CSAT');
   const avg=(key)=>{const a=gs.map(r=>Number(r.selfAssessment?.[key])).filter(n=>Number.isFinite(n)&&n>0);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
@@ -3764,14 +3837,14 @@ function renderDashboard() {
   document.getElementById('statErrors').textContent=allRecords.filter(r=>r.recordType==='error'&&r.data&&!r.data.resolved).length;
   const tbody=document.getElementById('scheduleRows'); tbody.innerHTML='';
   MOCK_DATES.forEach((date,i)=>{
-    const rec=myRows('mock').find(r=>mine(r)&&r.data.date===date);
+    const rec=myRows('mock').find(r=>mine(r)&&r.data.date===date&&hasValidExamScore(r));
     const tr=document.createElement('tr');
     tr.innerHTML=`<td>${date}</td><td>Full-length ${i+1}</td><td>${rec?'<span class="pill green badge">Completed</span>':'<span class="pill badge">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
     tbody.appendChild(tr);
   });
   const ctbody=document.getElementById('csatScheduleRows'); ctbody.innerHTML='';
   CSAT_MOCK_DATES.forEach((date,i)=>{
-    const rec=myRows('csatmock').find(r=>mine(r)&&r.data.date===date);
+    const rec=myRows('csatmock').find(r=>mine(r)&&r.data.date===date&&hasValidExamScore(r));
     const tr=document.createElement('tr');
     tr.innerHTML=`<td>${date}</td><td>CSAT Mock ${i+1}</td><td>${rec?'<span class="pill green badge">Completed</span>':'<span class="pill badge">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
     ctbody.appendChild(tr);
@@ -3951,6 +4024,7 @@ function showTab(name) {
   document.getElementById('tab-'+name).classList.remove('hidden');
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
   setWorkspaceMenuOpen(false);
+  if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
   if (name === 'settings') loadPasskeyDevices();
