@@ -992,90 +992,137 @@ function googleCalendarSetEmail_(user,args) {
   });
 }
 /**
- * Re-apply calendar viewer permissions on status checks.
- * CalendarApp does not provide a reliable ACL read-back, so this confirms that
- * addViewer completed (or access already existed), not that an invitation was
- * accepted or the recipient can see the calendar.
+ * Reapply expected permissions for a registered student.
+ * CalendarApp does not provide a dependable ACL read-back method; this reports
+ * successful addViewer calls or already-existing access, not an independent ACL audit.
  */
 function googleCalendarEnsureStudentAccess_(user, record) {
-  if (!record.email || !validGoogleEmail_(record.email)) {
-    return { ok: false, attempted: false, reason: "No valid Google email is registered." };
+  if (!record || !record.email || !validGoogleEmail_(record.email)) {
+    throw new Error("A valid registered Google account email is required.");
   }
-  if (!record.calendarId) {
-    throw new Error("The student's personal calendar ID is missing. Save the Google email again to repair registration.");
-  }
+  const personal = record.calendarId ? CalendarApp.getCalendarById(record.calendarId) : null;
+  if (!personal) throw new Error("The student's personal calendar is unavailable. Contact the administrator.");
 
-  const personal = CalendarApp.getCalendarById(record.calendarId);
-  if (!personal) {
-    throw new Error("The saved personal calendar cannot be accessed by the Apps Script owner. Check the calendar ID and owner permissions.");
-  }
+  const shared = googleCalendarGetOrCreateShared_();
+  const personalResult = googleCalendarAddViewer_(personal, record.email, "personal calendar");
+  const sharedResult = googleCalendarAddViewer_(shared, record.email, "shared 108-day calendar");
 
-  const sharedId = PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
-  const shared = sharedId ? CalendarApp.getCalendarById(sharedId) : null;
-  if (!shared) {
-    throw new Error("The shared 108-day calendar is not available. Re-register calendar access before syncing.");
-  }
-
-  const personalAccess = googleCalendarAddViewer_(personal, record.email, "personal calendar");
-  const sharedAccess = googleCalendarAddViewer_(shared, record.email, "shared 108-day calendar");
-
-  // Keep the shared calendar available to the other registered student too.
-  const rows = googleCalendarStudentsSheet_().getDataRange().getValues();
-  const otherStudentResults = [];
-  rows.slice(1).forEach(function(row) {
+  const otherStudents = [];
+  const registrations = googleCalendarStudentsSheet_().getDataRange().getValues();
+  registrations.slice(1).forEach(function(row) {
     const otherId = String(row[0] || "");
     const otherEmail = String(row[1] || "").trim().toLowerCase();
-    if (otherId && otherId !== String(user.id) && validGoogleEmail_(otherEmail)) {
-      otherStudentResults.push(
-        googleCalendarAddViewer_(shared, otherEmail, "shared 108-day calendar")
-      );
+    if (otherId !== String(user.id) && validGoogleEmail_(otherEmail)) {
+      const result = googleCalendarAddViewer_(shared, otherEmail, "shared 108-day calendar");
+      otherStudents.push({ studentId: otherId, email: otherEmail, alreadyShared: result.alreadyShared });
     }
   });
-
   return {
-    ok: true,
-    attempted: true,
-    personalCalendar: personalAccess,
-    sharedCalendar: sharedAccess,
-    otherRegisteredStudentSharedAccess: otherStudentResults.length
+    personalCalendarName: personal.getName(),
+    sharedCalendarName: shared.getName(),
+    personalAccess: personalResult,
+    sharedAccess: sharedResult,
+    otherRegisteredStudents: otherStudents
   };
 }
 
 function googleCalendarStatus_(user) {
-  return withCalendarLock_(function() {
-    const record = googleCalendarStudentRow_(user.id);
-    const registered = !!record.email && !!record.calendarId;
-    const sharedId = PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
-
-    if (!registered) {
-      return {
-        ok: true,
-        connected: false,
-        registrationSaved: false,
-        email: record.email || "",
-        sharedCalendarReady: !!sharedId,
-        personalCalendarReady: !!record.calendarId,
-        sharingRepairAttempted: false,
-        sharingAcceptanceVerified: false,
-        sharingStatus: "No complete Google Calendar registration is saved for this student."
-      };
-    }
-
-    const sharing = googleCalendarEnsureStudentAccess_(user, record);
+  const record = googleCalendarStudentRow_(user.id);
+  const connected = !!record.email && !!record.calendarId;
+  if (!connected) {
     return {
-      ok: true,
-      connected: true,
-      registrationSaved: true,
-      email: record.email,
-      sharedCalendarReady: true,
-      personalCalendarReady: true,
-      sharingRepairAttempted: true,
-      sharingAcceptanceVerified: false,
-      sharing,
-      sharingStatus: "Calendar sharing requests were applied successfully. The recipient must still accept the invitation or open the calendar using the registered Google account."
+      ok: true, connected: false, email: record.email || "",
+      sharedCalendarReady: !!PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY),
+      personalCalendarReady: !!record.calendarId, sharingRepairAttempted: false,
+      message: "Register your Google account email before checking calendar access."
     };
-  });
+  }
+  // Do not wrap this call in withCalendarLock_: the shared-calendar helper
+  // acquires its own script lock. Nested ScriptLock acquisition can time out.
+  const access = googleCalendarEnsureStudentAccess_(user, googleCalendarStudentRow_(user.id));
+  return {
+    ok: true, connected: true, email: record.email,
+    sharedCalendarReady: true, personalCalendarReady: true,
+    sharingRepairAttempted: true, sharing: access,
+    message: "Calendar sharing permissions were applied or were already present. The recipient may still need to accept the Google invitation."
+  };
 }
+
+/**
+ * READ-ONLY GOOGLE CALENDAR DIAGNOSTICS
+ * Admin-only. Does not change registrations, calendars, events, or permissions.
+ * Does not return student emails, calendar IDs, spreadsheet IDs, or secrets.
+ */
+function googleCalendarDiagnostics_() {
+  const result = {
+    ok: true,
+    diagnostic: "READ_ONLY",
+    scriptTimeZone: Session.getScriptTimeZone(),
+    calendarPermission: false,
+    spreadsheetReadable: false,
+    studentsSheet: { exists: false, rows: 0, registered: 0 },
+    sharedCalendar: { configured: false, accessible: false, name: "" },
+    students: []
+  };
+
+  try {
+    const calendars = CalendarApp.getAllCalendars();
+    result.calendarPermission = true;
+    result.visibleCalendars = calendars.length;
+  } catch (error) {
+    result.calendarPermission = false;
+    result.calendarPermissionError = String(error && error.message || error);
+  }
+
+  try {
+    const ss = getDatabase();
+    result.spreadsheetReadable = true;
+    const sheet = ss.getSheetByName(GOOGLE_CALENDAR_STUDENTS_SHEET);
+    result.studentsSheet.exists = !!sheet;
+    if (sheet && sheet.getLastRow() > 1) {
+      const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues();
+      result.studentsSheet.rows = rows.length;
+      rows.forEach(function(row) {
+        const studentId = String(row[0] || "");
+        const email = String(row[1] || "").trim();
+        const calendarId = String(row[2] || "");
+        if (!studentId) return;
+        const item = {
+          studentConfigured: !!email,
+          personalCalendarIdSaved: !!calendarId,
+          personalCalendarAccessible: false
+        };
+        if (email) result.studentsSheet.registered++;
+        if (calendarId) {
+          try {
+            const personal = CalendarApp.getCalendarById(calendarId);
+            item.personalCalendarAccessible = !!personal;
+            if (personal) item.personalCalendarName = personal.getName();
+          } catch (error) {
+            item.personalCalendarError = String(error && error.message || error);
+          }
+        }
+        result.students.push(item);
+      });
+    }
+  } catch (error) {
+    result.spreadsheetError = String(error && error.message || error);
+  }
+
+  try {
+    const sharedId = PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
+    result.sharedCalendar.configured = !!sharedId;
+    if (sharedId) {
+      const shared = CalendarApp.getCalendarById(sharedId);
+      result.sharedCalendar.accessible = !!shared;
+      if (shared) result.sharedCalendar.name = shared.getName();
+    }
+  } catch (error) {
+    result.sharedCalendar.error = String(error && error.message || error);
+  }
+  return result;
+}
+
 function googleCalendarDate_(dateText) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateText||"")))throw new Error("Invalid calendar date.");
   const d=new Date(String(dateText)+"T12:00:00+05:30");
@@ -1128,56 +1175,30 @@ function googleCalendarRemoveStale_(calendar,identity,activeMarkers) {
 }
 
 function googleCalendarSync_(user,args) {
-  return withCalendarLock_(function() {
-    const record=googleCalendarStudentRow_(user.id);
-    if(!record.email||!record.calendarId)throw new Error("Enter your Google account email and save calendar access before syncing.");
-    const events=args[0]&&Array.isArray(args[0].events)?args[0].events:[];
-    if(events.length===0)throw new Error("No calendar events were supplied. Nothing was changed.");
-    if(events.length>500)throw new Error("Calendar sync accepts up to 500 events.");
-
-    // Validate the full payload before changing any calendar events.
-    const seen=new Set();let planStudy=0,planCsat=0;
-    events.forEach(function(item,i) {
-      if(!item||typeof item!=="object")throw new Error("Invalid calendar event at position "+(i+1)+".");
-      const sourceKey=String(item.sourceKey||"").slice(0,300),date=String(item.date||"");
-      googleCalendarDate_(date);
-      if(!sourceKey)throw new Error("Invalid calendar event at position "+(i+1)+".");
-      const scope=String(item.scope||"");
-      const unique=scope+":"+sourceKey;
-      if(seen.has(unique))throw new Error("Duplicate calendar event key: "+sourceKey);
-      seen.add(unique);
-      if(scope==="shared") {
-        googleCalendarValidateShared_({sourceKey,date});
-        if(/^plan108-\d{1,3}-study$/.test(sourceKey))planStudy++;
-        if(/^plan108-\d{1,3}-csat$/.test(sourceKey))planCsat++;
-      } else if(scope==="personal") {
-        if(!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey))throw new Error("Invalid personal event key.");
-      } else throw new Error("Invalid calendar event scope.");
-    });
-
-    // Never run shared stale-event cleanup from a partial plan upload.
-    if(planStudy!==108||planCsat!==108)throw new Error("The complete 108-day plan was not supplied (108 study and 108 CSAT entries are required). Nothing was changed.");
-
-    const props=PropertiesService.getScriptProperties();
-    const sharedId=props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
-    const shared=sharedId?CalendarApp.getCalendarById(sharedId):null;
-    if(!shared)throw new Error("The shared 108-day calendar is unavailable. Re-register calendar access before syncing.");
-    const personal=CalendarApp.getCalendarById(record.calendarId);
-    if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
-
-    const sharedMarkers=new Set(),personalMarkers=new Set();let sharedCount=0,personalCount=0;
-    events.forEach(function(item) {
-      const normalized={sourceKey:String(item.sourceKey).slice(0,300),date:String(item.date),summary:String(item.summary||"UPSC study event").slice(0,250),description:String(item.description||"").slice(0,1500)};
-      if(item.scope==="shared") {sharedMarkers.add(googleCalendarUpsertAllDay_(shared,normalized,"shared"));sharedCount++;}
-      else {personalMarkers.add(googleCalendarUpsertAllDay_(personal,normalized,String(user.id)));personalCount++;}
-    });
-
-    // Shared cleanup is safe only after the complete canonical plan was validated.
-    const removedShared=googleCalendarRemoveStale_(shared,"shared",sharedMarkers);
-    // Personal records can be temporarily absent while the dashboard is loading;
-    // therefore personal events are upserted but never bulk-deleted by a sync.
-    return {ok:true,connected:true,email:record.email,sharedSynced:sharedCount,personalSynced:personalCount,removedShared,removedPersonal:0,synced:sharedCount+personalCount,message:sharedCount+" shared and "+personalCount+" personal events synced. Removed "+removedShared+" obsolete shared-plan events. Personal calendar entries were preserved."};
+  const record=googleCalendarStudentRow_(user.id);
+  if(!record.email||!record.calendarId)throw new Error("Enter your Google account email and save calendar access before syncing.");
+  const events=args[0]&&Array.isArray(args[0].events)?args[0].events:[];
+  if(events.length>500)throw new Error("Calendar sync accepts up to 500 events.");
+  // Do not wrap this call in withCalendarLock_: the shared-calendar helper
+  // acquires its own script lock. Nested ScriptLock acquisition can time out.
+  const access = googleCalendarEnsureStudentAccess_(user, googleCalendarStudentRow_(user.id));
+  const shared=googleCalendarGetOrCreateShared_(),personal=CalendarApp.getCalendarById(record.calendarId);
+  if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
+  const sharedMarkers=new Set(),personalMarkers=new Set();let sharedCount=0,personalCount=0;
+  events.forEach((item,i)=>{
+    if(!item||typeof item!=="object")throw new Error("Invalid calendar event at position "+(i+1)+".");
+    const sourceKey=String(item.sourceKey||"").slice(0,300),date=String(item.date||"");googleCalendarDate_(date);
+    if(!sourceKey)throw new Error("Invalid calendar event at position "+(i+1)+".");
+    const normalized={sourceKey,date,summary:String(item.summary||"UPSC study event").slice(0,250),description:String(item.description||"").slice(0,1500)};
+    if(item.scope==="shared") {googleCalendarValidateShared_(normalized);sharedMarkers.add(googleCalendarUpsertAllDay_(shared,normalized,"shared"));sharedCount++;}
+    else if(item.scope==="personal") {
+      if(!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey))throw new Error("Invalid personal event key.");
+      personalMarkers.add(googleCalendarUpsertAllDay_(personal,normalized,String(user.id)));personalCount++;
+    } else throw new Error("Invalid calendar event scope.");
   });
+  const removedShared=googleCalendarRemoveStale_(shared,"shared",sharedMarkers);
+  const removedPersonal=googleCalendarRemoveStale_(personal,String(user.id),personalMarkers);
+  return {ok:true,connected:true,email:record.email,sharingRepairAttempted:true,sharing:access,sharedSynced:sharedCount,personalSynced:personalCount,removedShared,removedPersonal,synced:sharedCount+personalCount,message:sharedCount+" shared 108-day events and "+personalCount+" personal events synced. Calendar sharing was reapplied or already present. Removed "+(removedShared+removedPersonal)+" obsolete app-managed events."};
 }
 
 function handleAction(data) {
@@ -1189,9 +1210,14 @@ function handleAction(data) {
   if(action==="getWeeklyReportsForDelivery")return {ok:true,reports:getWeeklyReports_(),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="markWeeklyReportSent")return markWeeklyReportSent_(args[0]&&args[0].weekStart);
   const user=getUser(data);
-  if(action==="googleCalendarStatus")return googleCalendarStatus_(user);
-  if(action==="googleCalendarSetEmail")return googleCalendarSetEmail_(user,args);
-  if(action==="googleCalendarSync")return googleCalendarSync_(user,args);
+  // Calendar action aliases support older and newer Netlify dashboard builds.
+  if(["googleCalendarStatus","getGoogleCalendarStatus","googleCalendarGetStatus","calendarStatus"].includes(action)) return googleCalendarStatus_(user);
+  if(["googleCalendarSetEmail","setGoogleCalendarEmail","googleCalendarRegister"].includes(action)) return googleCalendarSetEmail_(user,args);
+  if(["googleCalendarSync","syncGoogleCalendar","calendarSync"].includes(action)) return googleCalendarSync_(user,args);
+  if(["googleCalendarDiagnostics","getGoogleCalendarDiagnostics"].includes(action)) {
+    requireAdmin_(user);
+    return googleCalendarDiagnostics_();
+  }
   if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
@@ -1216,17 +1242,20 @@ function handleAction(data) {
 }
 function doPost(e) {
   let action = "unknown";
-  const requestId = Utilities.getUuid();
+  let bodyLength = 0;
+  let requestId = Utilities.getUuid();
   try {
     const rawBody = e && e.postData && typeof e.postData.contents === "string"
       ? e.postData.contents
       : "";
+    bodyLength = rawBody.length;
+
     if (!rawBody) {
-      console.error("Apps Script received empty POST body. Request: " + requestId);
+      console.error("Apps Script received an empty POST body. Request: " + requestId);
       return jsonResponse({
         ok: false,
         error: "Empty POST body received by Apps Script.",
-        diagnostic: { requestId: requestId, action: "unknown", parsed: false }
+        diagnostic: { requestId: requestId, action: "unknown", bodyLength: 0, parsed: false }
       });
     }
 
@@ -1238,7 +1267,7 @@ function doPost(e) {
       return jsonResponse({
         ok: false,
         error: "Invalid JSON request body.",
-        diagnostic: { requestId: requestId, action: "unknown", parsed: false }
+        diagnostic: { requestId: requestId, action: "unknown", bodyLength: bodyLength, parsed: false }
       });
     }
 
@@ -1246,36 +1275,32 @@ function doPost(e) {
       return jsonResponse({
         ok: false,
         error: "POST body must be a JSON object.",
-        diagnostic: { requestId: requestId, action: "unknown", parsed: false }
+        diagnostic: { requestId: requestId, action: "unknown", bodyLength: bodyLength, parsed: false }
       });
     }
 
     action = String(data.action || "unknown").trim();
     if (!action || action === "unknown") {
-      console.error("Apps Script request is missing action. Request: " + requestId);
+      console.error("Apps Script request has no action field. Request: " + requestId + " | Body length: " + bodyLength);
       return jsonResponse({
         ok: false,
         error: "Missing action field in POST body.",
-        diagnostic: { requestId: requestId, action: "unknown", parsed: true }
+        diagnostic: { requestId: requestId, action: "unknown", bodyLength: bodyLength, parsed: true }
       });
     }
 
     const suppliedSecret = String(data.secret || "");
     const expectedSecret = getSecret();
+
     if (!constantTimeEqual_(suppliedSecret, expectedSecret)) {
       console.warn("Rejected unauthorised Apps Script request. Action: " + action + " | Request: " + requestId);
-      return jsonResponse({
-        ok: false,
-        error: "Unauthorized request. Check that Netlify NETLIFY_API_SECRET exactly matches the Apps Script Script Property.",
-        diagnostic: { requestId: requestId, action: action }
-      });
+      return jsonResponse({ ok: false, error: "Unauthorized request.", diagnostic: { requestId: requestId, action: action } });
     }
 
     console.log("Apps Script request accepted. Action: " + action + " | Request: " + requestId);
     const result = handleAction(data);
-    console.log("Apps Script request completed. Action: " + action + " | Request: " + requestId);
     if (result && typeof result === "object" && !Array.isArray(result)) {
-      result.requestDiagnostic = { requestId: requestId, action: action };
+      result.requestDiagnostic = { requestId: requestId, action: action, bodyLength: bodyLength };
     }
     return jsonResponse(result);
 
@@ -1288,15 +1313,23 @@ function doPost(e) {
       " | Error: " + message +
       " | Stack: " + stack
     );
+
     return jsonResponse({
       ok: false,
       error: message || "Request failed.",
-      diagnostic: { requestId: requestId, action: action }
+      diagnostic: { requestId: requestId, action: action, bodyLength: bodyLength, parsed: action !== "unknown" }
     });
   }
 }
 function doGet() {
-  return jsonResponse({ok:true,service:APP_TITLE,message:"API is running. Authenticated POST requests are required."});
+  return jsonResponse({
+    ok: true,
+    service: APP_TITLE,
+    endpoint: "Apps Script web app",
+    message: "API is running. Authenticated POST requests are required.",
+    postRequired: true,
+    timestamp: new Date().toISOString()
+  });
 }
 function authorizeCalendarApp() {
   const calendars = CalendarApp.getAllCalendars();

@@ -41,9 +41,15 @@ const html = await readFile(join(root, "public/index.html"), "utf8");
 const toml = await readFile(join(root, "netlify.toml"), "utf8");
 
 if (!config.includes("PINNED_APPS_SCRIPT_URL")) failures.push("Apps Script production URL pin is missing.");
-if (!api.includes("postToAppsScriptPreservingMethod")) failures.push("Apps Script POST redirect-preservation helper is missing.");
+if (!api.includes("requestAppsScriptFollowingRedirects")) failures.push("Apps Script redirect handler is missing.");
+if (!api.includes("currentMethod = \"GET\"")) failures.push("Apps Script ContentService 302/303 GET redirect handling is missing.");
+if (!api.includes("appsScriptPing()")) failures.push("Live upstream Apps Script health probe is missing.");
+if (!api.includes("googleCalendarDiagnostics")) failures.push("Read-only Apps Script calendar diagnostics route is missing.");
 if (!toml.includes('functions = "netlify/functions"')) failures.push("Netlify functions directory is not configured.");
 if (!html.includes("function gas(")) failures.push("Frontend API request helper is missing.");
+const gs = await readFile(join(root, "Apps_Script_Storage_Isolation.gs"), "utf8");
+if (!gs.includes("function googleCalendarDiagnostics_()")) failures.push("Apps Script read-only calendar diagnostics are missing.");
+if (!gs.includes("getGoogleCalendarStatus")) failures.push("Apps Script calendar action compatibility aliases are missing.");
 
 const frontendActions = [...html.matchAll(/\bgas\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
 const apiActions = new Set([...api.matchAll(/action\s*===\s*"([^"]+)"/g)].map(match => match[1]));

@@ -125,11 +125,13 @@ async function requireAdmin(event) {
   return user;
 }
 
-async function postToAppsScriptPreservingMethod(url, bodyText) {
-  // Apps Script ContentService may redirect its response to script.googleusercontent.com.
-  // Fetch's automatic 302 handling can turn a POST into a GET. Follow only trusted
-  // Google Apps Script redirects manually and resend the original POST body.
+async function requestAppsScriptFollowingRedirects(url, { method = "GET", bodyText = "" } = {}) {
+  // Apps Script ContentService commonly responds to POST with HTTP 302 and a
+  // script.googleusercontent.com URL. Browsers correctly follow that as GET;
+  // preserving POST here breaks the one-time ContentService response URL.
   let currentUrl = new URL(url);
+  let currentMethod = method;
+  let currentBody = bodyText;
   const allowedHosts = new Set(["script.google.com", "script.googleusercontent.com"]);
 
   for (let hop = 0; hop <= 5; hop++) {
@@ -138,31 +140,30 @@ async function postToAppsScriptPreservingMethod(url, bodyText) {
     }
 
     const response = await fetch(currentUrl, {
-      method: "POST",
+      method: currentMethod,
       redirect: "manual",
-      headers: {
+      headers: currentMethod === "POST" ? {
         "Content-Type": "application/json",
         "Accept": "application/json"
-      },
-      body: bodyText,
+      } : { "Accept": "application/json" },
+      ...(currentMethod === "POST" ? { body: currentBody } : {}),
       signal: AbortSignal.timeout(25000)
     });
 
-    if (![301, 302, 303, 307, 308].includes(response.status)) {
-      return response;
-    }
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
 
     const location = response.headers.get("location");
-    if (!location) {
-      throw new Error("Apps Script returned a redirect without a Location header.");
-    }
-    if (hop === 5) {
-      throw new Error("Apps Script exceeded the maximum trusted redirect count.");
-    }
+    if (!location) throw new Error("Apps Script returned a redirect without a Location header.");
+    if (hop === 5) throw new Error("Apps Script exceeded the maximum trusted redirect count.");
 
+    // 303 always switches to GET. For POST, 301/302 follow browser semantics
+    // and switch to GET. 307/308 preserve method and body exactly.
+    if (response.status === 303 || ((response.status === 301 || response.status === 302) && currentMethod === "POST")) {
+      currentMethod = "GET";
+      currentBody = "";
+    }
     currentUrl = new URL(location, currentUrl);
   }
-
   throw new Error("Apps Script redirect handling stopped unexpectedly.");
 }
 
@@ -171,10 +172,10 @@ async function appsScript(action, args, user) {
   const secret = getAppsScriptSecret();
   let response;
   try {
-    response = await postToAppsScriptPreservingMethod(
-      config.url,
-      JSON.stringify({ secret, action, args, user })
-    );
+    response = await requestAppsScriptFollowingRedirects(config.url, {
+      method: "POST",
+      bodyText: JSON.stringify({ secret, action, args, user })
+    });
   } catch (error) {
     throw new Error(`[Apps Script network] Could not reach the deployed Web App: ${error.message || "network request failed"}`);
   }
@@ -482,6 +483,21 @@ async function googleCalendarSync_(user,args) {
   return await appsScript("googleCalendarSync", [{events}], user);
 }
 
+async function appsScriptPing() {
+  const config = getAppsScriptConfig();
+  const response = await requestAppsScriptFollowingRedirects(config.url, { method: "GET" });
+  const text = await response.text();
+  let payload;
+  try { payload = JSON.parse(text); }
+  catch {
+    throw new Error(`Apps Script ping returned non-JSON HTTP ${response.status}: ${text.replace(/\s+/g, " ").slice(0, 160) || "(empty)"}`);
+  }
+  if (!response.ok || payload?.ok !== true || payload?.service !== "UPSC CSE Study Group") {
+    throw new Error(`Apps Script ping returned an unexpected response (HTTP ${response.status}).`);
+  }
+  return { reachable: true, httpStatus: response.status, service: payload.service, postRequired: payload.postRequired === true };
+}
+
 async function handler(event) {
   try {
     const requestUrl = new URL(event.rawUrl);
@@ -489,16 +505,18 @@ async function handler(event) {
     if (event.httpMethod === "GET" && requestedAction === "health") {
       const config = getAppsScriptConfig();
       const secret = String(process.env.NETLIFY_API_SECRET || "");
+      const upstream = await appsScriptPing();
       return json(200, {
         ok: true,
         service: "UPSC Prelims Studio API",
         appsScriptConfigured: true,
+        appsScriptReachable: upstream.reachable,
+        appsScriptHttpStatus: upstream.httpStatus,
+        appsScriptService: upstream.service,
         appsScriptUrlSource: config.source,
         environmentUrlPresent: config.configuredUrlPresent,
         environmentUrlMatchesPinned: config.configuredUrlValid,
-        resolvedHost: new URL(config.url).hostname,
-        resolvedPathValid: /^\/macros\/s\/[^/]+\/exec\/?$/.test(new URL(config.url).pathname),
-        apiSecretConfigured: secret.length >= 32
+        apiSecretConfigured: secret.trim().length >= 32
       });
     }
     if (event.httpMethod !== "POST") {
@@ -524,19 +542,18 @@ async function handler(event) {
         appsScriptSecretPresent: !!process.env.NETLIFY_API_SECRET,
         appsScriptSecretLengthValid: !!process.env.NETLIFY_API_SECRET && process.env.NETLIFY_API_SECRET.trim().length >= 32
       };
-      const status = await appsScript("googleCalendarStatus", [], user);
+      const [upstream, diagnostic] = await Promise.all([
+        appsScriptPing(),
+        appsScript("googleCalendarDiagnostics", [], user)
+      ]);
       return json(200, {
         ok: true,
-        diagnostic: "Apps Script endpoint responded successfully.",
+        diagnostic: "Apps Script endpoint and read-only calendar diagnostics completed.",
         configuration: configured,
+        upstream,
         statusResponseReceived: true,
-        studentCalendarStatus: {
-          connected: !!status.connected,
-          sharedCalendarReady: !!status.sharedCalendarReady,
-          personalCalendarReady: !!status.personalCalendarReady,
-          sharingRepairAttempted: !!status.sharingRepairAttempted
-        },
-        requestDiagnostic: status.requestDiagnostic || null
+        calendarDiagnostics: diagnostic,
+        requestDiagnostic: diagnostic.requestDiagnostic || null
       });
     }
 
@@ -725,7 +742,11 @@ Ended: ${nowIST} IST`;
     return json(404, { error: "Unknown action." });
 
   } catch (error) {
+    const requestId = randomBytes(8).toString("hex");
+    console.error(`[api] request ${requestId} failed:`, String(error?.message || error));
     return json(400, {
+      ok: false,
+      requestId,
       error: error.message || "Request failed."
     });
   }
