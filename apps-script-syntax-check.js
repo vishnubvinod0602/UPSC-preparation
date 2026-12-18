@@ -202,16 +202,40 @@ function saveRecord(user,args) {
   return {ok:true,recordId:id};
 }
 function updateOrDeleteRecord(user,action,args) {
-  const recordId=String(args[0]||""),sheet=getSheet(RECORDS_SHEET),rows=getRecordRows();
-  const index=rows.findIndex(row=>String(row[4])===recordId);if(index<0)throw new Error("Record not found.");
-  const row=rows[index],sheetRow=index+2,ownerId=String(row[2]),existingType=String(row[3]);
-  if(existingType==="groupstats")throw new Error("Group comparison snapshots are managed by the dedicated publish action.");
-  if(existingType==="masterplan"){requireAdmin_(user);if(ownerId!==user.id)throw new Error("The shared master plan must remain owned by the administrator.");}
-  else if(ownerId!==user.id)throw new Error("You can modify only your own records.");
-  if(action==="deleteRecord"){sheet.deleteRow(sheetRow);return {ok:true};}
-  const record=args[1];validateRecord(record);if(existingType!==String(record.recordType))throw new Error("Record type cannot be changed.");
-  sheet.getRange(sheetRow,2,1,6).setValues([[new Date().toISOString(),row[2],row[3],row[4],record.ciphertext,record.iv]]);
-  return {ok:true};
+  const recordId=String(args[0]||"").trim();
+  if(!recordId)throw new Error("A valid record ID is required.");
+  if(action!=="updateRecord"&&action!=="deleteRecord")throw new Error("Unsupported record operation.");
+  // Serialize lookup + ownership verification + row mutation. Spreadsheet row
+  // numbers can shift during concurrent saves/deletes, so the entire operation
+  // must be protected by the same script lock used by saveRecord().
+  const lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet=getSheet(RECORDS_SHEET),rows=getRecordRows();
+    const index=rows.findIndex(row=>String(row[4])===recordId);
+    if(index<0)throw new Error("Record not found.");
+    const row=rows[index],sheetRow=index+2,ownerId=String(row[2]),existingType=String(row[3]);
+    if(existingType==="groupstats")throw new Error("Group comparison snapshots are managed by the dedicated publish action.");
+    if(existingType==="masterplan"){
+      requireAdmin_(user);
+      if(ownerId!==user.id)throw new Error("The shared master plan must remain owned by the administrator.");
+    } else if(ownerId!==user.id) {
+      throw new Error("You can modify only your own records.");
+    }
+    if(action==="deleteRecord"){
+      sheet.deleteRow(sheetRow);
+      SpreadsheetApp.flush();
+      return {ok:true,recordId,deleted:true};
+    }
+    const record=args[1];
+    validateRecord(record);
+    if(existingType!==String(record.recordType))throw new Error("Record type cannot be changed.");
+    sheet.getRange(sheetRow,2,1,6).setValues([[new Date().toISOString(),row[2],row[3],row[4],record.ciphertext,record.iv]]);
+    SpreadsheetApp.flush();
+    return {ok:true,recordId,updated:true};
+  } finally {
+    lock.releaseLock();
+  }
 }
 function getAdminSettings(user) {
   requireAdmin_(user);

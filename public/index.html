@@ -2389,7 +2389,8 @@ const GROUP_COMPARISON_METRICS=[
   ['CSAT practice days','csatPracticeDays'],['CSAT mock tests','csatMocks'],
   ['CSAT mocks qualifying','csatQualifying'],['Unresolved errors','unresolvedErrors']
 ];
-async function refreshAll() {
+async function refreshAll(options={}) {
+  const throwOnError=!!options.throwOnError;
   try {
     const result=await gas('listRecords');
     allRecords=[];
@@ -2402,7 +2403,12 @@ async function refreshAll() {
     await publishGroupStatsSnapshot();
     renderEverything(); renderMRIHistory(); await loadMasterPlan();
     if (cryptoKey && currentEmail) await syncWeeklyReportSnapshot(false);
-  } catch(e) { alert(e.message); }
+  } catch(e) {
+    if(throwOnError) throw e;
+    alert(e.message);
+    return {ok:false,error:e};
+  }
+  return {ok:true};
 }
 async function getVerifiedPrfDigest() {
   if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)
@@ -3944,7 +3950,39 @@ function renderMRIHistory(){
  const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';
  const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
  if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}
- rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode||'MRI')} · ${esc(r.data.testName||'')}</b><span class="pill badge">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${Number(r.data.attempted)||0} attempted · ${Number(r.data.correct)||0} correct · ${Number(r.data.wrong)||0} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p><div class="actions"><button class="btn btn-subtle-neutral" onclick="editMRIRecord('${esc(r.recordId)}')">Edit</button><button class="btn btn-subtle-neutral" onclick="downloadMRIRecord('${esc(r.recordId)}')">Download PDF</button></div>`;host.appendChild(d);});
+ rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode||'MRI')} · ${esc(r.data.testName||'')}</b><span class="pill badge">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${Number(r.data.attempted)||0} attempted · ${Number(r.data.correct)||0} correct · ${Number(r.data.wrong)||0} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p><div class="actions"><button class="btn btn-subtle-neutral" onclick="editMRIRecord('${esc(r.recordId)}')">Edit</button><button class="btn btn-subtle-neutral" onclick="downloadMRIRecord('${esc(r.recordId)}')">Download PDF</button><button class="btn btn-danger" onclick="deleteMRIRecord('${esc(r.recordId)}')">Delete</button></div>`;host.appendChild(d);});
+}
+async function deleteMRIRecord(id){
+ const row=myRows('mri').find(x=>String(x.recordId)===String(id)&&mine(x));
+ if(!row)return alert('MRI record not found or access denied.');
+ const label=[row.data?.testName||'MRI evaluation',row.data?.paper||'',row.data?.date||''].filter(Boolean).join(' · ');
+ if(!confirm(`Permanently delete this MRI evaluation?\n\n${label}\n\nThis action cannot be undone.`))return;
+ const deleteButton=[...document.querySelectorAll('#mriHistory button')].find(button=>button.getAttribute('onclick')===`deleteMRIRecord('${String(row.recordId).replace(/'/g,"\\'")}')`);
+ if(deleteButton){deleteButton.disabled=true;deleteButton.textContent='Deleting…';}
+ try{
+  const result=await gas('deleteRecord',row.recordId);
+  if(result&&result.ok===false)throw new Error(result.error||'The server did not confirm deletion.');
+  if(String(MRI_EDIT_RECORD_ID)===String(row.recordId))clearMRI();
+  // Reflect the confirmed delete immediately. A later refresh failure must not
+  // misreport the deletion itself as failed.
+  allRecords=allRecords.filter(item=>String(item.recordId)!==String(row.recordId));
+  renderMRIHistory();
+  renderDashboardMRI();
+  setText('mriStatus','MRI evaluation deleted. Refreshing dashboard data…');
+  try{
+    const refreshed=await refreshAll({throwOnError:true});
+    if(!refreshed||refreshed.ok!==true)throw new Error('Dashboard refresh did not complete.');
+    setText('mriStatus','MRI evaluation deleted successfully. History and dashboard refreshed.');
+  }catch(refreshError){
+    renderMRIHistory();
+    renderDashboardMRI();
+    setText('mriStatus',`MRI evaluation was deleted successfully, but dashboard refresh failed: ${refreshError.message||refreshError}. Use Refresh to retry.`);
+  }
+ }catch(e){
+  if(deleteButton){deleteButton.disabled=false;deleteButton.textContent='Delete';}
+  setText('mriStatus',`Could not delete MRI evaluation: ${e.message||e}`);
+  alert(`Could not delete MRI evaluation: ${e.message||e}`);
+ }
 }
 function cancelMRIEdit(){clearMRI();setText('mriStatus','Editing cancelled.');}
 function editMRIRecord(id){
