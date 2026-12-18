@@ -2732,32 +2732,6 @@ async function syncGoogleCalendar(){
     if(button){button.disabled=!googleCalendarConnected;button.textContent='Sync now';}
   }
 }
-async function syncGoogleCalendar(){
-  if(calendarSyncInProgress)return;
-  calendarSyncInProgress=true;
-  const button=document.getElementById('googleCalendarSync');
-  if(button){button.disabled=true;button.textContent='Syncing…';}
-  try{
-    const events=buildGoogleCalendarEvents();
-    const batchSize=20;
-    const totalBatches=Math.max(1,Math.ceil(events.length/batchSize));
-    let synced=0;
-    for(let batchIndex=0;batchIndex<totalBatches;batchIndex++){
-      const batch=events.slice(batchIndex*batchSize,(batchIndex+1)*batchSize);
-      const result=await gas('googleCalendarSync',{events:batch,batchIndex,totalBatches});
-      synced+=Number(result.synced||0);
-      googleCalendarMessage(`Syncing calendar: batch ${batchIndex+1} of ${totalBatches} completed (${synced}/${events.length} events).`);
-    }
-    googleCalendarMessage(`${synced} calendar events synced successfully. Existing events not included in this sync were left untouched.`);
-    await refreshGoogleCalendarStatus();
-  }catch(error){
-    googleCalendarMessage((error&&error.message?error.message:'Google Calendar sync failed.')+' Your existing calendar events have not been bulk-deleted. Retry sync after the current operation finishes.',true);
-    console.error('[Google Calendar sync]',error);
-  }finally{
-    calendarSyncInProgress=false;
-    if(button){button.disabled=!googleCalendarConnected;button.textContent='Sync now';}
-  }
-}
 function calendarLegend(){
   const items=[
     ['#4f46e5','Shared 108-day plan'],['#d97706','Checkpoint'],['#0d9488','Planned daily CSAT'],
