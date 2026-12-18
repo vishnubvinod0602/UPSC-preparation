@@ -18,11 +18,9 @@ const ALLOWED_ALGORITHMS = [
 const COOKIE_OPTIONS =
   "Path=/; HttpOnly; Secure; SameSite=Lax";
 
-const AUTH_COOKIES = [
-  "tg_state",
-  "tg_verifier",
-  "tg_nonce"
-];
+function authCookieNames(state) {
+  return [`tg_state_${state}`, `tg_verifier_${state}`, `tg_nonce_${state}`];
+}
 
 function readCookies(request) {
   const header = request.headers.get("cookie") || "";
@@ -46,8 +44,9 @@ function readCookies(request) {
   return result;
 }
 
-function clearAuthCookies(headers) {
-  for (const name of AUTH_COOKIES) {
+function clearAuthCookies(headers, state = "") {
+  const names = state ? authCookieNames(state) : [];
+  for (const name of names) {
     headers.append(
       "Set-Cookie",
       `${name}=; ${COOKIE_OPTIONS}; Max-Age=0`
@@ -64,14 +63,14 @@ function redirect(location, status = 302) {
   return new Response(null, { status, headers });
 }
 
-function loginFailure(message) {
+function loginFailure(message, state = "") {
   console.error("Telegram login failure:", message);
 
   const response = redirect(
     `/?login_error=${encodeURIComponent(message)}`
   );
 
-  clearAuthCookies(response.headers);
+  clearAuthCookies(response.headers, state);
   return response;
 }
 
@@ -88,16 +87,12 @@ export default async function handler(request) {
 
     const code = query.get("code");
     const returnedState = query.get("state");
+    const stateCookie = returnedState ? cookies[`tg_state_${returnedState}`] : "";
+    const verifierCookie = returnedState ? cookies[`tg_verifier_${returnedState}`] : "";
+    const nonceCookie = returnedState ? cookies[`tg_nonce_${returnedState}`] : "";
 
-    if (
-      !code ||
-      !returnedState ||
-      !cookies.tg_state ||
-      returnedState !== cookies.tg_state ||
-      !cookies.tg_verifier ||
-      !cookies.tg_nonce
-    ) {
-      return loginFailure("invalid_state");
+    if (!code || !returnedState || !stateCookie || returnedState !== stateCookie || !verifierCookie || !nonceCookie) {
+      return loginFailure("invalid_state", returnedState || "");
     }
 
     // Read environment configuration.
@@ -110,7 +105,9 @@ export default async function handler(request) {
     const redirectUri =
       process.env.TELEGRAM_REDIRECT_URI;
 
-    if (!clientId || !clientSecret || !redirectUri) {
+    let parsedRedirect;
+    try { parsedRedirect = new URL(redirectUri); } catch { parsedRedirect = null; }
+    if (!clientId || !clientSecret || !redirectUri || !parsedRedirect || parsedRedirect.protocol !== "https:") {
       console.error(
         "Telegram OIDC configuration is incomplete."
       );
@@ -128,7 +125,7 @@ export default async function handler(request) {
       code,
       redirect_uri: redirectUri,
       client_id: clientId,
-      code_verifier: cookies.tg_verifier
+      code_verifier: verifierCookie
     });
 
     const tokenResponse = await fetch(
@@ -140,7 +137,8 @@ export default async function handler(request) {
             "application/x-www-form-urlencoded",
           Authorization: `Basic ${basicAuth}`
         },
-        body: form
+        body: form,
+        signal: AbortSignal.timeout(15000)
       }
     );
 
@@ -162,7 +160,7 @@ export default async function handler(request) {
           tokens.error_description || "No description"
       });
 
-      return loginFailure("token_exchange_failed");
+      return loginFailure("token_exchange_failed", returnedState);
     }
 
     console.log("AUTH STEP 1: Token exchange successful.");
@@ -272,8 +270,8 @@ export default async function handler(request) {
     );
 
     // Verify nonce.
-    if (payload.nonce !== cookies.tg_nonce) {
-      return loginFailure("invalid_nonce");
+    if (payload.nonce !== nonceCookie) {
+      return loginFailure("invalid_nonce", returnedState);
     }
 
     console.log("AUTH STEP 4: Nonce verified.");
@@ -300,7 +298,7 @@ export default async function handler(request) {
       .filter(Boolean);
 
     if (!allowedIds.includes(telegramId)) {
-      return loginFailure("account_not_approved");
+      return loginFailure("account_not_approved", returnedState);
     }
 
     console.log("AUTH STEP 6: Account approved.");
@@ -317,7 +315,7 @@ export default async function handler(request) {
         "SESSION_SECRET must be at least 32 bytes."
       );
 
-      return loginFailure("session_configuration_error");
+      return loginFailure("session_configuration_error", returnedState);
     }
 
     // Create signed 12-hour session.
@@ -347,7 +345,7 @@ export default async function handler(request) {
       "Cache-Control": "no-store"
     });
 
-    clearAuthCookies(headers);
+    clearAuthCookies(headers, returnedState);
 
     headers.append(
       "Set-Cookie",

@@ -11,8 +11,10 @@ export default async function handler() {
   try {
     const clientId = process.env.TELEGRAM_OIDC_CLIENT_ID;
     const redirectUri = process.env.TELEGRAM_REDIRECT_URI;
+    let parsedRedirect;
+    try { parsedRedirect = new URL(redirectUri); } catch { parsedRedirect = null; }
 
-    if (!clientId || !redirectUri) {
+    if (!clientId || !redirectUri || !parsedRedirect || parsedRedirect.protocol !== "https:") {
       console.error("Missing Telegram OIDC environment variables.");
 
       return new Response(
@@ -59,9 +61,11 @@ export default async function handler() {
     headers.set("Location", authorizationUrl.toString());
     headers.set("Cache-Control", "no-store");
 
-    headers.append("Set-Cookie", makeCookie("tg_state", state));
-    headers.append("Set-Cookie", makeCookie("tg_verifier", verifier));
-    headers.append("Set-Cookie", makeCookie("tg_nonce", nonce));
+    // State-scoped cookie names allow multiple login tabs without one attempt
+    // overwriting another attempt's PKCE verifier or nonce.
+    headers.append("Set-Cookie", makeCookie(`tg_state_${state}`, state));
+    headers.append("Set-Cookie", makeCookie(`tg_verifier_${state}`, verifier));
+    headers.append("Set-Cookie", makeCookie(`tg_nonce_${state}`, nonce));
 
     return new Response(null, {
       status: 302,

@@ -15,8 +15,8 @@ const JWKS = new URL("https://oauth.telegram.org/.well-known/jwks.json");
 // Set these per deployment context in Netlify. Production defaults are retained
 // for the existing site; deploy previews must use their own matching RP ID/origin
 // or passkey operations will intentionally fail rather than trust an arbitrary host.
-const WEBAUTHN_RP_ID = process.env.WEBAUTHN_RP_ID || "upscvishnuprep.netlify.app";
-const WEBAUTHN_ORIGIN = process.env.WEBAUTHN_ORIGIN || "https://upscvishnuprep.netlify.app";
+const WEBAUTHN_RP_ID = String(process.env.WEBAUTHN_RP_ID || "").trim();
+const WEBAUTHN_ORIGIN = String(process.env.WEBAUTHN_ORIGIN || "").trim();
 const WEBAUTHN_RP_NAME = "UPSC CSE Study Group";
 
 const DEFAULT_SCHEDULE = {
@@ -316,6 +316,13 @@ function fromB64url(value) {
   return Buffer.from(String(value || ""), "base64url");
 }
 
+function assertWebAuthnConfig() {
+  if (!WEBAUTHN_RP_ID || !WEBAUTHN_ORIGIN) throw new Error("WEBAUTHN_RP_ID and WEBAUTHN_ORIGIN must be configured in Netlify.");
+  let origin;
+  try { origin = new URL(WEBAUTHN_ORIGIN); } catch { throw new Error("WEBAUTHN_ORIGIN must be an absolute HTTPS origin."); }
+  if (origin.protocol !== "https:" || origin.host !== WEBAUTHN_RP_ID) throw new Error("WEBAUTHN_ORIGIN host must exactly match WEBAUTHN_RP_ID.");
+}
+
 function credentialForWebAuthn(item) {
   return {
     id: item.credentialId,
@@ -326,6 +333,7 @@ function credentialForWebAuthn(item) {
 }
 
 async function passkeyRegistrationOptions(user) {
+  assertWebAuthnConfig();
   const existing = await appsScript("listPasskeys", [], user);
   const options = await generateRegistrationOptions({
     rpName: WEBAUTHN_RP_NAME,
@@ -403,6 +411,7 @@ async function verifyPasskeyRegistration(user, response) {
 }
 
 async function passkeyAuthenticationOptions(user) {
+  assertWebAuthnConfig();
   const result = await appsScript("listPasskeys", [], user);
   const credentials = result.credentials || [];
   if (!credentials.length) {
@@ -485,17 +494,21 @@ async function googleCalendarSync_(user,args) {
 
 async function appsScriptPing() {
   const config = getAppsScriptConfig();
-  const response = await requestAppsScriptFollowingRedirects(config.url, { method: "GET" });
+  const secret = getAppsScriptSecret();
+  const response = await requestAppsScriptFollowingRedirects(config.url, {
+    method: "POST",
+    bodyText: JSON.stringify({ secret, action: "health", args: [], user: null })
+  });
   const text = await response.text();
   let payload;
   try { payload = JSON.parse(text); }
   catch {
-    throw new Error(`Apps Script ping returned non-JSON HTTP ${response.status}: ${text.replace(/\s+/g, " ").slice(0, 160) || "(empty)"}`);
+    throw new Error(`Apps Script authenticated health check returned non-JSON HTTP ${response.status}: ${text.replace(/\s+/g, " ").slice(0, 160) || "(empty)"}`);
   }
-  if (!response.ok || payload?.ok !== true || payload?.service !== "UPSC CSE Study Group") {
-    throw new Error(`Apps Script ping returned an unexpected response (HTTP ${response.status}).`);
+  if (!response.ok || payload?.ok !== true || payload?.service !== "UPSC CSE Study Group" || payload?.authenticated !== true) {
+    throw new Error(`Apps Script authenticated health check failed (HTTP ${response.status}): ${String(payload?.error || "unexpected response")}`);
   }
-  return { reachable: true, httpStatus: response.status, service: payload.service, postRequired: payload.postRequired === true };
+  return { reachable: true, authenticated: true, httpStatus: response.status, service: payload.service };
 }
 
 async function handler(event) {
@@ -504,19 +517,26 @@ async function handler(event) {
     const requestedAction = requestUrl.searchParams.get("action");
     if (event.httpMethod === "GET" && requestedAction === "health") {
       const config = getAppsScriptConfig();
-      const secret = String(process.env.NETLIFY_API_SECRET || "");
+      const secret = String(process.env.NETLIFY_API_SECRET || "").trim();
+      const requiredVariables = [
+        "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
+        "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_NOTIFY_BOT_TOKEN",
+        "TELEGRAM_OIDC_CLIENT_ID", "TELEGRAM_OIDC_CLIENT_SECRET", "TELEGRAM_REDIRECT_URI",
+        "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID"
+      ];
+      const missingVariables = requiredVariables.filter(name => !String(process.env[name] || "").trim());
       const upstream = await appsScriptPing();
       return json(200, {
-        ok: true,
+        ok: missingVariables.length === 0 && upstream.reachable,
         service: "UPSC Prelims Studio API",
         appsScriptConfigured: true,
         appsScriptReachable: upstream.reachable,
+        appsScriptAuthenticated: upstream.authenticated,
         appsScriptHttpStatus: upstream.httpStatus,
         appsScriptService: upstream.service,
         appsScriptUrlSource: config.source,
-        environmentUrlPresent: config.configuredUrlPresent,
-        environmentUrlMatchesPinned: config.configuredUrlValid,
-        apiSecretConfigured: secret.trim().length >= 32
+        apiSecretConfigured: secret.length >= 32,
+        missingEnvironmentVariables: missingVariables
       });
     }
     if (event.httpMethod !== "POST") {
@@ -536,8 +556,7 @@ async function handler(event) {
       if (!user.isAdmin) throw new Error("Administrator access only.");
       const resolved = getAppsScriptConfig();
       const configured = {
-        appsScriptUrlPresent: resolved.configuredUrlPresent,
-        appsScriptUrlMatchesPinned: resolved.configuredUrlValid,
+        appsScriptUrlPresent: true,
         appsScriptUrlSource: resolved.source,
         appsScriptSecretPresent: !!process.env.NETLIFY_API_SECRET,
         appsScriptSecretLengthValid: !!process.env.NETLIFY_API_SECRET && process.env.NETLIFY_API_SECRET.trim().length >= 32

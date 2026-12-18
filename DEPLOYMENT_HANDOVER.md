@@ -1,43 +1,55 @@
-# Deployment handover — Google Apps Script + Netlify connection rebuild
+# Deployment handover — secured Netlify and Google Apps Script rebuild
 
-## What changed
-- Replaced the Apps Script source with the latest two-student backend supplied for this project, including calendar action aliases and read-only calendar diagnostics.
-- Rebuilt the Netlify-to-Apps-Script transport to follow Apps Script ContentService redirects using browser-compatible semantics: POST becomes GET for 301/302/303; 307/308 preserve POST.
-- Restricts redirect destinations to HTTPS `script.google.com` and `script.googleusercontent.com`.
-- Adds a real upstream GET health probe. `/.netlify/functions/api?action=health` now checks the Apps Script web app response instead of reporting configuration alone.
-- Routes admin calendar diagnostics to the Apps Script read-only diagnostics action.
-- Adds request IDs and safe error logging to the Netlify API handler. Request bodies, secrets, and student emails are not logged.
-- Adds static build validation. No live network or account tests are claimed.
+## What changed in this release
+- Removed the deployed Apps Script URL from source code. The Netlify function now reads it only from `APPS_SCRIPT_URL`.
+- Added `.env.example` with placeholders for the 14 requested Netlify environment variables; it contains no live credentials.
+- Added `.gitignore` protection for `.env`, Netlify local state, build output, and dependencies.
+- Added authenticated Apps Script health action. The health endpoint sends a POST containing the Netlify secret and verifies the Apps Script response, so it checks secret equality as well as reachability.
+- Corrected the Netlify health and diagnostics response fields for environment-supplied URLs.
+- Updated Telegram PKCE cookie handling to use state-specific cookie names, preventing parallel login tabs from overwriting one another's state, verifier, and nonce.
+- Added strict HTTPS validation for the Telegram redirect URI and explicit WebAuthn origin/RP ID validation.
+- Kept the existing frontend, two-student authorization model, encrypted record structure, Apps Script spreadsheet identity, and feature modules.
+- Static checks only; no live service or account testing was performed.
 
 ## Apps Script deployment
-1. Back up the current Apps Script project source.
+1. Back up the existing Apps Script project and its Script Properties.
 2. Open the Apps Script project connected to the existing spreadsheet.
-3. Replace the existing backend source with `Google_Apps_Script_Backend.gs` from this package. Do not append it below the old source; replace the old source to avoid duplicate function definitions.
-4. Keep the existing Script Properties. In particular, keep `NETLIFY_API_SECRET` exactly as it is. Do not create a new secret unless you deliberately update Netlify to match.
-5. Keep the existing spreadsheet ID and all existing sheets. This source retains the same spreadsheet ID and does not require a database reset.
-6. Do not run `setupDatabase()`. Do not edit/delete `EncryptedRecords`, `AppMeta`, `KDF_SALT`, passkey data, student registrations, or calendar IDs.
-7. If Apps Script asks for authorization, run `authorizeCalendarApp()` and approve the requested Calendar/Sheets permissions.
-8. Open **Deploy → Manage deployments**, edit the existing Web App deployment, select **New version**, and deploy. Keep the existing deployment ID/URL so the pinned Netlify URL remains valid. Confirm access is configured as required by the existing architecture (execute as deployment owner; access for the Netlify server request).
+3. Replace the backend source with `Google_Apps_Script_Backend.gs` from this package. Do not append it below old code or retain duplicate function definitions.
+4. Keep the existing `NETLIFY_API_SECRET` Script Property. It must exactly match Netlify's value. Do not put the secret in source code.
+5. Keep the existing spreadsheet ID and all existing sheets. Do not run `setupDatabase()` and do not edit/delete `EncryptedRecords`, `AppMeta`, `KDF_SALT`, passkey data, student registrations, or calendar IDs.
+6. If required, run `authorizeCalendarApp()` once and approve the requested Calendar/Sheets permissions.
+7. Use **Deploy → Manage deployments → Edit existing deployment → New version → Deploy**. Updating the version of the existing deployment normally retains its Web App URL. If you deliberately create a new deployment, copy its new `/exec` URL into Netlify's `APPS_SCRIPT_URL` variable.
+
+## Netlify environment variables
+Configure the 14 variables listed in `ENVIRONMENT_VARIABLES_AND_SECRET_HANDLING.md` in **Netlify → Site configuration → Environment variables**. Preserve the existing correct values for Telegram IDs, bots, OIDC credentials, session secret, and webhook secret. Do not paste secrets into chat or source files.
+
+In particular:
+- `APPS_SCRIPT_URL` must contain the current deployed Google Apps Script Web App URL ending in `/exec`.
+- `NETLIFY_API_SECRET` must exactly match the Apps Script Script Property.
+- `TELEGRAM_REDIRECT_URI` must exactly match the callback URI registered with @BotFather and end in `/.netlify/functions/auth-callback`.
+- `WEBAUTHN_ORIGIN` must be the exact HTTPS website origin; `WEBAUTHN_RP_ID` must be its hostname only.
+- Keep `ADMIN_TELEGRAM_ID` and the two values in `ALLOWED_TELEGRAM_IDS` unchanged unless deliberately changing student authorization.
 
 ## Netlify deployment
-1. Back up the existing Netlify project and deploy the complete `UPSC-Prelims-Dashboard` folder from this ZIP to the existing site.
-2. Preserve all existing environment variables and values: `NETLIFY_API_SECRET`, `SESSION_SECRET`, `ALLOWED_TELEGRAM_IDS`, `ADMIN_TELEGRAM_ID`, Telegram OIDC client ID/secret, `TELEGRAM_REDIRECT_URI`, and `APPS_SCRIPT_URL`.
-3. `NETLIFY_API_SECRET` in Netlify must exactly match the existing Apps Script Script Property. Never paste it into chat or commit it to source control.
-4. `APPS_SCRIPT_URL` should remain the existing `/exec` deployment URL pinned in `netlify/functions/_apps-script-config.mjs`. Do not create a new Apps Script deployment unless you also intentionally update this pinned URL.
-5. Build with `npm install` and `npm run build`, then deploy to production.
+1. Back up the current production site source.
+2. Deploy the complete `UPSC-Prelims-Dashboard` folder from this ZIP to the existing Netlify site, not a newly created site.
+3. Confirm all 14 environment variables are configured for the Production context.
+4. Run `npm install` if needed, then `npm run build`. The build performs static checks and does not require production secrets.
+5. Deploy the production build. A failed Netlify secret scan must be investigated; do not disable secret scanning to force deployment.
 
-## Verification sequence after deployment
-1. Open `https://<your-site>/.netlify/functions/api?action=health`. A successful response must include `ok: true`, `appsScriptReachable: true`, and `appsScriptService: "UPSC CSE Study Group"`. This is a real unauthenticated GET probe of the deployed Apps Script `doGet()` endpoint.
-2. Sign in through the existing Telegram login.
-3. In the Google Calendar section, refresh the status.
-4. As administrator, run the existing calendar diagnostics action. It now invokes the Apps Script read-only diagnostics function and returns the saved-registration and calendar-access checks without returning emails, calendar IDs, or secrets.
-5. If the public health probe fails, investigate the Apps Script deployment URL/access settings and redirect response. If health passes but authenticated diagnostics fails, inspect the Netlify function request ID/error and confirm secret equality and the Apps Script deployment version.
+## Verification sequence
+1. Open `/.netlify/functions/api?action=health` on the production site.
+2. Success requires `ok: true`, `appsScriptReachable: true`, and `appsScriptAuthenticated: true`. `missingEnvironmentVariables` must be an empty array.
+3. Test Telegram login with a fresh login attempt. Do not reuse a callback URL or authorization code.
+4. Verify both approved Telegram accounts and administrator permissions.
+5. Refresh Google Calendar status and then run the read-only calendar diagnostics.
+6. Only after those checks pass, test timer bot controls and scheduled notifications.
 
 ## Data and security safety
-- This package does not run `setupDatabase()`, reset student records, rotate secrets, alter the encryption salt, or migrate passphrases/passkeys.
+- This package does not run `setupDatabase()`, reset student records, change the spreadsheet ID, rotate secrets, alter `KDF_SALT`, or migrate passphrases/passkeys.
 - The existing passphrase/encryption model remains unchanged.
-- The read-only diagnostics function does not modify calendar registrations, sharing permissions, events, or stored records.
-- Calendar status itself may reapply viewer permissions for registered addresses as part of the existing backend behavior; it does not verify invitation acceptance or recipient-side visibility.
+- The health action is read-only and authenticates using the shared API secret. It does not access or change student records or calendars.
+- If a secret was actually exposed outside Netlify/Apps Script secure settings, rotate that specific secret deliberately in both required locations. Rotating `SESSION_SECRET` invalidates existing sessions; rotating Telegram client credentials requires matching @BotFather configuration.
 
 ## Verification scope
-Static syntax, package build validation, and source-level route checks were run locally. No live Apps Script deployment, Netlify deployment, Telegram login, secret equality, spreadsheet access, or recipient-side calendar visibility was tested from this environment.
+`npm run build` and source-level syntax/environment/action checks passed locally. No live Apps Script deployment, Netlify deployment, Telegram login, environment equality, spreadsheet access, or recipient-side calendar visibility was tested from this environment.

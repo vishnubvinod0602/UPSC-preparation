@@ -1203,6 +1203,7 @@ function googleCalendarSync_(user,args) {
 
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
+  if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="claimNotification")return claimNotification(args);
