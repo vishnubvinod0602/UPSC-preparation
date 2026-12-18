@@ -2653,13 +2653,19 @@ let googleCalendarConnected=false;
 function googleCalendarMessage(text,isError=false){const node=document.getElementById('googleCalendarMessage');if(node){const label=node.querySelector('[data-calendar-progress-label]');if(label){label.textContent=text;}else{node.textContent=text;}node.style.color=isError?'#b91c1c':'';}}
 function googleCalendarProgress(done,total,batchDone,batchTotal,state='Syncing'){
   const node=document.getElementById('googleCalendarMessage');if(!node)return;
-  const pct=total===0?100:Math.min(100,Math.floor(done/total*100));
-  node.innerHTML='';
-  const label=document.createElement('div');label.dataset.calendarProgressLabel='';
-  label.textContent=`${state}: batch ${batchDone}/${batchTotal} · ${done}/${total} events (${pct}%)`;
-  const track=document.createElement('div');track.style.cssText='height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin-top:8px';
-  const fill=document.createElement('div');fill.style.cssText=`height:100%;width:${pct}%;background:#2563eb;border-radius:99px;transition:width .2s`;
-  track.appendChild(fill);node.append(label,track);node.style.color='';
+  const pct=total===0?100:Math.min(100,Math.floor((done/total)*100));
+  node.replaceChildren();
+  const wrap=document.createElement('div');wrap.style.cssText='display:grid;gap:8px;max-width:560px;padding:10px 0';
+  const top=document.createElement('div');top.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap';
+  const label=document.createElement('strong');label.textContent=state;
+  const percent=document.createElement('strong');percent.textContent=`${pct}%`;
+  top.append(label,percent);
+  const track=document.createElement('div');track.setAttribute('role','progressbar');track.setAttribute('aria-label','Google Calendar sync progress');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(pct));track.style.cssText='height:12px;background:#e5e7eb;border-radius:999px;overflow:hidden;width:100%';
+  const fill=document.createElement('div');fill.style.cssText=`height:100%;width:${pct}%;background:#2563eb;border-radius:999px;transition:width .25s ease`;
+  track.appendChild(fill);
+  const detail=document.createElement('div');detail.style.cssText='font-size:13px;opacity:.85';
+  detail.textContent=`Batch ${batchDone} of ${batchTotal} · ${done} of ${total} events confirmed`;
+  wrap.append(top,track,detail);node.appendChild(wrap);node.style.color='';
 }
 async function refreshGoogleCalendarStatus(){
   const status=document.getElementById('googleCalendarStatus');if(!status)return;
@@ -2712,7 +2718,9 @@ async function syncGoogleCalendar(){
     googleCalendarProgress(0,events.length,0,totalBatches,'Starting');
     for(let batchIndex=0;batchIndex<totalBatches;batchIndex++){
       const batch=events.slice(batchIndex*batchSize,(batchIndex+1)*batchSize);
-      // Await each request: batch N+1 is not sent until batch N has succeeded.
+      // Show the active batch while its request is in flight. Confirmed progress
+      // only advances after the server confirms that this batch was saved.
+      googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Sending batch ${batchIndex+1}…`);
       const result=await gas('googleCalendarSync',{events:batch,batchIndex,totalBatches});
       const accepted=Number(result.synced);
       if(!Number.isFinite(accepted)||accepted<0||accepted>batch.length){
