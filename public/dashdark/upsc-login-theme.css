@@ -110,3 +110,79 @@ body:not(.login-screen) #workspaceSidebar .tab.active {
 .admin-console button:not(.secondary):not(.danger){background:linear-gradient(135deg,#70508f,#8b68a7)!important;color:#fff2e7!important;border-color:#70508f!important}
 .admin-console button.secondary{background:#efe5ef!important;color:#59466d!important;border-color:#ddcddd!important}
 @media(max-width:700px){.admin-hero{padding:22px!important;min-height:0!important}.admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.admin-reminder-grid{grid-template-columns:1fr!important}}
+
+/* Countdown cascade fix — this file loads last, so these rules are authoritative. */
+#workspace .dashboard-v2 .dash-countdown-card,
+#workspace .dash-countdown-card {
+  color:#fff8f1!important;
+  background:linear-gradient(135deg,#49335f 0%,#654579 58%,#79536f 100%)!important;
+  border:1px solid #a889b5!important;
+  box-shadow:0 12px 28px rgba(61,39,76,.18)!important;
+}
+#workspace .dashboard-v2 .dash-countdown-label,
+#workspace .dash-countdown-label {
+  color:#ffe2b5!important;font-weight:900!important;line-height:1.45!important;
+}
+#workspace .dashboard-v2 .dash-countdown-unit,
+#workspace .dash-countdown-unit {
+  min-width:0!important;min-height:74px!important;padding:11px 5px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  flex-direction:column!important;text-align:center!important;
+  background:#fff1e5!important;border:1px solid #ead5c9!important;border-radius:12px!important;
+}
+#workspace .dashboard-v2 .dash-countdown-unit strong,
+#workspace .dash-countdown-unit strong {
+  display:block!important;color:#382447!important;-webkit-text-fill-color:#382447!important;
+  font-size:clamp(21px,2.5vw,34px)!important;line-height:1.08!important;
+  font-weight:900!important;font-variant-numeric:tabular-nums!important;
+}
+#workspace .dashboard-v2 .dash-countdown-unit span,
+#workspace .dash-countdown-unit span {
+  display:block!important;color:#654579!important;-webkit-text-fill-color:#654579!important;
+  margin-top:7px!important;font-size:clamp(8px,.85vw,10px)!important;
+  line-height:1.2!important;letter-spacing:.035em!important;font-weight:900!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+}
+#workspace .dashboard-v2 .dash-countdown-date,
+#workspace .dash-countdown-date {
+  color:#fff0df!important;-webkit-text-fill-color:#fff0df!important;
+  font-size:clamp(11px,1vw,13px)!important;line-height:1.5!important;font-weight:700!important;
+}
+#workspace .dashboard-v2 .dash-countdown-status,
+#workspace .dash-countdown-status {
+  color:#ffe0ad!important;-webkit-text-fill-color:#ffe0ad!important;
+  margin-top:9px!important;font-size:clamp(9px,.9vw,11px)!important;
+  line-height:1.4!important;letter-spacing:.09em!important;font-weight:900!important;
+}
+body.login-screen .login-countdown-panel {
+  color:#fff8f1!important;background:linear-gradient(135deg,#49335f 0%,#654579 58%,#79536f 100%)!important;
+  border:1px solid rgba(255,240,231,.42)!important;box-shadow:0 14px 34px rgba(61,39,76,.2)!important;
+  backdrop-filter:none!important;
+}
+body.login-screen .login-countdown-top,
+body.login-screen .login-countdown-main span {color:#ffe2b5!important;-webkit-text-fill-color:#ffe2b5!important;}
+body.login-screen .login-countdown-main strong {color:#fff8f1!important;-webkit-text-fill-color:#fff8f1!important;text-shadow:0 2px 10px rgba(0,0,0,.16)!important;}
+body.login-screen .login-countdown-panel p,
+body.login-screen .login-countdown-footnote {color:#fff0df!important;-webkit-text-fill-color:#fff0df!important;font-size:clamp(11px,1vw,13px)!important;line-height:1.55!important;}
+body.login-screen .login-countdown-rule {background:rgba(255,255,255,.3)!important;}
+body.login-screen .login-countdown-rule span {background:#ffd18b!important;}
+@media(max-width:560px) {
+  #workspace .dashboard-v2 .dash-countdown-card {padding:15px 12px!important;}
+  #workspace .dashboard-v2 .dash-countdown-units {grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important;}
+  #workspace .dashboard-v2 .dash-countdown-unit {min-height:66px!important;padding:9px 2px!important;}
+  #workspace .dashboard-v2 .dash-countdown-unit strong {font-size:clamp(16px,4.4vw,23px)!important;}
+  #workspace .dashboard-v2 .dash-countdown-unit span {font-size:clamp(6px,1.65vw,8px)!important;letter-spacing:0!important;}
+}
+@media(max-width:420px) {
+  #workspace .dashboard-v2 .dash-countdown-units {grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:5px!important;}
+  #workspace .dashboard-v2 .dash-countdown-unit {grid-column:span 2!important;}
+  #workspace .dashboard-v2 .dash-countdown-unit:nth-child(4),
+  #workspace .dashboard-v2 .dash-countdown-unit:nth-child(5) {grid-column:span 3!important;}
+  #workspace .dashboard-v2 .dash-countdown-unit strong {font-size:clamp(18px,5vw,23px)!important;}
+  #workspace .dashboard-v2 .dash-countdown-unit span {font-size:8px!important;}
+}
+@media(max-width:520px) {
+  body.login-screen .login-countdown-panel {padding:16px!important;border-radius:16px!important;}
+  body.login-screen .login-countdown-main {gap:9px!important;flex-wrap:wrap!important;}
+  body.login-screen .login-countdown-main strong {font-size:clamp(48px,13vw,62px)!important;}
+}
