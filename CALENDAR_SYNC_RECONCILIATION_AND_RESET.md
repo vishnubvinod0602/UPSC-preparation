@@ -1,7 +1,7 @@
 # Google Calendar reconciliation and reset behavior
 
 ## Sync
-- The website sends one event per sequential request.
+- The website sends up to 10 events per sequential request.
 - Each successful event is marked with a unique sync-session ID in the managed-event registry.
 - The finalization request is sent only after all batches have returned success.
 - Apps Script verifies every batch index was recorded before deleting anything.

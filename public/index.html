@@ -1787,28 +1787,45 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
             <div class="stat"><span>Wrong (automatic)</span><strong id="mriWrong">0</strong></div>
             <div class="stat"><span>Score (automatic)</span><strong id="mriScore">0</strong></div>
           </div>
-          <h3>Self-assessment · before the test</h3><p class="muted">Rate from 1 (very poor) to 5 (excellent).</p><div class="grid">
-            <div><label>Content coverage</label><select id="mriCoverage"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-            <div><label>Conceptual clarity</label><select id="mriClarity"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-            <div><label>Question practice</label><select id="mriPractice"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div id="mriGsFields">
+            <h3>Self-assessment · before the test</h3><p class="muted">Rate from 1 (very poor) to 5 (excellent).</p><div class="grid">
+              <div><label>Content coverage</label><select id="mriCoverage"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+              <div><label>Conceptual clarity</label><select id="mriClarity"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+              <div><label>Question practice</label><select id="mriPractice"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            </div>
+            <h3>GS / ART · Additional diagnostic input</h3><div class="grid">
+              <div><label>Round 1 · Sure shots · time (minutes)</label><input class="form-control" id="mriGsR1Time" type="number" min="0"></div><div><label>Round 1 · Correct / attempted</label><input id="mriGsR1Acc" placeholder="e.g. 18/20"></div>
+              <div><label>Round 2 · Moderate · time (minutes)</label><input class="form-control" id="mriGsR2Time" type="number" min="0"></div><div><label>Round 2 · Correct / attempted</label><input id="mriGsR2Acc" placeholder="e.g. 12/18"></div>
+              <div><label>Round 3 · Risky · time (minutes)</label><input class="form-control" id="mriGsR3Time" type="number" min="0"></div><div><label>Round 3 · Correct / attempted</label><input id="mriGsR3Acc" placeholder="e.g. 5/10"></div>
+              <div><label>Total time (minutes)</label><input class="form-control" id="mriGsTotalTime" type="number" min="0"></div>
+              <div><label>Time management</label><select id="mriGsTimeManage"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
+              <div><label>Stress level (1–5)</label><select id="mriGsStress"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            </div>
+          </div>
+          <div id="mriCsatFields" class="hidden">
+            <h3>CSAT · Self-assessment before the test</h3><div class="grid">
+              <div><label>Preparation self-rating (1–5)</label><select id="mriPreparation"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+              <div><label>Practice self-rating (1–5)</label><select id="mriPracticeCSAT"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+            </div>
+            <h3>CSAT · Section-wise accuracy</h3><div class="grid">
+              <div><label>Comprehension accuracy (correct / attempted)</label><input id="mriComp" placeholder="Correct / attempted"></div>
+              <div><label>Logical reasoning &amp; analytical ability</label><input id="mriLogic" placeholder="Correct / attempted"></div>
+              <div><label>Quantitative aptitude &amp; basic numeracy</label><input id="mriQuant" placeholder="Correct / attempted"></div>
+              <div><label>Total time (minutes)</label><input class="form-control" id="mriTotalTime" type="number" min="0"></div>
+              <div><label>Time on comprehension (minutes)</label><input class="form-control" id="mriCompTime" type="number" min="0"></div>
+              <div><label>Time management</label><select id="mriTimeManage"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
+              <div><label>Stress level (1–5)</label><select id="mriStress"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+              <div><label>Choosing the easiest questions</label><select id="mriEasy"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
+              <div><label>Getting trapped in questions</label><select id="mriTrap"><option value="">Select</option><option>Avoided</option><option>Once or twice</option><option>Repeatedly</option></select></div>
+            </div>
+            <h3>CSAT · Three-round strategy</h3><div class="grid">
+              <div><label>Round 1 · Sure shots · time (minutes)</label><input class="form-control" id="mriR1Time" type="number" min="0"></div><div><label>Round 1 · Correct / attempted</label><input id="mriR1Acc" placeholder="e.g. 18/20"></div>
+              <div><label>Round 2 · Moderate · time (minutes)</label><input class="form-control" id="mriR2Time" type="number" min="0"></div><div><label>Round 2 · Correct / attempted</label><input id="mriR2Acc" placeholder="e.g. 12/18"></div>
+              <div><label>Round 3 · Risky · time (minutes)</label><input class="form-control" id="mriR3Time" type="number" min="0"></div><div><label>Round 3 · Correct / attempted</label><input id="mriR3Acc" placeholder="e.g. 5/10"></div>
+            </div>
           </div>
           <h3>Reflect · Root cause analysis</h3><div class="two"><div id="mriRca"></div><div><label>Personal reflection</label><textarea id="mriReflection"></textarea></div></div>
           <label>Other reasons / additional diagnostic input</label><textarea id="mriOther"></textarea>
-          <div id="mriCsatFields" class="hidden"><h3>CSAT-specific diagnostic</h3><div class="grid"><div><label>Preparation self-rating (1–5)</label><select id="mriPreparation"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div><label>Practice self-rating (1–5)</label><select id="mriPracticeCSAT"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-            <div><label>Comprehension accuracy (correct / attempted)</label><input id="mriComp" placeholder="Correct / attempted"></div>
-            <div><label>Logical reasoning & analytical ability</label><input id="mriLogic" placeholder="Correct / attempted"></div>
-            <div><label>Quantitative aptitude & basic numeracy</label><input id="mriQuant" placeholder="Correct / attempted"></div>
-            <div><label>Total time (minutes)</label><input class="form-control" id="mriTotalTime" type="number"></div>
-            <div><label>Time on comprehension (minutes)</label><input class="form-control" id="mriCompTime" type="number"></div>
-            <div><label>Time management</label><select id="mriTimeManage"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
-            <div><label>Stress level (1–5)</label><select id="mriStress"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-            <div><label>Choosing easiest questions</label><select id="mriEasy"><option value="">Select</option><option>Good</option><option>Average</option><option>Poor</option></select></div>
-            <div><label>Getting trapped in questions</label><select id="mriTrap"><option value="">Select</option><option>Avoided</option><option>Once or twice</option><option>Repeatedly</option></select></div>
-          </div><h3>Three-round strategy</h3><div class="grid">
-            <div><label>Round 1 · Sure shots · time</label><input class="form-control" id="mriR1Time" type="number"></div><div><label>Round 1 · Correct / attempted</label><input id="mriR1Acc"></div>
-            <div><label>Round 2 · Moderate · time</label><input class="form-control" id="mriR2Time" type="number"></div><div><label>Round 2 · Correct / attempted</label><input id="mriR2Acc"></div>
-            <div><label>Round 3 · Risky · time</label><input class="form-control" id="mriR3Time" type="number"></div><div><label>Round 3 · Correct / attempted</label><input id="mriR3Acc"></div>
-          </div></div>
           <h3>Improve</h3><div class="two"><div><label>Mentor feedback</label><textarea id="mriMentor"></textarea></div><div><label>Action plan</label><textarea id="mriAction"></textarea></div></div>
           <div class="actions"><button onclick="saveMRI()" class="btn btn-primary">Save MRI evaluation</button><button class="secondary btn btn-subtle-neutral" onclick="clearMRI()">Clear form</button></div><p id="mriStatus" class="muted"></p>
         </div><div class="card"><h2>My MRI history</h2><div id="mriHistory"></div></div>
@@ -2737,7 +2754,7 @@ async function syncGoogleCalendar(){
   const syncId=`gcal_${(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch(_){return `${Date.now()}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;}})()}`;
   try{
     const events=buildGoogleCalendarEvents();
-    const batchSize=1;
+    const batchSize=10;
     const totalBatches=Math.max(1,Math.ceil(events.length/batchSize));
     if(totalBatches>1000)throw new Error(`This sync contains ${totalBatches} batches; the current safe limit is 1,000. No calendar cleanup was started.`);
     let synced=0;
@@ -3857,19 +3874,68 @@ const MRI_RCA=['Carelessness','Overthinking','Negative mindset','Narrow mindset'
 function initMRI(){
  const s=document.getElementById('mriTest');if(!s||s.options.length)return;
  s.innerHTML=FORTUNE_PTS.map((t,i)=>`<option value="${i}">${t[0]} · ${t[2]} (${t[1]})</option>`).join('');
- document.getElementById('mriRca').innerHTML='<table class="table" style="width:100%"><thead><tr><th>Reason</th><th>Q. Nos. (optional)</th><th>Count</th></tr></thead><tbody>'+MRI_RCA.map((r,i)=>`<tr><td>${r}</td><td><input id="mriRcaQ${i}" placeholder="Optional"></td><td><input class="form-control" id="mriRcaC${i}" type="number" min="0" placeholder="0"></td></tr>`).join('')+'</tbody></table>';
  mriTestChanged();
 }
 function mriTestChanged(){const t=FORTUNE_PTS[Number(document.getElementById('mriTest').value)||0];document.getElementById('mriDate').value=t[1];document.getElementById('mriName').value=t[0]+' · '+t[2];document.getElementById('mriPaper').value=t[3];mriPaperChanged();}
-function mriPaperChanged(){document.getElementById('mriCsatFields').classList.toggle('hidden',document.getElementById('mriPaper').value!=='CSAT');updateMRI();}
-function updateMRI(){const a=Number(document.getElementById('mriAttempted').value)||0,c=Number(document.getElementById('mriCorrect').value)||0,w=Math.max(0,a-c),cs=document.getElementById('mriPaper').value==='CSAT';document.getElementById('mriWrong').textContent=w;document.getElementById('mriScore').textContent=(cs?2.5*c-(5/6)*w:2*c-(2/3)*w).toFixed(2)+' / 200';}
-function clearMRI(){['mriAttempted','mriCorrect','mriCoverage','mriClarity','mriPractice','mriReflection','mriOther','mriPreparation','mriPracticeCSAT','mriComp','mriLogic','mriQuant','mriTotalTime','mriCompTime','mriTimeManage','mriStress','mriEasy','mriTrap','mriR1Time','mriR1Acc','mriR2Time','mriR2Acc','mriR3Time','mriR3Acc','mriMentor','mriAction'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});MRI_RCA.forEach((_,i)=>{document.getElementById('mriRcaQ'+i).value='';document.getElementById('mriRcaC'+i).value='';});updateMRI();}
+const MRI_RCA_DRAFTS={GS:{},CSAT:{}};
+let MRI_RCA_RENDERED_PAPER=null;
+function mriCaptureRcaDraft(){
+ const paper=MRI_RCA_RENDERED_PAPER||(document.getElementById('mriPaper')?.value==='CSAT'?'CSAT':'GS');
+ const count=paper==='CSAT'?1:MRI_RCA.length;
+ for(let i=0;i<count;i++){const q=document.getElementById('mriRcaQ'+i);if(q)MRI_RCA_DRAFTS[paper][i]=q.value;}
+}
+function mriBuildRca(){
+ const paper=document.getElementById('mriPaper').value==='CSAT'?'CSAT':'GS';
+ mriCaptureRcaDraft();
+ const reasons=paper==='CSAT'?['Carelessness']:MRI_RCA;
+ document.getElementById('mriRca').innerHTML='<table class="table" style="width:100%"><thead><tr><th>Reason</th><th>Q. Nos. (optional)</th><th>Count (auto)</th></tr></thead><tbody>'+reasons.map((r,i)=>`<tr><td>${r}</td><td><input id="mriRcaQ${i}" placeholder="e.g. 2, 5, 8-10" aria-describedby="mriRcaErr${i}" oninput="updateMriRcaCounts()"></td><td><output class="form-control" id="mriRcaC${i}" aria-live="polite">0</output><small class="field-error" id="mriRcaErr${i}" role="alert"></small></td></tr>`).join('')+'</tbody></table>';
+ reasons.forEach((_,i)=>{const q=document.getElementById('mriRcaQ'+i);if(q)q.value=MRI_RCA_DRAFTS[paper][i]||'';});
+ MRI_RCA_RENDERED_PAPER=paper;
+ updateMriRcaCounts();
+}
+function mriParseQuestionNumbers(raw){
+ const text=String(raw||'').trim();if(!text)return {count:0,valid:true,error:''};
+ const tokens=text.split(/[;,\s]+/).filter(Boolean),found=new Set();
+ for(const original of tokens){
+  const token=original.replace(/^q(?=\d)/i,'');
+  const match=token.match(/^(\d+)(?:[-–](\d+))?$/);
+  if(!match)return {count:found.size,valid:false,error:`Invalid entry: ${original}`};
+  const first=Number(match[1]),last=match[2]===undefined?first:Number(match[2]);
+  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last-first>500)return {count:found.size,valid:false,error:`Invalid range: ${original}`};
+  for(let n=first;n<=last;n++)found.add(n);
+ }
+ return {count:found.size,valid:true,error:''};
+}
+function mriCountQuestionNumbers(raw){return mriParseQuestionNumbers(raw).count;}
+function updateMriRcaCounts(){
+ const paper=document.getElementById('mriPaper').value==='CSAT'?'CSAT':'GS',n=paper==='CSAT'?1:MRI_RCA.length;
+ for(let i=0;i<n;i++){const q=document.getElementById('mriRcaQ'+i),c=document.getElementById('mriRcaC'+i),err=document.getElementById('mriRcaErr'+i);if(q&&c){const parsed=mriParseQuestionNumbers(q.value);c.textContent=parsed.valid?parsed.count:'—';if(err)err.textContent=parsed.error;MRI_RCA_DRAFTS[paper][i]=q.value;}}
+}
+function mriPaperChanged(){
+ mriCaptureRcaDraft();
+ const cs=document.getElementById('mriPaper').value==='CSAT';
+ const gs=document.getElementById('mriGsFields'),csat=document.getElementById('mriCsatFields');
+ gs.classList.toggle('hidden',cs);csat.classList.toggle('hidden',!cs);
+ gs.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=cs);
+ csat.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=!cs);
+ const max=cs?80:100;
+ document.getElementById('mriAttempted').max=max;document.getElementById('mriCorrect').max=max;
+ document.getElementById('mriAttempted').setAttribute('aria-label',`Attempted (maximum ${max})`);
+ mriBuildRca();updateMRI();
+}
+function updateMRI(){const a=Number(document.getElementById('mriAttempted').value)||0,c=Number(document.getElementById('mriCorrect').value)||0,w=Math.max(0,a-c),cs=document.getElementById('mriPaper').value==='CSAT';document.getElementById('mriWrong').textContent=w;document.getElementById('mriScore').textContent=(cs?2.5*c-(5/6)*w:2*c-(2/3)*w).toFixed(2)+' / 200';updateMriRcaCounts();}
+function clearMRI(){['mriAttempted','mriCorrect','mriCoverage','mriClarity','mriPractice','mriReflection','mriOther','mriPreparation','mriPracticeCSAT','mriComp','mriLogic','mriQuant','mriTotalTime','mriCompTime','mriTimeManage','mriStress','mriEasy','mriTrap','mriR1Time','mriR1Acc','mriR2Time','mriR2Acc','mriR3Time','mriR3Acc','mriGsR1Time','mriGsR1Acc','mriGsR2Time','mriGsR2Acc','mriGsR3Time','mriGsR3Acc','mriGsTotalTime','mriGsTimeManage','mriGsStress','mriMentor','mriAction'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});MRI_RCA_DRAFTS.GS={};MRI_RCA_DRAFTS.CSAT={};mriBuildRca();updateMRI();}
 async function saveMRI(){
  const attempted=Number(document.getElementById('mriAttempted').value)||0,correct=Number(document.getElementById('mriCorrect').value)||0;
  if(correct>attempted)return setText('mriStatus','Correct cannot exceed attempted.');
- const t=FORTUNE_PTS[Number(document.getElementById('mriTest').value)||0],cs=document.getElementById('mriPaper').value==='CSAT',v=id=>document.getElementById(id).value,wrong=attempted-correct;
- const rca=MRI_RCA.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:Number(v('mriRcaC'+i))||0}));
- const data={testCode:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
+ const paperIsCsat=document.getElementById('mriPaper').value==='CSAT',maxAttempted=paperIsCsat?80:100;
+ if(attempted>maxAttempted||correct>maxAttempted||attempted<0||correct<0)return setText('mriStatus',`Attempted and correct must be between 0 and ${maxAttempted} for this paper.`);
+ const rcaInputCount=paperIsCsat?1:MRI_RCA.length;for(let i=0;i<rcaInputCount;i++){const parsed=mriParseQuestionNumbers(document.getElementById('mriRcaQ'+i)?.value||'');if(!parsed.valid)return setText('mriStatus',`Please correct Root Cause Analysis (${paperIsCsat?'Carelessness':MRI_RCA[i]}): ${parsed.error}.`);}
+ const t=FORTUNE_PTS[Number(document.getElementById('mriTest').value)||0],cs=document.getElementById('mriPaper').value==='CSAT',v=id=>document.getElementById(id)?.value||'',wrong=attempted-correct;
+ const rcaReasons=cs?['Carelessness']:MRI_RCA;
+ const rca=rcaReasons.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:mriCountQuestionNumbers(v('mriRcaQ'+i))}));
+ const csatRoundData={round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}},gsRoundData={round1:{time:v('mriGsR1Time'),accuracy:v('mriGsR1Acc')},round2:{time:v('mriGsR2Time'),accuracy:v('mriGsR2Acc')},round3:{time:v('mriGsR3Time'),accuracy:v('mriGsR3Acc')}};
+ const data={testCode:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
  if(!data.date||!data.testName)return setText('mriStatus','Test date and name are required.');
  await createRecord('mri',data,'mriStatus');renderMRIHistory();renderDashboardMRI();
 }

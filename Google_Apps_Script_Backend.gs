@@ -1273,12 +1273,12 @@ function googleCalendarSync_(user,args) {
   const events = Array.isArray(payload.events) ? payload.events : [];
   const batchIndex = Number(payload.batchIndex);
   const totalBatches = Number(payload.totalBatches);
-  const maxBatchSize = 1;
+  const maxBatchSize = 10;
   const syncId = String(payload.syncId || "").trim();
   if (!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
 
   if (events.length > maxBatchSize) {
-    throw new Error("Calendar sync batch is too large. Maximum 1 event per request.");
+    throw new Error("Calendar sync batch is too large. Maximum 10 events per request.");
   }
   if (!Number.isInteger(batchIndex) || !Number.isInteger(totalBatches) || batchIndex < 0 || totalBatches < 1 || batchIndex >= totalBatches || totalBatches > 1000) {
     throw new Error("Invalid calendar sync batch metadata.");
