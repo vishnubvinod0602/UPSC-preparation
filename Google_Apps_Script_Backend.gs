@@ -868,40 +868,30 @@ function googleCalendarGetOrCreateShared_() {
   });
 }
 function googleCalendarGetOrCreatePersonal_(user) {
-  return withCalendarLock_(function(){
-    const record=googleCalendarStudentRow_(user.id);let calendar=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
-    if(!calendar){calendar=CalendarApp.createCalendar("UPSC CSE · Personal · "+(user.name||user.id),{summary:"Personal UPSC preparation calendar",timeZone:"Asia/Kolkata"});}
-    const values=[String(user.id),record.email,calendar.getId(),new Date().toISOString()];
-    if(record.row)record.sheet.getRange(record.row,1,1,4).setValues([values]);else record.sheet.appendRow(values);
-    if(record.email){try{calendar.addViewer(record.email);}catch(e){if(!String(e.message||e).toLowerCase().includes("already"))throw e;}}
+  return withCalendarLock_(function() {
+    const record = googleCalendarStudentRow_(user.id);
+    let calendar = record.calendarId ? CalendarApp.getCalendarById(record.calendarId) : null;
+    if (!calendar) {
+      calendar = CalendarApp.createCalendar("UPSC CSE · Personal · " + (user.name || user.id), {
+        description: "Personal UPSC preparation calendar",
+        timeZone: "Asia/Kolkata"
+      });
+    }
+    const values = [String(user.id), record.email || "", calendar.getId(), new Date().toISOString()];
+    if (record.row) record.sheet.getRange(record.row, 1, 1, 4).setValues([values]);
+    else record.sheet.appendRow(values);
+    // CalendarApp Calendar objects do not expose addViewer/removeAccess ACL methods.
+    // Sharing is managed through Google Calendar's sharing UI; do not claim ACL changes here.
     return calendar;
   });
 }
-function googleCalendarAddViewer_(calendar, email, label) {
-  try {
-    calendar.addViewer(email);
-    console.log("Google Calendar sharing succeeded: " + label + " -> " + email);
-    return { ok: true, alreadyShared: false };
-  } catch (error) {
-    const message = String(error && error.message || error);
-    if (message.toLowerCase().includes("already")) {
-      console.log("Google Calendar access already exists: " + label + " -> " + email);
-      return { ok: true, alreadyShared: true };
-    }
-    console.error("Google Calendar sharing failed: " + label + " -> " + email + " | " + message);
-    throw new Error("Could not share " + label + " with " + email + ": " + message);
-  }
-}
-
-function googleCalendarSetEmail_(user,args) {
+function googleCalendarSetEmail_(user, args) {
   const email = String(args[0] && args[0].email || "").trim().toLowerCase();
   if (!validGoogleEmail_(email)) throw new Error("Enter a valid Google account email address.");
 
   return withCalendarLock_(function() {
     const record = googleCalendarStudentRow_(user.id);
-    const oldEmail = record.email;
     const registrations = googleCalendarStudentsSheet_().getDataRange().getValues();
-
     if (registrations.slice(1).some(function(row) {
       return String(row[0]) !== String(user.id) &&
         String(row[1] || "").trim().toLowerCase() === email;
@@ -909,92 +899,38 @@ function googleCalendarSetEmail_(user,args) {
       throw new Error("That Google email is already assigned to the other student. Each student must use a separate Google account.");
     }
 
-    const props = PropertiesService.getScriptProperties();
-    let sharedId = props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
-    let shared = sharedId ? CalendarApp.getCalendarById(sharedId) : null;
-
-    if (!shared) {
-      shared = CalendarApp.createCalendar("UPSC CSE · Shared 108-Day Plan", {
-        summary: "Shared UPSC CSE 108-day study plan for both students",
-        timeZone: "Asia/Kolkata"
-      });
-      props.setProperty(GOOGLE_CALENDAR_SHARED_PROPERTY, shared.getId());
-      console.log("Created shared UPSC calendar: " + shared.getId());
-    }
-
+    const shared = googleCalendarGetOrCreateShared_();
     let personal = record.calendarId ? CalendarApp.getCalendarById(record.calendarId) : null;
     if (!personal) {
       personal = CalendarApp.createCalendar("UPSC CSE · Personal · " + (user.name || user.id), {
-        summary: "Personal UPSC preparation calendar",
+        description: "Personal UPSC preparation calendar",
         timeZone: "Asia/Kolkata"
       });
-      console.log("Created personal UPSC calendar for student " + user.id + ": " + personal.getId());
     }
 
-    // Save the calendar ID first, but do not save the new email until every
-    // required sharing operation succeeds. This makes a failed attempt retryable
-    // without falsely reporting the student as connected.
     const sheet = googleCalendarStudentsSheet_();
-    const pendingValues = [String(user.id), oldEmail || "", personal.getId(), new Date().toISOString()];
-    if (record.row) {
-      sheet.getRange(record.row, 1, 1, 4).setValues([pendingValues]);
-    } else {
-      sheet.appendRow(pendingValues);
-    }
+    const values = [String(user.id), email, personal.getId(), new Date().toISOString()];
+    if (record.row) sheet.getRange(record.row, 1, 1, 4).setValues([values]);
+    else sheet.appendRow(values);
 
-    console.log("Starting calendar registration for student " + user.id + " and email " + email);
-    googleCalendarAddViewer_(personal, email, "personal calendar");
-    googleCalendarAddViewer_(shared, email, "shared 108-day calendar");
-
-    // Ensure the other registered student also has access to the shared plan.
-    registrations.slice(1).forEach(function(row) {
-      const otherStudentId = String(row[0] || "");
-      const otherEmail = String(row[1] || "").trim().toLowerCase();
-      if (otherStudentId !== String(user.id) && validGoogleEmail_(otherEmail)) {
-        googleCalendarAddViewer_(shared, otherEmail, "shared 108-day calendar");
-      }
-    });
-
-    // Commit the new email only after all sharing calls have succeeded.
-    const committedValues = [String(user.id), email, personal.getId(), new Date().toISOString()];
-    const current = googleCalendarStudentRow_(user.id);
-    if (current.row) {
-      current.sheet.getRange(current.row, 1, 1, 4).setValues([committedValues]);
-    } else {
-      sheet.appendRow(committedValues);
-    }
-
-    // Remove the previous address only after the new address has been granted access.
-    if (oldEmail && oldEmail !== email) {
-      try {
-        personal.removeAccess(oldEmail);
-        console.log("Removed previous personal-calendar access for " + oldEmail);
-      } catch (error) {
-        console.error("Could not remove previous personal-calendar access for " + oldEmail + ": " + String(error && error.message || error));
-      }
-      try {
-        shared.removeAccess(oldEmail);
-        console.log("Removed previous shared-calendar access for " + oldEmail);
-      } catch (error) {
-        console.error("Could not remove previous shared-calendar access for " + oldEmail + ": " + String(error && error.message || error));
-      }
-    }
-
-    console.log("Calendar registration completed for student " + user.id + " and email " + email);
     return {
       ok: true,
       connected: true,
       email: email,
       sharedCalendarName: shared.getName(),
       personalCalendarName: personal.getName(),
-      message: "Calendar access was granted. Google Calendar may require the recipient to accept the invitation or open the invitation using the registered Google account."
+      sharing: "manual",
+      message: "Google account registered. Share the shared study calendar with both students and each personal calendar only with its owner using Google Calendar settings. This script does not modify calendar permissions."
     };
   });
 }
+
 /**
- * Reapply expected permissions for a registered student.
- * CalendarApp does not provide a dependable ACL read-back method; this reports
- * successful addViewer calls or already-existing access, not an independent ACL audit.
+ * Read-only calendar availability check.
+ * CalendarApp can retrieve calendars the deployment owner can access, but its
+ * Calendar object does not expose calendar-level addViewer/removeAccess ACL methods.
+ * This function verifies calendar existence/access only; it does not claim to verify
+ * that the registered recipient has accepted or received sharing permissions.
  */
 function googleCalendarEnsureStudentAccess_(user, record) {
   if (!record || !record.email || !validGoogleEmail_(record.email)) {
@@ -1002,27 +938,14 @@ function googleCalendarEnsureStudentAccess_(user, record) {
   }
   const personal = record.calendarId ? CalendarApp.getCalendarById(record.calendarId) : null;
   if (!personal) throw new Error("The student's personal calendar is unavailable. Contact the administrator.");
-
   const shared = googleCalendarGetOrCreateShared_();
-  const personalResult = googleCalendarAddViewer_(personal, record.email, "personal calendar");
-  const sharedResult = googleCalendarAddViewer_(shared, record.email, "shared 108-day calendar");
-
-  const otherStudents = [];
-  const registrations = googleCalendarStudentsSheet_().getDataRange().getValues();
-  registrations.slice(1).forEach(function(row) {
-    const otherId = String(row[0] || "");
-    const otherEmail = String(row[1] || "").trim().toLowerCase();
-    if (otherId !== String(user.id) && validGoogleEmail_(otherEmail)) {
-      const result = googleCalendarAddViewer_(shared, otherEmail, "shared 108-day calendar");
-      otherStudents.push({ studentId: otherId, email: otherEmail, alreadyShared: result.alreadyShared });
-    }
-  });
   return {
     personalCalendarName: personal.getName(),
     sharedCalendarName: shared.getName(),
-    personalAccess: personalResult,
-    sharedAccess: sharedResult,
-    otherRegisteredStudents: otherStudents
+    personalCalendarAccessibleToDeployment: true,
+    sharedCalendarAccessibleToDeployment: true,
+    sharing: "manual",
+    message: "Both calendars are accessible to the deployment owner. Recipient sharing permissions must be managed and verified in Google Calendar settings."
   };
 }
 
@@ -1031,20 +954,27 @@ function googleCalendarStatus_(user) {
   const connected = !!record.email && !!record.calendarId;
   if (!connected) {
     return {
-      ok: true, connected: false, email: record.email || "",
+      ok: true,
+      connected: false,
+      emailRegistered: !!record.email,
       sharedCalendarReady: !!PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY),
-      personalCalendarReady: !!record.calendarId, sharingRepairAttempted: false,
-      message: "Register your Google account email before checking calendar access."
+      personalCalendarReady: !!record.calendarId,
+      sharing: "not_checked",
+      message: "Register your Google account email before checking calendar availability."
     };
   }
-  // Do not wrap this call in withCalendarLock_: the shared-calendar helper
-  // acquires its own script lock. Nested ScriptLock acquisition can time out.
-  const access = googleCalendarEnsureStudentAccess_(user, googleCalendarStudentRow_(user.id));
+
+  const access = googleCalendarEnsureStudentAccess_(user, record);
   return {
-    ok: true, connected: true, email: record.email,
-    sharedCalendarReady: true, personalCalendarReady: true,
-    sharingRepairAttempted: true, sharing: access,
-    message: "Calendar sharing permissions were applied or were already present. The recipient may still need to accept the Google invitation."
+    ok: true,
+    connected: true,
+    emailRegistered: true,
+    sharedCalendarReady: true,
+    personalCalendarReady: true,
+    sharing: "manual",
+    sharingVerified: false,
+    calendarAccess: access,
+    message: "Calendar objects are accessible to the deployment owner. Student sharing is managed separately in Google Calendar settings and is not verified by this status check."
   };
 }
 
