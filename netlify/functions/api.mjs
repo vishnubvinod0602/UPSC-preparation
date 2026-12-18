@@ -588,7 +588,19 @@ async function handler(event) {
       const credentials = (directory.credentials || []).filter(item => ids.includes(String(item.userId)) && item.credentialId && item.prfSalt);
       if (!credentials.length) throw new Error("No registered passkeys are available. Sign in with Telegram and register a PRF-enabled passkey first.");
       const challengeId = b64url(randomBytes(18));
-      const options = await generateAuthenticationOptions({ rpID: WEBAUTHN_RP_ID, userVerification: "required" });
+      // Supply the complete approved credential allow-list. This keeps login
+      // account-agnostic (no student selector) while giving the PRF
+      // evalByCredential extension an explicit set of credential IDs to match.
+      // The browser still lets the user choose a passkey, and the server derives
+      // the student account only from the credential that actually responds.
+      const options = await generateAuthenticationOptions({
+        rpID: WEBAUTHN_RP_ID,
+        userVerification: "required",
+        allowCredentials: credentials.map(item => ({
+          id: item.credentialId,
+          transports: Array.isArray(item.transports) ? item.transports : []
+        }))
+      });
       await appsScript("saveAnonymousPasskeyChallenge", [{ purpose: "authentication", challengeId, challenge: options.challenge, expiresAt: Date.now() + 5 * 60 * 1000 }], { id: "0", name: "", username: "", isAdmin: false });
       return json(200, { ok: true, challengeId, options: { ...options, prfCredentials: credentials.map(item => ({ credentialId: item.credentialId, prfSalt: item.prfSalt })) } });
     }

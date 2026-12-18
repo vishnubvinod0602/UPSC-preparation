@@ -2244,6 +2244,11 @@ async function startPasskeyLogin() {
     const optResponse=await fetch('/.netlify/functions/api?action=passkeyLoginOptions',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({args:[]})});
     const optPayload=await optResponse.json();if(!optResponse.ok)throw new Error(optPayload.error||'Could not start passkey sign-in.');
     const options=optPayload.options;options.challenge=base64urlToBuffer(options.challenge);
+    // WebAuthn requires binary credential IDs in allowCredentials. The API
+    // returns Base64URL strings for transport, so convert them before get().
+    if(Array.isArray(options.allowCredentials)){
+      options.allowCredentials=options.allowCredentials.map(item=>({...item,id:base64urlToBuffer(item.id)}));
+    }
     const prfCredentials=Array.isArray(options.prfCredentials)?options.prfCredentials:[];
     if(!prfCredentials.length)throw new Error('No registered PRF-enabled passkeys are available.');
     const evalByCredential={};for(const item of prfCredentials)evalByCredential[item.credentialId]={first:base64urlToBuffer(item.prfSalt)};

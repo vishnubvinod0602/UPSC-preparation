@@ -18,3 +18,12 @@
 5. Test Student 1 and Student 2 separately on their own devices. Do not delete existing credentials or key wrappers until each new passkey has successfully unlocked that student's records.
 
 No existing encrypted records, key wrappers, or student data are migrated or deleted by these changes.
+
+## Follow-up implementation corrections (2026-12-18)
+
+- The discoverable passkey login flow converts every `allowCredentials[].id` Base64URL value into binary data before calling `navigator.credentials.get()`, as required by WebAuthn.
+- The existing per-credential PRF `evalByCredential` mapping and credential-specific salts are retained.
+- The Apps Script login rate limiter now performs an hourly, lock-protected cleanup of expired rate-limit records (older than 24 hours) and expired WebAuthn challenge records. This prevents Script Properties from accumulating stale entries during repeated or concurrent login attempts.
+- Challenge consumption remains single-use and protected by the Apps Script script lock.
+
+Validation performed: Netlify function syntax, Apps Script syntax, project validation, and calendar sync-lock static checks. No live browser, WebAuthn authenticator, Netlify, or Apps Script service tests were performed.
