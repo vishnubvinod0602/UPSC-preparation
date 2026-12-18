@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
-  const COLORS = { primary: '#cb3cff', secondary: '#00c2ff', success: '#14ca74', warning: '#fdb52a', muted: '#9aa8c7', grid: 'rgba(154,168,199,.18)' };
+  const COLORS = { primary: '#70508f', secondary: '#d97862', success: '#66834f', warning: '#bd812d', muted: '#786b7b', grid: 'rgba(120,107,123,.22)' };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const svg = (el, markup, label) => { if (!el) return; el.innerHTML = `<svg viewBox="0 0 720 250" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(label)}" xmlns="${NS}">${markup}</svg>`; };
   const lineChart = (el, rows, color, threshold = null, label = 'Score trend') => {
@@ -16,7 +16,7 @@
     const step=rows.length>1?w/(rows.length-1):0;
     const pts=rows.map((r,i)=>({x:rows.length===1?left+w/2:left+i*step,y:y(r.score),r}));
     if(pts.length>1)out+=`<polyline points="${pts.map(p=>`${p.x},${p.y}`).join(' ')}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-    pts.forEach((p,i)=>{const rawLabel=p.r.date||p.r.name||'Mock';const labelText=rawLabel.length>8?rawLabel.slice(5,10):rawLabel;out+=`<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="${color}" stroke="#0b1739" stroke-width="2"><title>${esc(p.r.date)} · ${esc(p.r.name)}: ${p.r.score.toFixed(2)}/200</title></circle>`;if(rows.length<=8||i===0||i===rows.length-1)out+=`<text x="${p.x}" y="${bottom+23}" text-anchor="middle" class="chart-axis">${esc(labelText)}</text>`;});
+    pts.forEach((p,i)=>{const rawLabel=p.r.date||p.r.name||'Mock';const labelText=rawLabel.length>8?rawLabel.slice(5,10):rawLabel;out+=`<circle cx="${p.x}" cy="${p.y}" r="5.5" fill="${color}" stroke="#fff5eb" stroke-width="2"><title>${esc(p.r.date)} · ${esc(p.r.name)}: ${p.r.score.toFixed(2)}/200</title></circle>`;if(rows.length<=8||i===0||i===rows.length-1)out+=`<text x="${p.x}" y="${bottom+23}" text-anchor="middle" class="chart-axis">${esc(labelText)}</text>`;});
     svg(el,out,label);
   };
   const subjectChart = (el, rows) => {

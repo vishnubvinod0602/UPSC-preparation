@@ -4,7 +4,7 @@
   <base href="/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#19373b">
+  <meta name="theme-color" content="#70508f">
   <meta name="description" content="Private two-student UPSC CSE Prelims study and progress dashboard.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1306,6 +1306,8 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 
 </style>
   <link rel="stylesheet" href="/dashdark/upsc-dashdark.css">
+  <link rel="stylesheet" href="/dashdark/upsc-light-theme.css">
+  <link rel="stylesheet" href="/dashdark/upsc-login-theme.css">
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -1322,7 +1324,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
       <span class="live-dot"></span>
       <span>PRELIMS 2027</span>
       <i></i>
-      <span>28 DEC — 20 MAY</span>
+      <span>STUDY PLAN · 28 DEC 2026 – 20 MAY 2027</span>
     </div>
   </div>
 </header>
@@ -1338,10 +1340,11 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
       </div>
       <div class="login-journey-note" aria-label="UPSC examination journey: Preliminary, Main and Interview"><span>THE CIVIL SERVICES ROUTE</span><div class="login-journey-steps"><b>01&nbsp; PRELIMS</b><i></i><b>02&nbsp; MAINS</b><i></i><b>03&nbsp; INTERVIEW</b></div></div>
       <div class="login-countdown-panel" role="timer" aria-live="off" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
-        <div class="login-countdown-top"><span>THE COUNTDOWN</span><span class="login-date-chip">23 MAY 2027</span></div>
+        <div class="login-countdown-top"><span>THE COUNTDOWN</span><span class="login-date-chip" id="loginPrelimsDate">23 MAY 2027</span></div>
         <div class="login-countdown-main"><strong id="loginPrelimsDays">—</strong><span id="loginPrelimsLabel">DAYS TO GO</span></div>
         <div class="login-countdown-rule"><span></span></div>
         <p>UPSC Civil Services Preliminary Examination 2027</p>
+        <small class="login-countdown-footnote">Countdown updates daily at midnight · India Standard Time</small>
       </div>
       </div>
       <div class="login-story-foot auth-aside-footer"><span>01 / PREPARE WITH PURPOSE</span><span>INDIA STANDARD TIME</span></div>
@@ -2005,15 +2008,19 @@ function ensureQrRenderer(){
 <script>
 const PRELIMS_EXAM_DATE = '2027-05-23';
 function updatePrelimsCountdown() {
-  // Use the existing India-time date helper so the counter rolls over at midnight IST.
+  // Use the India-time date helper so the counter rolls over at midnight IST.
   const current = today();
   const [cy,cm,cd] = current.split('-').map(Number);
   const [ey,em,ed] = PRELIMS_EXAM_DATE.split('-').map(Number);
-  const remaining = Math.ceil((Date.UTC(ey,em-1,ed)-Date.UTC(cy,cm-1,cd))/86400000);
-  const value = remaining > 0 ? String(remaining) : remaining === 0 ? '0' : '—';
-  const label = remaining > 0 ? 'DAYS TO GO' : remaining === 0 ? 'EXAM DAY' : 'EXAM COMPLETED';
+  const validDates = [cy,cm,cd,ey,em,ed].every(Number.isFinite) && cm>=1 && cm<=12 && em>=1 && em<=12 && cd>=1 && cd<=31 && ed>=1 && ed<=31;
+  const remaining = validDates ? Math.round((Date.UTC(ey,em-1,ed)-Date.UTC(cy,cm-1,cd))/86400000) : NaN;
+  const value = Number.isFinite(remaining) ? (remaining > 0 ? String(remaining) : remaining === 0 ? '0' : '—') : '—';
+  const label = !Number.isFinite(remaining) ? 'DATE UNAVAILABLE' : remaining > 0 ? 'DAYS TO GO' : remaining === 0 ? 'EXAM DAY' : 'EXAM COMPLETED';
+  const examDateLabel = new Date(Date.UTC(ey,em-1,ed)).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).replace(/\s/g,' ').toUpperCase();
   ['loginPrelimsDays','dashboardPrelimsDays'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=value;});
   ['loginPrelimsLabel','dashboardPrelimsLabel'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=label;});
+  const loginDate=document.getElementById('loginPrelimsDate');if(loginDate)loginDate.textContent=examDateLabel;
+  const loginPanel=document.querySelector('.login-countdown-panel');if(loginPanel)loginPanel.setAttribute('aria-label',`Countdown to UPSC Civil Services Preliminary Examination 2027: ${value} ${label.toLowerCase()}`);
 }
 const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04-27','2027-04-30','2027-05-03','2027-05-06','2027-05-09','2027-05-12','2027-05-15','2027-05-18'];
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
@@ -2258,9 +2265,9 @@ async function testPasskeyAuthentication() {
   } catch(e) { status.textContent=e.message||'Passkey authentication failed.';status.className='muted'; }
   finally {button.disabled=false;}
 }
-async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes) {
+async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes,suppliedWrap) {
   try {
-    const result=await gas('getPasskeyKeyWrap',{credentialId});
+    const result=suppliedWrap!==undefined?{wrap:suppliedWrap}:await gas('getPasskeyKeyWrap',{credentialId});
     if(!result.wrap||Number(result.wrap.version)!==1)throw new Error('This passkey has no encrypted study-key wrapper. Use a previously linked passkey or contact the administrator.');
     const wrappingKey=await derivePasskeyWrappingKey(prfBytes,prfSalt,credentialId);
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64urlToBuffer(result.wrap.iv)},wrappingKey,base64urlToBuffer(result.wrap.wrappedKey));
@@ -2296,7 +2303,7 @@ async function startPasskeyLogin() {
     const verifyPayload=await verifyResponse.json();if(!verifyResponse.ok||!verifyPayload.verified)throw new Error(verifyPayload.error||'Passkey verification failed.');
     await onTelegramSession(verifyPayload.auth);
     status.textContent='Passkey verified. Unlocking your encrypted study records…';
-    await unlockWithPrfAssertion(credential.id,meta.prfSalt,new Uint8Array(prfResult));
+    await unlockWithPrfAssertion(credential.id,meta.prfSalt,new Uint8Array(prfResult),verifyPayload.keyWrap);
     status.textContent='';
   } catch(e) { status.textContent=e.message||'Passkey sign-in failed.'; }
   finally {button.disabled=false;}

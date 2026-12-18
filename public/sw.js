@@ -1,7 +1,7 @@
 /* UPSC Preparation Studio service worker.
    Only the static application shell is cached. API, authentication,
    user records, and Netlify functions are always network-only. */
-const CACHE_NAME = 'upsc-studio-shell-v16';
+const CACHE_NAME = 'upsc-studio-shell-v21';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -13,6 +13,8 @@ const APP_SHELL = [
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
   '/dashdark/upsc-dashdark.css',
+  '/dashdark/upsc-light-theme.css',
+  '/dashdark/upsc-login-theme.css',
   '/dashdark/logo.svg',
   '/dashdark/world-dots.svg'
 ];

@@ -611,26 +611,37 @@ async function handler(event) {
       if (!assertion || !/^[A-Za-z0-9_-]{16,64}$/.test(challengeId)) throw new Error("Invalid passkey login request.");
       const ip = String(event.headers["x-nf-client-connection-ip"] || "unknown").trim();
       const rateKey = b64url(createHash("sha256").update("passkey-login:" + ip).digest()).slice(0,32);
-      await appsScript("passkeyLoginRateLimit", [{ key: rateKey }], { id: "0", name: "", username: "", isAdmin: false });
       const ids = allowedIds();
-      const directory = await appsScript("passkeyLoginDirectory", [], { id: "0", name: "", username: "", isAdmin: false });
-      const item = (directory.credentials || []).find(entry => ids.includes(String(entry.userId)) && entry.credentialId === assertion.id);
+      // Stage 1: one Apps Script round trip performs rate limiting, credential
+      // directory lookup and atomic one-time challenge consumption.
+      const stageOneStartedAt = Date.now();
+      const prepared = await appsScript("preparePasskeyLoginVerification", [{ key: rateKey, challengeId }], { id: "0", name: "", username: "", isAdmin: false });
+      console.info(`[passkey-login] stage 1 completed in ${Date.now() - stageOneStartedAt}ms`);
+      const item = (prepared.credentials || []).find(entry => ids.includes(String(entry.userId)) && entry.credentialId === assertion.id);
       if (!item) throw new Error("This passkey is not registered to an approved student account.");
-      const saved = await appsScript("consumeAnonymousPasskeyChallenge", [{ purpose: "authentication", challengeId }], { id: "0", name: "", username: "", isAdmin: false });
-      if (!saved.challenge || Number(saved.expiresAt) < Date.now()) throw new Error("Passkey login expired. Please try again.");
+      if (!prepared.challenge || Number(prepared.expiresAt) < Date.now()) throw new Error("Passkey login expired. Please try again.");
       const user = { id: String(item.userId), name: ids.indexOf(String(item.userId)) === 0 ? "Student 1" : "Student 2", username: "", isAdmin: String(item.userId) === adminId() };
       const expectedHandle = createHash("sha256").update("upsc-passkey-user:" + user.id).digest();
       const actualHandle = assertion.response?.userHandle ? Buffer.from(assertion.response.userHandle, "base64url") : null;
       if (!actualHandle || !actualHandle.equals(expectedHandle)) throw new Error("Passkey account identification failed. Use the passkey registered to this student.");
-      const verification = await verifyAuthenticationResponse({ response: assertion, expectedChallenge: saved.challenge, expectedOrigin: WEBAUTHN_ORIGIN, expectedRPID: WEBAUTHN_RP_ID, credential: credentialForWebAuthn(item), requireUserVerification: true });
+      const verification = await verifyAuthenticationResponse({ response: assertion, expectedChallenge: prepared.challenge, expectedOrigin: WEBAUTHN_ORIGIN, expectedRPID: WEBAUTHN_RP_ID, credential: credentialForWebAuthn(item), requireUserVerification: true });
       if (!verification.verified) throw new Error("Passkey verification failed.");
-      await appsScript("updatePasskeyCounter", [{ credentialId: item.credentialId, counter: verification.authenticationInfo.newCounter }], user);
-      const profile = await appsScript("authenticate", [], user);
+      // Stage 2: update the verified counter and fetch profile + encrypted key
+      // wrapper in one Apps Script round trip. The wrapper remains encrypted;
+      // the PRF-derived wrapping key never leaves this browser.
+      const stageTwoStartedAt = Date.now();
+      const finalized = await appsScript("finalizePasskeyLogin", [{
+        credentialId: item.credentialId,
+        counter: verification.authenticationInfo.newCounter
+      }], user);
+      console.info(`[passkey-login] stage 2 completed in ${Date.now() - stageTwoStartedAt}ms`);
+      const profile = finalized.profile;
+      if (!profile?.kdfSalt) throw new Error("The encrypted-record key derivation profile is unavailable.");
       const secret = new TextEncoder().encode(env("SESSION_SECRET"));
       if (secret.byteLength < 32) throw new Error("SESSION_SECRET must be at least 32 bytes.");
       const token = await new SignJWT({ tgId: user.id, name: user.name, username: "", authMethod: "passkey" }).setProtectedHeader({ alg: "HS256" }).setIssuer("upsc-study-group").setAudience("upsc-study-group").setIssuedAt().setExpirationTime("12h").sign(secret);
       const cookie = `study_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
-      return json(200, { ok: true, verified: true, auth: { id: user.id, name: user.name, username: "", student: user.name, isAdmin: user.isAdmin, allowedIds: ids, kdfSalt: profile.kdfSalt }, prfSalt: item.prfSalt }, { "Set-Cookie": cookie });
+      return json(200, { ok: true, verified: true, auth: { id: user.id, name: user.name, username: "", student: user.name, isAdmin: user.isAdmin, allowedIds: ids, kdfSalt: profile.kdfSalt }, prfSalt: item.prfSalt, keyWrap: finalized.wrap || null }, { "Set-Cookie": cookie });
     }
 
     const user = await sessionUser(event);

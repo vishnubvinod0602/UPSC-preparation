@@ -336,6 +336,45 @@ function passkeyLoginRateLimit_(args){
     if(state.count>24)throw new Error("Too many passkey login attempts. Wait 15 minutes and try again.");return {ok:true,remaining:24-state.count};
   }finally{lock.releaseLock();}
 }
+
+/** Stage 1 of discoverable passkey login: rate limit, read the credential
+ * directory and consume the one-time challenge in one Web App execution. */
+function preparePasskeyLoginVerification_(args) {
+  const item=args[0]||{},challengeId=String(item.challengeId||"");
+  if(!/^[A-Za-z0-9_-]{16,64}$/.test(challengeId))throw new Error("Invalid passkey challenge reference.");
+  passkeyLoginRateLimit_([{key:item.key}]);
+  const directory=passkeyLoginDirectory_();
+  const saved=consumePasskeyChallenge({id:"PASSKEY_LOGIN"},[{purpose:"authentication",challengeId}]);
+  if(!saved.challenge||Number(saved.expiresAt)<Date.now())throw new Error("Passkey login expired. Please try again.");
+  return {ok:true,credentials:directory.credentials||[],challenge:saved.challenge,expiresAt:saved.expiresAt};
+}
+
+/** Stage 2 after Netlify verifies the WebAuthn assertion. Updates the
+ * authenticator counter and returns only the student's profile and encrypted
+ * wrapper. No PRF output or plaintext study key is accepted or returned. */
+function finalizePasskeyLogin_(user,args) {
+  const item=args[0]||{},credentialId=String(item.credentialId||""),counter=Number(item.counter);
+  if(!/^[A-Za-z0-9_-]{20,1024}$/.test(credentialId)||!Number.isSafeInteger(counter)||counter<0)throw new Error("Invalid passkey finalisation payload.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const passkeys=getPasskeySheet_(),last=passkeys.getLastRow();
+    if(last<2)throw new Error("Passkey not found.");
+    const rows=passkeys.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues();
+    const index=rows.findIndex(r=>String(r[0])===user.id&&String(r[1])===credentialId);
+    if(index<0)throw new Error("Passkey not found for this student.");
+    passkeys.getRange(index+2,4).setValue(counter);
+    passkeys.getRange(index+2,10).setValue(new Date().toISOString());
+
+    const wrapSheet=getPasskeyWrapSheet_(),wrapLast=wrapSheet.getLastRow();
+    let wrap=null;
+    if(wrapLast>=2){
+      const wrapRows=wrapSheet.getRange(2,1,wrapLast-1,7).getValues();
+      const row=wrapRows.find(r=>String(r[0])===user.id&&String(r[1])===credentialId);
+      if(row)wrap={version:Number(row[2]),iv:String(row[3]),wrappedKey:String(row[4])};
+    }
+    return {ok:true,profile:{id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()},wrap:wrap};
+  } finally {lock.releaseLock();}
+}
 function savePasskey(user,args) {
   const c=args[0]||{};
   if(!/^[A-Za-z0-9_-]{20,1024}$/.test(String(c.credentialId||""))||
@@ -1453,7 +1492,9 @@ function handleAction(data) {
   if(action==="passkeyLoginRateLimit")return passkeyLoginRateLimit_(args);
   if(action==="saveAnonymousPasskeyChallenge")return savePasskeyChallenge({id:"PASSKEY_LOGIN"},args);
   if(action==="consumeAnonymousPasskeyChallenge")return consumePasskeyChallenge({id:"PASSKEY_LOGIN"},args);
+  if(action==="preparePasskeyLoginVerification")return preparePasskeyLoginVerification_(args);
   const user=getUser(data);
+  if(action==="finalizePasskeyLogin")return finalizePasskeyLogin_(user,args);
   // Calendar action aliases support older and newer Netlify dashboard builds.
   if(["googleCalendarStatus","getGoogleCalendarStatus","googleCalendarGetStatus","calendarStatus"].includes(action)) return googleCalendarStatus_(user);
   if(["googleCalendarSetEmail","setGoogleCalendarEmail","googleCalendarRegister"].includes(action)) return googleCalendarSetEmail_(user,args);
