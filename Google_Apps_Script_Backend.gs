@@ -308,21 +308,33 @@ function listPasskeys(user) {
   }))};
 }
 function savePasskeyChallenge(user,args) {
-  const item=args[0]||{},purpose=String(item.purpose||"");
+  const item=args[0]||{},purpose=String(item.purpose||""),challengeId=String(item.challengeId||"");
   if(!["registration","authentication"].includes(purpose)||!item.challenge||!Number.isFinite(Number(item.expiresAt)))throw new Error("Invalid passkey challenge.");
-  const key="WEBAUTHN_"+purpose.toUpperCase()+"_"+user.id;
-  PropertiesService.getScriptProperties().setProperty(key,JSON.stringify({
-    challenge:String(item.challenge),prfSalt:String(item.prfSalt||""),expiresAt:Number(item.expiresAt)
-  }));
+  if(!/^[A-Za-z0-9_-]{16,64}$/.test(challengeId))throw new Error("A unique passkey challenge ID is required.");
+  const key="WEBAUTHN_"+purpose.toUpperCase()+"_"+user.id+"_"+challengeId;
+  PropertiesService.getScriptProperties().setProperty(key,JSON.stringify({challenge:String(item.challenge),prfSalt:String(item.prfSalt||""),expiresAt:Number(item.expiresAt)}));
   return {ok:true};
 }
 function consumePasskeyChallenge(user,args) {
-  const purpose=String((args[0]||{}).purpose||"");
-  if(!["registration","authentication"].includes(purpose))throw new Error("Invalid passkey challenge purpose.");
-  const props=PropertiesService.getScriptProperties(),key="WEBAUTHN_"+purpose.toUpperCase()+"_"+user.id;
-  const raw=props.getProperty(key);props.deleteProperty(key);
-  if(!raw)return {ok:true};
-  try{return {ok:true,...JSON.parse(raw)};}catch(e){return {ok:true};}
+  const item=args[0]||{},purpose=String(item.purpose||""),challengeId=String(item.challengeId||"");
+  if(!["registration","authentication"].includes(purpose)||!/^[A-Za-z0-9_-]{16,64}$/.test(challengeId))throw new Error("Invalid passkey challenge reference.");
+  const props=PropertiesService.getScriptProperties(),key="WEBAUTHN_"+purpose.toUpperCase()+"_"+user.id+"_"+challengeId,lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{const raw=props.getProperty(key);props.deleteProperty(key);if(!raw)return {ok:true};try{return {ok:true,...JSON.parse(raw)};}catch(e){return {ok:true};}}
+  finally{lock.releaseLock();}
+}
+function passkeyLoginDirectory_(){
+  const sheet=getPasskeySheet_(),last=sheet.getLastRow();if(last<2)return {ok:true,credentials:[]};
+  const rows=sheet.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues();
+  return {ok:true,credentials:rows.filter(r=>/^\d+$/.test(String(r[0]))).map(r=>({userId:String(r[0]),credentialId:String(r[1]),publicKey:String(r[2]),counter:Number(r[3]||0),transports:JSON.parse(String(r[4]||"[]")),deviceType:String(r[5]||"unknown"),backedUp:String(r[6])==="true"||r[6]===true,prfSalt:String(r[7]||"")}))};
+}
+function passkeyLoginRateLimit_(args){
+  const item=args[0]||{},key=String(item.key||"");if(!/^[A-Za-z0-9_-]{20,64}$/.test(key))throw new Error("Invalid login rate-limit key.");
+  const props=PropertiesService.getScriptProperties(),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const now=Date.now(),storageKey="PASSKEY_LOGIN_RATE_"+key;let state={start:now,count:0};try{state=JSON.parse(props.getProperty(storageKey)||"null")||state;}catch(e){}
+    if(now-Number(state.start)>15*60*1000)state={start:now,count:0};state.count=Number(state.count||0)+1;props.setProperty(storageKey,JSON.stringify(state));
+    if(state.count>24)throw new Error("Too many passkey login attempts. Wait 15 minutes and try again.");return {ok:true,remaining:24-state.count};
+  }finally{lock.releaseLock();}
 }
 function savePasskey(user,args) {
   const c=args[0]||{};
@@ -1435,6 +1447,12 @@ function handleAction(data) {
   if(action==="markNotificationSent")return markNotificationSent(args);
   if(action==="getWeeklyReportsForDelivery")return {ok:true,reports:getWeeklyReports_(),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="markWeeklyReportSent")return markWeeklyReportSent_(args[0]&&args[0].weekStart);
+  // These narrowly scoped actions are authenticated by the Netlify-to-Apps-Script secret.
+  // No student session is needed before a discoverable credential identifies its owner.
+  if(action==="passkeyLoginDirectory")return passkeyLoginDirectory_();
+  if(action==="passkeyLoginRateLimit")return passkeyLoginRateLimit_(args);
+  if(action==="saveAnonymousPasskeyChallenge")return savePasskeyChallenge({id:"PASSKEY_LOGIN"},args);
+  if(action==="consumeAnonymousPasskeyChallenge")return consumePasskeyChallenge({id:"PASSKEY_LOGIN"},args);
   const user=getUser(data);
   // Calendar action aliases support older and newer Netlify dashboard builds.
   if(["googleCalendarStatus","getGoogleCalendarStatus","googleCalendarGetStatus","calendarStatus"].includes(action)) return googleCalendarStatus_(user);

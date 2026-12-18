@@ -1,7 +1,7 @@
 
 import { adapt } from "./_compat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
-import { jwtVerify } from "jose";
+import { jwtVerify, SignJWT } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import {
   generateRegistrationOptions,
@@ -342,6 +342,7 @@ async function passkeyRegistrationOptions(user, args = []) {
     }
     await appsScript("consumeApprovedPasskeyRecovery", [{ token: recoveryToken }], user);
   }
+  const challengeId = b64url(randomBytes(18));
   const options = await generateRegistrationOptions({
     rpName: WEBAUTHN_RP_NAME,
     rpID: WEBAUTHN_RP_ID,
@@ -363,18 +364,17 @@ async function passkeyRegistrationOptions(user, args = []) {
   const prfSalt = b64url(randomBytes(32));
   await appsScript("savePasskeyChallenge", [{
     purpose: "registration",
+    challengeId,
     challenge: options.challenge,
     prfSalt,
     expiresAt: Date.now() + 5 * 60 * 1000
   }], user);
 
-  return { ...options, prfSalt };
+  return { ...options, prfSalt, challengeId };
 }
 
-async function verifyPasskeyRegistration(user, response) {
-  const saved = await appsScript("consumePasskeyChallenge", [{
-    purpose: "registration"
-  }], user);
+async function verifyPasskeyRegistration(user, response, challengeId) {
+  const saved = await appsScript("consumePasskeyChallenge", [{ purpose: "registration", challengeId }], user);
   if (!saved.challenge || Number(saved.expiresAt) < Date.now()) {
     throw new Error("Passkey registration expired. Please try again.");
   }
@@ -425,6 +425,7 @@ async function passkeyAuthenticationOptions(user) {
     throw new Error("No passkey is registered for this Telegram account.");
   }
 
+  const challengeId = b64url(randomBytes(18));
   const options = await generateAuthenticationOptions({
     rpID: WEBAUTHN_RP_ID,
     userVerification: "required",
@@ -436,12 +437,14 @@ async function passkeyAuthenticationOptions(user) {
 
   await appsScript("savePasskeyChallenge", [{
     purpose: "authentication",
+    challengeId,
     challenge: options.challenge,
     expiresAt: Date.now() + 5 * 60 * 1000
   }], user);
 
   return {
     ...options,
+    challengeId,
     prfCredentials: credentials.map(item => ({
       credentialId: item.credentialId,
       prfSalt: item.prfSalt
@@ -449,10 +452,8 @@ async function passkeyAuthenticationOptions(user) {
   };
 }
 
-async function verifyPasskeyAuthentication(user, response) {
-  const saved = await appsScript("consumePasskeyChallenge", [{
-    purpose: "authentication"
-  }], user);
+async function verifyPasskeyAuthentication(user, response, challengeId) {
+  const saved = await appsScript("consumePasskeyChallenge", [{ purpose: "authentication", challengeId }], user);
   if (!saved.challenge || Number(saved.expiresAt) < Date.now()) {
     throw new Error("Passkey authentication expired. Please try again.");
   }
@@ -576,6 +577,50 @@ async function handler(event) {
     const args = Array.isArray(body.args) ? body.args : [];
     const action = requestedAction;
 
+    // Public passkey login uses discoverable credentials. The credential identifies
+    // its owner; the browser never chooses or submits a student account slot.
+    if (action === "passkeyLoginOptions") {
+      const ip = String(event.headers["x-nf-client-connection-ip"] || "unknown").trim();
+      const rateKey = b64url(createHash("sha256").update("passkey-login:" + ip).digest()).slice(0,32);
+      await appsScript("passkeyLoginRateLimit", [{ key: rateKey }], { id: "0", name: "", username: "", isAdmin: false });
+      const ids = allowedIds();
+      const directory = await appsScript("passkeyLoginDirectory", [], { id: "0", name: "", username: "", isAdmin: false });
+      const credentials = (directory.credentials || []).filter(item => ids.includes(String(item.userId)) && item.credentialId && item.prfSalt);
+      if (!credentials.length) throw new Error("No registered passkeys are available. Sign in with Telegram and register a PRF-enabled passkey first.");
+      const challengeId = b64url(randomBytes(18));
+      const options = await generateAuthenticationOptions({ rpID: WEBAUTHN_RP_ID, userVerification: "required" });
+      await appsScript("saveAnonymousPasskeyChallenge", [{ purpose: "authentication", challengeId, challenge: options.challenge, expiresAt: Date.now() + 5 * 60 * 1000 }], { id: "0", name: "", username: "", isAdmin: false });
+      return json(200, { ok: true, challengeId, options: { ...options, prfCredentials: credentials.map(item => ({ credentialId: item.credentialId, prfSalt: item.prfSalt })) } });
+    }
+
+    if (action === "passkeyLoginVerify") {
+      const assertion = args[0]?.assertion;
+      const challengeId = String(args[0]?.challengeId || "");
+      if (!assertion || !/^[A-Za-z0-9_-]{16,64}$/.test(challengeId)) throw new Error("Invalid passkey login request.");
+      const ip = String(event.headers["x-nf-client-connection-ip"] || "unknown").trim();
+      const rateKey = b64url(createHash("sha256").update("passkey-login:" + ip).digest()).slice(0,32);
+      await appsScript("passkeyLoginRateLimit", [{ key: rateKey }], { id: "0", name: "", username: "", isAdmin: false });
+      const ids = allowedIds();
+      const directory = await appsScript("passkeyLoginDirectory", [], { id: "0", name: "", username: "", isAdmin: false });
+      const item = (directory.credentials || []).find(entry => ids.includes(String(entry.userId)) && entry.credentialId === assertion.id);
+      if (!item) throw new Error("This passkey is not registered to an approved student account.");
+      const saved = await appsScript("consumeAnonymousPasskeyChallenge", [{ purpose: "authentication", challengeId }], { id: "0", name: "", username: "", isAdmin: false });
+      if (!saved.challenge || Number(saved.expiresAt) < Date.now()) throw new Error("Passkey login expired. Please try again.");
+      const user = { id: String(item.userId), name: ids.indexOf(String(item.userId)) === 0 ? "Student 1" : "Student 2", username: "", isAdmin: String(item.userId) === adminId() };
+      const expectedHandle = createHash("sha256").update("upsc-passkey-user:" + user.id).digest();
+      const actualHandle = assertion.response?.userHandle ? Buffer.from(assertion.response.userHandle, "base64url") : null;
+      if (!actualHandle || !actualHandle.equals(expectedHandle)) throw new Error("Passkey account identification failed. Use the passkey registered to this student.");
+      const verification = await verifyAuthenticationResponse({ response: assertion, expectedChallenge: saved.challenge, expectedOrigin: WEBAUTHN_ORIGIN, expectedRPID: WEBAUTHN_RP_ID, credential: credentialForWebAuthn(item), requireUserVerification: true });
+      if (!verification.verified) throw new Error("Passkey verification failed.");
+      await appsScript("updatePasskeyCounter", [{ credentialId: item.credentialId, counter: verification.authenticationInfo.newCounter }], user);
+      const profile = await appsScript("authenticate", [], user);
+      const secret = new TextEncoder().encode(env("SESSION_SECRET"));
+      if (secret.byteLength < 32) throw new Error("SESSION_SECRET must be at least 32 bytes.");
+      const token = await new SignJWT({ tgId: user.id, name: user.name, username: "", authMethod: "passkey" }).setProtectedHeader({ alg: "HS256" }).setIssuer("upsc-study-group").setAudience("upsc-study-group").setIssuedAt().setExpirationTime("12h").sign(secret);
+      const cookie = `study_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
+      return json(200, { ok: true, verified: true, auth: { id: user.id, name: user.name, username: "", student: user.name, isAdmin: user.isAdmin, allowedIds: ids, kdfSalt: profile.kdfSalt }, prfSalt: item.prfSalt }, { "Set-Cookie": cookie });
+    }
+
     const user = await sessionUser(event);
 
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
@@ -661,7 +706,7 @@ async function handler(event) {
     }
 
     if (action === "passkeyRegistrationVerify") {
-      return json(200, await verifyPasskeyRegistration(user, args[0]));
+      return json(200, await verifyPasskeyRegistration(user, args[0]?.credential || args[0], args[0]?.challengeId));
     }
 
     if (action === "passkeyAuthenticationOptions") {
@@ -669,7 +714,7 @@ async function handler(event) {
     }
 
     if (action === "passkeyAuthenticationVerify") {
-      return json(200, await verifyPasskeyAuthentication(user, args[0]));
+      return json(200, await verifyPasskeyAuthentication(user, args[0]?.assertion || args[0], args[0]?.challengeId));
     }
 
     if (action === "studyTimer") {

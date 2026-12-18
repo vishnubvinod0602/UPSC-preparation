@@ -1351,11 +1351,12 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <div class="login-access-kicker">YOUR STUDY SPACE</div>
         <h2>Welcome back.</h2>
         <p class="login-access-copy sub">Sign in securely to continue your preparation.</p>
-        <button id="telegramLoginButton" class="login-telegram-button auth-submit btn btn-primary" onclick="startTelegramLogin()"><span class="telegram-mark">➤</span><span>Continue with Telegram</span><span class="login-button-arrow">→</span></button>
-        <div class="login-secure-note"><span class="login-secure-dot"></span><span>Private access · Approved Telegram accounts only</span></div>
+        <button id="passkeyLoginButton" class="login-telegram-button auth-submit btn btn-primary" onclick="startPasskeyLogin()"><span>Sign in and unlock with passkey</span><span class="login-button-arrow">→</span></button>
+        <div class="login-secure-note"><span class="login-secure-dot"></span><span>Passkey sign-in identifies your account and unlocks its encrypted records.</span></div>
+        <div class="login-divider auth-divider"><span></span>OR<span></span></div>
+        <button id="telegramLoginButton" class="login-telegram-button auth-submit btn btn-subtle-neutral" onclick="startTelegramLogin()"><span class="telegram-mark">➤</span><span>Continue with Telegram</span><span class="login-button-arrow">→</span></button>
         <div id="status" class="login-status auth-state" role="status" aria-live="polite"></div>
-        <div class="login-divider auth-divider"><span></span>SECURE SIGN-IN<span></span></div>
-        <p class="login-help">Telegram will ask you to approve the login. Your Telegram ID is verified by the server before access is granted.</p>
+        <p class="login-help">Use your registered passkey to identify your student account and unlock its encrypted study records. Telegram sign-in remains available as an alternative identity check, followed by passkey unlock.</p>
       </div>
       <div class="login-access-foot auth-main-bottom"><span>UPSC CSE STUDY GROUP</span><span>PRELIMS 2027</span></div>
     </div>
@@ -2140,7 +2141,7 @@ async function getPasskeyPrfAssertion() {
   const credentialId=credential.id;
   const meta=prfCredentials.find(x=>x.credentialId===credentialId);
   if(!meta)throw new Error('The authenticated credential is not registered to this account.');
-  const verified=await gas('passkeyAuthenticationVerify',serializeAssertion(credential));
+  const verified=await gas('passkeyAuthenticationVerify',{assertion:serializeAssertion(credential),challengeId:options.challengeId});
   if(!verified.verified)throw new Error('The server rejected the passkey assertion.');
   return {credentialId,prfSalt:meta.prfSalt,prfBytes:new Uint8Array(prfResult)};
 }
@@ -2162,7 +2163,7 @@ async function registerPasskey() {
     if(extensions?.prf?.enabled!==true)
       throw new Error('This device did not confirm WebAuthn PRF support. The passkey was not saved. Use a PRF-capable device.');
     status.textContent='Verifying passkey with the secure server…';
-    const result=await gas('passkeyRegistrationVerify',serializeCredential(credential));
+    const result=await gas('passkeyRegistrationVerify',{credential:serializeCredential(credential),challengeId:options.challengeId});
     if(!result.verified)throw new Error('The server could not verify this passkey.');
     status.textContent='Passkey registered. Creating this device’s encrypted key wrapper…';
     if(!await linkPasskeyToStudyKey())throw new Error('Passkey was registered, but its encrypted study-key wrapper was not saved. Use “Link existing passkey to records” after unlocking again.');
@@ -2220,6 +2221,47 @@ async function testPasskeyAuthentication() {
   } catch(e) { status.textContent=e.message||'Passkey authentication failed.';status.className='muted'; }
   finally {button.disabled=false;}
 }
+async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes) {
+  try {
+    const result=await gas('getPasskeyKeyWrap',{credentialId});
+    if(!result.wrap||Number(result.wrap.version)!==1)throw new Error('This passkey has no encrypted study-key wrapper. Use a previously linked passkey or contact the administrator.');
+    const wrappingKey=await derivePasskeyWrappingKey(prfBytes,prfSalt,credentialId);
+    const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64urlToBuffer(result.wrap.iv)},wrappingKey,base64urlToBuffer(result.wrap.wrappedKey));
+    if(raw.byteLength!==32)throw new Error('The recovered study key has an invalid length.');
+    cryptoKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['encrypt','decrypt']);
+    new Uint8Array(raw).fill(0);
+  } finally { if(prfBytes)prfBytes.fill(0); }
+  document.getElementById('unlockCard').classList.add('hidden');
+  document.getElementById('workspace').classList.remove('hidden');
+  await refreshAll();
+  await loadPasskeyDevices();
+}
+async function startPasskeyLogin() {
+  const button=document.getElementById('passkeyLoginButton'),status=document.getElementById('status');
+  try {
+    if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error('Secure passkey authentication is unavailable in this browser.');
+    button.disabled=true;status.textContent='Preparing passkey sign-in…';
+    const optResponse=await fetch('/.netlify/functions/api?action=passkeyLoginOptions',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({args:[]})});
+    const optPayload=await optResponse.json();if(!optResponse.ok)throw new Error(optPayload.error||'Could not start passkey sign-in.');
+    const options=optPayload.options;options.challenge=base64urlToBuffer(options.challenge);
+    const prfCredentials=Array.isArray(options.prfCredentials)?options.prfCredentials:[];
+    if(!prfCredentials.length)throw new Error('No registered PRF-enabled passkeys are available.');
+    const evalByCredential={};for(const item of prfCredentials)evalByCredential[item.credentialId]={first:base64urlToBuffer(item.prfSalt)};
+    options.extensions={...(options.extensions||{}),prf:{evalByCredential}};
+    status.textContent='Verify your passkey to identify your account and unlock records…';
+    const credential=await navigator.credentials.get({publicKey:options});if(!credential)throw new Error('Passkey sign-in was cancelled.');
+    const prfResult=credential.getClientExtensionResults()?.prf?.results?.first;
+    if(!prfResult||prfResult.byteLength!==32)throw new Error('This passkey/browser did not return the required PRF output.');
+    const meta=prfCredentials.find(x=>x.credentialId===credential.id);if(!meta)throw new Error('The passkey is not registered to an approved student account.');
+    const verifyResponse=await fetch('/.netlify/functions/api?action=passkeyLoginVerify',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({args:[{challengeId:optPayload.challengeId,assertion:serializeAssertion(credential)}]})});
+    const verifyPayload=await verifyResponse.json();if(!verifyResponse.ok||!verifyPayload.verified)throw new Error(verifyPayload.error||'Passkey verification failed.');
+    await onTelegramSession(verifyPayload.auth);
+    status.textContent='Passkey verified. Unlocking your encrypted study records…';
+    await unlockWithPrfAssertion(credential.id,meta.prfSalt,new Uint8Array(prfResult));
+    status.textContent='';
+  } catch(e) { status.textContent=e.message||'Passkey sign-in failed.'; }
+  finally {button.disabled=false;}
+}
 async function unlockWithPasskey() {
   const button=document.getElementById('passkeyUnlockButton');
   const status=document.getElementById('passkeyUnlockStatus');
@@ -2227,20 +2269,8 @@ async function unlockWithPasskey() {
     if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error('Secure passkey authentication is unavailable in this browser.');
     button.disabled=true;status.textContent='Waiting for passkey verification…';
     const assertion=await getPasskeyPrfAssertion();
-    try {
-      const result=await gas('getPasskeyKeyWrap',{credentialId:assertion.credentialId});
-      if(!result.wrap||Number(result.wrap.version)!==1)throw new Error('This passkey has no encrypted study-key wrapper. Unlock with a previously linked passkey, then use “Link existing passkey to records”.');
-      const wrappingKey=await derivePasskeyWrappingKey(assertion.prfBytes,assertion.prfSalt,assertion.credentialId);
-      const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64urlToBuffer(result.wrap.iv)},wrappingKey,base64urlToBuffer(result.wrap.wrappedKey));
-      if(raw.byteLength!==32)throw new Error('The recovered study key has an invalid length. Contact the administrator before changing devices.');
-      cryptoKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['encrypt','decrypt']);
-      new Uint8Array(raw).fill(0);
-    } finally {assertion.prfBytes.fill(0);}
     status.textContent='Passkey verified. Unlocking encrypted study records…';
-    document.getElementById('unlockCard').classList.add('hidden');
-    document.getElementById('workspace').classList.remove('hidden');
-    await refreshAll();
-    await loadPasskeyDevices();
+    await unlockWithPrfAssertion(assertion.credentialId,assertion.prfSalt,assertion.prfBytes);
   } catch(e) { cryptoKey=null;status.textContent=e.message||'Passkey unlock failed. Try another registered passkey or contact the administrator.'; }
   finally {button.disabled=false;}
 }
@@ -2533,7 +2563,7 @@ async function getVerifiedPrfDigest() {
   const prfBytes=new Uint8Array(prfResult);
   const digest=await crypto.subtle.digest('SHA-256',prfBytes);
   prfBytes.fill(0);
-  const result=await gas('passkeyAuthenticationVerify',serializeAssertion(credential));
+  const result=await gas('passkeyAuthenticationVerify',{assertion:serializeAssertion(credential),challengeId:options.challengeId});
   if(!result.verified) throw new Error('The server rejected a passkey authentication assertion.');
   return {credentialId:String(credential.id||''),digest:bufferToBase64url(digest)};
 }
