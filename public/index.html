@@ -1304,6 +1304,32 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 .calendar-plan-summary .stat{min-width:0}
 @media(max-width:700px){#calendarView .calendar-legend{gap:7px 10px}.calendar-event{font-size:11px}}
 
+
+    /* Locked-session gate: the unlock surface is the only visible application UI. */
+    body.study-locked > header.app-header,
+    body.study-locked #signedIn > :not(#unlockCard):not(#passkeyUnlockDialog),
+    body.study-locked #workspace,
+    body.study-locked #workspaceSidebar { display:none!important; }
+    body.study-locked #signedIn { display:block!important; margin:0!important; padding:0!important; }
+    body.study-locked #unlockCard { display:flex!important; }
+    body.study-locked #passkeyUnlockDialog[open] { display:block!important; }
+    .session-lock-screen { min-height:calc(100vh - 42px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px 22px;background:radial-gradient(circle at 50% 20%,#f4e8f3 0,#fbf2e9 48%,#f8e9df 100%);color:#49364f; }
+    .session-lock-screen h1 { margin:13px 0 7px;font-size:clamp(25px,5vw,38px);color:#49364f; }
+    .session-lock-screen p { max-width:430px;margin:0 auto 22px;color:#77677a;line-height:1.65; }
+    .session-lock-mark { width:58px;height:58px;display:grid;place-items:center;border-radius:19px;background:#ead9ed;color:#76547d;font-size:30px;margin-bottom:15px; }
+    .session-unlock-trigger { min-height:48px;padding:12px 24px!important;border-radius:13px!important;font-weight:750!important; }
+    .passkey-unlock-dialog { width:min(440px,calc(100vw - 28px));max-width:none;padding:0;border:1px solid #eadce8;border-radius:22px;background:#fff7f0;color:#49364f;box-shadow:0 24px 80px #34233d40; }
+    .passkey-unlock-dialog::backdrop { background:#261b2c99;backdrop-filter:blur(5px); }
+    .passkey-dialog-inner { position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 26px 28px; }
+    .passkey-dialog-inner h2 { margin:0 0 8px;color:#49364f; }
+    .passkey-dialog-inner p { margin:0 0 20px;color:#77677a;line-height:1.6; }
+    .passkey-dialog-close { position:absolute;top:10px;right:13px;width:34px;height:34px;border:0;border-radius:50%;background:#f0e4ed;color:#5e4863;font-size:24px;cursor:pointer; }
+    .passkey-dialog-status { min-height:20px;margin-top:13px;max-width:100%;overflow-wrap:anywhere; }
+    .mri-insights-section { margin:16px 0; }
+    .mri-insights-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .mri-insights-grid .dashdark-chart-card { min-width:0; }
+    .mri-insights-grid .mri-chart { min-height:175px; }
+    @media(max-width:700px) { .mri-insights-grid { grid-template-columns:1fr; } .session-lock-screen { min-height:calc(100dvh - 24px); } }
 </style>
   <link rel="stylesheet" href="/dashdark/upsc-dashdark.css">
   <link rel="stylesheet" href="/dashdark/upsc-light-theme.css">
@@ -1367,17 +1393,28 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
   </section>
 
   <section id="signedIn" class="hidden" hidden aria-hidden="true">
-    <div class="card topline">
+    <div class="card topline signed-in-topline">
       <div><div class="muted">Signed in account</div><strong id="identity"></strong><div class="muted">Both students can view shared records; only the record owner can edit or delete their own entries.</div></div>
       <button class="secondary btn btn-subtle-neutral" onclick="signOut()">Sign out</button>
     </div>
-    <div id="unlockCard" class="card">
-      <h2>Unlock encrypted study records</h2>
-      <p>Use a registered, PRF-enabled passkey for this Telegram account. The study-record encryption key is recovered locally from the passkey's encrypted key wrapper.</p>
-      <div class="actions"><button class="btn btn-primary" id="passkeyUnlockButton" onclick="unlockWithPasskey()">Unlock with passkey</button></div>
-      <div id="passkeyUnlockStatus" class="muted" role="status" aria-live="polite"></div>
-      <div class="notice warn" style="margin-top:12px">Passkey-only access is enabled. Each student account must already have at least one passkey with a saved study-key wrapper. Keep a second registered passkey on a separate device to reduce lockout risk.</div>
-    </div>
+    <section id="unlockCard" class="session-lock-screen" aria-labelledby="sessionLockTitle">
+      <div class="session-lock-mark" aria-hidden="true">⌑</div>
+      <span class="section-kicker">PRIVATE STUDY SESSION</span>
+      <h1 id="sessionLockTitle">Your workspace is locked</h1>
+      <p>Unlock with your registered passkey to continue to your preparation dashboard.</p>
+      <button type="button" class="btn btn-primary session-unlock-trigger" onclick="openPasskeyUnlockDialog()">Unlock using passkey <span aria-hidden="true">→</span></button>
+    </section>
+    <dialog id="passkeyUnlockDialog" class="passkey-unlock-dialog" aria-labelledby="passkeyDialogTitle" aria-describedby="passkeyDialogDescription">
+      <div class="passkey-dialog-inner">
+        <button type="button" class="passkey-dialog-close" aria-label="Close unlock dialog" onclick="closePasskeyUnlockDialog()">×</button>
+        <div class="session-lock-mark" aria-hidden="true">⌑</div>
+        <span class="section-kicker">PASSKEY VERIFICATION</span>
+        <h2 id="passkeyDialogTitle">Unlock your session</h2>
+        <p id="passkeyDialogDescription">Verify with your registered passkey to decrypt and reopen your study records.</p>
+        <button class="btn btn-primary session-unlock-trigger" id="passkeyUnlockButton" onclick="unlockWithPasskey()">Continue with passkey</button>
+        <div id="passkeyUnlockStatus" class="muted passkey-dialog-status" role="status" aria-live="polite"></div>
+      </div>
+    </dialog>
 
     <div id="workspace" class="hidden">
       <div class="workspace-intro">
@@ -1756,6 +1793,16 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 
       <section id="tab-analytics" class="tabpane hidden">
         <div class="card"><div class="topline"><h2>Score intelligence</h2><span class="pill badge">Personal analysis</span></div><div id="scoreKpis" class="grid"></div></div>
+        <section class="card mri-insights-section" aria-labelledby="insightsMriTitle">
+          <div class="dashdark-chart-head"><div><span class="section-kicker">MEASURE · REFLECT · IMPROVE</span><h2 id="insightsMriTitle">MRI performance analysis</h2><p class="muted">The same personal MRI diagnostics shown on your dashboard, with saved GS / ART and CSAT evaluations.</p></div></div>
+          <div class="dashdark-analytics-grid mri-insights-grid">
+            <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><h3>Test score trend</h3><p class="muted">GS / ART and CSAT · score out of 200</p></div></div><div id="insightMriScoreTrendChart" class="mri-chart" role="img" aria-label="MRI test score trend chart"></div></article>
+            <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><h3>Self-assessment profile</h3><p class="muted">Average GS / ART ratings · 1 to 5</p></div></div><div id="insightMriSelfAssessmentChart" class="mri-chart" role="img" aria-label="MRI self-assessment chart"></div></article>
+            <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><h3>Root-cause distribution</h3><p class="muted">Question counts recorded against each reason</p></div></div><div id="insightMriRootCauseChart" class="mri-chart" role="img" aria-label="MRI root cause distribution chart"></div></article>
+            <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><h3>CSAT diagnostic profile</h3><p class="muted">Self-ratings and three-round accuracy</p></div></div><div class="muted">Self-ratings · 1 to 5</div><div id="insightMriCsatRatingsChart" class="mri-chart" role="img" aria-label="CSAT MRI self-ratings chart"></div><div class="muted">Three-round accuracy · percentage</div><div id="insightMriCsatRoundsChart" class="mri-chart" role="img" aria-label="CSAT MRI three-round accuracy chart"></div></article>
+          </div>
+          <div id="insightMriSummary" class="notice" style="margin-top:12px">Save MRI evaluations to populate these charts.</div>
+        </section>
         <div class="dashdark-analytics-grid" aria-label="Visual performance analytics">
           <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><span class="section-kicker">GENERAL STUDIES</span><h2>GS mock score trend</h2><p class="muted">Recorded scores out of 200, in date order.</p></div><label class="dashdark-chart-filter">Show <select id="gsTrendRange" aria-label="Number of recent GS mocks to show"><option value="5">Last 5</option><option value="10" selected>Last 10</option><option value="all">All</option></select></label></div><div id="dashdarkGsTrend" class="dashdark-chart" role="img" aria-label="GS mock score trend chart"><p class="muted">Open Insights to load the chart.</p></div><div id="dashdarkGsTrendMeta" class="dashdark-chart-meta"></div></article>
           <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><span class="section-kicker">SUBJECT PERFORMANCE</span><h2>Accuracy by subject</h2><p class="muted">Correct answers divided by attempted answers.</p></div></div><div id="dashdarkSubjectChart" class="dashdark-chart" role="img" aria-label="Subject-wise accuracy chart"><p class="muted">Open Insights to load the chart.</p></div></article>
@@ -2139,6 +2186,7 @@ function setAuthenticationView(isAuthenticated) {
 
   document.body.classList.toggle('login-screen', !isAuthenticated);
   document.body.classList.toggle('is-authenticated', !!isAuthenticated);
+  document.body.classList.toggle('study-locked', !!isAuthenticated && !cryptoKey);
   document.body.toggleAttribute('data-auth-page', !isAuthenticated);
 }
 
@@ -2323,10 +2371,24 @@ async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes,suppliedWrap
     cryptoKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['encrypt','decrypt']);
     new Uint8Array(raw).fill(0);
   } finally { if(prfBytes)prfBytes.fill(0); }
+  // Keep the application locked until every required record has been fetched,
+  // decrypted and rendered. A failed refresh must never expose a partial workspace.
+  try {
+    const refreshed=await refreshAll({throwOnError:true});
+    if(!refreshed||refreshed.ok!==true) throw new Error('Study records could not be loaded. Please try unlocking again.');
+  } catch(error) {
+    cryptoKey=null;
+    document.getElementById('workspace')?.classList.add('hidden');
+    document.getElementById('unlockCard')?.classList.remove('hidden');
+    document.body.classList.add('study-locked');
+    throw new Error('Your passkey was verified, but your study records could not be loaded. Your workspace remains locked. '+(error?.message||''));
+  }
   document.getElementById('unlockCard').classList.add('hidden');
+  document.body.classList.remove('study-locked');
+  closePasskeyUnlockDialog();
   document.getElementById('workspace').classList.remove('hidden');
-  await refreshAll();
-  await loadPasskeyDevices();
+  // Device-list loading is supplementary; it must not block a successful unlock.
+  try { await loadPasskeyDevices(); } catch(error) { console.warn('Passkey device list could not be refreshed:',error); }
 }
 async function startPasskeyLogin() {
   const button=document.getElementById('passkeyLoginButton'),status=document.getElementById('status');
@@ -2355,6 +2417,16 @@ async function startPasskeyLogin() {
     status.textContent='';
   } catch(e) { status.textContent=e.message||'Passkey sign-in failed.'; }
   finally {button.disabled=false;}
+}
+function openPasskeyUnlockDialog() {
+  const dialog=document.getElementById('passkeyUnlockDialog');
+  const status=document.getElementById('passkeyUnlockStatus');
+  if(status)status.textContent='';
+  if(dialog&&!dialog.open)dialog.showModal();
+}
+function closePasskeyUnlockDialog() {
+  const dialog=document.getElementById('passkeyUnlockDialog');
+  if(dialog?.open)dialog.close();
 }
 async function unlockWithPasskey() {
   const button=document.getElementById('passkeyUnlockButton');
@@ -3895,24 +3967,25 @@ function mriRatioAccuracy(value){
 function renderDashboardMRI(){
   const host=document.getElementById('mriScoreTrendChart');if(!host)return;
   const rows=myRows('mri').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(a.data.date).localeCompare(String(b.data.date))).map(r=>r.data);
-  host.innerHTML=mriLineChart(rows);
+  const scoreChart=mriLineChart(rows);
   const gs=rows.filter(r=>r.paper!=='CSAT');
   const avg=(key)=>{const a=gs.map(r=>Number(r.selfAssessment?.[key])).filter(n=>Number.isFinite(n)&&n>0);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
   const ratings=[['Content coverage',avg('contentCoverage')],['Conceptual clarity',avg('conceptualClarity')],['Question practice',avg('questionPractice')]].filter(x=>x[1]!==null);
-  document.getElementById('mriSelfAssessmentChart').innerHTML=mriBarChart(ratings.map(x=>({label:x[0],value:x[1]})),5);
+  const selfChart=mriBarChart(ratings.map(x=>({label:x[0],value:x[1]})),5);
   const causes={};rows.forEach(r=>(r.rootCauseAnalysis||[]).forEach(c=>{const n=Number(c.count)||0;if(n>0)causes[c.reason||'Other']=(causes[c.reason||'Other']||0)+n;}));
   const causeItems=Object.entries(causes).sort((a,b)=>b[1]-a[1]).map(([label,value])=>({label,value}));
-  document.getElementById('mriRootCauseChart').innerHTML=mriBarChart(causeItems,Math.max(1,...causeItems.map(x=>x.value)));
+  const rootChart=mriBarChart(causeItems,Math.max(1,...causeItems.map(x=>x.value)));
   const cs=rows.filter(r=>r.paper==='CSAT'),diag=cs.map(r=>r.csatDiagnostics||{});
   const mean=key=>{const a=diag.map(d=>Number(d[key])).filter(n=>Number.isFinite(n)&&n>0);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
   const csatBars=[['Preparation',mean('preparationRating')],['Practice',mean('practiceRating')],['Stress',mean('stress')]].filter(x=>x[1]!==null).map(x=>({label:x[0],value:x[1],color:x[0]==='Stress'?'#d97706':'#12a36d'}));
   const roundItems=[1,2,3].map(n=>{const vals=diag.map(d=>mriRatioAccuracy(d['round'+n]?.accuracy)).filter(v=>v!==null);return {label:`Round ${n} accuracy`,value:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,color:['#465fff','#12a36d','#d97706'][n-1]};}).filter(x=>x.value!==null);
-  document.getElementById('mriCsatRatingsChart').innerHTML=csatBars.length?mriBarChart(csatBars,5):mriSvgEmpty('No CSAT self-ratings recorded yet.');
-  document.getElementById('mriCsatRoundsChart').innerHTML=roundItems.length?mriBarChart(roundItems,100,'%'):mriSvgEmpty('No three-round accuracy recorded yet.');
-  const summary=document.getElementById('mriDashboardSummary');
-  if(!rows.length){summary.textContent='No MRI evaluations saved yet. Save your first GS / ART or CSAT evaluation to populate the dashboard graphs.';return;}
+  const csatRatingsChart=csatBars.length?mriBarChart(csatBars,5):mriSvgEmpty('No CSAT self-ratings recorded yet.');
+  const csatRoundsChart=roundItems.length?mriBarChart(roundItems,100,'%'):mriSvgEmpty('No three-round accuracy recorded yet.');
   const gsAvg=gs.length?gs.reduce((a,r)=>a+Number(r.score),0)/gs.length:null,csAvg=cs.length?cs.reduce((a,r)=>a+Number(r.score),0)/cs.length:null;
-  summary.textContent=`Your MRI data: ${rows.length} evaluation(s) · ${gs.length} GS / ART · ${cs.length} CSAT${gsAvg!==null?' · GS / ART average '+gsAvg.toFixed(1)+'/200':''}${csAvg!==null?' · CSAT average '+csAvg.toFixed(1)+'/200':''}.`;
+  const summaryText=!rows.length?'No MRI evaluations saved yet. Save your first GS / ART or CSAT evaluation to populate the charts.':`Your MRI data: ${rows.length} evaluation(s) · ${gs.length} GS / ART · ${cs.length} CSAT${gsAvg!==null?' · GS / ART average '+gsAvg.toFixed(1)+'/200':''}${csAvg!==null?' · CSAT average '+csAvg.toFixed(1)+'/200':''}.`;
+  const chartMap={mriScoreTrendChart:scoreChart,mriSelfAssessmentChart:selfChart,mriRootCauseChart:rootChart,mriCsatRatingsChart:csatRatingsChart,mriCsatRoundsChart:csatRoundsChart,insightMriScoreTrendChart:scoreChart,insightMriSelfAssessmentChart:selfChart,insightMriRootCauseChart:rootChart,insightMriCsatRatingsChart:csatRatingsChart,insightMriCsatRoundsChart:csatRoundsChart};
+  Object.entries(chartMap).forEach(([id,html])=>{const el=document.getElementById(id);if(el)el.innerHTML=html;});
+  ['mriDashboardSummary','insightMriSummary'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=summaryText;});
 }
 
 function renderDashboard() {
@@ -4131,6 +4204,10 @@ async function signOut() {
   hideExamLoader();
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
   currentEmail='';cryptoKey=null;allRecords=[];
+  closePasskeyUnlockDialog();
+  document.getElementById('unlockCard')?.classList.remove('hidden');
+  document.getElementById('workspace')?.classList.add('hidden');
+  document.body.classList.remove('study-locked');
   applyRoleVisibility(false);
   const unlockStatus=document.getElementById('passkeyUnlockStatus');if(unlockStatus)unlockStatus.textContent='';
   setAuthenticationView(false);
