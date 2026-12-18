@@ -487,9 +487,12 @@ async function googleCalendarSetEmail_(user,args) {
   return await appsScript("googleCalendarSetEmail", [{email}], user);
 }
 async function googleCalendarSync_(user,args) {
-  const events=args[0]?.events;
-  if(!Array.isArray(events)||events.length>500) throw new Error("Calendar sync accepts up to 500 events.");
-  return await appsScript("googleCalendarSync", [{events}], user);
+  const payload=args[0]||{};
+  const events=payload.events;
+  if(!Array.isArray(events)||events.length>5) throw new Error("Calendar sync accepts up to 5 events per batch.");
+  const batchIndex=Math.max(0,Number(payload.batchIndex)||0);
+  const totalBatches=Math.max(1,Number(payload.totalBatches)||1);
+  return await appsScript("googleCalendarSync", [{events,batchIndex,totalBatches}], user);
 }
 
 async function appsScriptPing() {

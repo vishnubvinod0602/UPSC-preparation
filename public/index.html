@@ -2650,7 +2650,17 @@ function calendarEventColor(kind){
 }
 
 let googleCalendarConnected=false;
-function googleCalendarMessage(text,isError=false){const node=document.getElementById('googleCalendarMessage');if(node){node.textContent=text;node.style.color=isError?'#b91c1c':'';}}
+function googleCalendarMessage(text,isError=false){const node=document.getElementById('googleCalendarMessage');if(node){const label=node.querySelector('[data-calendar-progress-label]');if(label){label.textContent=text;}else{node.textContent=text;}node.style.color=isError?'#b91c1c':'';}}
+function googleCalendarProgress(done,total,batchDone,batchTotal,state='Syncing'){
+  const node=document.getElementById('googleCalendarMessage');if(!node)return;
+  const pct=total===0?100:Math.min(100,Math.floor(done/total*100));
+  node.innerHTML='';
+  const label=document.createElement('div');label.dataset.calendarProgressLabel='';
+  label.textContent=`${state}: batch ${batchDone}/${batchTotal} · ${done}/${total} events (${pct}%)`;
+  const track=document.createElement('div');track.style.cssText='height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin-top:8px';
+  const fill=document.createElement('div');fill.style.cssText=`height:100%;width:${pct}%;background:#2563eb;border-radius:99px;transition:width .2s`;
+  track.appendChild(fill);node.append(label,track);node.style.color='';
+}
 async function refreshGoogleCalendarStatus(){
   const status=document.getElementById('googleCalendarStatus');if(!status)return;
   try{const result=await gas('googleCalendarStatus');googleCalendarConnected=!!result.connected;
@@ -2688,7 +2698,66 @@ function buildGoogleCalendarEvents(){
   (allRecords||[]).filter(r=>r&&r.data&&mine(r)).forEach(r=>{const meta=calendarEventMeta(r);if(!meta||!meta.date)return;const id=String(r.recordId||`${r.recordType}-${meta.date}-${meta.label}`).slice(0,250);add(`personal-${r.recordType}-${id}`,meta.date,meta.label,`Personal ${r.recordType} entry recorded in UPSC Prelims Preparation Studio.`,'personal');});
   const unique=new Map();events.forEach(e=>unique.set(e.scope+':'+e.sourceKey,e));return [...unique.values()];
 }
-async function syncGoogleCalendar(){const button=document.getElementById('googleCalendarSync');if(button){button.disabled=true;button.textContent='Syncing…';}try{const events=buildGoogleCalendarEvents();const result=await gas('googleCalendarSync',{events});googleCalendarMessage(result.message||`${result.synced||0} events synced to Google Calendar.`);await refreshGoogleCalendarStatus();}catch(error){googleCalendarMessage(error.message||'Google Calendar sync failed.',true);}finally{if(button){button.disabled=!googleCalendarConnected;button.textContent='Sync now';}}}
+let calendarSyncInProgress=false;
+async function syncGoogleCalendar(){
+  if(calendarSyncInProgress)return;
+  calendarSyncInProgress=true;
+  const button=document.getElementById('googleCalendarSync');
+  if(button){button.disabled=true;button.textContent='Syncing…';}
+  try{
+    const events=buildGoogleCalendarEvents();
+    const batchSize=5; // intentionally small to avoid Apps Script request-size/time limits
+    const totalBatches=Math.max(1,Math.ceil(events.length/batchSize));
+    let synced=0;
+    googleCalendarProgress(0,events.length,0,totalBatches,'Starting');
+    for(let batchIndex=0;batchIndex<totalBatches;batchIndex++){
+      const batch=events.slice(batchIndex*batchSize,(batchIndex+1)*batchSize);
+      // Await each request: batch N+1 is not sent until batch N has succeeded.
+      const result=await gas('googleCalendarSync',{events:batch,batchIndex,totalBatches});
+      const accepted=Number(result.synced);
+      if(!Number.isFinite(accepted)||accepted<0||accepted>batch.length){
+        throw new Error(`Batch ${batchIndex+1} returned an invalid sync count. Stopping to avoid reporting false progress.`);
+      }
+      synced+=accepted;
+      googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,'Synced');
+    }
+    googleCalendarProgress(synced,events.length,totalBatches,totalBatches,'Complete');
+    googleCalendarMessage(`Completed ${totalBatches} of ${totalBatches} batches. ${synced} of ${events.length} events synced. Existing events not included in this sync were left untouched.`);
+    await refreshGoogleCalendarStatus();
+  }catch(error){
+    googleCalendarMessage((error&&error.message?error.message:'Google Calendar sync failed.')+' Sync stopped at the last confirmed batch; press Sync again to retry.',true);
+    console.error('[Google Calendar sync]',error);
+  }finally{
+    calendarSyncInProgress=false;
+    if(button){button.disabled=!googleCalendarConnected;button.textContent='Sync now';}
+  }
+}
+async function syncGoogleCalendar(){
+  if(calendarSyncInProgress)return;
+  calendarSyncInProgress=true;
+  const button=document.getElementById('googleCalendarSync');
+  if(button){button.disabled=true;button.textContent='Syncing…';}
+  try{
+    const events=buildGoogleCalendarEvents();
+    const batchSize=20;
+    const totalBatches=Math.max(1,Math.ceil(events.length/batchSize));
+    let synced=0;
+    for(let batchIndex=0;batchIndex<totalBatches;batchIndex++){
+      const batch=events.slice(batchIndex*batchSize,(batchIndex+1)*batchSize);
+      const result=await gas('googleCalendarSync',{events:batch,batchIndex,totalBatches});
+      synced+=Number(result.synced||0);
+      googleCalendarMessage(`Syncing calendar: batch ${batchIndex+1} of ${totalBatches} completed (${synced}/${events.length} events).`);
+    }
+    googleCalendarMessage(`${synced} calendar events synced successfully. Existing events not included in this sync were left untouched.`);
+    await refreshGoogleCalendarStatus();
+  }catch(error){
+    googleCalendarMessage((error&&error.message?error.message:'Google Calendar sync failed.')+' Your existing calendar events have not been bulk-deleted. Retry sync after the current operation finishes.',true);
+    console.error('[Google Calendar sync]',error);
+  }finally{
+    calendarSyncInProgress=false;
+    if(button){button.disabled=!googleCalendarConnected;button.textContent='Sync now';}
+  }
+}
 function calendarLegend(){
   const items=[
     ['#4f46e5','Shared 108-day plan'],['#d97706','Checkpoint'],['#0d9488','Planned daily CSAT'],

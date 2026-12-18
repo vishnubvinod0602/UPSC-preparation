@@ -1105,30 +1105,92 @@ function googleCalendarRemoveStale_(calendar,identity,activeMarkers) {
 }
 
 function googleCalendarSync_(user,args) {
-  const record=googleCalendarStudentRow_(user.id);
-  if(!record.email||!record.calendarId)throw new Error("Enter your Google account email and save calendar access before syncing.");
-  const events=args[0]&&Array.isArray(args[0].events)?args[0].events:[];
-  if(events.length>500)throw new Error("Calendar sync accepts up to 500 events.");
-  // Do not wrap this call in withCalendarLock_: the shared-calendar helper
-  // acquires its own script lock. Nested ScriptLock acquisition can time out.
-  const access = googleCalendarEnsureStudentAccess_(user, googleCalendarStudentRow_(user.id));
-  const shared=googleCalendarGetOrCreateShared_(),personal=CalendarApp.getCalendarById(record.calendarId);
-  if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
-  const sharedMarkers=new Set(),personalMarkers=new Set();let sharedCount=0,personalCount=0;
-  events.forEach((item,i)=>{
-    if(!item||typeof item!=="object")throw new Error("Invalid calendar event at position "+(i+1)+".");
-    const sourceKey=String(item.sourceKey||"").slice(0,300),date=String(item.date||"");googleCalendarDate_(date);
-    if(!sourceKey)throw new Error("Invalid calendar event at position "+(i+1)+".");
-    const normalized={sourceKey,date,summary:String(item.summary||"UPSC study event").slice(0,250),description:String(item.description||"").slice(0,1500)};
-    if(item.scope==="shared") {googleCalendarValidateShared_(normalized);sharedMarkers.add(googleCalendarUpsertAllDay_(shared,normalized,"shared"));sharedCount++;}
-    else if(item.scope==="personal") {
-      if(!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey))throw new Error("Invalid personal event key.");
-      personalMarkers.add(googleCalendarUpsertAllDay_(personal,normalized,String(user.id)));personalCount++;
-    } else throw new Error("Invalid calendar event scope.");
-  });
-  const removedShared=googleCalendarRemoveStale_(shared,"shared",sharedMarkers);
-  const removedPersonal=googleCalendarRemoveStale_(personal,String(user.id),personalMarkers);
-  return {ok:true,connected:true,email:record.email,sharingRepairAttempted:true,sharing:access,sharedSynced:sharedCount,personalSynced:personalCount,removedShared,removedPersonal,synced:sharedCount+personalCount,message:sharedCount+" shared 108-day events and "+personalCount+" personal events synced. Calendar sharing was reapplied or already present. Removed "+(removedShared+removedPersonal)+" obsolete app-managed events."};
+  const record = googleCalendarStudentRow_(user.id);
+  if (!record.email || !record.calendarId) {
+    throw new Error("Enter your Google account email and save calendar access before syncing.");
+  }
+
+  const payload = args[0] || {};
+  const events = Array.isArray(payload.events) ? payload.events : [];
+  const batchIndex = Math.max(0, Number(payload.batchIndex) || 0);
+  const totalBatches = Math.max(1, Number(payload.totalBatches) || 1);
+  const maxBatchSize = 5;
+
+  if (events.length > maxBatchSize) {
+    throw new Error("Calendar sync batch is too large. Maximum 5 events per request.");
+  }
+  if (batchIndex >= totalBatches || totalBatches > 1000) {
+    throw new Error("Invalid calendar sync batch metadata.");
+  }
+
+  // Resolve calendars before taking the event-write lock. The shared-calendar
+  // helper uses its own lock internally, so this avoids nested lock acquisition.
+  const shared = googleCalendarGetOrCreateShared_();
+  const personal = CalendarApp.getCalendarById(record.calendarId);
+  if (!personal) {
+    throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1200)) {
+    throw new Error("Another calendar sync is already running. Wait 10 seconds and retry; no events were changed by this request.");
+  }
+
+  try {
+    let sharedCount = 0;
+    let personalCount = 0;
+
+    for (let i = 0; i < events.length; i++) {
+      const item = events[i];
+      if (!item || typeof item !== "object") {
+        throw new Error("Invalid calendar event at batch position " + (i + 1) + ".");
+      }
+
+      const sourceKey = String(item.sourceKey || "").slice(0, 300);
+      const date = String(item.date || "");
+      googleCalendarDate_(date);
+      if (!sourceKey) throw new Error("Invalid calendar event at batch position " + (i + 1) + ".");
+
+      const normalized = {
+        sourceKey: sourceKey,
+        date: date,
+        summary: String(item.summary || "UPSC study event").slice(0, 250),
+        description: String(item.description || "").slice(0, 1500)
+      };
+
+      if (item.scope === "shared") {
+        googleCalendarValidateShared_(normalized);
+        googleCalendarUpsertAllDay_(shared, normalized, "shared");
+        sharedCount++;
+      } else if (item.scope === "personal") {
+        if (!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey)) {
+          throw new Error("Invalid personal event key.");
+        }
+        googleCalendarUpsertAllDay_(personal, normalized, String(user.id));
+        personalCount++;
+      } else {
+        throw new Error("Invalid calendar event scope.");
+      }
+    }
+
+    // Deliberately do not remove stale events in incremental batches. A partial
+    // or interrupted sync must never delete events that belong to later batches.
+    return {
+      ok: true,
+      connected: true,
+      batchIndex: batchIndex,
+      totalBatches: totalBatches,
+      batchComplete: true,
+      sharedSynced: sharedCount,
+      personalSynced: personalCount,
+      synced: sharedCount + personalCount,
+      removedShared: 0,
+      removedPersonal: 0,
+      message: "Calendar sync batch " + (batchIndex + 1) + " of " + totalBatches + " completed."
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function handleAction(data) {
