@@ -1,7 +1,7 @@
 /* UPSC Preparation Studio service worker.
    Only the static application shell is cached. API, authentication,
    user records, and Netlify functions are always network-only. */
-const CACHE_NAME = 'upsc-studio-shell-v13';
+const CACHE_NAME = 'upsc-studio-shell-v16';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -11,7 +11,10 @@ const APP_SHELL = [
   '/vendor/hummingbird/main-CsgFyUFh.css',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png'
+  '/icons/icon-maskable-512.png',
+  '/dashdark/upsc-dashdark.css',
+  '/dashdark/logo.svg',
+  '/dashdark/world-dots.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -51,6 +54,18 @@ self.addEventListener('fetch', (event) => {
           headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
       }
+    })());
+    return;
+  }
+
+  // Analytics charts are cached on first use, not downloaded during initial shell install.
+  if (url.pathname === '/dashdark/upsc-analytics.js') {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response && response.ok) (await caches.open(CACHE_NAME)).put(request, response.clone());
+      return response;
     })());
     return;
   }

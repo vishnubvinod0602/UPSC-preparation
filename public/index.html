@@ -1305,6 +1305,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 @media(max-width:700px){#calendarView .calendar-legend{gap:7px 10px}.calendar-event{font-size:11px}}
 
 </style>
+  <link rel="stylesheet" href="/dashdark/upsc-dashdark.css">
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -1312,9 +1313,9 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     <div class="brand-lockup">
       <div class="brand-mark">U<span>•</span></div>
       <div>
-        <div class="brand-kicker">THE PREPARATION STUDIO</div>
+        <div class="brand-kicker">PREPARATION MONITORING</div>
         <h1>UPSC <span>CSE</span> / Study Group</h1>
-        <p>Two candidates. One shared plan. Independent progress.</p>
+        <p>Two candidates · One shared plan · Independent monitoring.</p>
       </div>
     </div>
     <div class="header-meta">
@@ -1377,8 +1378,8 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 
     <div id="workspace" class="hidden">
       <div class="workspace-intro">
-        <div><span class="section-kicker">COMMAND CENTRE</span><h2>Your preparation, in focus.</h2></div>
-        <p>108-day coverage · Spaced revision · Score intelligence · Shared comparison</p>
+        <div><span class="section-kicker">MONITORING COMMAND CENTRE</span><h2>Preparation monitoring overview</h2></div>
+        <p>Coverage · Revision compliance · Performance intelligence · Shared comparison</p>
       </div>
       <nav class="tabs" id="workspaceSidebar" aria-label="Study workspace navigation">
         <div class="sidebar-heading">
@@ -1423,7 +1424,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
             <div class="dash-countdown-label">UPSC CSE · PRELIMS 2027</div>
             <div class="dash-countdown-number"><strong id="dashboardPrelimsDays">—</strong><span id="dashboardPrelimsLabel">DAYS TO GO</span></div>
             <div class="dash-countdown-date">Target examination · 23 May 2027</div>
-            <div class="dash-countdown-track"><i></i></div>
+            <div class="dash-countdown-track" aria-hidden="true"><i id="dashboardCountdownProgress"></i></div>
           </div>
         </div>
 
@@ -1434,6 +1435,16 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
           <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon amber">▥</span><span class="dash-metric-caption">GS PERFORMANCE</span></div><strong id="statMocks">0/12</strong><span class="dash-metric-name">GS mocks logged</span><div class="dash-metric-foot">Recorded full-length tests</div></article>
           <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon rose">⚑</span><span class="dash-metric-caption">NEEDS ATTENTION</span></div><strong id="statErrors">0</strong><span class="dash-metric-name">Open errors</span><div class="dash-metric-foot">Pending error review</div></article>
         </div>
+
+        <section class="dash-quick-actions" aria-label="Quick actions">
+          <div class="dash-quick-heading"><span class="dash-section-kicker">QUICK ACCESS</span><span>Pick up where you left off</span></div>
+          <div class="dash-quick-grid">
+            <button type="button" class="dash-quick-link" onclick="showTab('syllabus')"><span class="dash-quick-icon">▤</span><span><strong>Update syllabus</strong><small>Mark topic progress</small></span><span class="dash-quick-arrow">↗</span></button>
+            <button type="button" class="dash-quick-link" onclick="showTab('progress')"><span class="dash-quick-icon">↗</span><span><strong>Log today's study</strong><small>Record practice and time</small></span><span class="dash-quick-arrow">↗</span></button>
+            <button type="button" class="dash-quick-link" onclick="showTab('revision')"><span class="dash-quick-icon">⟳</span><span><strong>Review due topics</strong><small>Clear revision backlog</small></span><span class="dash-quick-arrow">↗</span></button>
+            <button type="button" class="dash-quick-link" onclick="showTab('mocks')"><span class="dash-quick-icon">◎</span><span><strong>Record a mock</strong><small>Update test performance</small></span><span class="dash-quick-arrow">↗</span></button>
+          </div>
+        </section>
 
         <div class="dash-main-grid">
           <div class="dash-column">
@@ -1736,6 +1747,11 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 
       <section id="tab-analytics" class="tabpane hidden">
         <div class="card"><div class="topline"><h2>Score intelligence</h2><span class="pill badge">Personal analysis</span></div><div id="scoreKpis" class="grid"></div></div>
+        <div class="dashdark-analytics-grid" aria-label="Visual performance analytics">
+          <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><span class="section-kicker">GENERAL STUDIES</span><h2>GS mock score trend</h2><p class="muted">Recorded scores out of 200, in date order.</p></div><label class="dashdark-chart-filter">Show <select id="gsTrendRange" aria-label="Number of recent GS mocks to show"><option value="5">Last 5</option><option value="10" selected>Last 10</option><option value="all">All</option></select></label></div><div id="dashdarkGsTrend" class="dashdark-chart" role="img" aria-label="GS mock score trend chart"><p class="muted">Open Insights to load the chart.</p></div><div id="dashdarkGsTrendMeta" class="dashdark-chart-meta"></div></article>
+          <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><span class="section-kicker">SUBJECT PERFORMANCE</span><h2>Accuracy by subject</h2><p class="muted">Correct answers divided by attempted answers.</p></div></div><div id="dashdarkSubjectChart" class="dashdark-chart" role="img" aria-label="Subject-wise accuracy chart"><p class="muted">Open Insights to load the chart.</p></div></article>
+          <article class="card dashdark-chart-card"><div class="dashdark-chart-head"><div><span class="section-kicker">CSAT QUALIFICATION</span><h2>CSAT mock trend</h2><p class="muted">Scores compared with the 66.67 qualifying threshold.</p></div></div><div id="dashdarkCsatTrend" class="dashdark-chart" role="img" aria-label="CSAT mock score trend chart"><p class="muted">Open Insights to load the chart.</p></div><div id="dashdarkCsatTrendMeta" class="dashdark-chart-meta"></div></article>
+        </div>
         <div class="card"><h2>Subject-wise accuracy and question performance</h2><p class="muted">Calculated from your recorded daily MCQ and PYQ entries; unlogged practice is not included.</p><div id="subjectAnalytics"></div></div>
         <div class="card"><h2>Topic-level weak-area detection</h2><p class="muted">Personal analysis based on your own daily MCQ logs, error log and latest syllabus confidence. A topic is not labelled weak without sufficient evidence. Other students’ private records are never used.</p><div id="topicWeaknessSummary"></div><div id="topicWeaknessList"></div></div>
         <div class="card"><h2>Mock-to-syllabus correlation</h2><p class="muted">Matches topic names explicitly written in your GS mock “weak topics” field to your tracked syllabus and topic records. Only exact normalized topic-name matches are linked; unmatched mock text is shown separately and is not guessed.</p><div id="mockSyllabusSummary"></div><div id="mockSyllabusList"></div></div>
@@ -1746,9 +1762,9 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
           <div class="card"><div class="insight-heading"><div><span class="section-kicker">WORKLOAD HEALTH</span><h2>Consistency &amp; Backlog Monitor</h2></div><span class="pill badge">Personal records</span></div><p class="muted">Tracks study-log frequency and pending revision/error work. A missing log is not assumed to mean a missed study day.</p><div id="consistencyBacklogSummary"></div><div id="consistencyBacklogDetails"></div></div>
         </div>
         <div class="card"><h2>Revision effectiveness</h2><p class="muted">Uses your completed revision records and optional 0–100 recall scores. Where enough topic-specific MCQ data exists, it compares the 14 days before and after a revision completion. This is an observed association, not proof that revision alone caused a change.</p><div id="revisionEffectivenessSummary"></div><div id="revisionEffectivenessCycles"></div><div id="revisionEffectivenessTopics"></div></div>
-        <div class="card"><h2>GS mock score trend</h2><div id="mockAnalytics"></div></div>
+        <div class="card"><h2>GS mock score history</h2><p class="muted">Detailed entries supporting the trend chart above.</p><div id="mockAnalytics"></div></div>
         <div class="card"><h2>CSAT risk alerts</h2><p class="muted">Personal early-warning indicators based on your recorded CSAT mocks, daily practice and CSAT MRI diagnostics. Alerts identify preparation risks; they do not predict your exam result.</p><div id="csatRiskSummary"></div><div id="csatRiskAlerts"></div></div>
-        <div class="card"><h2>CSAT qualification trend</h2><div id="csatAnalytics"></div></div>
+        <div class="card"><h2>CSAT mock history</h2><p class="muted">Detailed entries supporting the qualification chart above.</p><div id="csatAnalytics"></div></div>
         <div class="card"><h2>Repeated error patterns</h2><div id="errorAnalytics"></div></div>
         <div class="card"><h2>Two-student comparison</h2><div class="tablewrap"><table class="table"><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="analyticsCompareRows"></tbody></table></div><p class="muted">Both students can view the comparison. Personal notes, explanations and individual error details remain private.</p></div>
         <div class="card"><h2>Consistency indicators</h2><div id="workloadAnalytics"></div></div>
@@ -3302,6 +3318,20 @@ function renderAnalytics() {
   const students=(window.allowedOrder||[]).map(String);
   students.forEach(e=>{const stats=groupStatsFor(e);const d=document.createElement('div');d.className='entry';d.innerHTML=`<b>${esc(ownerName(e))}</b><div class="muted">${stats?`${stats.csatPracticeDays} CSAT practice days · ${stats.gsMocks} GS mocks · ${stats.csatMocks} CSAT mocks`:'Aggregate snapshot not yet published'}</div>`;wh.appendChild(d);});
   renderGroupComparison('analyticsCompareRows',GROUP_COMPARISON_METRICS);
+  const visualData={
+    subjects:subjects.map(subject=>{const rows=progress.filter(r=>(r.data.subject||'Other')===subject);const attempted=rows.reduce((n,r)=>n+(Number(r.data.attempted)||0),0);const correct=rows.reduce((n,r)=>n+(Number(r.data.correct)||0),0);const wrong=rows.reduce((n,r)=>n+(Number(r.data.wrong)||0),0);return {name:subject,accuracy:(correct+wrong)?correct/(correct+wrong)*100:0,attempted,correct,wrong};}),
+    gsMocks:mocks.map(r=>({date:r.data.date||'',name:r.data.name||'GS Mock',score:Number(r.data.score)})),
+    csatMocks:csatMocks.map(r=>({date:r.data.date||'',name:r.data.name||'CSAT Mock',score:Number(r.data.score),qualifying:!!r.data.qualifying}))
+  };
+  window.__pendingDashdarkAnalytics=visualData;
+  if(typeof window.renderDashdarkAnalytics==='function'){window.renderDashdarkAnalytics(visualData);}
+  else if(!window.__dashdarkAnalyticsLoading){
+    window.__dashdarkAnalyticsLoading=true;
+    const script=document.createElement('script');script.src='/dashdark/upsc-analytics.js';script.async=true;
+    script.onload=()=>{window.__dashdarkAnalyticsLoading=false;if(typeof window.renderDashdarkAnalytics==='function')window.renderDashdarkAnalytics(window.__pendingDashdarkAnalytics||visualData);};
+    script.onerror=()=>{window.__dashdarkAnalyticsLoading=false;analyticsNeedsRender=true;['dashdarkGsTrend','dashdarkSubjectChart','dashdarkCsatTrend'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<p class="muted">Charts could not be loaded. Reopen Insights to retry; detailed analytics remain available below.</p>';});};
+    document.head.appendChild(script);
+  }
   analyticsNeedsRender=false;
 }
 
@@ -3834,32 +3864,36 @@ function renderDashboard() {
   document.getElementById('statTotal').textContent=allRecords.filter(r=>r.recordType!=='groupstats').length;
   document.getElementById('statMine').textContent=allRecords.filter(r=>mine(r)&&r.recordType!=='groupstats').length;
   document.getElementById('statMocks').textContent=`${myRows('mock').filter(mine).length}/12`;
-  document.getElementById('statErrors').textContent=allRecords.filter(r=>r.recordType==='error'&&r.data&&!r.data.resolved).length;
+  document.getElementById('statErrors').textContent=myRows('error').filter(r=>mine(r)&&r.data&&!r.data.resolved).length;
   const tbody=document.getElementById('scheduleRows'); tbody.innerHTML='';
-  MOCK_DATES.forEach((date,i)=>{
+  MOCK_DATES.map((date,i)=>({date,index:i})).filter(x=>x.date>=today()).slice(0,4).forEach(({date,index:i})=>{
     const rec=myRows('mock').find(r=>mine(r)&&r.data.date===date&&hasValidExamScore(r));
     const tr=document.createElement('tr');
     tr.innerHTML=`<td>${date}</td><td>Full-length ${i+1}</td><td>${rec?'<span class="pill green badge">Completed</span>':'<span class="pill badge">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
     tbody.appendChild(tr);
   });
+  if(!tbody.children.length)tbody.innerHTML='<tr><td colspan="4">No upcoming GS mocks are scheduled.</td></tr>';
   const ctbody=document.getElementById('csatScheduleRows'); ctbody.innerHTML='';
-  CSAT_MOCK_DATES.forEach((date,i)=>{
+  CSAT_MOCK_DATES.map((date,i)=>({date,index:i})).filter(x=>x.date>=today()).slice(0,4).forEach(({date,index:i})=>{
     const rec=myRows('csatmock').find(r=>mine(r)&&r.data.date===date&&hasValidExamScore(r));
     const tr=document.createElement('tr');
     tr.innerHTML=`<td>${date}</td><td>CSAT Mock ${i+1}</td><td>${rec?'<span class="pill green badge">Completed</span>':'<span class="pill badge">Planned</span>'}</td><td>${rec?fmt(rec.data.score,2)+'/200':'—'}</td>`;
     ctbody.appendChild(tr);
   });
+  if(!ctbody.children.length)ctbody.innerHTML='<tr><td colspan="4">No upcoming CSAT mocks are scheduled.</td></tr>';
   const start=new Date('2026-12-28T00:00:00Z'), end=new Date(today()+'T00:00:00Z');
   const elapsed=Math.max(0,Math.min(108,Math.floor((end-start)/86400000)+1));
+  const countdownProgress=document.getElementById('dashboardCountdownProgress');if(countdownProgress)countdownProgress.style.width=(elapsed/108*100).toFixed(1)+'%';
+  document.querySelectorAll('.dash-phase-item').forEach(item=>{const range=item.querySelector('.dash-phase-meta')?.firstChild?.textContent||'';const dates=range.match(/(\d{1,2})\s+([A-Z]{3})\s+(\d{4})\s*[–-]\s*(\d{1,2})\s+([A-Z]{3})\s+(\d{4})/i);if(!dates)return;const months={JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};const from=new Date(Date.UTC(+dates[3],months[dates[2].toUpperCase()],+dates[1])).toISOString().slice(0,10);const to=new Date(Date.UTC(+dates[6],months[dates[5].toUpperCase()],+dates[4])).toISOString().slice(0,10);const tag=item.querySelector('.dash-phase-tag');if(tag){tag.classList.toggle('current',today()>=from&&today()<=to);}});
   const practiceDays=new Set(myRows('csat').filter(r=>mine(r)&&Number(r.data.minutes||0)>=30).map(r=>r.data.date)).size;
   document.getElementById('csatAdherence').textContent=`30-minute practice logged on ${practiceDays} day(s). 108-day study-and-revision phase elapsed: ${elapsed}/108.`;
   renderGroupComparison('compareRows',GROUP_COMPARISON_METRICS);
   const reminderHost=document.getElementById('dashboardReminders'); reminderHost.innerHTML='';
-  const reminders=allRecords.filter(r=>r.data&&((r.recordType==='revision'&&!r.data.completed&&r.data.dueDate<=today())||(r.recordType==='error'&&!r.data.resolved&&r.data.revisit&&r.data.revisit<=today())));
+  const reminders=allRecords.filter(r=>mine(r)&&r.data&&((r.recordType==='revision'&&!r.data.completed&&r.data.dueDate<=today())||(r.recordType==='error'&&!r.data.resolved&&r.data.revisit&&r.data.revisit<=today())));
   if(!reminders.length) reminderHost.textContent='No revisions or error reviews are due today.';
   reminders.slice(0,12).forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill red badge">Due</span> <b>${esc(r.data.topic||r.data.subject||'Review')}</b><div class="muted">${esc(r.recordType)} · ${esc(r.data.dueDate||r.data.revisit)} · ${esc(ownerName(r.ownerEmail))}</div>`;reminderHost.appendChild(d);});
   const recent=document.getElementById('recentActivity'); recent.innerHTML='';
-  [...allRecords].filter(r=>r.recordType!=='groupstats').sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,6).forEach(r=>{
+  [...allRecords].filter(r=>mine(r)&&r.recordType!=='groupstats').sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,6).forEach(r=>{
     const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill badge">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
   });  renderDashboardMRI();
 }
@@ -4264,17 +4298,17 @@ function downloadMRIRecord(id){
   const button=document.getElementById('sidebarToggle');
   const items=document.getElementById('workspaceNavItems');
   if(!sidebar||!button||!items)return;
-  sidebar.classList.toggle('menu-open',!!open);
-  items.inert=!open;
-  items.setAttribute('aria-hidden',String(!open));
-  button.setAttribute('aria-expanded',String(!!open));
-  button.setAttribute('aria-label',open?'Close navigation menu':'Open navigation menu');
-  button.title=open?'Close navigation menu':'Open navigation menu';
-  button.textContent=open?'✕':'☰';
-  if(open){
-    const first=items.querySelector('button:not([disabled])');
-    if(first) first.focus({preventScroll:true});
-  } else if(returnFocus){
+  // Desktop navigation is permanently expanded; tab changes must never inert it.
+  const isDesktop=window.matchMedia('(min-width: 981px)').matches;
+  const expanded=isDesktop||!!open;
+  sidebar.classList.toggle('menu-open',expanded);
+  items.inert=!expanded;
+  items.setAttribute('aria-hidden',String(!expanded));
+  button.setAttribute('aria-expanded',String(expanded));
+  button.setAttribute('aria-label',expanded?'Close navigation menu':'Open navigation menu');
+  button.title=expanded?'Close navigation menu':'Open navigation menu';
+  button.textContent=expanded?'✕':'☰';
+  if(!expanded && returnFocus && !isDesktop){
     button.focus({preventScroll:true});
   }
 }
@@ -4287,7 +4321,11 @@ function toggleWorkspaceSidebar(){
   const button=document.getElementById('sidebarToggle');
   const items=document.getElementById('workspaceNavItems');
   if(!sidebar||!button||!items)return;
-  setWorkspaceMenuOpen(false);
+  const desktopQuery=window.matchMedia('(min-width: 981px)');
+  setWorkspaceMenuOpen(desktopQuery.matches);
+  const syncSidebarBreakpoint=event=>setWorkspaceMenuOpen(event.matches);
+  if(typeof desktopQuery.addEventListener==='function') desktopQuery.addEventListener('change',syncSidebarBreakpoint);
+  else if(typeof desktopQuery.addListener==='function') desktopQuery.addListener(syncSidebarBreakpoint);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && sidebar.classList.contains('menu-open')){
       event.preventDefault();
