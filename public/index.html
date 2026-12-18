@@ -462,45 +462,53 @@
     .login-journey-steps { display:flex;align-items:center;gap:10px;font-size:9px;font-weight:800;letter-spacing:.05em; }
     .login-journey-steps b { font-weight:800;white-space:nowrap; }
     .login-journey-steps i { display:block;width:26px;height:1px;background:rgba(255,255,255,.32); }
-    /* Exam journey loader. */
-    .exam-loader { position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:22px;background:rgba(15,31,34,.84);backdrop-filter:blur(3px);opacity:1;visibility:visible;transition:opacity .22s ease,visibility .22s ease; }
-    .exam-loader.hidden { opacity:0;visibility:hidden;pointer-events:none; }
-    .exam-loader-panel { width:min(520px,100%);padding:27px 27px 23px;border:1px solid rgba(255,255,255,.15);border-radius:12px;background:#f8f8f4;color:#203439;box-shadow:0 22px 70px rgba(0,0,0,.25); }
-    .exam-loader-top { display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px; }
-    .exam-loader-brand { font-size:10px;font-weight:850;letter-spacing:.15em;color:#315c54; }
-    .exam-loader-count { font-size:10px;color:#78847f;font-variant-numeric:tabular-nums; }
-    .exam-loader-title { margin:0 0 5px;font-size:22px;letter-spacing:-.045em;color:#203439; }
-    .exam-loader-copy { margin:0;color:#75817c;font-size:12px; }
-    .exam-journey { position:relative;margin:29px 0 19px;padding-top:3px; }
-    .exam-journey-track { position:absolute;left:8%;right:8%;top:29px;height:2px;background:#d9e1dc; }
-    .exam-journey-track:after { content:"";display:block;width:100%;height:100%;background:#b88d51;transform-origin:left;animation:journey-fill 4.8s ease-in-out infinite; }
-    .exam-walker { position:absolute;z-index:2;left:8%;top:0;width:34px;height:48px;animation:walk-route 4.8s ease-in-out infinite; }
-    .exam-walker svg { width:34px;height:48px;overflow:visible; }
-    .walker-leg-a,.walker-leg-b,.walker-arm-a,.walker-arm-b { transform-box:fill-box;transform-origin:top center; }
-    .walker-leg-a { animation:leg-a .42s ease-in-out infinite alternate; }
-    .walker-leg-b { animation:leg-b .42s ease-in-out infinite alternate; }
-    .walker-arm-a { animation:leg-b .42s ease-in-out infinite alternate; }
-    .walker-arm-b { animation:leg-a .42s ease-in-out infinite alternate; }
-    .exam-stations { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative; }
-    .exam-station { display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center; }
-    .exam-station-mark { width:19px;height:19px;border:2px solid #c8d3cc;border-radius:50%;background:#f8f8f4;position:relative;z-index:1; }
-    .exam-station strong { color:#60706a;font-size:10px;letter-spacing:.06em; }
-    .exam-station small { color:#98a19b;font-size:9px; }
-    .exam-station:nth-child(1) .exam-station-mark { animation:station-one 4.8s infinite; }
-    .exam-station:nth-child(2) .exam-station-mark { animation:station-two 4.8s infinite; }
-    .exam-station:nth-child(3) .exam-station-mark { animation:station-three 4.8s infinite; }
-    .exam-loader-status { display:flex;align-items:center;gap:9px;padding-top:15px;border-top:1px solid #e5e9e5;color:#52635d;font-size:11px; }
-    .exam-loader-spinner { width:13px;height:13px;border:2px solid #d5dfd8;border-top-color:#285b52;border-radius:50%;animation:spin .8s linear infinite; }
-    @keyframes spin { to { transform:rotate(360deg); } }
-    @keyframes journey-fill { 0%,12% { transform:scaleX(.04); } 42% { transform:scaleX(.5); } 78%,100% { transform:scaleX(1); } }
-    @keyframes walk-route { 0%,8% { left:8%; } 42% { left:calc(50% - 17px); } 78%,100% { left:calc(92% - 34px); } }
-    @keyframes leg-a { to { transform:rotate(28deg); } }
-    @keyframes leg-b { to { transform:rotate(-28deg); } }
-    @keyframes station-one { 0%,35%,100% { border-color:#b88d51;background:#b88d51;box-shadow:0 0 0 5px rgba(184,141,81,.13); } 36%,90% { border-color:#c8d3cc;background:#f8f8f4;box-shadow:none; } }
-    @keyframes station-two { 0%,35%,75%,100% { border-color:#c8d3cc;background:#f8f8f4;box-shadow:none; } 42%,68% { border-color:#b88d51;background:#b88d51;box-shadow:0 0 0 5px rgba(184,141,81,.13); } }
-    @keyframes station-three { 0%,68% { border-color:#c8d3cc;background:#f8f8f4;box-shadow:none; } 78%,100% { border-color:#b88d51;background:#b88d51;box-shadow:0 0 0 5px rgba(184,141,81,.13); } }
-    @media(max-width:680px) { .exam-loader-panel { padding:22px 18px 18px; }.exam-loader-title { font-size:20px; } }
-    @media(prefers-reduced-motion:reduce) { *,*:before,*:after { scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important; } }
+    /* Shared study loader: warm plum / lavender / coral visual system. */
+    .exam-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:20px;background:rgba(43,27,48,.72);backdrop-filter:blur(9px);opacity:1;visibility:visible;transition:opacity .2s ease,visibility .2s ease}
+    .exam-loader.hidden{opacity:0;visibility:hidden;pointer-events:none}
+    .exam-loader-panel{position:relative;overflow:hidden;width:min(480px,100%);padding:30px 30px 24px;border:1px solid rgba(255,255,255,.72);border-radius:24px;background:linear-gradient(145deg,#fff8f2 0%,#f4eafa 58%,#fff0e8 100%);color:#39283f;box-shadow:0 28px 90px rgba(25,12,30,.32)}
+    .exam-loader-panel:before{content:"";position:absolute;width:190px;height:190px;right:-88px;top:-100px;border-radius:50%;background:radial-gradient(circle,rgba(224,139,124,.26),rgba(224,139,124,0) 70%);pointer-events:none}
+    .exam-loader-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+    .exam-loader-brand{font-size:9px;font-weight:900;letter-spacing:.16em;color:#76517f}
+    .exam-loader-count{padding:6px 9px;border-radius:30px;background:#eee2f4;color:#76517f;font-size:9px;font-weight:800;letter-spacing:.08em}
+    .exam-loader-title{position:relative;margin:0 0 7px;font-size:clamp(21px,4vw,26px);line-height:1.15;letter-spacing:-.045em;color:#39283f}
+    .exam-loader-copy{position:relative;margin:0;color:#796b7c;font-size:12px;line-height:1.55}
+    .exam-journey{position:relative;margin:27px 0 22px;padding:0 4px}
+    .exam-loader-orbit{display:grid;place-items:center;width:78px;height:78px;margin:0 auto 22px;border-radius:50%;background:conic-gradient(from 0deg,#d98a7c 0 28%,#e8c17d 28% 54%,#a98bb8 54% 78%,#d98a7c 78%);animation:loader-orbit 2.8s linear infinite;box-shadow:0 8px 25px rgba(119,76,125,.16)}
+    .exam-loader-orbit:before{content:"";grid-area:1/1;width:62px;height:62px;border-radius:50%;background:#fbf4f1;box-shadow:inset 0 0 0 1px rgba(118,81,127,.12)}
+    .exam-loader-orbit:after{content:"";grid-area:1/1;width:12px;height:12px;border-radius:50%;background:#76517f;box-shadow:0 -20px 0 #d98a7c,14px 14px 0 #e8b96f,-14px 14px 0 #a98bb8;animation:loader-pulse 1.4s ease-in-out infinite alternate}
+    .exam-journey-track{height:7px;overflow:hidden;border-radius:20px;background:#eadfeb}
+    .exam-journey-track:after{content:"";display:block;width:42%;height:100%;border-radius:20px;background:linear-gradient(90deg,#a98bb8,#d98a7c,#e8b96f);animation:loader-progress 1.65s ease-in-out infinite}
+    .exam-walker{position:absolute;z-index:2;display:block;left:0;top:0;width:34px;height:48px;animation:exam-walk-route 6s cubic-bezier(.45,0,.55,1) infinite alternate;filter:drop-shadow(0 3px 2px rgba(65,39,72,.16))}
+    .exam-walker svg{display:block;width:34px;height:48px;overflow:visible}
+    .exam-walker svg circle,.exam-walker svg path{stroke:#76517f}
+    .exam-walker svg circle{fill:#d98a7c;stroke:none}
+    .exam-walker svg path:last-child{stroke:#d98a7c}
+    .exam-walker .walker-arm-a,.exam-walker .walker-leg-a{transform-box:fill-box;transform-origin:top center;animation:exam-walk-limbs .42s ease-in-out infinite alternate}
+    .exam-walker .walker-arm-b,.exam-walker .walker-leg-b{transform-box:fill-box;transform-origin:top center;animation:exam-walk-limbs .42s ease-in-out infinite alternate-reverse}
+    .exam-journey-track{position:relative;margin-top:44px}
+    .exam-journey-track:after{width:100%;transform:none;animation:none;opacity:.9}
+    .exam-station{position:relative}
+    .exam-station-mark{animation:exam-stage-glow 1.8s ease-in-out infinite}
+    .exam-station:nth-child(2) .exam-station-mark{animation-delay:.6s}
+    .exam-station:nth-child(3) .exam-station-mark{animation-delay:1.2s}
+    .exam-stations{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}
+    .exam-station{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+    .exam-station-mark{width:8px;height:8px;border:0;border-radius:50%;background:#c6b2cb;box-shadow:0 0 0 4px rgba(169,139,184,.13)}
+    .exam-station:nth-child(2) .exam-station-mark{background:#d98a7c;box-shadow:0 0 0 4px rgba(217,138,124,.13)}
+    .exam-station:nth-child(3) .exam-station-mark{background:#e2b86e;box-shadow:0 0 0 4px rgba(226,184,110,.16)}
+    .exam-station strong{color:#65536a;font-size:9px;letter-spacing:.08em}
+    .exam-station small{color:#98899b;font-size:9px}
+    .exam-loader-status{display:flex;align-items:center;gap:10px;padding-top:16px;border-top:1px solid #eadfeb;color:#69566f;font-size:11px;font-weight:700}
+    .exam-loader-spinner{width:14px;height:14px;flex:0 0 14px;border:2px solid #e6d8e9;border-top-color:#9b76a7;border-right-color:#d98a7c;border-radius:50%;animation:spin .75s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes loader-orbit{to{transform:rotate(360deg)}}
+    @keyframes loader-pulse{to{transform:scale(.78);opacity:.72}}
+    @keyframes loader-progress{0%{transform:translateX(-110%)}100%{transform:translateX(340%)}}
+    @keyframes exam-walk-route{0%{transform:translateX(0)}48%{transform:translateX(calc(50% - 17px))}100%{transform:translateX(calc(100% - 34px))}}
+    @keyframes exam-walk-limbs{from{transform:rotate(-23deg)}to{transform:rotate(23deg)}}
+    @keyframes exam-stage-glow{0%,100%{box-shadow:0 0 0 4px rgba(169,139,184,.12);transform:scale(1)}50%{box-shadow:0 0 0 7px rgba(217,138,124,.18);transform:scale(1.12)}}
+    @media(max-width:520px){.exam-loader{padding:14px}.exam-loader-panel{padding:24px 20px 20px;border-radius:20px}.exam-loader-top{margin-bottom:20px}.exam-loader-count{font-size:8px}.exam-loader-orbit{width:68px;height:68px}.exam-loader-orbit:before{width:54px;height:54px}}
+    @media(prefers-reduced-motion:reduce){.exam-loader-orbit,.exam-loader-orbit:after,.exam-journey-track:after,.exam-loader-spinner,.exam-walker,.exam-walker .walker-arm-a,.exam-walker .walker-arm-b,.exam-walker .walker-leg-a,.exam-walker .walker-leg-b,.exam-station-mark{animation:none!important}.exam-walker{transform:translateX(calc(50% - 17px))}.exam-journey-track:after{width:100%;transform:none}}
   
     /* Subject-wise chapter tracker */
     .subject-tracker-head{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;padding:18px;border:1px solid #dfe8e2;border-radius:12px;background:#f7faf7}
@@ -2015,11 +2023,12 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 
 <div id="examLoader" class="exam-loader hidden" role="status" aria-live="polite" aria-label="Loading UPSC preparation workspace">
   <div class="exam-loader-panel">
-    <div class="exam-loader-top"><span class="exam-loader-brand">UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">YOUR EXAM JOURNEY</span></div>
+    <div class="exam-loader-top"><span class="exam-loader-brand">UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">3 STAGES · ONE JOURNEY</span></div>
     <h2 class="exam-loader-title" id="examLoaderTitle">Preparing your study space</h2>
     <p class="exam-loader-copy" id="examLoaderCopy">One step at a time. Keep moving forward.</p>
     <div class="exam-journey">
-      <div class="exam-journey-track"></div>
+      <div class="exam-loader-orbit" aria-hidden="true"></div>
+      <div class="exam-journey-track" aria-hidden="true"></div>
       <div class="exam-walker" aria-hidden="true">
         <svg viewBox="0 0 34 48" fill="none" xmlns="http://www.w3.org/2000/svg">
           <circle cx="17" cy="6" r="4.2" fill="#244D48"/>
@@ -2143,18 +2152,58 @@ async function gas(fn,...args) {
   if (payload && payload.ok === false) throw new Error(fn+' failed: '+(payload.error || 'server returned ok=false'));
   return payload;
 }
-function showExamLoader(title,copy,status) {
-  const overlay=document.getElementById('examLoader');
-  if(!overlay)return;
-  document.getElementById('examLoaderTitle').textContent=title||'Preparing your study space';
-  document.getElementById('examLoaderCopy').textContent=copy||'One step at a time. Keep moving forward.';
-  document.getElementById('examLoaderStatus').textContent=status||'Loading…';
+let examLoaderManual=false,examLoaderPending=0,examLoaderShowTimer=null,examLoaderHideTimer=null;
+function paintExamLoader(title,copy,status) {
+  const overlay=document.getElementById('examLoader');if(!overlay)return;
+  const titleEl=document.getElementById('examLoaderTitle'),copyEl=document.getElementById('examLoaderCopy'),statusEl=document.getElementById('examLoaderStatus');
+  if(titleEl)titleEl.textContent=title||'Preparing your study space';
+  if(copyEl)copyEl.textContent=copy||'Preparing the next step in your study journey.';
+  if(statusEl)statusEl.textContent=status||'Please wait…';
   overlay.classList.remove('hidden');
 }
-function hideExamLoader() {
-  const overlay=document.getElementById('examLoader');
-  if(overlay)overlay.classList.add('hidden');
+function showExamLoader(title,copy,status) {
+  examLoaderManual=true;
+  if(examLoaderHideTimer){clearTimeout(examLoaderHideTimer);examLoaderHideTimer=null;}
+  if(examLoaderShowTimer){clearTimeout(examLoaderShowTimer);examLoaderShowTimer=null;}
+  paintExamLoader(title,copy,status);
 }
+function hideExamLoader() {
+  examLoaderManual=false;
+  if(examLoaderPending>0)return;
+  if(examLoaderHideTimer)clearTimeout(examLoaderHideTimer);
+  examLoaderHideTimer=setTimeout(()=>{if(!examLoaderManual&&examLoaderPending===0)document.getElementById('examLoader')?.classList.add('hidden');},180);
+}
+function beginTrackedRequest() {
+  examLoaderPending++;
+  if(examLoaderHideTimer){clearTimeout(examLoaderHideTimer);examLoaderHideTimer=null;}
+  if(!examLoaderManual&&!examLoaderShowTimer){
+    examLoaderShowTimer=setTimeout(()=>{examLoaderShowTimer=null;if(examLoaderPending>0&&!examLoaderManual)paintExamLoader('Working on your study space','Your request is being processed. This may take a moment.','Connecting securely…');},220);
+  }
+}
+function endTrackedRequest() {
+  examLoaderPending=Math.max(0,examLoaderPending-1);
+  if(examLoaderPending===0){
+    if(examLoaderShowTimer){clearTimeout(examLoaderShowTimer);examLoaderShowTimer=null;}
+    if(!examLoaderManual){
+      if(examLoaderHideTimer)clearTimeout(examLoaderHideTimer);
+      examLoaderHideTimer=setTimeout(()=>{if(!examLoaderManual&&examLoaderPending===0)document.getElementById('examLoader')?.classList.add('hidden');},260);
+    }
+  }
+}
+// Track only application API/auth requests; static assets and analytics never block the UI.
+(function installRequestLoader(){
+  if(window.__examLoaderFetchInstalled)return;window.__examLoaderFetchInstalled=true;
+  const nativeFetch=window.fetch.bind(window);
+  window.fetch=function(input,init){
+    const raw=typeof input==='string'?input:(input&&input.url)||'';
+    const tracked=/\/.netlify\/functions\//.test(raw)||/script\.google\.com\/macros\//.test(raw);
+    if(!tracked)return nativeFetch(input,init);
+    beginTrackedRequest();
+    let request;
+    try{request=nativeFetch(input,init);}catch(error){endTrackedRequest();throw error;}
+    return Promise.resolve(request).finally(endTrackedRequest);
+  };
+})();
 function startTelegramLogin() {
   showExamLoader('Starting your exam journey','Taking you to secure Telegram sign-in.','Opening secure sign-in…');
   window.location.href='/.netlify/functions/auth-start';
@@ -2397,7 +2446,7 @@ async function startPasskeyLogin() {
   const button=document.getElementById('passkeyLoginButton'),status=document.getElementById('status');
   try {
     if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error('Secure passkey authentication is unavailable in this browser.');
-    button.disabled=true;status.textContent='Preparing passkey sign-in…';
+    button.disabled=true;showExamLoader('Verifying your passkey','Complete the secure sign-in prompt to open your study space.','Waiting for passkey verification…');status.textContent='Preparing passkey sign-in…';
     const optResponse=await fetch('/.netlify/functions/api?action=passkeyLoginOptions',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({args:[]})});
     const optPayload=await optResponse.json();if(!optResponse.ok)throw new Error(optPayload.error||'Could not start passkey sign-in.');
     const options=optPayload.options;options.challenge=base64urlToBuffer(options.challenge);
@@ -2424,7 +2473,7 @@ async function startPasskeyLogin() {
     try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(_) {}
     status.textContent=e.message||'Passkey sign-in failed.';
   }
-  finally {button.disabled=false;}
+  finally {button.disabled=false;hideExamLoader();}
 }
 function openPasskeyUnlockDialog() {
   const dialog=document.getElementById('passkeyUnlockDialog');
@@ -2441,12 +2490,12 @@ async function unlockWithPasskey() {
   const status=document.getElementById('passkeyUnlockStatus');
   try {
     if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error('Secure passkey authentication is unavailable in this browser.');
-    button.disabled=true;status.textContent='Waiting for passkey verification…';
+    button.disabled=true;showExamLoader('Unlocking your study space','Verify your registered passkey to restore your active session.','Waiting for passkey verification…');status.textContent='Waiting for passkey verification…';
     const assertion=await getPasskeyPrfAssertion();
     status.textContent='Passkey verified. Unlocking encrypted study records…';
     await unlockWithPrfAssertion(assertion.credentialId,assertion.prfSalt,assertion.prfBytes);
   } catch(e) { cryptoKey=null;status.textContent=e.message||'Passkey unlock failed. Try another registered passkey or contact the administrator.'; }
-  finally {button.disabled=false;}
+  finally {button.disabled=false;hideExamLoader();}
 }
 
 let activeRecoveryToken="",recoveryScanStream=null;
@@ -2702,6 +2751,8 @@ const GROUP_COMPARISON_METRICS=[
 ];
 async function refreshAll(options={}) {
   const throwOnError=!!options.throwOnError;
+  const ownsLoader=!examLoaderManual;
+  if(ownsLoader)showExamLoader('Refreshing your preparation data','Updating your records, insights and study plan.','Syncing your study space…');
   try {
     const result=await gas('listRecords');
     allRecords=[];
@@ -2718,6 +2769,8 @@ async function refreshAll(options={}) {
     if(throwOnError) throw e;
     alert(e.message);
     return {ok:false,error:e};
+  } finally {
+    if(ownsLoader)hideExamLoader();
   }
   return {ok:true};
 }
