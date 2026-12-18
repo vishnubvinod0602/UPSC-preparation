@@ -86,3 +86,12 @@ button.danger{background:#f7e2e1!important;color:#a83e4d!important;border:1px so
   --danger:#bd5260;--danger-soft:#f5dfe2;--info:#647fbd;--teal:#d97862;--teal-soft:#f8e2d9;
 }
 .modal,.modal-content,.dropdown-menu,.popover,.tooltip,.dialog,.drawer{background:#fff2e7!important;color:#29212d!important;border-color:#e3d2c7!important}
+
+/* Live GS Paper I countdown units */
+.dashboard-v2 .dash-countdown-units{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:15px 0 10px}
+.dashboard-v2 .dash-countdown-unit{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 5px 9px;border:1px solid rgba(112,80,143,.20);border-radius:11px;background:rgba(255,245,235,.52)}
+.dashboard-v2 .dash-countdown-unit strong{font-size:clamp(20px,2.3vw,31px)!important;line-height:1.05;font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.dashboard-v2 .dash-countdown-unit span{margin-top:5px;font-size:8px;font-weight:850;letter-spacing:.08em;color:#786b7b}
+.dashboard-v2 .dash-countdown-date{font-size:10px;line-height:1.5}
+.dashboard-v2 .dash-countdown-status{margin-top:7px;color:#70508f;font-size:8px;font-weight:900;letter-spacing:.12em}
+@media(max-width:560px){.dashboard-v2 .dash-countdown-units{gap:4px}.dashboard-v2 .dash-countdown-unit{padding:9px 2px}.dashboard-v2 .dash-countdown-unit strong{font-size:clamp(17px,5vw,24px)!important}.dashboard-v2 .dash-countdown-unit span{font-size:7px;letter-spacing:.03em}}

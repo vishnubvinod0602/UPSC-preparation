@@ -1344,7 +1344,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <div class="login-countdown-main"><strong id="loginPrelimsDays">—</strong><span id="loginPrelimsLabel">DAYS TO GO</span></div>
         <div class="login-countdown-rule"><span></span></div>
         <p>UPSC Civil Services Preliminary Examination 2027</p>
-        <small class="login-countdown-footnote">Countdown updates daily at midnight · India Standard Time</small>
+        <small class="login-countdown-footnote">Days remaining until GS Paper I · India Standard Time</small>
       </div>
       </div>
       <div class="login-story-foot auth-aside-footer"><span>01 / PREPARE WITH PURPOSE</span><span>INDIA STANDARD TIME</span></div>
@@ -1424,10 +1424,16 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
             </div>
           </div>
           <div class="dash-countdown-card" role="timer" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
-            <div class="dash-countdown-label">UPSC CSE · PRELIMS 2027</div>
-            <div class="dash-countdown-number"><strong id="dashboardPrelimsDays">—</strong><span id="dashboardPrelimsLabel">DAYS TO GO</span></div>
-            <div class="dash-countdown-date">Target examination · 23 May 2027</div>
-            <div class="dash-countdown-track" aria-hidden="true"><i id="dashboardCountdownProgress"></i></div>
+            <div class="dash-countdown-label">UPSC CSE · GS PAPER I · PRELIMS 2027</div>
+            <div class="dash-countdown-units" id="dashboardPrelimsCountdown" aria-live="off">
+              <div class="dash-countdown-unit"><strong id="dashboardPrelimsMonths">—</strong><span>MONTHS</span></div>
+              <div class="dash-countdown-unit"><strong id="dashboardPrelimsDays">—</strong><span>DAYS</span></div>
+              <div class="dash-countdown-unit"><strong id="dashboardPrelimsHours">—</strong><span>HOURS</span></div>
+              <div class="dash-countdown-unit"><strong id="dashboardPrelimsMinutes">—</strong><span>MINUTES</span></div>
+              <div class="dash-countdown-unit"><strong id="dashboardPrelimsSeconds">—</strong><span>SECONDS</span></div>
+            </div>
+            <div class="dash-countdown-date" id="dashboardPrelimsTarget">GS Paper I · 23 May 2027 · 9:30 AM IST</div>
+            <div class="dash-countdown-status" id="dashboardPrelimsLabel">TIME REMAINING</div>
           </div>
         </div>
 
@@ -2007,20 +2013,62 @@ function ensureQrRenderer(){
 </script>
 <script>
 const PRELIMS_EXAM_DATE = '2027-05-23';
+const PRELIMS_GS_PAPER_START = { hour: 9, minute: 30, second: 0 };
+function getIndiaDateTimeParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, Number(part.value)]));
+}
+function addCalendarMonthsClamped(date, months) {
+  const year = date.getUTCFullYear();
+  const monthIndex = date.getUTCMonth() + months;
+  const targetYear = year + Math.floor(monthIndex / 12);
+  const targetMonth = ((monthIndex % 12) + 12) % 12;
+  const day = Math.min(date.getUTCDate(), new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate());
+  return new Date(Date.UTC(targetYear, targetMonth, day, date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()));
+}
 function updatePrelimsCountdown() {
-  // Use the India-time date helper so the counter rolls over at midnight IST.
-  const current = today();
-  const [cy,cm,cd] = current.split('-').map(Number);
-  const [ey,em,ed] = PRELIMS_EXAM_DATE.split('-').map(Number);
-  const validDates = [cy,cm,cd,ey,em,ed].every(Number.isFinite) && cm>=1 && cm<=12 && em>=1 && em<=12 && cd>=1 && cd<=31 && ed>=1 && ed<=31;
-  const remaining = validDates ? Math.round((Date.UTC(ey,em-1,ed)-Date.UTC(cy,cm-1,cd))/86400000) : NaN;
-  const value = Number.isFinite(remaining) ? (remaining > 0 ? String(remaining) : remaining === 0 ? '0' : '—') : '—';
-  const label = !Number.isFinite(remaining) ? 'DATE UNAVAILABLE' : remaining > 0 ? 'DAYS TO GO' : remaining === 0 ? 'EXAM DAY' : 'EXAM COMPLETED';
-  const examDateLabel = new Date(Date.UTC(ey,em-1,ed)).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).replace(/\s/g,' ').toUpperCase();
-  ['loginPrelimsDays','dashboardPrelimsDays'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=value;});
-  ['loginPrelimsLabel','dashboardPrelimsLabel'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=label;});
-  const loginDate=document.getElementById('loginPrelimsDate');if(loginDate)loginDate.textContent=examDateLabel;
-  const loginPanel=document.querySelector('.login-countdown-panel');if(loginPanel)loginPanel.setAttribute('aria-label',`Countdown to UPSC Civil Services Preliminary Examination 2027: ${value} ${label.toLowerCase()}`);
+  const [ey, em, ed] = PRELIMS_EXAM_DATE.split('-').map(Number);
+  const validExamDate = Number.isInteger(ey) && Number.isInteger(em) && Number.isInteger(ed) && em >= 1 && em <= 12 && ed >= 1 && ed <= 31;
+  const nowParts = getIndiaDateTimeParts();
+  const nowIST = new Date(Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day, nowParts.hour, nowParts.minute, nowParts.second));
+  const examDayIST = validExamDate ? new Date(Date.UTC(ey, em - 1, ed)) : null;
+  const examTargetIST = validExamDate ? new Date(Date.UTC(ey, em - 1, ed, PRELIMS_GS_PAPER_START.hour, PRELIMS_GS_PAPER_START.minute, PRELIMS_GS_PAPER_START.second)) : null;
+  const dayDifference = validExamDate ? Math.round((examDayIST - new Date(Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day))) / 86400000) : NaN;
+  const remainingMs = validExamDate ? Math.max(0, examTargetIST - nowIST) : NaN;
+  const loginValue = Number.isFinite(dayDifference) ? (dayDifference > 0 ? String(dayDifference) : dayDifference === 0 ? '0' : '—') : '—';
+  const loginLabel = !Number.isFinite(dayDifference) ? 'DATE UNAVAILABLE' : dayDifference > 0 ? 'DAYS TO GO' : dayDifference === 0 ? 'EXAM DAY' : 'EXAM COMPLETED';
+  const loginDays = document.getElementById('loginPrelimsDays'); if (loginDays) loginDays.textContent = loginValue;
+  const loginDaysLabel = document.getElementById('loginPrelimsLabel'); if (loginDaysLabel) loginDaysLabel.textContent = loginLabel;
+  const loginDate = document.getElementById('loginPrelimsDate');
+  if (loginDate && validExamDate) loginDate.textContent = examDayIST.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).toUpperCase();
+  const loginPanel = document.querySelector('.login-countdown-panel');
+  if (loginPanel) loginPanel.setAttribute('aria-label', `Countdown in days to UPSC CSE Prelims 2027 GS Paper I: ${loginValue} ${loginLabel.toLowerCase()}`);
+
+  if (!Number.isFinite(remainingMs)) return;
+  const values = { months: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
+  if (remainingMs > 0) {
+    let cursor = new Date(nowIST);
+    let monthCount = Math.max(0, (examTargetIST.getUTCFullYear() - cursor.getUTCFullYear()) * 12 + examTargetIST.getUTCMonth() - cursor.getUTCMonth());
+    while (monthCount > 0 && addCalendarMonthsClamped(cursor, monthCount) > examTargetIST) monthCount--;
+    cursor = addCalendarMonthsClamped(cursor, monthCount);
+    values.months = monthCount;
+    let rest = examTargetIST - cursor;
+    values.days = Math.floor(rest / 86400000); rest %= 86400000;
+    values.hours = Math.floor(rest / 3600000); rest %= 3600000;
+    values.minutes = Math.floor(rest / 60000); rest %= 60000;
+    values.seconds = Math.floor(rest / 1000);
+  }
+  Object.entries(values).forEach(([unit, value]) => {
+    const el = document.getElementById(`dashboardPrelims${unit[0].toUpperCase()}${unit.slice(1)}`);
+    if (el) el.textContent = String(value).padStart(2, '0');
+  });
+  const dashboardLabel = document.getElementById('dashboardPrelimsLabel');
+  if (dashboardLabel) dashboardLabel.textContent = remainingMs > 0 ? 'TIME REMAINING UNTIL GS PAPER I' : (nowIST < examTargetIST ? 'GS PAPER I STARTS NOW' : 'GS PAPER I HAS STARTED');
+  const dashboardCard = document.querySelector('.dash-countdown-card');
+  if (dashboardCard) dashboardCard.setAttribute('aria-label', `Countdown to UPSC CSE Prelims GS Paper I, 23 May 2027 at 9:30 AM India time`);
 }
 const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04-27','2027-04-30','2027-05-03','2027-05-06','2027-05-09','2027-05-12','2027-05-15','2027-05-18'];
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
@@ -4118,7 +4166,7 @@ async function sendTelegramTest() {
 
 ['cmCorrect','cmWrong','cmUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateCsatMockPreview();}));
 ['mAttempted','mCorrect','mWrong','mUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateMockPreview();}));
-window.addEventListener('load',()=>{updatePrelimsCountdown();setInterval(updatePrelimsCountdown,60000);checkExistingSession();document.getElementById('pDate').value=today();document.getElementById('mDate').value=today();document.getElementById('eDate').value=today();document.getElementById('cDate').value=today();document.getElementById('cmDate').value=today();document.getElementById('qDate').value=today();document.getElementById('vDate').value=today();document.getElementById('calendarMonth').value=today().slice(0,7);updateMockPreview();});
+window.addEventListener('load',()=>{updatePrelimsCountdown();setInterval(updatePrelimsCountdown,1000);checkExistingSession();document.getElementById('pDate').value=today();document.getElementById('mDate').value=today();document.getElementById('eDate').value=today();document.getElementById('cDate').value=today();document.getElementById('cmDate').value=today();document.getElementById('qDate').value=today();document.getElementById('vDate').value=today();document.getElementById('calendarMonth').value=today().slice(0,7);updateMockPreview();});
 
 const FORTUNE_PTS = [
 ['MOCK','2026-10-18','Comprehensive mock','GS'],
