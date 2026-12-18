@@ -1368,18 +1368,16 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     </div>
     <div id="unlockCard" class="card">
       <h2>Unlock encrypted study records</h2>
-      <p>Both students must use the same strong passphrase. It is used locally in this browser and is never sent to the spreadsheet.</p>
-      <label>Shared encryption passphrase</label>
-      <input class="form-control" id="passphrase" type="password" autocomplete="current-password" placeholder="At least 14 characters">
-      <div class="actions"><button onclick="unlockData()" class="btn btn-primary">Unlock with passphrase</button><button class="secondary btn btn-subtle-neutral" id="passkeyUnlockButton" onclick="unlockWithPasskey()">Unlock with passkey</button></div>
+      <p>Use a registered, PRF-enabled passkey for this Telegram account. The study-record encryption key is recovered locally from the passkey's encrypted key wrapper.</p>
+      <div class="actions"><button class="btn btn-primary" id="passkeyUnlockButton" onclick="unlockWithPasskey()">Unlock with passkey</button></div>
       <div id="passkeyUnlockStatus" class="muted" role="status" aria-live="polite"></div>
-      <div class="notice warn" style="margin-top:12px">The passphrase remains available as a fallback. Register at least one passkey on each student's account after unlocking with the existing passphrase.</div>
+      <div class="notice warn" style="margin-top:12px">Passkey-only access is enabled. Each student account must already have at least one passkey with a saved study-key wrapper. Keep a second registered passkey on a separate device to reduce lockout risk.</div>
     </div>
 
     <div id="workspace" class="hidden">
       <div class="card" id="passkeyManagementCard" style="margin-bottom:16px">
         <h3>Passkey devices</h3>
-        <p class="muted">Add a passkey to unlock the existing encrypted study-record key on this device. Each student must register their own passkey. The shared passphrase remains available as a fallback.</p>
+        <p class="muted">Add a PRF-enabled passkey for this Telegram account. The passkey unlocks the existing encrypted study-record key on this device.</p>
         <div class="actions"><button class="secondary btn btn-subtle-neutral" id="registerPasskeyButton" onclick="registerPasskey()">Register new passkey</button><button class="secondary btn btn-subtle-neutral" id="linkPasskeyButton" onclick="linkPasskeyToStudyKey()">Link existing passkey to records</button><button class="secondary btn btn-subtle-neutral" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey</button></div>
         <div id="passkeySetupStatus" class="muted" role="status" aria-live="polite"></div>
         <div class="divider" style="margin:12px 0"></div>
@@ -1387,20 +1385,10 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <div id="passkeyDeviceList" class="muted">Load registered devices to manage them.</div>
         <div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="loadPasskeyDevices()">Refresh devices</button><button class="secondary btn btn-subtle-neutral" onclick="startPasskeyRecovery()">Start recovery (QR)</button><button class="secondary btn btn-subtle-neutral" onclick="checkPasskeyRecovery()">Check recovery approval</button></div>
         <div id="passkeyRecoveryPanel" class="hidden" style="margin-top:12px">
-          <p class="muted">This one-time QR request expires in five minutes. Show it only to the authorised administrator. Approval does not reveal study data or bypass your passphrase.</p>
+          <p class="muted">This one-time QR request expires in five minutes. Show it only to the authorised administrator. Approval only authorises passkey registration; it does not reveal or decrypt study data.</p>
           <div id="passkeyRecoveryQr" style="background:#fff;padding:12px;display:inline-block"></div>
           <p><code id="passkeyRecoveryTokenText"></code></p>
           <div id="passkeyRecoveryStatus" class="muted" role="status" aria-live="polite"></div>
-        </div>
-        <div id="adminPasskeyRecovery" class="hidden" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
-          <h4>Administrator recovery approvals</h4>
-          <p class="muted">Scan the student's one-time QR, or paste its token. Confirm the student identity before approving.</p>
-          <div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="startRecoveryQrScan()">Scan QR with camera</button><button class="secondary btn btn-subtle-neutral" onclick="loadRecoveryRequests()">Refresh requests</button></div>
-          <video id="recoveryQrVideo" class="hidden" playsinline style="max-width:320px;width:100%"></video>
-          <input id="recoveryApprovalToken" class="form-control" autocomplete="off" placeholder="Scanned / pasted one-time token">
-          <div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="inspectPasskeyRecovery()">Verify QR request</button><button class="btn btn-primary" onclick="approvePasskeyRecovery()">Approve recovery request</button></div>
-          <div id="adminRecoveryStatus" class="muted" role="status" aria-live="polite"></div>
-          <div id="adminRecoveryRequests" class="muted"></div>
         </div>
       </div>
       <div class="workspace-intro">
@@ -1863,7 +1851,26 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         </div>
 
         <div class="admin-section-heading">
-          <div><div class="admin-eyebrow dark">03 / SECURITY & ACCESS</div><h2>Encryption migration diagnostics</h2><p>Administrator-only, read-only checks for record isolation and passkey migration readiness.</p></div>
+          <div><div class="admin-eyebrow dark">03 / SECURITY & ACCESS</div><h2>Passkey administration</h2><p>Review and approve one-time student recovery requests, and manage passkey access.</p></div>
+          <span class="admin-section-tag">STUDENT 1 · ADMIN ONLY</span>
+        </div>
+        <div class="card" id="adminPasskeySettingsCard" style="margin:16px 0">
+          <h3>Passkey recovery approvals</h3>
+          <p class="muted">Scan or paste a student's one-time recovery QR token. Verify the student's identity independently before approving. Approval authorises passkey registration; it does not decrypt or disclose study records.</p>
+        <div id="adminPasskeyRecovery" class="hidden" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+          <h4>Administrator recovery approvals</h4>
+          <p class="muted">Scan the student's one-time QR, or paste its token. Confirm the student identity before approving.</p>
+          <div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="startRecoveryQrScan()">Scan QR with camera</button><button class="secondary btn btn-subtle-neutral" onclick="loadRecoveryRequests()">Refresh requests</button></div>
+          <video id="recoveryQrVideo" class="hidden" playsinline style="max-width:320px;width:100%"></video>
+          <input id="recoveryApprovalToken" class="form-control" autocomplete="off" placeholder="Scanned / pasted one-time token">
+          <div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="inspectPasskeyRecovery()">Verify QR request</button><button class="btn btn-primary" onclick="approvePasskeyRecovery()">Approve recovery request</button></div>
+          <div id="adminRecoveryStatus" class="muted" role="status" aria-live="polite"></div>
+          <div id="adminRecoveryRequests" class="muted"></div>
+        </div>
+        </div>
+
+        <div class="admin-section-heading">
+          <div><div class="admin-eyebrow dark">04 / SECURITY DIAGNOSTICS</div><h2>Encryption migration diagnostics</h2><p>Administrator-only, read-only checks for record isolation and passkey migration readiness.</p></div>
           <span class="admin-section-tag">ADMIN ONLY</span>
         </div>
       <section id="migrationPreflightCard" class="card" style="margin:16px 0">
@@ -1871,7 +1878,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <p class="muted">Admin-only diagnostic. It compares the fresh records API response with the records already loaded in your dashboard, checks local decryption and ownership metadata, and tests PRF repeatability in two separate user-initiated passkey prompts. It does not change or migrate records.</p>
         <div class="actions"><button class="secondary btn btn-subtle-neutral" id="runMigrationPreflightButton" onclick="runMigrationPreflight()">Run record checks + first PRF test</button><button class="secondary btn btn-subtle-neutral" id="repeatMigrationPrfButton" onclick="confirmMigrationPrfRepeatability()" disabled>Confirm PRF repeatability</button></div>
         <div class="actions"><button class="secondary btn btn-subtle-neutral" id="runStorageDiagnosticButton" onclick="runStorageDiagnostic()">Run read-only spreadsheet storage diagnostic</button></div><pre id="storageDiagnosticReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
-        <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with the existing passphrase.</div>
+        <div id="migrationPreflightStatus" class="notice" role="status" aria-live="polite">Run this after unlocking records with a registered passkey.</div>
         <pre id="migrationPreflightReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
       </section>
         <div class="admin-overview-grid">
@@ -1967,6 +1974,7 @@ const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
 const DEFAULT_SYLLABUS = { 'Polity':['Constitutional framework','Preamble','Fundamental Rights','Directive Principles','Fundamental Duties','Union Executive','Parliament','Judiciary','Federalism','Local Government','Constitutional and statutory bodies','Governance'], 'Modern History':['European arrival','British expansion','Revolt of 1857','Socio-religious reform','National movement 1885–1919','Gandhian phase','Constitutional developments','Post-independence basics'], 'Ancient History':['Prehistory','Indus Valley Civilisation','Vedic period','Mahajanapadas','Mauryan Empire','Post-Mauryan period','Gupta period','Early South India'], 'Medieval History':['Delhi Sultanate','Vijayanagara and Bahmani','Mughal Empire','Marathas','Bhakti and Sufi movements'], 'Art & Culture':['Architecture','Sculpture','Painting','Music and dance','Literature','Religion and philosophy'], 'Geography':['Physical geography','Indian physiography','Climate','Drainage','Soils','Agriculture','Minerals and industries','World mapping'], 'Economy':['National income','Inflation','Money and banking','Fiscal policy','External sector','Budget','Growth and development'], 'Environment & Ecology':['Ecology basics','Biodiversity','Protected areas','Climate change','Pollution','Environmental laws and conventions'], 'Science & Technology':['Space','Nuclear technology','Biotechnology','IT and AI','Defence technology','Health technology'], 'Current Affairs':['Government schemes','Reports and indices','Environment in news','Science in news','International relations','Places in news'], 'CSAT':['Comprehension','Logical reasoning','Analytical ability','Basic numeracy','Data interpretation']};
 let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[];
+window.isAdmin=false;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -2034,16 +2042,24 @@ function setAuthenticationView(isAuthenticated) {
   document.body.toggleAttribute('data-auth-page', !isAuthenticated);
 }
 
+function applyRoleVisibility(isAdmin) {
+  window.isAdmin = isAdmin === true;
+  const adminButton=document.getElementById('adminTabButton');
+  const adminPanel=document.getElementById('adminPasskeyRecovery');
+  const timerSetupButton=document.getElementById('telegramTimerSetup');
+  if(adminButton) adminButton.classList.toggle('hidden',!window.isAdmin);
+  if(adminPanel) adminPanel.classList.toggle('hidden',!window.isAdmin);
+  if(timerSetupButton) timerSetupButton.style.display=window.isAdmin?'inline-flex':'none';
+  if(!window.isAdmin && document.getElementById('tab-admin') && !document.getElementById('tab-admin').classList.contains('hidden')) showTab('dashboard');
+}
 async function onTelegramSession(auth) {
   currentEmail=String(auth.id); studentLabel=auth.student;
-  window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds; window.isAdmin=auth.isAdmin;
-  document.getElementById("adminPasskeyRecovery")?.classList.toggle("hidden",!window.isAdmin);
-  const timerSetupButton=document.getElementById('telegramTimerSetup');
-  if(timerSetupButton)timerSetupButton.style.display=window.isAdmin?'inline-flex':'none';
+  window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds;
+  applyRoleVisibility(auth.isAdmin === true);
   setAuthenticationView(true);
   document.getElementById('identity').textContent=(auth.name||('Telegram user '+auth.id))+' · '+studentLabel;
   initDates(); initMRI();
-  if(window.isAdmin) { document.getElementById('adminTabButton').classList.remove('hidden'); loadAdminSettings(); }
+  if(window.isAdmin) loadAdminSettings();
   await loadMasterPlan();
   hideExamLoader();
 }
@@ -2113,7 +2129,7 @@ async function getPasskeyPrfAssertion() {
   const credential=await navigator.credentials.get({publicKey:options});
   if(!credential)throw new Error('Passkey authentication was cancelled.');
   const prfResult=credential.getClientExtensionResults()?.prf?.results?.first;
-  if(!prfResult||prfResult.byteLength!==32)throw new Error('This passkey/browser did not return the required PRF output. Use the passphrase fallback.');
+  if(!prfResult||prfResult.byteLength!==32)throw new Error('This passkey/browser did not return the required PRF output. Use a supported passkey and browser.');
   const credentialId=credential.id;
   const meta=prfCredentials.find(x=>x.credentialId===credentialId);
   if(!meta)throw new Error('The authenticated credential is not registered to this account.');
@@ -2137,13 +2153,13 @@ async function registerPasskey() {
     if(!credential)throw new Error('Passkey registration was cancelled.');
     const extensions=credential.getClientExtensionResults();
     if(extensions?.prf?.enabled!==true)
-      throw new Error('This device did not confirm WebAuthn PRF support. The passkey was not saved. Keep using your current passphrase on this device.');
+      throw new Error('This device did not confirm WebAuthn PRF support. The passkey was not saved. Use a PRF-capable device.');
     status.textContent='Verifying passkey with the secure server…';
     const result=await gas('passkeyRegistrationVerify',serializeCredential(credential));
     if(!result.verified)throw new Error('The server could not verify this passkey.');
     status.textContent='Passkey registered. Creating this device’s encrypted key wrapper…';
     if(!await linkPasskeyToStudyKey())throw new Error('Passkey was registered, but its encrypted study-key wrapper was not saved. Use “Link existing passkey to records” after unlocking again.');
-    status.textContent='Passkey registered and key wrapper saved. You can now unlock with this passkey; the passphrase remains available.';
+    status.textContent='Passkey registered and encrypted study-key wrapper saved. You can now unlock with this passkey.';
     status.className='muted good';
   } catch(e) {
     status.textContent=e.message||'Passkey registration failed.';
@@ -2167,7 +2183,7 @@ function serializeAssertion(credential) {
 async function linkPasskeyToStudyKey() {
   const button=document.getElementById('linkPasskeyButton');
   const status=document.getElementById('passkeySetupStatus');
-  if(!cryptoKey) { status.textContent='Unlock records with the existing passphrase before linking a passkey.'; return; }
+  if(!cryptoKey) { status.textContent='Unlock records with an existing passkey before linking another passkey.'; return; }
   try {
     if(button)button.disabled=true;
     status.textContent='Authenticating the passkey and creating an encrypted key wrapper…';
@@ -2181,7 +2197,7 @@ async function linkPasskeyToStudyKey() {
         await gas('savePasskeyKeyWrap',{credentialId:assertion.credentialId,version:1,iv:bufferToBase64url(iv),wrappedKey:bufferToBase64url(wrapped)});
       } finally { new Uint8Array(rawKey).fill(0); }
     } finally { assertion.prfBytes.fill(0); }
-    status.textContent='Encrypted study-key wrapper saved for this passkey. Passphrase fallback remains enabled.';status.className='muted good';return true;
+    status.textContent='Encrypted study-key wrapper saved for this passkey.';status.className='muted good';return true;
   } catch(e) { status.textContent=e.message||'Could not link this passkey.';status.className='muted';return false; }
   finally { if(button)button.disabled=false; }
 }
@@ -2201,15 +2217,15 @@ async function unlockWithPasskey() {
   const button=document.getElementById('passkeyUnlockButton');
   const status=document.getElementById('passkeyUnlockStatus');
   try {
-    if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error('Secure passkey authentication is unavailable. Use the passphrase fallback.');
+    if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error('Secure passkey authentication is unavailable in this browser.');
     button.disabled=true;status.textContent='Waiting for passkey verification…';
     const assertion=await getPasskeyPrfAssertion();
     try {
       const result=await gas('getPasskeyKeyWrap',{credentialId:assertion.credentialId});
-      if(!result.wrap||Number(result.wrap.version)!==1)throw new Error('This passkey has no encrypted study-key wrapper. Unlock once with your passphrase, then use “Link existing passkey to records”.');
+      if(!result.wrap||Number(result.wrap.version)!==1)throw new Error('This passkey has no encrypted study-key wrapper. Unlock with a previously linked passkey, then use “Link existing passkey to records”.');
       const wrappingKey=await derivePasskeyWrappingKey(assertion.prfBytes,assertion.prfSalt,assertion.credentialId);
       const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64urlToBuffer(result.wrap.iv)},wrappingKey,base64urlToBuffer(result.wrap.wrappedKey));
-      if(raw.byteLength!==32)throw new Error('The recovered study key has an invalid length. Use the passphrase fallback.');
+      if(raw.byteLength!==32)throw new Error('The recovered study key has an invalid length. Contact the administrator before changing devices.');
       cryptoKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['encrypt','decrypt']);
       new Uint8Array(raw).fill(0);
     } finally {assertion.prfBytes.fill(0);}
@@ -2218,7 +2234,7 @@ async function unlockWithPasskey() {
     document.getElementById('workspace').classList.remove('hidden');
     await refreshAll();
     await loadPasskeyDevices();
-  } catch(e) { cryptoKey=null;status.textContent=e.message||'Passkey unlock failed. Use your existing passphrase.'; }
+  } catch(e) { cryptoKey=null;status.textContent=e.message||'Passkey unlock failed. Try another registered passkey or contact the administrator.'; }
   finally {button.disabled=false;}
 }
 
@@ -2226,7 +2242,7 @@ let activeRecoveryToken="",recoveryScanStream=null;
 function randomRecoveryToken(){const b=crypto.getRandomValues(new Uint8Array(32));return bufferToBase64url(b);}
 async function startPasskeyRecovery(){
   const status=document.getElementById('passkeyRecoveryStatus');
-  if(!cryptoKey){status.textContent='Unlock records with the existing passphrase first. Recovery approval never bypasses encryption.';return;}
+  if(!cryptoKey){status.textContent='Unlock records with an existing passkey first. Recovery approval never bypasses encryption.';return;}
   try{
     activeRecoveryToken=randomRecoveryToken();
     await gas('createPasskeyRecoveryRequest',{token:activeRecoveryToken});
@@ -2239,30 +2255,15 @@ async function startPasskeyRecovery(){
     status.textContent='Recovery request created. It expires in five minutes. Ask the authorised administrator to scan and approve it.';
   }catch(e){status.textContent=e.message||'Could not create recovery request.';}
 }
-async function checkPasskeyRecovery(){const el=document.getElementById('passkeyRecoveryStatus');if(!activeRecoveryToken){el.textContent='Create a recovery QR request first.';return;}try{const r=await gas('getPasskeyRecoveryStatus',{token:activeRecoveryToken});el.textContent=r.status==='APPROVED'?'Approved. Register the replacement/additional passkey now; approval is single-use. Keep your existing passphrase as fallback.':r.status==='PENDING'?'Awaiting administrator approval.':`Recovery request status: ${r.status}. Create a new request if expired.`;}catch(e){el.textContent=e.message;}}
+async function checkPasskeyRecovery(){const el=document.getElementById('passkeyRecoveryStatus');if(!activeRecoveryToken){el.textContent='Create a recovery QR request first.';return;}try{const r=await gas('getPasskeyRecoveryStatus',{token:activeRecoveryToken});el.textContent=r.status==='APPROVED'?'Approved. Register the replacement/additional passkey now; approval is single-use.':r.status==='PENDING'?'Awaiting administrator approval.':`Recovery request status: ${r.status}. Create a new request if expired.`;}catch(e){el.textContent=e.message;}}
 async function loadPasskeyDevices(){const host=document.getElementById('passkeyDeviceList');try{const r=await gas('listPasskeys');host.innerHTML='';const items=r.credentials||[];if(!items.length){host.textContent='No passkeys registered.';return;}items.forEach((c,i)=>{const row=document.createElement('div');row.className='entry';const label=document.createElement('span');label.textContent=`Device ${i+1} · ${c.deviceType||'passkey'} · ${c.backedUp?'synced':'device-bound'}`;const btn=document.createElement('button');btn.className='btn btn-danger';btn.textContent='Revoke';btn.onclick=()=>revokePasskeyDevice(c.credentialId,btn);row.append(label,btn);host.appendChild(row);});}catch(e){host.textContent=e.message||'Could not load passkeys.';}}
-async function revokePasskeyDevice(id,button){if(!cryptoKey)return alert('Unlock records with your passphrase or another passkey before revoking a device.');if(!confirm('Revoke this passkey and delete its encrypted study-key wrapper? This device will no longer unlock records.'))return;button.disabled=true;try{await gas('revokePasskey',{credentialId:id});await loadPasskeyDevices();document.getElementById('passkeySetupStatus').textContent='Passkey revoked. Its encrypted key wrapper was deleted.';}catch(e){button.disabled=false;alert(e.message||'Could not revoke passkey.');}}
+async function revokePasskeyDevice(id,button){if(!cryptoKey)return alert('Unlock records with another registered passkey before revoking a device.');if(!confirm('Revoke this passkey and delete its encrypted study-key wrapper? This device will no longer unlock records.'))return;button.disabled=true;try{await gas('revokePasskey',{credentialId:id});await loadPasskeyDevices();document.getElementById('passkeySetupStatus').textContent='Passkey revoked. Its encrypted key wrapper was deleted.';}catch(e){button.disabled=false;alert(e.message||'Could not revoke passkey.');}}
 async function loadRecoveryRequests(){const host=document.getElementById('adminRecoveryRequests');if(!window.isAdmin){host.textContent='Administrator access only.';return;}try{const r=await gas('listPasskeyRecoveryRequests');host.textContent=(r.requests||[]).length?`${r.requests.length} pending request(s). Verify the student's identity out-of-band before approving.`:'No pending recovery requests.';}catch(e){host.textContent=e.message;}}
 async function inspectPasskeyRecovery(){const token=document.getElementById('recoveryApprovalToken').value.trim(),status=document.getElementById('adminRecoveryStatus');if(!window.isAdmin){status.textContent='Administrator access only.';return;}try{const r=await gas('inspectPasskeyRecoveryRequest',{token});status.textContent=`Valid pending request for authorised student ID ${r.studentId}. Created ${new Date(r.createdAt).toLocaleString()}; expires ${new Date(r.expiresAt).toLocaleString()}. Independently verify the student before approving.`;}catch(e){status.textContent=e.message||'Could not verify request.';}}
-async function approvePasskeyRecovery(){const token=document.getElementById('recoveryApprovalToken').value.trim(),status=document.getElementById('adminRecoveryStatus');if(!window.isAdmin){status.textContent='Administrator access only.';return;}try{const r=await gas('approvePasskeyRecoveryRequest',{token});status.textContent=`Approved recovery for authorised student ${r.studentId}. The student must still use their passphrase to unlock encrypted records.`;document.getElementById('recoveryApprovalToken').value='';await loadRecoveryRequests();}catch(e){status.textContent=e.message||'Approval failed.';}}
+async function approvePasskeyRecovery(){const token=document.getElementById('recoveryApprovalToken').value.trim(),status=document.getElementById('adminRecoveryStatus');if(!window.isAdmin){status.textContent='Administrator access only.';return;}try{const r=await gas('approvePasskeyRecoveryRequest',{token});status.textContent=`Approved recovery for authorised student ${r.studentId}. The student must register a replacement passkey with access to the encrypted study-key wrapper.`;document.getElementById('recoveryApprovalToken').value='';await loadRecoveryRequests();}catch(e){status.textContent=e.message||'Approval failed.';}}
 async function startRecoveryQrScan(){const video=document.getElementById('recoveryQrVideo'),status=document.getElementById('adminRecoveryStatus');if(!('BarcodeDetector'in window)){status.textContent='This browser does not support native QR scanning. Scan with your phone camera and paste the token instead.';return;}try{const detector=new BarcodeDetector({formats:['qr_code']});recoveryScanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});video.srcObject=recoveryScanStream;video.classList.remove('hidden');await video.play();const scan=async()=>{if(!recoveryScanStream)return;try{const codes=await detector.detect(video);if(codes.length){document.getElementById('recoveryApprovalToken').value=codes[0].rawValue;stopRecoveryQrScan();status.textContent='QR scanned. Verify the request details before approving.';inspectPasskeyRecovery();return;}}catch(e){}requestAnimationFrame(scan);};scan();}catch(e){status.textContent='Camera unavailable. Allow camera access or paste the QR token manually.';stopRecoveryQrScan();}}
 function stopRecoveryQrScan(){if(recoveryScanStream){recoveryScanStream.getTracks().forEach(t=>t.stop());recoveryScanStream=null;}const v=document.getElementById('recoveryQrVideo');if(v){v.pause();v.srcObject=null;v.classList.add('hidden');}}
 
-async function unlockData() {
-  showExamLoader('Opening your preparation records','Decrypting your saved work locally in this browser.','Unlocking your study records…');
-  try {
-    const pass=document.getElementById('passphrase').value;
-    if(pass.length<14) throw new Error('Use a passphrase of at least 14 characters.');
-    const material=await crypto.subtle.importKey('raw',encoder.encode(pass),'PBKDF2',false,['deriveKey']);
-    cryptoKey=await crypto.subtle.deriveKey({name:'PBKDF2',salt:encoder.encode(window.kdfSalt),iterations:310000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);
-    document.getElementById('passphrase').value='';
-    document.getElementById('unlockCard').classList.add('hidden');
-    document.getElementById('workspace').classList.remove('hidden');
-    await refreshAll();
-    await loadPasskeyDevices();
-  } catch(e) { alert(e.message); }
-  finally { hideExamLoader(); }
-}
 function bytesToB64(bytes) { let s=''; new Uint8Array(bytes).forEach(b=>s+=String.fromCharCode(b)); return btoa(s); }
 function b64ToBytes(s) { return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
 async function encryptPayload(payload) {
@@ -2552,7 +2553,7 @@ async function runMigrationPreflight() {
   const status=document.getElementById('migrationPreflightStatus');
   const report=document.getElementById('migrationPreflightReport');
   if(!window.isAdmin) { status.textContent='Administrator access is required for the combined migration preflight.'; return; }
-  if(!cryptoKey) { status.textContent='Unlock the existing records with the current passphrase first.'; return; }
+  if(!cryptoKey) { status.textContent='Unlock the records with your registered passkey first.'; return; }
   button.disabled=true;repeatButton.disabled=true;migrationPrfFirstResult=null;
   status.className='notice';status.textContent='Checking the records API against the records already loaded in your dashboard…';report.textContent='';
   try {
@@ -2593,7 +2594,7 @@ async function runMigrationPreflight() {
       if(!r.recordId||seen.has(String(r.recordId))){duplicateIds++;issues.push('Missing or duplicate record ID: '+String(r.recordId||'(missing)'));} else seen.add(String(r.recordId));
       try { if(b64ToBytes(r.iv).length!==12){invalidIv++;issues.push('Record '+r.recordId+': AES-GCM IV is not 12 bytes.');} } catch(e){invalidIv++;issues.push('Record '+r.recordId+': IV is not valid base64.');}
       try { if(b64ToBytes(r.ciphertext).length<17){invalidCipher++;issues.push('Record '+r.recordId+': ciphertext is too short or invalid.');} } catch(e){invalidCipher++;issues.push('Record '+r.recordId+': ciphertext is not valid base64.');}
-      if(r.decryptError||!r.data){failed++;issues.push('Record '+(r.recordId||'(no ID)')+' ('+type+'): failed to decrypt with the current passphrase.');}
+      if(r.decryptError||!r.data){failed++;issues.push('Record '+(r.recordId||'(no ID)')+' ('+type+'): failed to decrypt with the current account key.');}
       else decrypted++;
     }
     const plans=rows.filter(r=>r.recordType==='masterplan'&&!r.decryptError&&r.data);
@@ -2632,7 +2633,7 @@ async function confirmMigrationPrfRepeatability() {
     const outcome=same?'PASS':'FAIL';
     report.textContent+='\n\nSecond PRF authentication: '+outcome+'\n'+(same?'Two separate user-initiated assertions from the same credential returned matching PRF-derived digests.':'The credential or PRF-derived digest differed. Do not use this device for key wrapping.');
     status.className='notice '+(same?'ok':'warn');
-    status.textContent=same?'PRF repeatability verified. Private-record isolation still blocks migration.':'PRF repeatability failed. Keep using the existing passphrase.';
+    status.textContent=same?'PRF repeatability verified. Private-record isolation still blocks migration.':'PRF repeatability failed. Use a registered passkey.';
     migrationPrfFirstResult=null;
   } catch(e) {
     button.disabled=false;status.className='notice warn';status.textContent='Second PRF check failed: '+(e.message||'Unknown error');
@@ -3819,7 +3820,7 @@ function renderAllRecords() {
   let rows=allRecords.filter(r=>r.recordType!=='groupstats'&&(r.recordType!=='error'||mine(r))&&(tf==='all'||r.recordType===tf)&&(of==='all'||mine(r)));
   rows.sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
   if(!rows.length){host.textContent='No records match the selected filters.';return;}
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const title=r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted record';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(r.recordType)}</span><span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data?.date||'')}</span></div><div class="entry-title">${esc(title)}</div><div class="muted">${r.data?esc(r.recordType==='mock'?`${r.data.name||'Mock'} · Score ${fmt(r.data.score,2)}/200`:r.recordType==='csatmock'?`${r.data.name||'CSAT Mock'} · Score ${fmt(r.data.score,2)}/200`:r.data.topic||r.data.subject||r.data.date||'Saved record'):'Cannot decrypt with current passphrase'}</div>${ownerActions(r)}`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const title=r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted record';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(r.recordType)}</span><span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data?.date||'')}</span></div><div class="entry-title">${esc(title)}</div><div class="muted">${r.data?esc(r.recordType==='mock'?`${r.data.name||'Mock'} · Score ${fmt(r.data.score,2)}/200`:r.recordType==='csatmock'?`${r.data.name||'CSAT Mock'} · Score ${fmt(r.data.score,2)}/200`:r.data.topic||r.data.subject||r.data.date||'Saved record'):'Cannot decrypt with the current account key'}</div>${ownerActions(r)}`;host.appendChild(d);});
 }
 
 let timerSnapshot = { individual: null, shared: null };
@@ -3880,6 +3881,7 @@ async function timerAction(mode,action) {
 }
 
 function showTab(name) {
+  if(name==='admin' && window.isAdmin!==true) { alert('Administrator access only.'); return; }
   document.querySelectorAll('.tabpane').forEach(x=>x.classList.add('hidden'));
   document.getElementById('tab-'+name).classList.remove('hidden');
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
@@ -3900,6 +3902,8 @@ async function signOut() {
   hideExamLoader();
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
   currentEmail='';cryptoKey=null;allRecords=[];
+  applyRoleVisibility(false);
+  const unlockStatus=document.getElementById('passkeyUnlockStatus');if(unlockStatus)unlockStatus.textContent='';
   setAuthenticationView(false);
 }
 
