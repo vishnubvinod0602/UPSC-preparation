@@ -1727,6 +1727,12 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
               
             </div>
             <div id="googleCalendarMessage" class="muted" role="status" aria-live="polite">The Apps Script owner creates and manages the calendars. Google sends calendar-sharing invitations to the email addresses entered by each student.</div>
+            <div id="googleCalendarSyncLockNotice" role="status" aria-live="polite" hidden style="margin:10px 0;padding:10px 12px;border:1px solid #d97706;border-radius:8px;background:#fffbeb;color:#92400e;font-size:13px"></div>
+            <div id="googleCalendarProgress" class="calendar-sync-progress" hidden aria-live="polite" style="margin-top:10px;padding:12px;border:1px solid var(--border-color,#d1d5db);border-radius:10px;max-width:620px;background:var(--card-bg,#fff)">
+              <div style="display:flex;justify-content:space-between;gap:12px;font-weight:600"><span id="googleCalendarProgressLabel">Waiting to sync</span><span id="googleCalendarProgressPercent">0%</span></div>
+              <div style="height:14px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin:9px 0" role="progressbar" aria-label="Google Calendar synchronization progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="googleCalendarProgressTrack"><div id="googleCalendarProgressFill" style="height:100%;width:0%;background:#2563eb;border-radius:999px;transition:width .25s ease"></div></div>
+              <div id="googleCalendarProgressDetail" style="font-size:13px;color:var(--muted,#64748b)">No synchronization running.</div>
+            </div>
           </div>
           <div id="calendarView"></div>
         </div>
@@ -2651,21 +2657,20 @@ function calendarEventColor(kind){
 
 let googleCalendarConnected=false;
 function googleCalendarMessage(text,isError=false){const node=document.getElementById('googleCalendarMessage');if(node){const label=node.querySelector('[data-calendar-progress-label]');if(label){label.textContent=text;}else{node.textContent=text;}node.style.color=isError?'#b91c1c':'';}}
-function googleCalendarProgress(done,total,batchDone,batchTotal,state='Syncing'){
-  const node=document.getElementById('googleCalendarMessage');if(!node)return;
-  const pct=total===0?100:Math.min(100,Math.floor((done/total)*100));
-  node.replaceChildren();
-  const wrap=document.createElement('div');wrap.style.cssText='display:grid;gap:8px;max-width:560px;padding:10px 0';
-  const top=document.createElement('div');top.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap';
-  const label=document.createElement('strong');label.textContent=state;
-  const percent=document.createElement('strong');percent.textContent=`${pct}%`;
-  top.append(label,percent);
-  const track=document.createElement('div');track.setAttribute('role','progressbar');track.setAttribute('aria-label','Google Calendar sync progress');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(pct));track.style.cssText='height:12px;background:#e5e7eb;border-radius:999px;overflow:hidden;width:100%';
-  const fill=document.createElement('div');fill.style.cssText=`height:100%;width:${pct}%;background:#2563eb;border-radius:999px;transition:width .25s ease`;
-  track.appendChild(fill);
-  const detail=document.createElement('div');detail.style.cssText='font-size:13px;opacity:.85';
-  detail.textContent=`Batch ${batchDone} of ${batchTotal} · ${done} of ${total} events confirmed`;
-  wrap.append(top,track,detail);node.appendChild(wrap);node.style.color='';
+function googleCalendarProgress(done,total,batchDone,batchTotal,state='Syncing',phase='events'){
+  const panel=document.getElementById('googleCalendarProgress');if(!panel)return;
+  panel.hidden=false;
+  const pct=phase==='complete'?100:(phase==='cleanup'?95:(total===0?95:Math.min(95,Math.floor((done/total)*95))));
+  const label=document.getElementById('googleCalendarProgressLabel');
+  const percent=document.getElementById('googleCalendarProgressPercent');
+  const fill=document.getElementById('googleCalendarProgressFill');
+  const track=document.getElementById('googleCalendarProgressTrack');
+  const detail=document.getElementById('googleCalendarProgressDetail');
+  if(label)label.textContent=state;
+  if(percent)percent.textContent=pct+'%';
+  if(fill)fill.style.width=pct+'%';
+  if(track)track.setAttribute('aria-valuenow',String(pct));
+  if(detail)detail.textContent=phase==='cleanup'?'All event batches confirmed. Removing obsolete managed calendar events…':`Batch ${batchDone} of ${batchTotal} · ${done} of ${total} events confirmed`;
 }
 async function refreshGoogleCalendarStatus(){
   const status=document.getElementById('googleCalendarStatus');if(!status)return;
@@ -2673,8 +2678,12 @@ async function refreshGoogleCalendarStatus(){
     status.textContent=googleCalendarConnected?'Email registered · '+(result.email||'Google account'):'Email not registered';
     const input=document.getElementById('googleCalendarEmail'),connect=document.getElementById('googleCalendarConnect'),sync=document.getElementById('googleCalendarSync');
     if(input&&result.email)input.value=result.email;if(input)input.readOnly=false;
-    if(connect){connect.hidden=false;connect.textContent=googleCalendarConnected?'Update Google email':'Save Google email & share calendars';}if(sync)sync.disabled=!googleCalendarConnected;
-    googleCalendarMessage(googleCalendarConnected?(result.sharingStatus||'Registration is saved. Check Google Calendar for sharing invitations before syncing.'):'Enter the Google account email you want to use for this student.');
+    if(connect){connect.hidden=false;connect.textContent=googleCalendarConnected?'Update Google email':'Save Google email & share calendars';}
+    const lockNotice=document.getElementById('googleCalendarSyncLockNotice'),lockInfo=result.syncLock||{};
+    const locked=!!lockInfo.locked;
+    if(lockNotice){lockNotice.hidden=!locked;lockNotice.textContent=lockInfo.active?'Your calendar synchronization is in progress. Other tabs and students are temporarily prevented from starting another sync.':(lockInfo.message||'Another student is synchronizing the shared calendar. Please wait before starting your sync.');}
+    if(sync)sync.disabled=!googleCalendarConnected||locked;
+    googleCalendarMessage(locked?(lockInfo.message||'A calendar synchronization is already in progress. Wait until it finishes before starting another sync.'):(googleCalendarConnected?(result.sharingStatus||'Registration is saved. Check Google Calendar for sharing invitations before syncing.'):'Enter the Google account email you want to use for this student.'));
   }catch(error){
     status.textContent='Status check failed';
     googleCalendarConnected=false;
@@ -2683,6 +2692,21 @@ async function refreshGoogleCalendarStatus(){
     googleCalendarMessage(detail,true);
     console.error('[Google Calendar status]',detail);
   }
+}
+async function refreshGoogleCalendarSyncLock(){
+  if(!googleCalendarConnected)return;
+  try{
+    const result=await gas('googleCalendarSyncLockStatus'),lockInfo=result.syncLock||{};
+    const locked=!!lockInfo.locked;
+    const notice=document.getElementById('googleCalendarSyncLockNotice'),sync=document.getElementById('googleCalendarSync');
+    if(notice){notice.hidden=!locked;notice.textContent=lockInfo.active?'Your calendar synchronization is in progress. Other tabs and students are temporarily prevented from starting another sync.':(lockInfo.message||'Another student is synchronizing the shared calendar. Please wait before starting your sync.');}
+    if(sync&&!calendarSyncInProgress)sync.disabled=locked||!googleCalendarConnected;
+    if(locked&&!calendarSyncInProgress)googleCalendarMessage(lockInfo.message||'A calendar synchronization is already in progress. Please wait.');
+  }catch(error){console.warn('[Google Calendar lock refresh]',error);}
+}
+if(!window.__upscCalendarLockPolling){
+  window.__upscCalendarLockPolling=true;
+  window.setInterval(()=>{if(googleCalendarConnected&&!calendarSyncInProgress)refreshGoogleCalendarSyncLock();},15000);
 }
 async function diagnoseGoogleCalendarConnection(){
   const result=await gas('googleCalendarDiagnostics');
@@ -2710,34 +2734,41 @@ async function syncGoogleCalendar(){
   calendarSyncInProgress=true;
   const button=document.getElementById('googleCalendarSync');
   if(button){button.disabled=true;button.textContent='Syncing…';}
+  const syncId=`gcal_${(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch(_){return `${Date.now()}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;}})()}`;
   try{
     const events=buildGoogleCalendarEvents();
-    const batchSize=1; // one event per request for maximum compatibility with deployed server limits
+    const batchSize=1;
     const totalBatches=Math.max(1,Math.ceil(events.length/batchSize));
+    if(totalBatches>1000)throw new Error(`This sync contains ${totalBatches} batches; the current safe limit is 1,000. No calendar cleanup was started.`);
     let synced=0;
-    googleCalendarProgress(0,events.length,0,totalBatches,'Starting');
+    googleCalendarProgress(0,events.length,0,totalBatches,'Preparing calendar sync');
     for(let batchIndex=0;batchIndex<totalBatches;batchIndex++){
       const batch=events.slice(batchIndex*batchSize,(batchIndex+1)*batchSize);
-      // Show the active batch while its request is in flight. Confirmed progress
-      // only advances after the server confirms that this batch was saved.
-      googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Sending batch ${batchIndex+1}…`);
-      const result=await gas('googleCalendarSync',{events:batch,batchIndex,totalBatches});
+      googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Sending batch ${batchIndex+1} of ${totalBatches}`);
+      const result=await gas('googleCalendarSync',{events:batch,batchIndex,totalBatches,syncId});
       const accepted=Number(result.synced);
-      if(!Number.isFinite(accepted)||accepted<0||accepted>batch.length){
-        throw new Error(`Batch ${batchIndex+1} returned an invalid sync count. Stopping to avoid reporting false progress.`);
-      }
+      if(!Number.isFinite(accepted)||accepted<0||accepted>batch.length)throw new Error(`Batch ${batchIndex+1} returned an invalid sync count. Cleanup was not run.`);
       synced+=accepted;
-      googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,'Synced');
+      googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Saved batch ${batchIndex+1} of ${totalBatches}`);
     }
-    googleCalendarProgress(synced,events.length,totalBatches,totalBatches,'Complete');
-    googleCalendarMessage(`Completed ${totalBatches} of ${totalBatches} batches. ${synced} of ${events.length} events synced. Existing events not included in this sync were left untouched.`);
+    googleCalendarProgress(synced,events.length,totalBatches,totalBatches,'Reconciling Google Calendar','cleanup');
+    const cleanup=await gas('googleCalendarFinalizeSync',{syncId,totalBatches});
+    if(!cleanup||cleanup.finalized!==true)throw new Error('Google Calendar did not confirm final cleanup. Obsolete events were not reported as deleted.');
+    const removed=Number(cleanup.removed)||0;
+    googleCalendarProgress(synced,events.length,totalBatches,totalBatches,'Calendar synchronized','complete');
+    const detail=document.getElementById('googleCalendarProgressDetail');
+    if(detail)detail.textContent=`Complete · ${synced} events synced · ${removed} obsolete managed events deleted. Unrelated manually-created events were preserved.`;
+    googleCalendarMessage(`Google Calendar now matches the website's managed events. ${synced} events synced; ${removed} obsolete managed events deleted.`);
     await refreshGoogleCalendarStatus();
   }catch(error){
-    googleCalendarMessage((error&&error.message?error.message:'Google Calendar sync failed.')+' Sync stopped at the last confirmed batch; press Sync again to retry.',true);
+    try{await gas('googleCalendarAbortSync',{syncId});}catch(abortError){console.warn('[Google Calendar sync cancellation]',abortError);}
+    googleCalendarMessage((error&&error.message?error.message:'Google Calendar sync failed.')+' This sync session was cancelled when possible. No stale-event cleanup is run after a failed batch; retry when ready.',true);
     console.error('[Google Calendar sync]',error);
+    await refreshGoogleCalendarStatus();
   }finally{
     calendarSyncInProgress=false;
-    if(button){button.disabled=!googleCalendarConnected;button.textContent='Sync now';}
+    await refreshGoogleCalendarSyncLock();
+    if(button){button.disabled=!googleCalendarConnected||button.disabled;button.textContent='Sync now';}
   }
 }
 function calendarLegend(){

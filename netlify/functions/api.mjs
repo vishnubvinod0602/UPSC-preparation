@@ -490,9 +490,28 @@ async function googleCalendarSync_(user,args) {
   const payload=args[0]||{};
   const events=payload.events;
   if(!Array.isArray(events)||events.length>1) throw new Error("Calendar sync accepts up to 1 event per batch.");
-  const batchIndex=Math.max(0,Number(payload.batchIndex)||0);
-  const totalBatches=Math.max(1,Number(payload.totalBatches)||1);
-  return await appsScript("googleCalendarSync", [{events,batchIndex,totalBatches}], user);
+  const batchIndex=Number(payload.batchIndex);
+  const totalBatches=Number(payload.totalBatches);
+  const syncId=String(payload.syncId||"").trim();
+  if(!Number.isInteger(batchIndex)||batchIndex<0||!Number.isInteger(totalBatches)||totalBatches<1||batchIndex>=totalBatches||totalBatches>1000) throw new Error("Invalid calendar sync batch metadata.");
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
+  return await appsScript("googleCalendarSync", [{events,batchIndex,totalBatches,syncId}], user);
+}
+async function googleCalendarFinalizeSync_(user,args) {
+  const payload=args[0]||{};
+  const syncId=String(payload.syncId||"").trim();
+  const totalBatches=Number(payload.totalBatches);
+  if(!Number.isInteger(totalBatches)||totalBatches<1||totalBatches>1000) throw new Error("Invalid calendar finalization batch count.");
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
+  return await appsScript("googleCalendarFinalizeSync", [{syncId,totalBatches}], user);
+}
+async function googleCalendarAbortSync_(user,args) {
+  const syncId=String(args[0]?.syncId||"").trim();
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
+  return await appsScript("googleCalendarAbortSync", [{syncId}], user);
+}
+async function googleCalendarSyncLockStatus_(user) {
+  return await appsScript("googleCalendarSyncLockStatus", [], user);
 }
 
 async function appsScriptPing() {
@@ -555,6 +574,9 @@ async function handler(event) {
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
     if (action === "googleCalendarSetEmail") return json(200, await googleCalendarSetEmail_(user,args));
     if (action === "googleCalendarSync") return json(200, await googleCalendarSync_(user,args));
+    if (action === "googleCalendarFinalizeSync") return json(200, await googleCalendarFinalizeSync_(user,args));
+    if (action === "googleCalendarAbortSync") return json(200, await googleCalendarAbortSync_(user,args));
+    if (action === "googleCalendarSyncLockStatus") return json(200, await googleCalendarSyncLockStatus_(user));
     if (action === "googleCalendarDiagnostics") {
       if (!user.isAdmin) throw new Error("Administrator access only.");
       const resolved = getAppsScriptConfig();

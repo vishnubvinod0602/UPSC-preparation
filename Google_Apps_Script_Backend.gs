@@ -665,6 +665,8 @@ function adminRecordReset_(user) {
     } catch (error) { result.errors.push("Timer properties: " + String(error && error.message || error)); }
     try { result.deletedRows.weeklyReportSentMarkers = clearWeeklyReportSentMarkers_(); }
     catch (error) { result.errors.push("Weekly report markers: " + String(error && error.message || error)); }
+    try { result.calendarReset = googleCalendarHardReset_(); if (!result.calendarReset.ok) result.errors.push.apply(result.errors, result.calendarReset.errors); }
+    catch (error) { result.errors.push("Calendar reset: " + String(error && error.message || error)); }
     result.ok = result.errors.length === 0;
     result.partial = !result.ok;
     return result;
@@ -950,11 +952,18 @@ function googleCalendarEnsureStudentAccess_(user, record) {
 }
 
 function googleCalendarStatus_(user) {
-  const record = googleCalendarStudentRow_(user.id);
+  let record = googleCalendarStudentRow_(user.id);
+  if (record.email && (!record.calendarId || !CalendarApp.getCalendarById(record.calendarId))) {
+    googleCalendarGetOrCreatePersonal_(user);
+    googleCalendarGetOrCreateShared_();
+    record = googleCalendarStudentRow_(user.id);
+  }
   const connected = !!record.email && !!record.calendarId;
+  const syncLock = googleCalendarSyncLockStatus_(user);
   if (!connected) {
     return {
       ok: true,
+      syncLock: syncLock,
       connected: false,
       emailRegistered: !!record.email,
       sharedCalendarReady: !!PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY),
@@ -967,6 +976,7 @@ function googleCalendarStatus_(user) {
   const access = googleCalendarEnsureStudentAccess_(user, record);
   return {
     ok: true,
+    syncLock: syncLock,
     connected: true,
     emailRegistered: true,
     sharedCalendarReady: true,
@@ -1070,10 +1080,16 @@ function googleCalendarValidateShared_(item) {
 }
 function googleCalendarEventRegistry_() {
   const ss=getDatabase();let sheet=ss.getSheetByName(GOOGLE_CALENDAR_EVENT_REGISTRY_SHEET);
-  if(!sheet){sheet=ss.insertSheet(GOOGLE_CALENDAR_EVENT_REGISTRY_SHEET);sheet.appendRow(["CalendarId","ScopeOwner","SourceKey","EventId","Marker","UpdatedAt"]);sheet.setFrozenRows(1);}
+  const headers=["CalendarId","ScopeOwner","SourceKey","EventId","Marker","UpdatedAt","SyncId"];
+  if(!sheet){sheet=ss.insertSheet(GOOGLE_CALENDAR_EVENT_REGISTRY_SHEET);sheet.getRange(1,1,1,headers.length).setValues([headers]);sheet.setFrozenRows(1);}
+  else {
+    if(sheet.getMaxColumns()<headers.length)sheet.insertColumnsAfter(sheet.getMaxColumns(),headers.length-sheet.getMaxColumns());
+    const current=sheet.getRange(1,1,1,headers.length).getValues()[0];
+    headers.forEach((header,index)=>{if(!String(current[index]||"").trim())sheet.getRange(1,index+1).setValue(header);});
+  }
   return sheet;
 }
-function googleCalendarUpsertAllDay_(calendar,item,identity) {
+function googleCalendarUpsertAllDay_(calendar,item,identity,syncId) {
   const date=googleCalendarDate_(item.date),registry=googleCalendarEventRegistry_();
   const key=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(identity)+":"+String(item.sourceKey))).replace(/=+$/g,"");
   const marker="UPSC_APP_KEY:"+key,calendarId=calendar.getId();
@@ -1085,8 +1101,8 @@ function googleCalendarUpsertAllDay_(calendar,item,identity) {
     if(matches.length){event=matches[0];event.setTitle(String(item.summary||"UPSC study event"));event.setDescription((String(item.description||"")+"\n\n"+marker).trim());matches.slice(1).forEach(e=>e.deleteEvent());}
     else event=calendar.createAllDayEvent(String(item.summary||"UPSC study event"),date,{description:(String(item.description||"")+"\n\n"+marker).trim()});
   }
-  const values=[calendarId,String(identity),String(item.sourceKey),event.getId(),marker,new Date().toISOString()];
-  if(row)registry.getRange(row,1,1,6).setValues([values]);else registry.appendRow(values);
+  const values=[calendarId,String(identity),String(item.sourceKey),event.getId(),marker,new Date().toISOString(),String(syncId||"")];
+  if(row)registry.getRange(row,1,1,7).setValues([values]);else registry.appendRow(values);
   return marker;
 }
 function googleCalendarRemoveStale_(calendar,identity,activeMarkers) {
@@ -1104,24 +1120,172 @@ function googleCalendarRemoveStale_(calendar,identity,activeMarkers) {
   return removed;
 }
 
+
+
+const GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY = "GOOGLE_CALENDAR_SHARED_SYNC_LOCK";
+const GOOGLE_CALENDAR_SYNC_LOCK_TTL_MS = 15 * 60 * 1000;
+function googleCalendarSyncLockRead_() {
+  const raw=PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+  if(!raw)return null;
+  try { const v=JSON.parse(raw); if(!v||!v.ownerId||!v.syncId||!v.expiresAt)return null; return v; } catch(e) { return null; }
+}
+function googleCalendarSyncLockClaim_(user,syncId,totalBatches) {
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(5000))throw new Error("Calendar sync is busy. Please retry in a few seconds.");
+  try {
+    const props=PropertiesService.getScriptProperties(),now=Date.now(),current=googleCalendarSyncLockRead_();
+    if(current&&Number(current.expiresAt)>now) {
+      const sameOwner=String(current.ownerId)===String(user.id)&&String(current.syncId)===String(syncId)&&Number(current.totalBatches)===Number(totalBatches);
+      if(!sameOwner) {
+        const seconds=Math.max(1,Math.ceil((Number(current.expiresAt)-now)/1000));
+        throw new Error("Shared Google Calendar is currently being synchronized by another student. Please wait; the other student's sync has priority. Estimated lock expiry: "+seconds+" seconds.");
+      }
+    }
+    props.setProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY,JSON.stringify({
+      ownerId:String(user.id),ownerLabel:"another student",syncId:String(syncId),totalBatches:Number(totalBatches),
+      startedAt:current&&current.ownerId===String(user.id)&&current.syncId===String(syncId)?current.startedAt:now,
+      expiresAt:now+GOOGLE_CALENDAR_SYNC_LOCK_TTL_MS
+    }));
+  } finally { guard.releaseLock(); }
+}
+// Caller must already hold the Apps Script lock. This avoids nested LockService acquisition.
+function googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches) {
+  const props=PropertiesService.getScriptProperties(),current=googleCalendarSyncLockRead_(),now=Date.now();
+  if(!current||Number(current.expiresAt)<=now||String(current.ownerId)!==String(user.id)||String(current.syncId)!==String(syncId)||Number(current.totalBatches)!==Number(totalBatches)) {
+    throw new Error("Your shared calendar sync lock expired or belongs to another session. Start a new sync; no stale events were deleted.");
+  }
+  current.expiresAt=now+GOOGLE_CALENDAR_SYNC_LOCK_TTL_MS;
+  props.setProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY,JSON.stringify(current));
+  return current;
+}
+function googleCalendarSyncLockRequireOwner_(user,syncId,totalBatches) {
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(5000))throw new Error("Calendar sync is busy. Please retry in a few seconds.");
+  try { return googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches); }
+  finally { guard.releaseLock(); }
+}
+function googleCalendarSyncLockRelease_(user,syncId) {
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(5000))throw new Error("Could not release calendar sync lock yet. Retry finalization.");
+  try {
+    const props=PropertiesService.getScriptProperties(),current=googleCalendarSyncLockRead_();
+    if(current&&String(current.ownerId)===String(user.id)&&String(current.syncId)===String(syncId))props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+  } finally { guard.releaseLock(); }
+}
+function googleCalendarAbortSync_(user,args) {
+  const payload=args[0]||{},syncId=String(payload.syncId||"").trim();
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId))throw new Error("Invalid calendar sync cancellation request.");
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(5000))throw new Error("Calendar sync is busy; cancellation could not be confirmed. The lock will expire automatically.");
+  try {
+    const props=PropertiesService.getScriptProperties(),current=googleCalendarSyncLockRead_();
+    if(!current||String(current.ownerId)!==String(user.id)||String(current.syncId)!==syncId) return {ok:true,aborted:false,message:"This session no longer owns the shared calendar sync lock."};
+    props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+    props.deleteProperty(googleCalendarSyncStateKey_(user.id,syncId));
+    return {ok:true,aborted:true,message:"Sync session cancelled. No stale events were deleted; a later successful sync will reconcile the managed events."};
+  } finally { guard.releaseLock(); }
+}
+function googleCalendarSyncLockStatus_(user) {
+  const current=googleCalendarSyncLockRead_();
+  if(!current||Number(current.expiresAt)<=Date.now())return {locked:false,active:false};
+  return {locked:true,active:String(current.ownerId)===String(user.id),ownerLabel:String(current.ownerLabel||"another student"),expiresAt:Number(current.expiresAt),message:String(current.ownerId)===String(user.id)?"Your synchronization is in progress.":"Another student is synchronizing the shared calendar. Please wait before starting your sync."};
+}
+
+function googleCalendarSyncStateKey_(userId, syncId) {
+  return "GCAL_SYNC_" + Utilities.base64EncodeWebSafe(String(userId) + ":" + String(syncId)).replace(/=+$/g, "").slice(0, 180);
+}
+function googleCalendarMarkSyncBatch_(userId, syncId, batchIndex, totalBatches) {
+  const props=PropertiesService.getScriptProperties(),key=googleCalendarSyncStateKey_(userId,syncId);
+  let state={userId:String(userId),syncId:String(syncId),totalBatches:Number(totalBatches),completed:[]};
+  const raw=props.getProperty(key);
+  if(raw){try{state=JSON.parse(raw);}catch(e){throw new Error("Calendar sync session is corrupted. Start a new sync.");}}
+  if(state.userId!==String(userId)||state.syncId!==String(syncId)||Number(state.totalBatches)!==Number(totalBatches))throw new Error("Calendar sync session metadata changed. Start a new sync.");
+  if(!state.completed.includes(Number(batchIndex)))state.completed.push(Number(batchIndex));
+  state.completed.sort((a,b)=>a-b);
+  props.setProperty(key,JSON.stringify(state));
+}
+function googleCalendarFinalizeSync_(user,args) {
+  const payload=args[0]||{},syncId=String(payload.syncId||"").trim(),totalBatches=Number(payload.totalBatches);
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)||!Number.isInteger(totalBatches)||totalBatches<1||totalBatches>1000)throw new Error("Invalid calendar finalization request.");
+  // Resolve CalendarApp objects before taking the script lock; helpers may acquire it internally.
+  const record=googleCalendarStudentRow_(user.id),shared=googleCalendarGetOrCreateShared_(),personal=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
+  if(!personal)throw new Error("Personal calendar unavailable; stale events were not deleted.");
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(5000))throw new Error("Calendar is busy. Retry finalization; no stale events were deleted.");
+  try {
+    // Validate and renew ownership while holding the same lock used for cleanup.
+    googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches);
+    const key=googleCalendarSyncStateKey_(user.id,syncId),props=PropertiesService.getScriptProperties(),raw=props.getProperty(key);
+    if(!raw)throw new Error("No completed sync batches were recorded. Nothing was deleted.");
+    const state=JSON.parse(raw);
+    if(state.userId!==String(user.id)||state.syncId!==syncId||Number(state.totalBatches)!==totalBatches||!Array.isArray(state.completed)||state.completed.length!==totalBatches||state.completed.some((v,i)=>v!==i))throw new Error("Not all batches are confirmed. Stale calendar events were not deleted.");
+    const removedShared=googleCalendarRemoveStaleBySync_(shared,"shared",syncId);
+    const removedPersonal=googleCalendarRemoveStaleBySync_(personal,String(user.id),syncId);
+    props.deleteProperty(key);
+    props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+    return {ok:true,finalized:true,removedShared:removedShared,removedPersonal:removedPersonal,removed:removedShared+removedPersonal,message:"Calendar now matches the website's managed events. Unrelated manually-created Google Calendar events were preserved."};
+  } finally { guard.releaseLock(); }
+}
+function googleCalendarRemoveStaleBySync_(calendar,identity,syncId) {
+  const registry=googleCalendarEventRegistry_(),rows=registry.getDataRange().getValues(),calendarId=calendar.getId(),removeRows=[];let removed=0;
+  for(let i=1;i<rows.length;i++){
+    if(String(rows[i][0])!==calendarId||String(rows[i][1])!==String(identity))continue;
+    if(String(rows[i][6]||"")===String(syncId))continue;
+    const marker=String(rows[i][4]||"");let event=null;
+    try{event=calendar.getEventById(String(rows[i][3]));}catch(e){}
+    if(event&&String(event.getDescription()||"").split("\n").includes(marker)){event.deleteEvent();removed++;}
+    removeRows.push(i+1);
+  }
+  removeRows.sort((a,b)=>b-a).forEach(row=>registry.deleteRow(row));
+  return removed;
+}
+function googleCalendarHardReset_() {
+  const result={deletedPersonalCalendars:0,deletedSharedCalendars:0,clearedRegistryRows:0,errors:[]};
+  const sheet=googleCalendarStudentsSheet_(),rows=sheet.getDataRange().getValues();
+  for(let i=1;i<rows.length;i++){
+    const calendarId=String(rows[i][2]||"");
+    let safeToClear=!calendarId;
+    if(calendarId){try{const cal=CalendarApp.getCalendarById(calendarId);if(cal){cal.deleteCalendar();result.deletedPersonalCalendars++;}safeToClear=true;}catch(e){result.errors.push("Personal calendar row "+(i+1)+": "+String(e.message||e));}}
+    if(safeToClear){try{sheet.getRange(i+1,3).setValue("");}catch(e){result.errors.push("Could not clear personal calendar reference row "+(i+1)+": "+String(e.message||e));}}
+  }
+  const props=PropertiesService.getScriptProperties(),allProps=props.getProperties(),sharedId=props.getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
+  props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+  Object.keys(allProps).filter(k=>k.indexOf("GCAL_SYNC_")===0).forEach(k=>{try{props.deleteProperty(k);}catch(e){result.errors.push("Sync session "+k+": "+String(e.message||e));}});
+  if(sharedId){try{const cal=CalendarApp.getCalendarById(sharedId);if(cal){cal.deleteCalendar();result.deletedSharedCalendars++;}props.deleteProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);}catch(e){result.errors.push("Shared calendar: "+String(e.message||e));}}
+  try{
+    const registry=googleCalendarEventRegistry_(),last=registry.getLastRow();
+    if(last>1){result.clearedRegistryRows=last-1;registry.deleteRows(2,last-1);}
+  }catch(e){result.errors.push("Calendar event registry: "+String(e.message||e));}
+  result.ok=result.errors.length===0;
+  return result;
+}
+
 function googleCalendarSync_(user,args) {
-  const record = googleCalendarStudentRow_(user.id);
-  if (!record.email || !record.calendarId) {
-    throw new Error("Enter your Google account email and save calendar access before syncing.");
+  let record = googleCalendarStudentRow_(user.id);
+  if (!record.email) throw new Error("Enter your Google account email and save calendar access before syncing.");
+  if (!record.calendarId || !CalendarApp.getCalendarById(record.calendarId)) {
+    const personalCreated = googleCalendarGetOrCreatePersonal_(user);
+    record = googleCalendarStudentRow_(user.id);
+    if (!personalCreated || !record.calendarId) throw new Error("Could not recreate your personal calendar after reset.");
   }
 
   const payload = args[0] || {};
   const events = Array.isArray(payload.events) ? payload.events : [];
-  const batchIndex = Math.max(0, Number(payload.batchIndex) || 0);
-  const totalBatches = Math.max(1, Number(payload.totalBatches) || 1);
+  const batchIndex = Number(payload.batchIndex);
+  const totalBatches = Number(payload.totalBatches);
   const maxBatchSize = 1;
+  const syncId = String(payload.syncId || "").trim();
+  if (!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
 
   if (events.length > maxBatchSize) {
     throw new Error("Calendar sync batch is too large. Maximum 1 event per request.");
   }
-  if (batchIndex >= totalBatches || totalBatches > 1000) {
+  if (!Number.isInteger(batchIndex) || !Number.isInteger(totalBatches) || batchIndex < 0 || totalBatches < 1 || batchIndex >= totalBatches || totalBatches > 1000) {
     throw new Error("Invalid calendar sync batch metadata.");
   }
+
+  // The first batch atomically claims the shared lease; later batches must prove ownership.
+  if (batchIndex === 0) googleCalendarSyncLockClaim_(user,syncId,totalBatches);
 
   // Resolve calendars before taking the event-write lock. The shared-calendar
   // helper uses its own lock internally, so this avoids nested lock acquisition.
@@ -1137,6 +1301,8 @@ function googleCalendarSync_(user,args) {
   }
 
   try {
+    // Verify/renew ownership while holding the same lock that protects event writes.
+    googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches);
     let sharedCount = 0;
     let personalCount = 0;
 
@@ -1160,21 +1326,21 @@ function googleCalendarSync_(user,args) {
 
       if (item.scope === "shared") {
         googleCalendarValidateShared_(normalized);
-        googleCalendarUpsertAllDay_(shared, normalized, "shared");
+        googleCalendarUpsertAllDay_(shared, normalized, "shared", syncId);
         sharedCount++;
       } else if (item.scope === "personal") {
         if (!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey)) {
           throw new Error("Invalid personal event key.");
         }
-        googleCalendarUpsertAllDay_(personal, normalized, String(user.id));
+        googleCalendarUpsertAllDay_(personal, normalized, String(user.id), syncId);
         personalCount++;
       } else {
         throw new Error("Invalid calendar event scope.");
       }
     }
 
-    // Deliberately do not remove stale events in incremental batches. A partial
-    // or interrupted sync must never delete events that belong to later batches.
+    googleCalendarMarkSyncBatch_(user.id, syncId, batchIndex, totalBatches);
+    // Stale events are deleted only by the separate finalization action after every batch is confirmed.
     return {
       ok: true,
       connected: true,
@@ -1207,6 +1373,9 @@ function handleAction(data) {
   if(["googleCalendarStatus","getGoogleCalendarStatus","googleCalendarGetStatus","calendarStatus"].includes(action)) return googleCalendarStatus_(user);
   if(["googleCalendarSetEmail","setGoogleCalendarEmail","googleCalendarRegister"].includes(action)) return googleCalendarSetEmail_(user,args);
   if(["googleCalendarSync","syncGoogleCalendar","calendarSync"].includes(action)) return googleCalendarSync_(user,args);
+  if(action==="googleCalendarFinalizeSync") return googleCalendarFinalizeSync_(user,args);
+  if(action==="googleCalendarAbortSync") return googleCalendarAbortSync_(user,args);
+  if(action==="googleCalendarSyncLockStatus") return {ok:true,syncLock:googleCalendarSyncLockStatus_(user)};
   if(["googleCalendarDiagnostics","getGoogleCalendarDiagnostics"].includes(action)) {
     requireAdmin_(user);
     return googleCalendarDiagnostics_();

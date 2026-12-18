@@ -1,0 +1,25 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const gs=await readFile(join(root,'Google_Apps_Script_Backend.gs'),'utf8');
+const api=await readFile(join(root,'netlify/functions/api.mjs'),'utf8');
+const html=await readFile(join(root,'public/index.html'),'utf8');
+const failures=[];
+const fn=(name)=>{const start=gs.indexOf(`function ${name}(`);if(start<0)return '';const next=gs.indexOf('\nfunction ',start+10);return gs.slice(start,next<0?gs.length:next);};
+const sync=fn('googleCalendarSync_');
+const finalize=fn('googleCalendarFinalizeSync_');
+const claim=fn('googleCalendarSyncLockClaim_');
+const owner=fn('googleCalendarSyncLockRequireOwnerLocked_');
+const abort=fn('googleCalendarAbortSync_');
+if(!sync.includes('googleCalendarSyncLockClaim_(user,syncId,totalBatches)')) failures.push('First batch does not claim the shared sync lease.');
+if(!sync.includes('googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches)')) failures.push('Every batch does not verify ownership under the write lock.');
+if(!finalize.includes('googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches)')) failures.push('Finalization does not verify ownership under the cleanup lock.');
+if(!finalize.includes('const guard=LockService.getScriptLock()')||!finalize.includes('props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY)')) failures.push('Finalization is not protected by a single lock through cleanup and release.');
+if(!claim.includes('Number(current.totalBatches)===Number(totalBatches)')) failures.push('Lease reuse does not validate total batch count.');
+if(!abort.includes('String(current.ownerId)!==String(user.id)')||!abort.includes('String(current.syncId)!==syncId')) failures.push('Abort is not guarded by session ownership.');
+for(const action of ['googleCalendarAbortSync','googleCalendarSyncLockStatus']) if(!api.includes(`action === "${action}"`)||!gs.includes(`action==="${action}"`)) failures.push(`Missing backend/API route for ${action}.`);
+if(!html.includes('window.setInterval(()=>{if(googleCalendarConnected&&!calendarSyncInProgress)refreshGoogleCalendarSyncLock();},15000)')) failures.push('Student lock status polling is missing.');
+if(!html.includes("await gas('googleCalendarAbortSync',{syncId})")) failures.push('Failed sync does not attempt owner-checked cancellation.');
+if(failures.length){console.error('Calendar sync lock verification failed:');for(const f of failures)console.error(' - '+f);process.exit(1);}
+console.log('Calendar sync lock static protocol checks passed.');
