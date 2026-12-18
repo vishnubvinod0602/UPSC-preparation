@@ -1964,7 +1964,23 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js" crossorigin="anonymous"></script>
+<script>
+let qriousLoadPromise=null;
+function ensureQrRenderer(){
+  if(window.QRious)return Promise.resolve(window.QRious);
+  if(!qriousLoadPromise){
+    qriousLoadPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js';
+      script.crossOrigin='anonymous';script.async=true;
+      script.onload=()=>window.QRious?resolve(window.QRious):reject(new Error('QR renderer did not initialise.'));
+      script.onerror=()=>{qriousLoadPromise=null;reject(new Error('QR renderer could not be loaded.'));};
+      document.head.appendChild(script);
+    });
+  }
+  return qriousLoadPromise;
+}
+</script>
 <script>
 const PRELIMS_EXAM_DATE = '2027-05-23';
 function updatePrelimsCountdown() {
@@ -2244,11 +2260,6 @@ async function startPasskeyLogin() {
     const optResponse=await fetch('/.netlify/functions/api?action=passkeyLoginOptions',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({args:[]})});
     const optPayload=await optResponse.json();if(!optResponse.ok)throw new Error(optPayload.error||'Could not start passkey sign-in.');
     const options=optPayload.options;options.challenge=base64urlToBuffer(options.challenge);
-    // WebAuthn requires binary credential IDs in allowCredentials. The API
-    // returns Base64URL strings for transport, so convert them before get().
-    if(Array.isArray(options.allowCredentials)){
-      options.allowCredentials=options.allowCredentials.map(item=>({...item,id:base64urlToBuffer(item.id)}));
-    }
     const prfCredentials=Array.isArray(options.prfCredentials)?options.prfCredentials:[];
     if(!prfCredentials.length)throw new Error('No registered PRF-enabled passkeys are available.');
     const evalByCredential={};for(const item of prfCredentials)evalByCredential[item.credentialId]={first:base64urlToBuffer(item.prfSalt)};
@@ -2292,8 +2303,9 @@ async function startPasskeyRecovery(){
     document.getElementById('passkeyRecoveryTokenText').textContent=activeRecoveryToken;
     const host=document.getElementById('passkeyRecoveryQr');host.innerHTML='';
     if(!window.QRious)throw new Error('QR renderer did not load. Use the displayed one-time token with the administrator.');
+    const QRRenderer=await ensureQrRenderer();
     const canvas=document.createElement('canvas');host.appendChild(canvas);
-    new QRious({element:canvas,value:activeRecoveryToken,size:220,level:'H'});
+    new QRRenderer({element:canvas,value:activeRecoveryToken,size:220,level:'H'});
     status.textContent='Recovery request created. It expires in five minutes. Ask the authorised administrator to scan and approve it.';
   }catch(e){status.textContent=e.message||'Could not create recovery request.';}
 }
@@ -2869,7 +2881,16 @@ async function refreshGoogleCalendarSyncLock(){
 }
 if(!window.__upscCalendarLockPolling){
   window.__upscCalendarLockPolling=true;
-  window.setInterval(()=>{if(googleCalendarConnected&&!calendarSyncInProgress)refreshGoogleCalendarSyncLock();},15000);
+  let calendarLockRefreshInFlight=false;
+  const refreshCalendarLockIfNeeded=async()=>{
+    if(document.visibilityState!=='visible'||!googleCalendarConnected||calendarSyncInProgress||calendarLockRefreshInFlight)return;
+    calendarLockRefreshInFlight=true;
+    try{await refreshGoogleCalendarSyncLock();}finally{calendarLockRefreshInFlight=false;}
+  };
+  // The shared lock lease lasts 15 minutes; a 60-second visible-tab check is
+  // sufficient and avoids continuous Apps Script calls from background tabs.
+  window.setInterval(refreshCalendarLockIfNeeded,60000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshCalendarLockIfNeeded();});
 }
 async function diagnoseGoogleCalendarConnection(){
   const result=await gas('googleCalendarDiagnostics');

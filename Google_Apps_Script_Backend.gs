@@ -331,33 +331,9 @@ function passkeyLoginDirectory_(){
 function passkeyLoginRateLimit_(args){
   const item=args[0]||{},key=String(item.key||"");if(!/^[A-Za-z0-9_-]{20,64}$/.test(key))throw new Error("Invalid login rate-limit key.");
   const props=PropertiesService.getScriptProperties(),lock=LockService.getScriptLock();lock.waitLock(10000);
-  try{
-    const now=Date.now(),storageKey="PASSKEY_LOGIN_RATE_"+key;
-    // Periodically prune expired rate-limit entries and abandoned WebAuthn
-    // challenges so repeated visitors/concurrent attempts cannot grow the
-    // Script Properties store indefinitely. The sweep runs at most hourly.
-    const lastSweep=Number(props.getProperty("PASSKEY_LOGIN_RATE_CLEANUP_AT")||0);
-    if(!Number.isFinite(lastSweep)||now-lastSweep>60*60*1000){
-      const all=props.getProperties();
-      Object.keys(all).forEach(name=>{
-        if(name.indexOf("PASSKEY_LOGIN_RATE_")===0&&name!=="PASSKEY_LOGIN_RATE_CLEANUP_AT"){
-          let state=null;try{state=JSON.parse(all[name]);}catch(e){}
-          const started=state&&Number(state.start);
-          if(!Number.isFinite(started)||now-started>24*60*60*1000)props.deleteProperty(name);
-        }else if(name.indexOf("WEBAUTHN_")===0){
-          let challenge=null;try{challenge=JSON.parse(all[name]);}catch(e){}
-          const expires=challenge&&Number(challenge.expiresAt);
-          if(!Number.isFinite(expires)||expires<now)props.deleteProperty(name);
-        }
-      });
-      props.setProperty("PASSKEY_LOGIN_RATE_CLEANUP_AT",String(now));
-    }
-    let state={start:now,count:0};
-    try{const saved=JSON.parse(props.getProperty(storageKey)||"null");if(saved&&Number.isFinite(Number(saved.start))&&Number.isFinite(Number(saved.count)))state=saved;}catch(e){}
-    if(now-Number(state.start)>15*60*1000)state={start:now,count:0};
-    state.count=Number(state.count||0)+1;props.setProperty(storageKey,JSON.stringify(state));
-    if(state.count>24)throw new Error("Too many passkey login attempts. Wait 15 minutes and try again.");
-    return {ok:true,remaining:24-state.count};
+  try{const now=Date.now(),storageKey="PASSKEY_LOGIN_RATE_"+key;let state={start:now,count:0};try{state=JSON.parse(props.getProperty(storageKey)||"null")||state;}catch(e){}
+    if(now-Number(state.start)>15*60*1000)state={start:now,count:0};state.count=Number(state.count||0)+1;props.setProperty(storageKey,JSON.stringify(state));
+    if(state.count>24)throw new Error("Too many passkey login attempts. Wait 15 minutes and try again.");return {ok:true,remaining:24-state.count};
   }finally{lock.releaseLock();}
 }
 function savePasskey(user,args) {

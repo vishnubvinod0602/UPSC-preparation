@@ -19,7 +19,7 @@ if(!finalize.includes('const guard=LockService.getScriptLock()')||!finalize.incl
 if(!claim.includes('Number(current.totalBatches)===Number(totalBatches)')) failures.push('Lease reuse does not validate total batch count.');
 if(!abort.includes('String(current.ownerId)!==String(user.id)')||!abort.includes('String(current.syncId)!==syncId')) failures.push('Abort is not guarded by session ownership.');
 for(const action of ['googleCalendarAbortSync','googleCalendarSyncLockStatus']) if(!api.includes(`action === "${action}"`)||!gs.includes(`action==="${action}"`)) failures.push(`Missing backend/API route for ${action}.`);
-if(!html.includes('window.setInterval(()=>{if(googleCalendarConnected&&!calendarSyncInProgress)refreshGoogleCalendarSyncLock();},15000)')) failures.push('Student lock status polling is missing.');
+if(!html.includes('window.setInterval(refreshCalendarLockIfNeeded,60000)')||!html.includes("document.visibilityState!=='visible'")||!html.includes("document.addEventListener('visibilitychange'")) failures.push('Visible-tab, throttled student lock status polling is missing.');
 if(!html.includes("await gas('googleCalendarAbortSync',{syncId})")) failures.push('Failed sync does not attempt owner-checked cancellation.');
 if(!html.includes('const batchSize=10;')) failures.push('Frontend calendar batch size is not 10.');
 if(!sync.includes('const maxBatchSize = 10;')||!sync.includes('Maximum 10 events per request.')) failures.push('Apps Script does not enforce the 10-event batch limit.');
