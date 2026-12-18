@@ -2200,11 +2200,11 @@ function applyRoleVisibility(isAdmin) {
   if(timerSetupButton) timerSetupButton.style.display=window.isAdmin?'inline-flex':'none';
   if(!window.isAdmin && document.getElementById('tab-admin') && !document.getElementById('tab-admin').classList.contains('hidden')) showTab('dashboard');
 }
-async function onTelegramSession(auth) {
+async function onTelegramSession(auth,options={}) {
   currentEmail=String(auth.id); studentLabel=auth.student;
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds;
   applyRoleVisibility(auth.isAdmin === true);
-  setAuthenticationView(true);
+  if(!options.deferView) setAuthenticationView(true);
   document.getElementById('identity').textContent=(auth.name||('Telegram user '+auth.id))+' · '+studentLabel;
   initDates(); initMRI();
   if(window.isAdmin) loadAdminSettings();
@@ -2361,7 +2361,7 @@ async function testPasskeyAuthentication() {
   } catch(e) { status.textContent=e.message||'Passkey authentication failed.';status.className='muted'; }
   finally {button.disabled=false;}
 }
-async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes,suppliedWrap) {
+async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes,suppliedWrap,options={}) {
   try {
     const result=suppliedWrap!==undefined?{wrap:suppliedWrap}:await gas('getPasskeyKeyWrap',{credentialId});
     if(!result.wrap||Number(result.wrap.version)!==1)throw new Error('This passkey has no encrypted study-key wrapper. Use a previously linked passkey or contact the administrator.');
@@ -2379,10 +2379,13 @@ async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes,suppliedWrap
   } catch(error) {
     cryptoKey=null;
     document.getElementById('workspace')?.classList.add('hidden');
-    document.getElementById('unlockCard')?.classList.remove('hidden');
-    document.body.classList.add('study-locked');
-    throw new Error('Your passkey was verified, but your study records could not be loaded. Your workspace remains locked. '+(error?.message||''));
+    if(options.showLockedScreen!==false) {
+      document.getElementById('unlockCard')?.classList.remove('hidden');
+      document.body.classList.add('study-locked');
+    }
+    throw new Error('Your passkey was verified, but your study records could not be loaded. '+(options.showLockedScreen===false?'Please try signing in again. ':'Your workspace remains locked. ')+(error?.message||''));
   }
+  setAuthenticationView(true);
   document.getElementById('unlockCard').classList.add('hidden');
   document.body.classList.remove('study-locked');
   closePasskeyUnlockDialog();
@@ -2411,11 +2414,16 @@ async function startPasskeyLogin() {
     const meta=prfCredentials.find(x=>x.credentialId===credential.id);if(!meta)throw new Error('The passkey is not registered to an approved student account.');
     const verifyResponse=await fetch('/.netlify/functions/api?action=passkeyLoginVerify',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({args:[{challengeId:optPayload.challengeId,assertion:serializeAssertion(credential)}]})});
     const verifyPayload=await verifyResponse.json();if(!verifyResponse.ok||!verifyPayload.verified)throw new Error(verifyPayload.error||'Passkey verification failed.');
-    await onTelegramSession(verifyPayload.auth);
+    await onTelegramSession(verifyPayload.auth,{deferView:true});
     status.textContent='Passkey verified. Unlocking your encrypted study records…';
-    await unlockWithPrfAssertion(credential.id,meta.prfSalt,new Uint8Array(prfResult),verifyPayload.keyWrap);
+    await unlockWithPrfAssertion(credential.id,meta.prfSalt,new Uint8Array(prfResult),verifyPayload.keyWrap,{showLockedScreen:false});
     status.textContent='';
-  } catch(e) { status.textContent=e.message||'Passkey sign-in failed.'; }
+  } catch(e) {
+    cryptoKey=null;currentEmail='';studentLabel='';allRecords=[];
+    applyRoleVisibility(false);setAuthenticationView(false);
+    try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(_) {}
+    status.textContent=e.message||'Passkey sign-in failed.';
+  }
   finally {button.disabled=false;}
 }
 function openPasskeyUnlockDialog() {
