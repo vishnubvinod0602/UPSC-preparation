@@ -4,7 +4,6 @@ const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
   '/dashdark/upsc-v84-reference-ui.css?v=84',
-  '/dashdark/reference-ashoka-emblem.png', '/dashdark/reference-parliament-header.jpg'
 ];
 const STATIC_PREFIXES = ['/vendor/', '/dashdark/', '/icons/'];
 
