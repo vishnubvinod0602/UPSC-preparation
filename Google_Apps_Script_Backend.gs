@@ -1082,6 +1082,10 @@ function googleCalendarSetEmail_(user, args) {
   const email = String(args[0] && args[0].email || "").trim().toLowerCase();
   if (!validGoogleEmail_(email)) throw new Error("Enter a valid Google account email address.");
 
+  // Create/read the shared calendar before taking the registration lock.
+  // googleCalendarGetOrCreateShared_ acquires the same ScriptLock internally;
+  // calling it from inside withCalendarLock_ deadlocks (or times out).
+  const shared = googleCalendarGetOrCreateShared_();
   return withCalendarLock_(function() {
     const record = googleCalendarStudentRow_(user.id);
     const registrations = googleCalendarStudentsSheet_().getDataRange().getValues();
@@ -1092,7 +1096,6 @@ function googleCalendarSetEmail_(user, args) {
       throw new Error("That Google email is already assigned to the other student. Each student must use a separate Google account.");
     }
 
-    const shared = googleCalendarGetOrCreateShared_();
     let personal = record.calendarId ? CalendarApp.getCalendarById(record.calendarId) : null;
     if (!personal) {
       personal = CalendarApp.createCalendar("UPSC CSE · Personal · " + (user.name || user.id), {
