@@ -1267,22 +1267,54 @@ function googleCalendarEventRegistry_() {
   }
   return sheet;
 }
-function googleCalendarUpsertAllDay_(calendar,item,identity,syncId) {
-  const date=googleCalendarDate_(item.date),registry=googleCalendarEventRegistry_();
+function googleCalendarCreateBatchContext_() {
+  const registry=googleCalendarEventRegistry_();
+  const rows=registry.getDataRange().getValues();
+  const index={};
+  for(let i=1;i<rows.length;i++){
+    const key=[rows[i][0],rows[i][1],rows[i][2]].map(String).join("\u001f");
+    if(!index[key])index[key]=i+1;
+  }
+  return {registry:registry,rows:rows,index:index,dayEvents:{},pendingUpdates:{},pendingAppends:[]};
+}
+function googleCalendarUpsertAllDay_(calendar,item,identity,syncId,context) {
+  const date=googleCalendarDate_(item.date),ctx=context||googleCalendarCreateBatchContext_();
   const key=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(identity)+":"+String(item.sourceKey))).replace(/=+$/g,"");
   const marker="UPSC_APP_KEY:"+key,calendarId=calendar.getId();
-  const rows=registry.getDataRange().getValues();let row=0,event=null;
-  for(let i=1;i<rows.length;i++)if(String(rows[i][0])===calendarId&&String(rows[i][1])===String(identity)&&String(rows[i][2])===String(item.sourceKey)){row=i+1;try{event=calendar.getEventById(String(rows[i][3]));}catch(e){event=null;}break;}
-  if(event){event.setTitle(String(item.summary||"UPSC study event"));event.setDescription((String(item.description||"")+"\n\n"+marker).trim());event.setAllDayDate(date);}
-  else {
-    const matches=calendar.getEventsForDay(date).filter(e=>String(e.getDescription()||"").split("\n").includes(marker));
+  const registryKey=[calendarId,String(identity),String(item.sourceKey)].join("\u001f");
+  const row=Number(ctx.index[registryKey]||0);let event=null;
+  if(row){const saved=ctx.rows[row-1];try{event=calendar.getEventById(String(saved[3]));}catch(e){event=null;}}
+  const dayKey=calendarId+":"+item.date;
+  if(!ctx.dayEvents[dayKey])ctx.dayEvents[dayKey]=calendar.getEventsForDay(date);
+  const dayEvents=ctx.dayEvents[dayKey];
+  if(event){
+    event.setTitle(String(item.summary||"UPSC study event"));
+    event.setDescription((String(item.description||"")+"\n\n"+marker).trim());
+    event.setAllDayDate(date);
+  } else {
+    const matches=dayEvents.filter(e=>String(e.getDescription()||"").split("\n").includes(marker));
     if(matches.length){event=matches[0];event.setTitle(String(item.summary||"UPSC study event"));event.setDescription((String(item.description||"")+"\n\n"+marker).trim());matches.slice(1).forEach(e=>e.deleteEvent());}
-    else event=calendar.createAllDayEvent(String(item.summary||"UPSC study event"),date,{description:(String(item.description||"")+"\n\n"+marker).trim()});
+    else {event=calendar.createAllDayEvent(String(item.summary||"UPSC study event"),date,{description:(String(item.description||"")+"\n\n"+marker).trim()});dayEvents.push(event);}
   }
   const values=[calendarId,String(identity),String(item.sourceKey),event.getId(),marker,new Date().toISOString(),String(syncId||"")];
-  if(row)registry.getRange(row,1,1,7).setValues([values]);else registry.appendRow(values);
+  if(row){ctx.pendingUpdates[row]=values;ctx.rows[row-1]=values;}
+  else {ctx.pendingAppends.push(values);ctx.rows.push(values);ctx.index[registryKey]=ctx.rows.length;}
   return marker;
 }
+function googleCalendarFlushBatchContext_(context) {
+  const rows=Object.keys(context.pendingUpdates).map(Number).sort((a,b)=>a-b);
+  let i=0;
+  while(i<rows.length){
+    const start=rows[i],values=[context.pendingUpdates[start]];let end=start;i++;
+    while(i<rows.length&&rows[i]===end+1){end=rows[i];values.push(context.pendingUpdates[end]);i++;}
+    context.registry.getRange(start,1,values.length,7).setValues(values);
+  }
+  if(context.pendingAppends.length){
+    const start=context.registry.getLastRow()+1;
+    context.registry.getRange(start,1,context.pendingAppends.length,7).setValues(context.pendingAppends);
+  }
+}
+
 function googleCalendarRemoveStale_(calendar,identity,activeMarkers) {
   const registry=googleCalendarEventRegistry_(),rows=registry.getDataRange().getValues(),calendarId=calendar.getId();
   const removeRows=[];let removed=0;
@@ -1372,6 +1404,14 @@ function googleCalendarSyncLockStatus_(user) {
 function googleCalendarSyncStateKey_(userId, syncId) {
   return "GCAL_SYNC_" + Utilities.base64EncodeWebSafe(String(userId) + ":" + String(syncId)).replace(/=+$/g, "").slice(0, 180);
 }
+function googleCalendarAssertNextBatch_(userId,syncId,batchIndex,totalBatches) {
+  const props=PropertiesService.getScriptProperties(),key=googleCalendarSyncStateKey_(userId,syncId),raw=props.getProperty(key);
+  if(!raw){if(batchIndex!==0)throw new Error("Calendar batches must start at batch 1. Restart synchronization.");return;}
+  let state;try{state=JSON.parse(raw);}catch(e){throw new Error("Calendar sync session is corrupted. Start a new sync.");}
+  if(state.userId!==String(userId)||state.syncId!==String(syncId)||Number(state.totalBatches)!==Number(totalBatches)||!Array.isArray(state.completed))throw new Error("Calendar sync session metadata changed. Start a new sync.");
+  const next=state.completed.length;
+  if(batchIndex>next||batchIndex<next&&state.completed[batchIndex]!==batchIndex)throw new Error("Calendar batches must be processed sequentially. Restart synchronization.");
+}
 function googleCalendarMarkSyncBatch_(userId, syncId, batchIndex, totalBatches) {
   const props=PropertiesService.getScriptProperties(),key=googleCalendarSyncStateKey_(userId,syncId);
   let state={userId:String(userId),syncId:String(syncId),totalBatches:Number(totalBatches),completed:[]};
@@ -1439,102 +1479,59 @@ function googleCalendarHardReset_() {
 }
 
 function googleCalendarSync_(user,args) {
-  let record = googleCalendarStudentRow_(user.id);
-  if (!record.email) throw new Error("Enter your Google account email and save calendar access before syncing.");
-  if (!record.calendarId || !CalendarApp.getCalendarById(record.calendarId)) {
-    const personalCreated = googleCalendarGetOrCreatePersonal_(user);
-    record = googleCalendarStudentRow_(user.id);
-    if (!personalCreated || !record.calendarId) throw new Error("Could not recreate your personal calendar after reset.");
+  const payload=args[0]||{};
+  const events=Array.isArray(payload.events)?payload.events:[];
+  const batchIndex=Number(payload.batchIndex),totalBatches=Number(payload.totalBatches),maxBatchSize=15;
+  const syncId=String(payload.syncId||"").trim();
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId))throw new Error("Invalid calendar sync session ID.");
+  if(events.length<1||events.length>maxBatchSize)throw new Error("Calendar sync batches must contain between 1 and 15 events. Empty batches are not allowed.");
+  if(!Number.isInteger(batchIndex)||!Number.isInteger(totalBatches)||batchIndex<0||totalBatches<1||batchIndex>=totalBatches||totalBatches>1000)throw new Error("Invalid calendar sync batch metadata.");
+
+  // Validate the complete batch before any calendar mutation, so malformed later
+  // entries cannot leave a partially-applied batch behind.
+  const normalizedEvents=[],seen={};
+  for(let i=0;i<events.length;i++){
+    const item=events[i];
+    if(!item||typeof item!=="object")throw new Error("Invalid calendar event at batch position "+(i+1)+".");
+    const sourceKey=String(item.sourceKey||"").slice(0,300),date=String(item.date||"");
+    googleCalendarDate_(date);
+    if(!sourceKey)throw new Error("Invalid calendar event at batch position "+(i+1)+".");
+    const scope=String(item.scope||""),uniqueKey=scope+":"+sourceKey;
+    if(seen[uniqueKey])throw new Error("Duplicate calendar event key in batch: "+sourceKey+".");
+    seen[uniqueKey]=true;
+    const normalized={sourceKey:sourceKey,date:date,summary:String(item.summary||"UPSC study event").slice(0,250),description:String(item.description||"").slice(0,1500)};
+    if(scope==="shared")googleCalendarValidateShared_(normalized);
+    else if(scope==="personal"){
+      if(!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey))throw new Error("Invalid personal event key.");
+    } else throw new Error("Invalid calendar event scope.");
+    normalized.scope=scope;normalizedEvents.push(normalized);
   }
 
-  const payload = args[0] || {};
-  const events = Array.isArray(payload.events) ? payload.events : [];
-  const batchIndex = Number(payload.batchIndex);
-  const totalBatches = Number(payload.totalBatches);
-  const maxBatchSize = 10;
-  const syncId = String(payload.syncId || "").trim();
-  if (!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
-
-  if (events.length > maxBatchSize) {
-    throw new Error("Calendar sync batch is too large. Maximum 10 events per request.");
+  let record=googleCalendarStudentRow_(user.id);
+  if(!record.email)throw new Error("Enter your Google account email and save calendar access before syncing.");
+  if(!record.calendarId||!CalendarApp.getCalendarById(record.calendarId)){
+    const personalCreated=googleCalendarGetOrCreatePersonal_(user);record=googleCalendarStudentRow_(user.id);
+    if(!personalCreated||!record.calendarId)throw new Error("Could not recreate your personal calendar after reset.");
   }
-  if (!Number.isInteger(batchIndex) || !Number.isInteger(totalBatches) || batchIndex < 0 || totalBatches < 1 || batchIndex >= totalBatches || totalBatches > 1000) {
-    throw new Error("Invalid calendar sync batch metadata.");
-  }
-
-  // The first batch atomically claims the shared lease; later batches must prove ownership.
-  if (batchIndex === 0) googleCalendarSyncLockClaim_(user,syncId,totalBatches);
-
-  // Resolve calendars before taking the event-write lock. The shared-calendar
-  // helper uses its own lock internally, so this avoids nested lock acquisition.
-  const shared = googleCalendarGetOrCreateShared_();
-  const personal = CalendarApp.getCalendarById(record.calendarId);
-  if (!personal) {
-    throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
-  }
-
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(1200)) {
-    throw new Error("Another calendar sync is already running. Wait 10 seconds and retry; no events were changed by this request.");
-  }
-
-  try {
-    // Verify/renew ownership while holding the same lock that protects event writes.
+  if(batchIndex===0)googleCalendarSyncLockClaim_(user,syncId,totalBatches);
+  const shared=googleCalendarGetOrCreateShared_(),personal=CalendarApp.getCalendarById(record.calendarId);
+  if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(5000))throw new Error("Another calendar sync is running. Retry this batch; no stale-event cleanup was run.");
+  try{
     googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches);
-    let sharedCount = 0;
-    let personalCount = 0;
-
-    for (let i = 0; i < events.length; i++) {
-      const item = events[i];
-      if (!item || typeof item !== "object") {
-        throw new Error("Invalid calendar event at batch position " + (i + 1) + ".");
-      }
-
-      const sourceKey = String(item.sourceKey || "").slice(0, 300);
-      const date = String(item.date || "");
-      googleCalendarDate_(date);
-      if (!sourceKey) throw new Error("Invalid calendar event at batch position " + (i + 1) + ".");
-
-      const normalized = {
-        sourceKey: sourceKey,
-        date: date,
-        summary: String(item.summary || "UPSC study event").slice(0, 250),
-        description: String(item.description || "").slice(0, 1500)
-      };
-
-      if (item.scope === "shared") {
-        googleCalendarValidateShared_(normalized);
-        googleCalendarUpsertAllDay_(shared, normalized, "shared", syncId);
-        sharedCount++;
-      } else if (item.scope === "personal") {
-        if (!/^personal-(progress|mock|csat|pyq|revision|error)-[A-Za-z0-9_-]{1,260}$/.test(sourceKey)) {
-          throw new Error("Invalid personal event key.");
-        }
-        googleCalendarUpsertAllDay_(personal, normalized, String(user.id), syncId);
-        personalCount++;
-      } else {
-        throw new Error("Invalid calendar event scope.");
-      }
+    googleCalendarAssertNextBatch_(user.id,syncId,batchIndex,totalBatches);
+    const context=googleCalendarCreateBatchContext_();
+    let sharedCount=0,personalCount=0;
+    for(let i=0;i<normalizedEvents.length;i++){
+      const item=normalizedEvents[i];
+      if(item.scope==="shared"){googleCalendarUpsertAllDay_(shared,item,"shared",syncId,context);sharedCount++;}
+      else {googleCalendarUpsertAllDay_(personal,item,String(user.id),syncId,context);personalCount++;}
     }
-
-    googleCalendarMarkSyncBatch_(user.id, syncId, batchIndex, totalBatches);
-    // Stale events are deleted only by the separate finalization action after every batch is confirmed.
-    return {
-      ok: true,
-      connected: true,
-      batchIndex: batchIndex,
-      totalBatches: totalBatches,
-      batchComplete: true,
-      sharedSynced: sharedCount,
-      personalSynced: personalCount,
-      synced: sharedCount + personalCount,
-      removedShared: 0,
-      removedPersonal: 0,
-      message: "Calendar sync batch " + (batchIndex + 1) + " of " + totalBatches + " completed."
-    };
-  } finally {
-    lock.releaseLock();
-  }
+    googleCalendarFlushBatchContext_(context);
+    googleCalendarMarkSyncBatch_(user.id,syncId,batchIndex,totalBatches);
+    return {ok:true,connected:true,batchIndex:batchIndex,totalBatches:totalBatches,batchComplete:true,sharedSynced:sharedCount,personalSynced:personalCount,synced:sharedCount+personalCount,removedShared:0,removedPersonal:0,message:"Calendar sync batch "+(batchIndex+1)+" of "+totalBatches+" completed."};
+  } finally {lock.releaseLock();}
 }
 
 function telegramDailyPlanSheet_() {

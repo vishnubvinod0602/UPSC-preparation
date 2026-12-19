@@ -19,10 +19,16 @@ if(!finalize.includes('const guard=LockService.getScriptLock()')||!finalize.incl
 if(!claim.includes('Number(current.totalBatches)===Number(totalBatches)')) failures.push('Lease reuse does not validate total batch count.');
 if(!abort.includes('String(current.ownerId)!==String(user.id)')||!abort.includes('String(current.syncId)!==syncId')) failures.push('Abort is not guarded by session ownership.');
 for(const action of ['googleCalendarAbortSync','googleCalendarSyncLockStatus']) if(!api.includes(`action === "${action}"`)||!gs.includes(`action==="${action}"`)) failures.push(`Missing backend/API route for ${action}.`);
-if(!html.includes('window.setInterval(refreshCalendarLockIfNeeded,60000)')||!html.includes("document.visibilityState!=='visible'")||!html.includes("document.addEventListener('visibilitychange'")) failures.push('Visible-tab, throttled student lock status polling is missing.');
+if(!html.includes('window.setInterval(refreshCalendarLockIfNeeded,15000)')||!html.includes("document.visibilityState!=='visible'")||!html.includes("document.addEventListener('visibilitychange'")) failures.push('Visible-tab, throttled student lock status polling is missing.');
 if(!html.includes("await gas('googleCalendarAbortSync',{syncId})")) failures.push('Failed sync does not attempt owner-checked cancellation.');
-if(!html.includes('const batchSize=10;')) failures.push('Frontend calendar batch size is not 10.');
-if(!sync.includes('const maxBatchSize = 10;')||!sync.includes('Maximum 10 events per request.')) failures.push('Apps Script does not enforce the 10-event batch limit.');
-if(!api.includes('events.length>10')||!api.includes('up to 10 events per batch')) failures.push('Netlify API does not enforce the 10-event batch limit.');
+if(!html.includes('const batchSize=15;')) failures.push('Frontend calendar batch size is not 15.');
+if(!sync.includes('events.length<1||events.length>maxBatchSize')) failures.push('Apps Script does not reject empty or oversized batches.');
+if(!api.includes('events.length<1||events.length>15')) failures.push('Netlify API does not reject empty batches.');
+if(!html.includes('events.length===0')) failures.push('Frontend does not prevent empty sync/finalization.');
+if(!sync.includes('googleCalendarAssertNextBatch_(user.id,syncId,batchIndex,totalBatches)')) failures.push('Apps Script does not enforce sequential batch order.');
+if(!sync.includes('googleCalendarCreateBatchContext_()')) failures.push('Apps Script does not reuse registry/calendar-day lookups within a batch.');
+if(!html.includes('window.setInterval(refreshCalendarLockIfNeeded,15000)')) failures.push('Calendar lock polling is not aligned to the documented 15-second interval.');
+if(!sync.includes('maxBatchSize=15')||!sync.includes('events.length>maxBatchSize')) failures.push('Apps Script does not enforce the 15-event batch limit.');
+if(!api.includes('events.length>15')||!api.includes('events.length<1')) failures.push('Netlify API does not enforce the 15-event batch limit.');
 if(failures.length){console.error('Calendar sync lock verification failed:');for(const f of failures)console.error(' - '+f);process.exit(1);}
 console.log('Calendar sync lock static protocol checks passed.');

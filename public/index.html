@@ -3367,9 +3367,9 @@ if(!window.__upscCalendarLockPolling){
     calendarLockRefreshInFlight=true;
     try{await refreshGoogleCalendarSyncLock();}finally{calendarLockRefreshInFlight=false;}
   };
-  // The shared lock lease lasts 15 minutes; a 60-second visible-tab check is
-  // sufficient and avoids continuous Apps Script calls from background tabs.
-  window.setInterval(refreshCalendarLockIfNeeded,60000);
+  // Refresh every 15 seconds only while visible; hidden tabs are skipped and
+  // overlapping requests are suppressed above.
+  window.setInterval(refreshCalendarLockIfNeeded,15000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshCalendarLockIfNeeded();});
 }
 async function diagnoseGoogleCalendarConnection(){
@@ -3402,8 +3402,9 @@ async function syncGoogleCalendar(){
   const syncId=`gcal_${(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch(_){return `${Date.now()}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;}})()}`;
   try{
     const events=buildGoogleCalendarEvents();
-    const batchSize=10;
-    const totalBatches=Math.max(1,Math.ceil(events.length/batchSize));
+    const batchSize=15;
+    if(!Array.isArray(events)||events.length===0)throw new Error("There are no valid calendar events to synchronize. Existing calendar events were left unchanged.");
+    const totalBatches=Math.ceil(events.length/batchSize);
     if(totalBatches>1000)throw new Error(`This sync contains ${totalBatches} batches; the current safe limit is 1,000. No calendar cleanup was started.`);
     let synced=0;
     googleCalendarProgress(0,events.length,0,totalBatches,'Preparing calendar sync');
@@ -3412,7 +3413,7 @@ async function syncGoogleCalendar(){
       googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Sending batch ${batchIndex+1} of ${totalBatches}`);
       const result=await gas('googleCalendarSync',{events:batch,batchIndex,totalBatches,syncId});
       const accepted=Number(result.synced);
-      if(!Number.isFinite(accepted)||accepted<0||accepted>batch.length)throw new Error(`Batch ${batchIndex+1} returned an invalid sync count. Cleanup was not run.`);
+      if(!Number.isFinite(accepted)||accepted!==batch.length||result.batchComplete!==true||Number(result.batchIndex)!==batchIndex||Number(result.totalBatches)!==totalBatches)throw new Error(`Batch ${batchIndex+1} was not fully confirmed. Cleanup was not run.`);
       synced+=accepted;
       googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Saved batch ${batchIndex+1} of ${totalBatches}`);
     }
