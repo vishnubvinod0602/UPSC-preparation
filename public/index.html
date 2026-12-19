@@ -1392,6 +1392,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
   <link rel="preload" href="/dashdark/upsc-dashdark.css" as="style" fetchpriority="high">
   <link rel="stylesheet" href="/dashdark/upsc-dashdark.css">
   <link rel="stylesheet" href="/dashdark/upsc-light-theme.css">
+  <link rel="stylesheet" href="/dashdark/upsc-reference-layout-warm.css">
   <link rel="stylesheet" href="/dashdark/upsc-login-theme.css">
   <style id="subject-tracker-heading-visibility-fix">
     /* Loaded after theme CSS: keep every Subject Tracker heading legible. */
@@ -1417,7 +1418,290 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
       font-size:12px!important;font-weight:800!important;
     }
     #signedIn #tab-subjectTracker .tracker-table thead {visibility:visible!important;opacity:1!important;}
+
+    /* Authenticated workspace: persistent identity header + structured navigation */
+    body.is-authenticated .app-header {
+      display:block!important; position:sticky!important; top:0!important; z-index:2500!important;
+      padding:12px 24px!important; min-height:76px!important; overflow:visible!important;
+      background:linear-gradient(112deg,#102b34 0%,#173f45 62%,#245b55 100%)!important;
+      border-bottom:1px solid rgba(215,168,91,.55)!important; box-shadow:0 8px 26px rgba(12,35,39,.14)!important;
+    }
+    body.is-authenticated .app-header:before,body.is-authenticated .app-header:after {display:none!important;}
+    body.is-authenticated .header-inner {max-width:1480px!important;min-height:50px!important;align-items:center!important;gap:18px!important;}
+    body.is-authenticated .brand-lockup {gap:11px!important;min-width:0!important;}
+    body.is-authenticated .brand-mark {width:42px!important;height:42px!important;border-radius:13px!important;font-size:22px!important;flex:0 0 auto!important;}
+    body.is-authenticated .brand-kicker {font-size:8px!important;letter-spacing:.17em!important;}
+    body.is-authenticated .app-header h1 {font-size:18px!important;white-space:nowrap!important;}
+    body.is-authenticated .app-header p {font-size:10px!important;margin-top:3px!important;}
+    body.is-authenticated .header-meta {margin-left:auto!important;justify-content:flex-end!important;font-size:9px!important;white-space:nowrap!important;}
+    .authenticated-header-tools {display:none;align-items:center;gap:12px;margin-left:8px;}
+    body.is-authenticated .authenticated-header-tools {display:flex!important;}
+    .authenticated-account {display:flex;align-items:center;gap:9px;min-width:0;color:#f5f8f6;}
+    .account-avatar {display:grid;place-items:center;overflow:hidden;width:38px;height:38px;border-radius:50%;background:rgba(215,168,91,.18);border:1px solid rgba(231,197,142,.65);color:#e7c58e;font-size:12px;flex:0 0 auto;}
+    .account-avatar img {display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;}
+    .profile-photo-preview {width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid #d7a85b;background:#f1f5f2;display:block;}
+    .profile-photo-actions {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;}
+    .authenticated-account small {display:block;color:#c3d4ce;font-size:8px;font-weight:900;letter-spacing:.14em;}
+    .authenticated-account strong {display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:11px;font-weight:800;}
+    .header-signout {padding:9px 12px!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:9px!important;background:rgba(255,255,255,.09)!important;color:#fff!important;font-size:10px!important;font-weight:800!important;white-space:nowrap;}
+    .header-signout:hover {background:rgba(255,255,255,.17)!important;}
+    body.is-authenticated main {max-width:1480px!important;margin:20px auto 60px!important;padding:0 24px!important;}
+    body.is-authenticated #signedIn {margin:0!important;padding:0!important;display:block!important;}
+    body.is-authenticated #signedIn > .topline {display:none!important;}
+    body.is-authenticated #workspace {padding-top:0!important;}
+    @media(min-width:981px) {body.is-authenticated #workspace {margin-left:238px!important;}}
+    body.is-authenticated #workspace > .workspace-intro {display:flex!important;align-items:end!important;margin:0 0 18px!important;padding:0 0 13px!important;border-bottom:1px solid #e0e8e5!important;}
+    body.is-authenticated .workspace-intro h2 {font-size:23px!important;}
+    body.is-authenticated .workspace-intro p {font-size:10px!important;}
+    body.is-authenticated #workspaceSidebar {
+      position:fixed!important;left:16px!important;top:94px!important;bottom:14px!important;right:auto!important;
+      width:218px!important;height:auto!important;max-height:none!important;overflow-y:auto!important;
+      padding:13px 10px!important;border:1px solid #dfe8e4!important;border-radius:17px!important;
+      background:rgba(255,255,255,.97)!important;box-shadow:0 12px 34px rgba(22,42,52,.10)!important;
+      backdrop-filter:blur(16px)!important;scrollbar-width:thin!important;
+    }
+    body.is-authenticated #workspaceSidebar.menu-open {width:218px!important;}
+    body.is-authenticated #workspaceSidebar .sidebar-heading {display:flex!important;align-items:center!important;justify-content:space-between!important;padding:2px 5px 12px!important;margin-bottom:8px!important;border-bottom:1px solid #edf1ef!important;}
+    body.is-authenticated #workspaceSidebar .sidebar-heading-label {display:block!important;color:#8b9a95!important;font-size:9px!important;font-weight:900!important;letter-spacing:.16em!important;}
+    body.is-authenticated #workspaceSidebar .sidebar-toggle {min-height:30px!important;width:34px!important;padding:5px!important;border-radius:8px!important;background:#edf4f1!important;color:#28564f!important;font-size:14px!important;}
+    body.is-authenticated #workspaceSidebar .workspace-nav-items {display:grid!important;gap:4px!important;}
+    body.is-authenticated #workspaceSidebar .nav-group-label {padding:13px 9px 5px!important;color:#899891!important;font-size:8px!important;letter-spacing:.15em!important;}
+    body.is-authenticated #workspaceSidebar .tab {display:flex!important;align-items:center!important;gap:11px!important;width:100%!important;min-height:39px!important;padding:8px 10px!important;border:1px solid transparent!important;border-radius:10px!important;background:transparent!important;color:#53645e!important;text-align:left!important;font-size:11px!important;font-weight:750!important;}
+    body.is-authenticated #workspaceSidebar .tab:hover {background:#f1f6f3!important;color:#28564f!important;}
+    body.is-authenticated #workspaceSidebar .tab.active {background:#173f45!important;color:#fff!important;border-color:#173f45!important;box-shadow:0 4px 10px rgba(23,63,69,.14)!important;}
+    body.is-authenticated #workspaceSidebar .nav-icon {display:grid!important;place-items:center!important;width:23px!important;height:23px!important;flex:0 0 23px!important;border-radius:7px!important;background:rgba(35,92,85,.08)!important;color:#36766b!important;font-size:13px!important;}
+    body.is-authenticated #workspaceSidebar .tab.active .nav-icon {background:rgba(255,255,255,.14)!important;color:#f0d29b!important;}
+    body.is-authenticated #workspaceSidebar:not(.menu-open) {width:218px!important;height:auto!important;overflow-y:auto!important;}
+    body.is-authenticated #workspaceSidebar:not(.menu-open) .workspace-nav-items {display:grid!important;}
+    body.is-authenticated #workspaceSidebar:not(.menu-open) .sidebar-heading-label {display:block!important;}
+    body.is-authenticated #workspaceSidebar:not(.menu-open) .sidebar-toggle::after {content:none!important;}
+    body.is-authenticated #workspaceSidebar .tab.hidden {display:none!important;}
+    body.is-authenticated .tabpane {min-width:0!important;}
+    @media(max-width:980px) {
+      body.is-authenticated .app-header {padding:10px 14px!important;min-height:66px!important;}
+      body.is-authenticated .header-inner {flex-wrap:wrap!important;gap:8px!important;}
+      body.is-authenticated .brand-mark {width:36px!important;height:36px!important;}
+      body.is-authenticated .app-header h1 {font-size:15px!important;}
+      body.is-authenticated .app-header p,body.is-authenticated .header-meta {display:none!important;}
+      body.is-authenticated .authenticated-header-tools {margin-left:auto!important;gap:7px!important;}
+      body.is-authenticated .authenticated-account strong {max-width:110px!important;}
+      body.is-authenticated .account-avatar {width:30px!important;height:30px!important;}
+      body.is-authenticated .header-signout {padding:8px 9px!important;font-size:9px!important;}
+      body.is-authenticated main {margin:14px auto 50px!important;padding:0 12px!important;}
+      body.is-authenticated #workspace > .workspace-intro {margin:0 0 14px!important;display:block!important;}
+      body.is-authenticated #workspaceSidebar {top:76px!important;left:10px!important;bottom:10px!important;width:min(290px,calc(100vw - 20px))!important;max-height:calc(100dvh - 86px)!important;z-index:3200!important;transform:translateX(calc(-100% - 18px));transition:transform .22s ease!important;}
+      body.is-authenticated #workspaceSidebar.menu-open {transform:translateX(0)!important;width:min(290px,calc(100vw - 20px))!important;}
+      body.is-authenticated #workspaceSidebar:not(.menu-open) {width:48px!important;height:46px!important;bottom:auto!important;overflow:hidden!important;padding:5px!important;transform:translateX(0)!important;}
+      body.is-authenticated #workspaceSidebar:not(.menu-open) .workspace-nav-items {display:none!important;}
+      body.is-authenticated #workspaceSidebar:not(.menu-open) .sidebar-heading {border:0!important;padding:0!important;margin:0!important;}
+      body.is-authenticated #workspaceSidebar:not(.menu-open) .sidebar-heading-label {display:none!important;}
+      body.is-authenticated #workspaceSidebar:not(.menu-open) .sidebar-toggle {width:36px!important;height:36px!important;}
+    }
+    @media(max-width:420px) {
+      body.is-authenticated .brand-kicker {font-size:7px!important;}
+      body.is-authenticated .app-header h1 {font-size:13px!important;}
+      body.is-authenticated .authenticated-account small {font-size:7px!important;}
+      body.is-authenticated .authenticated-account strong {max-width:82px!important;font-size:10px!important;}
+      body.is-authenticated .header-signout {font-size:8px!important;padding:7px!important;}
+    }
   </style>
+
+<style id="reference-dashboard-design">
+:root{
+ --ink:#14283a;--muted:#53697a;--line:#dce7eb;--bg:#f4f7f8;
+ --blue:#007f80;--blue2:#e4f5f2;--green:#078d67;--red:#b5473d;
+ --paper:#fff;--navy:#002f38;--gold:#d7b45e;
+ --shadow:0 5px 18px rgba(0,43,52,.075);
+}
+body{background:#f4f7f8;color:var(--ink)}
+.app-header{
+ position:sticky;top:0;z-index:1000;min-height:88px;padding:12px 28px;
+ background:linear-gradient(105deg,#002b35 0%,#003d46 54%,#002c38 100%);
+ border-bottom:2px solid rgba(215,180,94,.42);box-shadow:0 5px 20px rgba(0,30,38,.18)
+}
+.app-header:before{width:520px;height:520px;right:24%;top:-390px;border-color:rgba(255,255,255,.07)}
+.app-header:after{width:340px;height:340px;right:30%;top:-270px;border-color:rgba(255,255,255,.06)}
+.header-inner{max-width:none;min-height:62px;gap:18px}
+.brand-lockup{gap:15px;min-width:290px}
+.brand-mark{width:55px;height:55px;border-radius:50%;background:linear-gradient(145deg,#f0d58c,#c39a45);color:#063a40;border:2px solid rgba(255,255,255,.28);box-shadow:0 0 0 3px rgba(215,180,94,.12)}
+.brand-mark span{color:#fff}
+.app-header .brand-kicker{color:#d9bd78;font-size:9px;letter-spacing:.16em}
+.app-header h1{font-size:clamp(18px,2vw,25px);line-height:1.12;letter-spacing:-.035em;color:#fff}
+.app-header h1 span{color:#e5c77f}
+.app-header p{font-size:11px;color:#c8dddc}
+.header-meta{margin-left:auto;color:#d8e8e7;font-size:10px;letter-spacing:.08em;white-space:nowrap}
+.authenticated-header-tools{gap:12px}
+.authenticated-account{display:flex;align-items:center;gap:10px;padding:5px 12px;border-left:1px solid rgba(255,255,255,.2)}
+.authenticated-account small{color:#b8d3d2;font-size:9px;letter-spacing:.12em}
+.authenticated-account strong{color:#fff;font-size:13px}
+.account-avatar{width:48px;height:48px;border:2px solid #d7b45e;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+.header-signout{border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;padding:9px 12px}
+main{max-width:none;margin:0 auto 50px;padding:0 24px 0 300px}
+#signedIn{max-width:none}
+#workspace{display:grid;grid-template-columns:260px minmax(0,1fr);align-items:start;gap:22px;max-width:none}
+#workspaceSidebar{
+ position:sticky;top:104px;grid-column:1;grid-row:1 / span 2;max-height:calc(100vh - 122px);overflow:auto;
+ margin:0 0 20px;padding:17px 13px;border-radius:0 0 18px 18px;
+ background:linear-gradient(180deg,#003943 0%,#002d37 100%);
+ border:1px solid rgba(0,72,80,.55);box-shadow:0 10px 26px rgba(0,40,48,.16)
+}
+#workspaceSidebar .sidebar-heading{color:#d8c17f;border-bottom:1px solid rgba(255,255,255,.16);padding:0 5px 12px}
+#workspaceSidebar .sidebar-heading-label{color:#d8c17f;font-weight:800;letter-spacing:.15em}
+#workspaceSidebar .nav-group-label{color:#65d4cb;font-size:10px;font-weight:900;letter-spacing:.12em;margin:17px 8px 7px}
+#workspaceSidebar .tab{
+ display:flex;align-items:center;width:100%;min-height:39px;margin:3px 0;padding:8px 10px;
+ border:0;border-radius:9px;background:transparent;color:#edf7f6;text-align:left;
+ box-shadow:none;font-size:13px;font-weight:600;transition:background .16s ease,color .16s ease
+}
+#workspaceSidebar .tab:hover{background:rgba(255,255,255,.09);color:#fff;transform:none}
+#workspaceSidebar .tab.active{background:linear-gradient(100deg,#078b89,#0aa4a0);color:#fff;box-shadow:0 5px 14px rgba(0,0,0,.16)}
+#workspaceSidebar .nav-icon{width:26px;min-width:26px;color:#e4c87e;font-size:17px}
+#workspaceSidebar .tab.active .nav-icon{color:#fff}
+#workspaceNavItems{display:block!important;opacity:1!important;visibility:visible!important}
+#workspaceSidebar .sidebar-toggle{display:none}
+#workspace>.tabpane{grid-column:2;grid-row:1;min-width:0}
+.workspace-intro{grid-column:2;grid-row:1}
+#workspace>.tabpane{grid-row:2}
+#tab-dashboard{min-width:0}
+.dashboard-v2 .dash-welcome{
+ border-radius:17px;padding:24px 28px;background:linear-gradient(105deg,#003943,#07515a 58%,#00323c);
+ color:#fff;box-shadow:0 8px 24px rgba(0,49,57,.16);border:1px solid rgba(215,180,94,.25)
+}
+.dashboard-v2 .dash-welcome h1,.dashboard-v2 .dash-welcome p{color:#fff}
+.dashboard-v2 .dash-welcome em{color:#e5c77f}
+.dashboard-v2 .dash-eyebrow{color:#9de0d8}
+.dashboard-v2 .dash-countdown-card{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2);color:#fff}
+.dashboard-v2 .dash-countdown-label,.dashboard-v2 .dash-countdown-date{color:#d8e8e7}
+.dashboard-v2 .dash-countdown-unit strong{color:#fff}
+.card,.dashboard-v2 .card{border:1px solid #e0e9eb;border-radius:15px;box-shadow:0 4px 16px rgba(0,43,52,.065)}
+.dashboard-v2 .section-kicker,.section-kicker{color:#087f7c}
+.btn-primary,.dash-primary{background:#007f80;border-color:#007f80}
+.btn-primary:hover,.dash-primary:hover{background:#00696d;border-color:#00696d}
+@media(max-width:1050px){
+ main{padding:0 16px}
+ #workspace{grid-template-columns:1fr;gap:12px}
+ #workspaceSidebar{position:relative;top:auto;grid-column:1;grid-row:auto;max-height:none;border-radius:14px;margin:0}
+ #workspaceSidebar .sidebar-toggle{display:inline-flex}
+ #workspaceNavItems{display:none!important}
+ #workspaceSidebar.is-open #workspaceNavItems{display:block!important}
+ .workspace-intro{grid-column:1;grid-row:auto}
+ #workspace>.tabpane{grid-column:1;grid-row:auto}
+ .header-meta{display:none}
+}
+@media(max-width:650px){
+ .app-header{padding:10px 12px;position:relative}
+ .header-inner{gap:8px;flex-wrap:wrap}
+ .brand-lockup{min-width:0;gap:9px}
+ .brand-mark{width:42px;height:42px;font-size:20px}
+ .app-header h1{font-size:16px}
+ .app-header p{font-size:10px}
+ .authenticated-account{padding:3px 6px}
+ .account-avatar{width:36px;height:36px}
+ .authenticated-account small{display:none}
+ .authenticated-account strong{font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis}
+ .header-signout{font-size:10px;padding:7px}
+ main{padding:0 10px;margin-top:12px}
+ .dashboard-v2 .dash-welcome{padding:18px}
+}
+</style>
+
+<style id="reference-layout-v71">
+
+/* v71: structural match to the supplied reference dashboard. */
+:root{--warm-bg:#F2E9E2;--warm-plum:#70508F;--warm-lav:#E9E1F3;--warm-coral:#D97862;--warm-saffron:#F7EBD4;--warm-olive:#E9EFDF;--warm-ink:#302638;--warm-muted:#685d70;--warm-line:#e3d7d0}
+html,body{background:var(--warm-bg)!important;color:var(--warm-ink)!important}
+.app-header{position:sticky!important;top:0!important;z-index:100!important;background:linear-gradient(100deg,#49325f,#70508F 56%,#58406e)!important;color:#fff!important;border:0!important;border-bottom:3px solid #D97862!important;box-shadow:0 5px 20px #39244925!important;padding:9px 24px!important}
+.app-header .header-inner{max-width:none!important;display:grid!important;grid-template-columns:minmax(270px,1fr) auto auto!important;gap:22px!important;align-items:center!important}
+.app-header .brand-lockup{display:flex!important;align-items:center!important;gap:14px!important}
+.app-header .brand-mark{width:54px!important;height:54px!important;border-radius:50%!important;background:#F7EBD4!important;color:#70508F!important;border:2px solid #e6cda9!important;display:grid!important;place-items:center!important;font-size:23px!important}
+.app-header .brand-kicker{display:none!important}
+.app-header .brand-lockup h1{font-size:clamp(19px,2vw,27px)!important;line-height:1.1!important;color:#fff!important;margin:0!important;letter-spacing:-.03em!important}
+.app-header .brand-lockup h1 span{color:#F7EBD4!important}
+.app-header .brand-lockup p{display:none!important}
+.app-header .header-meta{display:flex!important;align-items:center!important;gap:14px!important;color:#fff!important;font-size:13px!important;font-weight:700!important;letter-spacing:.03em!important}
+.app-header .header-meta span:nth-of-type(2){font-size:15px!important}
+.app-header .header-meta span:nth-of-type(3){display:none!important}
+.app-header .header-meta i{height:26px!important;border-left:1px solid #ffffff55!important}
+.app-header .authenticated-header-tools{display:flex!important;align-items:center!important;gap:16px!important}
+.app-header .authenticated-account{display:flex!important;align-items:center!important;gap:10px!important;color:#fff!important}
+.app-header .authenticated-account small{color:#eadff2!important}
+.app-header .authenticated-account strong{color:#fff!important;font-size:14px!important}
+.app-header .account-avatar{width:48px!important;height:48px!important;border:2px solid #F7EBD4!important}
+.app-header .header-signout{background:#ffffff1c!important;border:1px solid #ffffff55!important;color:#fff!important;border-radius:9px!important;padding:9px 13px!important}
+main{max-width:none!important;width:100%!important;margin:0!important;padding:0!important}
+#workspace{display:grid!important;grid-template-columns:258px minmax(0,1fr)!important;grid-template-rows:auto 1fr!important;gap:0 22px!important;max-width:none!important;width:100%!important;padding:18px 22px 28px 0!important;align-items:start!important}
+#workspace .workspace-intro{display:none!important}
+#workspaceSidebar{grid-column:1!important;grid-row:1 / span 2!important;position:sticky!important;top:82px!important;display:block!important;width:100%!important;max-height:calc(100vh - 100px)!important;overflow:auto!important;margin:0!important;padding:15px 12px 20px!important;background:#E9E1F3!important;border:0!important;border-right:1px solid #d6c8e1!important;border-radius:0 18px 18px 0!important;box-shadow:5px 6px 20px #49325f0d!important}
+#workspaceSidebar .sidebar-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:4px 9px 13px!important;border-bottom:1px solid #d5c8df!important;margin-bottom:12px!important}
+#workspaceSidebar .sidebar-heading-label,#workspaceSidebar .nav-group-label{color:#70508F!important;font-size:10px!important;font-weight:850!important;letter-spacing:.1em!important}
+#workspaceSidebar .nav-group-label{padding:14px 10px 6px!important}
+#workspaceSidebar .tab{display:flex!important;width:100%!important;align-items:center!important;gap:11px!important;min-height:40px!important;margin:2px 0!important;padding:8px 11px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:#493b52!important;text-align:left!important;box-shadow:none!important;font-size:13px!important;font-weight:650!important}
+#workspaceSidebar .tab .nav-icon{width:20px!important;color:#70508F!important;font-size:17px!important}
+#workspaceSidebar .tab.active{background:#70508F!important;color:#fff!important;box-shadow:0 4px 12px #70508f30!important}
+#workspaceSidebar .tab.active .nav-icon,#workspaceSidebar .tab.active .nav-label{color:#fff!important}
+#workspaceSidebar .tab:hover:not(.active){background:#f8f4fa!important}
+#workspaceNavItems{display:block!important}
+#workspace>.tabpane{grid-column:2!important;grid-row:1 / span 2!important;min-width:0!important;width:100%!important;padding:0!important}
+#tab-dashboard{display:block!important;min-width:0!important}
+#tab-dashboard .dash-welcome{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:22px!important;margin:0 0 17px!important;padding:17px 22px!important;border-radius:15px!important;background:linear-gradient(110deg,#70508F,#806399 68%,#D97862)!important;border:0!important;box-shadow:0 7px 18px #70508f24!important}
+#tab-dashboard .dash-eyebrow{color:#F7EBD4!important;font-size:9px!important;letter-spacing:.12em!important}
+#tab-dashboard .dash-welcome h1{font-size:clamp(22px,2.2vw,31px)!important;line-height:1.14!important;margin:6px 0!important;color:#fff!important;letter-spacing:-.035em!important}
+#tab-dashboard .dash-welcome h1 em{color:#F7EBD4!important}
+#tab-dashboard .dash-welcome-copy>p{color:#f7f0fa!important;font-size:12px!important}
+#tab-dashboard .dash-actions{margin-top:10px!important;gap:8px!important}
+#tab-dashboard .dash-primary{background:#70508F!important;color:#fff!important;border:1px solid #70508F!important}
+#tab-dashboard .dash-secondary{background:#F7EBD4!important;color:#51396d!important;border:1px solid #ecd8b4!important}
+#tab-dashboard .dash-countdown-card{min-width:235px!important;padding:13px 16px!important;background:#E9E1F3!important;border:1px solid #d8c9e3!important;color:#493b52!important;box-shadow:none!important}
+#tab-dashboard .dash-countdown-label,#tab-dashboard .dash-countdown-date,#tab-dashboard .dash-countdown-status{color:#70508F!important}
+#tab-dashboard .dash-countdown-unit strong{color:#51396d!important;font-size:27px!important}
+#tab-dashboard .dash-countdown-unit span{color:#70508F!important}
+#tab-dashboard .dash-section-heading{display:none!important}
+#tab-dashboard .dash-metrics{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0 0 16px!important}
+#tab-dashboard .dash-metric{min-height:105px!important;padding:14px 15px!important;border-radius:13px!important;background:#fffaf6!important;border:1px solid var(--warm-line)!important;box-shadow:0 3px 12px #49325f0d!important}
+#tab-dashboard .dash-metric-top{display:flex!important;align-items:center!important;justify-content:space-between!important}
+#tab-dashboard .dash-metric-icon{width:38px!important;height:38px!important;border-radius:11px!important}
+#tab-dashboard .dash-metric-icon.indigo{background:#E9E1F3!important;color:#70508F!important}
+#tab-dashboard .dash-metric-icon.teal{background:#E9EFDF!important;color:#657c4c!important}
+#tab-dashboard .dash-metric-icon.amber{background:#F7EBD4!important;color:#a8782c!important}
+#tab-dashboard .dash-metric-icon.rose{background:#f7e1dc!important;color:#D97862!important}
+#tab-dashboard .dash-metric-caption{color:#8a7a8e!important}
+#tab-dashboard .dash-metric>strong{color:#302638!important;font-size:26px!important;margin:7px 0 0!important}
+#tab-dashboard .dash-metric-name{color:#493b52!important;font-size:11px!important}
+#tab-dashboard .dash-metric-foot{color:#817486!important}
+#tab-dashboard .dash-quick-actions{display:none!important}
+#tab-dashboard .dash-main-grid{display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(300px,.88fr)!important;gap:14px!important;align-items:stretch!important;margin-bottom:14px!important}
+#tab-dashboard .dash-column{gap:13px!important}
+#tab-dashboard .dash-panel{padding:16px!important;border:1px solid var(--warm-line)!important;border-radius:14px!important;background:#fffaf6!important;box-shadow:0 3px 13px #49325f0d!important}
+#tab-dashboard .dash-panel-head{margin-bottom:10px!important}
+#tab-dashboard .dash-panel-head h2{font-size:16px!important;color:#302638!important}
+#tab-dashboard .dash-section-kicker{color:#70508F!important}
+#tab-dashboard .dash-phase-item{padding:9px 0!important;border-color:#eee3dc!important}
+#tab-dashboard .dash-phase-index{background:#E9E1F3!important;color:#70508F!important}
+#tab-dashboard .dash-phase-tag{background:#F7EBD4!important;color:#8c652b!important}
+#tab-dashboard .dash-phase-tag.current{background:#E9EFDF!important;color:#566d3e!important}
+#tab-dashboard .dash-phase-item h3{color:#302638!important}
+#tab-dashboard .dash-phase-item p,#tab-dashboard .dash-panel p{color:#685d70!important}
+#tab-dashboard .dash-table{border-color:#e7dbd3!important}
+#tab-dashboard .dash-table th{background:#E9E1F3!important;color:#59476b!important}
+#tab-dashboard .dash-timer-panel{background:#E9E1F3!important}
+#tab-dashboard .dash-timer-symbol{background:#fff8f2!important;color:#70508F!important}
+#tab-dashboard .dash-timer-panel h2{color:#493b52!important}
+#tab-dashboard .dash-timer-panel p{color:#685d70!important}
+#tab-dashboard .dash-group-panel{background:#70508F!important;color:#fff!important}
+#tab-dashboard .dash-group-panel h2,#tab-dashboard .dash-group-panel p{color:#fff!important}
+#tab-dashboard .dash-group-panel .dash-section-kicker{color:#F7EBD4!important}
+#tab-dashboard .dash-mri-panel{margin:0 0 14px!important}
+#tab-dashboard .mri-chart-card{background:#fbf6f1!important;border-color:#e7dbd3!important}
+#tab-dashboard .dash-bottom-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:14px!important;margin-top:0!important}
+#tab-dashboard .dash-link-button{color:#70508F!important}
+#tab-dashboard .dash-private-tag{background:#E9EFDF!important;color:#566d3e!important}
+#workspace .card,#workspace .dash-panel{color:#302638!important}
+#workspace input,#workspace select,#workspace textarea{background:#fffaf6!important;color:#302638!important;border-color:#dfd1c8!important}
+#workspace .notice{background:#F7EBD4!important;color:#70552d!important;border-color:#ecd8b4!important}
+@media(max-width:1050px){#workspace{grid-template-columns:220px minmax(0,1fr)!important;padding-right:14px!important;gap:0 14px!important}#tab-dashboard .dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}#tab-dashboard .dash-main-grid{grid-template-columns:1fr!important}}
+@media(max-width:700px){.app-header{padding:8px 12px!important}.app-header .header-inner{grid-template-columns:1fr auto!important;gap:8px!important}.app-header .header-meta{display:none!important}.app-header .brand-mark{width:40px!important;height:40px!important}.app-header .brand-lockup h1{font-size:16px!important}.app-header .authenticated-account small{display:none!important}.app-header .authenticated-account strong{font-size:11px!important}.app-header .account-avatar{width:38px!important;height:38px!important}.app-header .header-signout{font-size:10px!important;padding:7px!important}#workspace{display:block!important;padding:10px!important}#workspaceSidebar{position:relative!important;top:auto!important;width:100%!important;max-height:none!important;margin:0 0 12px!important;border-radius:12px!important;border:1px solid #d6c8e1!important;padding:9px!important}#workspaceSidebar .sidebar-heading{padding:3px 8px!important;margin:0!important;border:0!important}#workspaceNavItems{display:none!important}#workspaceSidebar.is-open #workspaceNavItems{display:block!important}#workspace>.tabpane{width:100%!important}#tab-dashboard .dash-welcome{grid-template-columns:1fr!important;padding:15px!important}#tab-dashboard .dash-countdown-card{min-width:0!important}#tab-dashboard .dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}#tab-dashboard .dash-metric{padding:11px!important}#tab-dashboard .dash-bottom-grid{grid-template-columns:1fr!important}#tab-dashboard .mri-chart-grid{grid-template-columns:1fr!important}}
+
+</style>
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -1425,16 +1709,23 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     <div class="brand-lockup">
       <div class="brand-mark">U<span>•</span></div>
       <div>
-        <div class="brand-kicker">PREPARATION MONITORING</div>
-        <h1>UPSC <span>CSE</span> / Study Group</h1>
-        <p>Two candidates · One shared plan · Independent monitoring.</p>
+        <div class="brand-kicker">PLAN · PRACTISE · ANALYSE · IMPROVE</div>
+        <h1>UPSC Prelims <span>Preparation Studio</span></h1>
+        <p>Your focused workspace for consistent preparation.</p>
       </div>
     </div>
     <div class="header-meta">
       <span class="live-dot"></span>
-      <span>PRELIMS 2027</span>
+      <span>UPSC PRELIMS 2027</span>
       <i></i>
       <span>STUDY PLAN · 28 DEC 2026 – 20 MAY 2027</span>
+    </div>
+    <div class="authenticated-header-tools" aria-label="Signed-in account controls">
+      <div class="authenticated-account">
+        <span class="account-avatar" id="headerAccountAvatar" aria-label="Profile photo"><span id="headerAvatarFallback">●</span><img id="headerProfilePhoto" alt="" /></span>
+        <span><small>SIGNED IN AS</small><strong id="headerIdentity">Your account</strong></span>
+      </div>
+      <button type="button" class="header-signout" onclick="signOut()">Sign out <span aria-hidden="true">↗</span></button>
     </div>
   </div>
 </header>
@@ -1472,7 +1763,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <div id="status" class="login-status auth-state" role="status" aria-live="polite"></div>
         <p class="login-help">Use your registered passkey to identify your student account and unlock its encrypted study records. Telegram sign-in remains available as an alternative identity check, followed by passkey unlock.</p>
       </div>
-      <div class="login-access-foot auth-main-bottom"><span>UPSC CSE STUDY GROUP</span><span>PRELIMS 2027</span></div>
+      <div class="login-access-foot auth-main-bottom"><span>UPSC CSE STUDY GROUP</span><span>UPSC PRELIMS 2027</span></div>
     </div>
   </section>
 
@@ -1931,6 +2222,15 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
           <div><span class="section-kicker">ACCOUNT & SECURITY</span><h2>Settings</h2></div>
           <p>Manage the passkeys registered to your Telegram account and review device access.</p>
         </div>
+      <div class="card" id="profilePhotoSettingsCard" style="margin-bottom:16px">
+        <h3>Profile photo</h3>
+        <p class="muted">Upload a square or portrait photo. It is resized on this device and saved to your verified student profile, then shown in the signed-in header.</p>
+        <div class="profile-photo-actions">
+          <img id="profilePhotoPreview" class="profile-photo-preview" alt="Your profile photo preview" />
+          <div><label for="profilePhotoInput">Choose a photo</label><input class="form-control" id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleProfilePhotoSelection(event)"><div class="actions" style="margin-top:8px"><button class="btn btn-primary" id="saveProfilePhotoButton" type="button" onclick="saveProfilePhoto()" disabled>Save photo</button><button class="btn btn-subtle-neutral" id="removeProfilePhotoButton" type="button" onclick="removeProfilePhoto()">Remove photo</button></div></div>
+        </div>
+        <div id="profilePhotoStatus" class="muted" role="status" aria-live="polite" style="margin-top:8px">Loading your profile photo…</div>
+      </div>
       <div class="card" id="displayNameSettingsCard" style="margin-bottom:16px">
         <h3>Student display name</h3>
         <p class="muted">Change the name shown in Telegram timers, study-partner progress and group updates. This setting applies only to your verified Telegram account.</p>
@@ -2244,7 +2544,7 @@ function updatePrelimsCountdown() {
 const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04-27','2027-04-30','2027-05-03','2027-05-06','2027-05-09','2027-05-12','2027-05-15','2027-05-18'];
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
 const DEFAULT_SYLLABUS = { 'Polity':['Constitutional framework','Preamble','Fundamental Rights','Directive Principles','Fundamental Duties','Union Executive','Parliament','Judiciary','Federalism','Local Government','Constitutional and statutory bodies','Governance'], 'Modern History':['European arrival','British expansion','Revolt of 1857','Socio-religious reform','National movement 1885–1919','Gandhian phase','Constitutional developments','Post-independence basics'], 'Ancient History':['Prehistory','Indus Valley Civilisation','Vedic period','Mahajanapadas','Mauryan Empire','Post-Mauryan period','Gupta period','Early South India'], 'Medieval History':['Delhi Sultanate','Vijayanagara and Bahmani','Mughal Empire','Marathas','Bhakti and Sufi movements'], 'Art & Culture':['Architecture','Sculpture','Painting','Music and dance','Literature','Religion and philosophy'], 'Geography':['Physical geography','Indian physiography','Climate','Drainage','Soils','Agriculture','Minerals and industries','World mapping'], 'Economy':['National income','Inflation','Money and banking','Fiscal policy','External sector','Budget','Growth and development'], 'Environment & Ecology':['Ecology basics','Biodiversity','Protected areas','Climate change','Pollution','Environmental laws and conventions'], 'Science & Technology':['Space','Nuclear technology','Biotechnology','IT and AI','Defence technology','Health technology'], 'Current Affairs':['Government schemes','Reports and indices','Environment in news','Science in news','International relations','Places in news'], 'CSAT':['Comprehension','Logical reasoning','Analytical ability','Basic numeracy','Data interpretation']};
-let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[], telegramChecklistDays=[], activeSessionId='', activeSessionExpiresAt=0, sessionExpiryTimer=null;
+let currentEmail='', studentLabel='', currentDisplayName='', pendingProfilePhotoDataUrl='', cryptoKey=null, allRecords=[], telegramChecklistDays=[], activeSessionId='', activeSessionExpiresAt=0, sessionExpiryTimer=null;
 // The login screen cannot query a private Telegram profile before identity verification.
 // Keep only the display label (never credentials or study data) on this browser for its greeting.
 const LOCAL_DISPLAY_NAME_MAP_KEY='upscStudioDisplayNamesByAccount';
@@ -2449,8 +2749,12 @@ function applyRoleVisibility(isAdmin) {
   if(timerSetupButton) timerSetupButton.style.display=window.isAdmin?'inline-flex':'none';
   if(!window.isAdmin && document.getElementById('tab-admin') && !document.getElementById('tab-admin').classList.contains('hidden')) showTab('dashboard');
 }
+function syncAuthenticatedHeaderIdentity(value){
+  const node=document.getElementById('headerIdentity');
+  if(node) node.textContent=String(value||'Your account').trim()||'Your account';
+}
 async function onTelegramSession(auth,options={}) {
-  currentEmail=String(auth.id); studentLabel=auth.student;
+  currentEmail=String(auth.id); studentLabel=auth.student; currentDisplayName=''; setProfilePhotoUi('');
   // Bind the cached greeting to the authenticated account; never reuse another student's label.
   const accountNames=readLocalDisplayNames();
   try { localStorage.setItem(LOCAL_DISPLAY_NAME_LAST_ACCOUNT_KEY,currentEmail.toLowerCase()); } catch(_) {}
@@ -2466,14 +2770,16 @@ async function onTelegramSession(auth,options={}) {
   // rendering the signed-in identity to avoid the misleading "Student 1 · Student 1".
   let verifiedDisplayName='', hasCustomizedDisplayName=false;
   try {
-    const profile=await gas('getTelegramProfile');
+    const profile=await gas('getTelegramProfile',true);
     verifiedDisplayName=String(profile.displayName||'').trim().slice(0,60);
+    currentDisplayName=verifiedDisplayName; setProfilePhotoUi(profile.profilePhotoDataUrl||'');
     hasCustomizedDisplayName=profile.customized===true && !!verifiedDisplayName;
     if(hasCustomizedDisplayName) cacheLoginWelcomeName(verifiedDisplayName,currentEmail);
   } catch(profileError) { console.warn('Could not load authenticated display name:',profileError); }
   const identityLabel=buildSignedInIdentity(verifiedDisplayName,studentLabel,hasCustomizedDisplayName);
   const identityNode=document.getElementById('identity');
   if(identityNode) identityNode.textContent=identityLabel||('Telegram user '+auth.id);
+  syncAuthenticatedHeaderIdentity(identityLabel||('Telegram user '+auth.id));
   initDates(); initMRI();
   if(window.isAdmin) loadAdminSettings();
   await loadMasterPlan();
@@ -2510,7 +2816,7 @@ function scheduleSessionExpiry(expiresAt){
 async function expireStudySession(){
   if(sessionExpiryTimer)clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;
   const account=currentEmail;
-  cryptoKey=null;allRecords=[];currentEmail='';studentLabel='';activeSessionId='';activeSessionExpiresAt=0;
+  cryptoKey=null;allRecords=[];currentEmail='';studentLabel='';currentDisplayName='';setProfilePhotoUi('');activeSessionId='';activeSessionExpiresAt=0;
   await clearSessionStudyKeys(account);
   try{await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'});}catch(_){}
   closePasskeyUnlockDialog();document.getElementById('workspace')?.classList.add('hidden');
@@ -4663,8 +4969,39 @@ function showTab(name) {
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
-  if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); }
+  if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); loadProfilePhoto(); }
 }
+function setProfilePhotoUi(dataUrl) {
+  const safe=String(dataUrl||'');
+  const headerImg=document.getElementById('headerProfilePhoto'),fallback=document.getElementById('headerAvatarFallback'),preview=document.getElementById('profilePhotoPreview');
+  if(headerImg){headerImg.src=safe||'';headerImg.style.display=safe?'block':'none';}
+  if(fallback)fallback.style.display=safe?'none':'block';
+  if(preview){preview.src=safe||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22 viewBox=%220 0 88 88%22%3E%3Crect width=%2288%22 height=%2288%22 rx=%2244%22 fill=%22%23edf2ef%22/%3E%3Ccircle cx=%2244%22 cy=%2232%22 r=%2215%22 fill=%22%2393a69d%22/%3E%3Cpath d=%22M15 82c2-18 13-27 29-27s27 9 29 27%22 fill=%22%2393a69d%22/%3E%3C/svg%3E';}
+}
+async function loadProfilePhoto() {
+  const status=document.getElementById('profilePhotoStatus');if(status)status.textContent='Loading your saved profile photo…';
+  try {const profile=await gas('getTelegramProfile',true);setProfilePhotoUi(profile.profilePhotoDataUrl||'');if(status)status.textContent=profile.profilePhotoDataUrl?'Your profile photo is saved to this account.':'No profile photo uploaded yet.';}
+  catch(error){if(status)status.textContent='Could not load profile photo: '+error.message;}
+}
+function handleProfilePhotoSelection(event) {
+  const file=event.target.files&&event.target.files[0],status=document.getElementById('profilePhotoStatus'),button=document.getElementById('saveProfilePhotoButton');
+  pendingProfilePhotoDataUrl='';if(button)button.disabled=true;if(!file)return;
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){if(status)status.textContent='Choose a JPEG, PNG or WebP image.';event.target.value='';return;}
+  if(file.size>8*1024*1024){if(status)status.textContent='Choose an image smaller than 8 MB.';event.target.value='';return;}
+  const reader=new FileReader();reader.onerror=()=>{if(status)status.textContent='Could not read this image.';};reader.onload=()=>{const img=new Image();img.onerror=()=>{if(status)status.textContent='This image could not be opened.';};img.onload=()=>{const canvas=document.createElement('canvas'),side=256;canvas.width=side;canvas.height=side;const ctx=canvas.getContext('2d');const scale=Math.max(side/img.width,side/img.height),w=img.width*scale,h=img.height*scale;ctx.drawImage(img,(side-w)/2,(side-h)/2,w,h);let quality=.78,data=canvas.toDataURL('image/jpeg',quality);while(data.length>40000&&quality>.38){quality-=.08;data=canvas.toDataURL('image/jpeg',quality);}if(data.length>42000){if(status)status.textContent='This image could not be compressed enough. Try another photo.';return;}pendingProfilePhotoDataUrl=data;setProfilePhotoUi(data);if(button)button.disabled=false;if(status)status.textContent='Photo ready to save. The image is cropped to a square and compressed on this device.';};img.src=String(reader.result||'');};reader.readAsDataURL(file);
+}
+async function saveProfilePhoto() {
+  const button=document.getElementById('saveProfilePhotoButton'),status=document.getElementById('profilePhotoStatus');if(!pendingProfilePhotoDataUrl)return;
+  button.disabled=true;if(status)status.textContent='Saving your profile photo…';
+  try{const result=await gas('saveTelegramProfilePhoto',pendingProfilePhotoDataUrl);pendingProfilePhotoDataUrl='';setProfilePhotoUi(result.profilePhotoDataUrl||'');document.getElementById('profilePhotoInput').value='';if(status)status.textContent='Profile photo saved successfully.';}
+  catch(error){if(status)status.textContent='Could not save photo: '+error.message;button.disabled=false;}
+}
+async function removeProfilePhoto() {
+  const button=document.getElementById('removeProfilePhotoButton'),status=document.getElementById('profilePhotoStatus');if(button)button.disabled=true;if(status)status.textContent='Removing profile photo…';
+  try{await gas('saveTelegramProfilePhoto','');pendingProfilePhotoDataUrl='';setProfilePhotoUi('');document.getElementById('profilePhotoInput').value='';document.getElementById('saveProfilePhotoButton').disabled=true;if(status)status.textContent='Profile photo removed from this account.';}
+  catch(error){if(status)status.textContent='Could not remove photo: '+error.message;}finally{if(button)button.disabled=false;}
+}
+
 async function loadDashboardDisplayName() {
   const input=document.getElementById('dashboardDisplayName'),status=document.getElementById('dashboardDisplayNameStatus');
   if(!input||!status)return;
@@ -4677,7 +5014,7 @@ async function saveDashboardDisplayName() {
   const name=String(input?.value||'').trim().replace(/\s+/g,' ');
   if(name.length<2||name.length>60){status.textContent='Enter a name between 2 and 60 characters.';return;}
   button.disabled=true;status.textContent='Saving your display name…';
-  try { const profile=await gas('saveTelegramProfile',name); const savedName=String(profile.displayName||name).trim().slice(0,60); input.value=savedName; cacheLoginWelcomeName(savedName,currentEmail); const identity=document.getElementById('identity'); if(identity)identity.textContent=buildSignedInIdentity(savedName,studentLabel,true); status.textContent='Your display name has been saved for this student account. The signed-in identity and this browser’s next sign-in greeting have been updated.'; }
+  try { const profile=await gas('saveTelegramProfile',name); const savedName=String(profile.displayName||name).trim().slice(0,60); input.value=savedName; currentDisplayName=savedName; cacheLoginWelcomeName(savedName,currentEmail); const identity=document.getElementById('identity'); if(identity){identity.textContent=buildSignedInIdentity(savedName,studentLabel,true);syncAuthenticatedHeaderIdentity(identity.textContent);} status.textContent='Your display name has been saved for this student account. The signed-in identity and this browser’s next sign-in greeting have been updated.'; }
   catch(error){status.textContent='Could not save your name: '+error.message;}
   finally{button.disabled=false;}
 }
@@ -4696,7 +5033,7 @@ async function signOut() {
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
   await clearSessionStudyKeys(currentEmail);
   if(sessionExpiryTimer)clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;
-  currentEmail='';cryptoKey=null;allRecords=[];activeSessionId='';activeSessionExpiresAt=0;
+  currentEmail='';currentDisplayName='';setProfilePhotoUi('');cryptoKey=null;allRecords=[];activeSessionId='';activeSessionExpiresAt=0;
   closePasskeyUnlockDialog();
   document.getElementById('unlockCard')?.classList.remove('hidden');
   document.getElementById('workspace')?.classList.add('hidden');
@@ -4975,7 +5312,7 @@ function downloadMRIRecord(id){
  const rcaSource=cs?rcaItems:gsReasons.map(reason=>rcaItems.find(x=>String(x.reason||'').trim().toLowerCase()===reason.toLowerCase())||{reason,questions:'',count:0});
  const rca=rcaSource.map(x=>`<tr><td>${val(x.reason)}</td><td>${val(x.questions)}</td><td>${Number(x.count)||0}</td></tr>`).join('');
  const rounds=[1,2,3].map(n=>`<tr><td>Round ${n} (${['Sure Shots','Moderate','Risky'][n-1]})</td><td>${val(diag['round'+n]?.time)}</td><td>${val(diag['round'+n]?.accuracy)}</td></tr>`).join('');
- const profileName=String(row.ownerName||d.ownerName||d.studentName||d.name||'').trim();
+ const profileName=String(currentDisplayName||row.ownerName||d.ownerName||d.studentName||d.name||'').trim();
  const displayName=profileName||'____________________________';
  const header=`<header><h1>Measure → Reflect → Improve${cs?'':' (MRI Sheet 2.0)'}</h1>${cs?'<h2 class="subtitle">MRI Sheet – CSAT</h2>':''}<div class="identity"><span><b>Name</b>${val(displayName)}</span><span><b>Test Name / Code</b>${val(d.testName||d.testCode)}</span><span><b>Date</b>${val(d.date)}</span></div></header>`;
  const measure=`<h2 class="section">Measure</h2><div class="metrics">${score('Attempted',d.attempted)}${score('Correct',d.correct)}${score('Wrong (auto)',d.wrong)}${score('Score',Number(d.score||0).toFixed(2))}</div>`;

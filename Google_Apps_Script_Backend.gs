@@ -245,11 +245,24 @@ function updateOrDeleteRecord(user,action,args) {
   }
 }
 
-function getTelegramProfile(user) {
-  const key="TELEGRAM_DISPLAY_NAME_"+String(user.id);
+function getTelegramProfile(user,args) {
+  const id=String(user.id);
+  const key="TELEGRAM_DISPLAY_NAME_"+id;
   const saved=String(getMeta(key)||"").trim();
   const fallback=String(user.name||user.username||"").trim();
-  return {ok:true,displayName:(saved||fallback).slice(0,60),customized:!!saved};
+  const photo=Array.isArray(args)&&args[0]===true?String(getMeta("TELEGRAM_PROFILE_PHOTO_"+id)||""):"";
+  return {ok:true,displayName:(saved||fallback).slice(0,60),customized:!!saved,profilePhotoDataUrl:photo};
+}
+function saveTelegramProfilePhoto(user,args) {
+  const dataUrl=String(args[0]||"").trim();
+  const key="TELEGRAM_PROFILE_PHOTO_"+String(user.id);
+  if(!dataUrl){setMeta(key,"");return {ok:true,profilePhotoDataUrl:"",removed:true};}
+  if(dataUrl.length>42000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(dataUrl))throw new Error("Profile photo must be a compressed JPEG smaller than 30 KB.");
+  const encoded=dataUrl.substring(dataUrl.indexOf(",")+1);
+  let bytes;try{bytes=Utilities.base64Decode(encoded);}catch(_){throw new Error("Profile photo data is invalid.");}
+  if(bytes.length<100||bytes.length>31000||bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)throw new Error("Profile photo must be a valid JPEG smaller than 31 KB.");
+  setMeta(key,dataUrl);
+  return {ok:true,profilePhotoDataUrl:dataUrl,removed:false};
 }
 function saveTelegramProfile(user,args) {
   const name=String(args[0]||"").trim().replace(/\s+/g," ");
@@ -1679,6 +1692,7 @@ function handleAction(data) {
   if(action==="studyTimer")return studyTimer(user,args);
   if(action==="getTelegramProfile")return getTelegramProfile(user);
   if(action==="saveTelegramProfile")return saveTelegramProfile(user,args);
+  if(action==="saveTelegramProfilePhoto")return saveTelegramProfilePhoto(user,args);
   if(action==="getTelegramTimerPanel")return getTelegramTimerPanel_(user,args);
   if(action==="saveTelegramTimerPanel")return saveTelegramTimerPanel_(user,args);
   if(action==="prepareAdminReset")return prepareAdminReset_(user,args);

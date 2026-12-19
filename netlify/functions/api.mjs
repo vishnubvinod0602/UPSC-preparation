@@ -891,10 +891,14 @@ Ended: ${nowIST} IST`;
       return json(200, result);
     }
 
-    if (action === "getTelegramProfile" || action === "saveTelegramProfile") {
+    if (action === "getTelegramProfile" || action === "saveTelegramProfile" || action === "saveTelegramProfilePhoto") {
       if (action === "saveTelegramProfile") {
         const name = String(args[0] || "").trim().replace(/\s+/g, " ");
         if (name.length < 2 || name.length > 60) throw new Error("Display name must contain 2 to 60 characters.");
+      }
+      if (action === "saveTelegramProfilePhoto") {
+        const photo = String(args[0] || "");
+        if (photo && (photo.length > 42000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))) throw new Error("Profile photo must be a compressed JPEG smaller than 30 KB.");
       }
       return json(200, await appsScript(action, args, user));
     }
