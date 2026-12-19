@@ -3115,6 +3115,19 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
         </div>
         <div class="card admin-card admin-master-card">
           <div class="admin-master-intro"><div><h3>Master syllabus & preparation phases</h3><p>Each student's completion history remains separate. Updating the master syllabus does not delete historical progress.</p></div><span class="admin-lock">⌑ &nbsp; Shared structure</span></div>
+          <section class="admin-json-import" aria-labelledby="adminJsonImportTitle" style="margin:18px 0;padding:17px;border:1px solid #dfe9e3;border-radius:14px;background:#f8fbf9">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+              <div><span class="admin-section-tag">JSON IMPORT</span><h3 id="adminJsonImportTitle" style="margin:8px 0 4px;font-size:15px">Upload subjects & calendar entries</h3><p style="margin:0;font-size:11px;color:#71817b;line-height:1.6">Upload a study schedule JSON to update shared subjects and topics, replace the 108-day daily plan, and add dated PTS / calendar checkpoints for both students. Preview is required; student progress and unrelated calendar events are preserved.</p></div>
+              <a href="/templates/upsc-admin-import-template.json" download class="btn btn-subtle-neutral secondary" style="text-decoration:none">Download JSON template</a>
+            </div>
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:13px">
+              <div><label for="adminJsonImportFile">JSON file</label><input id="adminJsonImportFile" class="form-control" type="file" accept=".json,application/json" onchange="previewAdminJsonImportFile()"></div>
+              <button type="button" class="secondary btn btn-subtle-neutral" onclick="previewAdminJsonImportFile()">Preview JSON</button>
+            </div>
+            <pre id="adminJsonImportPreview" class="notice" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0"></pre>
+            <div class="actions" style="margin-top:12px"><button type="button" id="adminJsonImportApply" class="btn btn-primary" onclick="applyAdminJsonImport()" disabled>Apply JSON to shared plan</button><button type="button" class="secondary btn btn-subtle-neutral" onclick="clearAdminJsonImport()">Clear selection</button></div>
+            <div id="adminJsonImportStatus" class="notice" role="status" aria-live="polite" style="margin-top:10px">Admin-only import. Preview and validate the file before applying changes.</div>
+          </section>
           <div class="admin-plan-editor-head"><div><span class="admin-section-tag">SYLLABUS MANAGEMENT</span><h3>Subjects and topics</h3><p>Manage the same subject and topic structure used by the daily planner. Add, edit or delete individual subjects and topics, and maintain their study sources.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="openSyllabusEditor('subject',-1,-1)">+ Add subject</button></div>
           <div id="adminSyllabusEditor" class="admin-syllabus-grid"><div class="admin-empty">Subjects and topics load after sign-in.</div></div>
           <textarea id="masterSyllabus" class="hidden" rows="12" aria-hidden="true"></textarea>
@@ -4446,7 +4459,7 @@ function buildGoogleCalendarEvents(){
   build108DayPlan().forEach(item=>{
     const subject=String(item.subject||'').trim();
     const topics=String(item.focus||'').trim();
-    if(subject){
+    if(subject && item.phase!=='PTS / ART test day'){
       const description=[
         `Subject: ${subject}`,
         topics?`Topics: ${topics}`:''
@@ -5149,6 +5162,172 @@ async function deleteImportantPrelimsDate(id){
   const status=document.getElementById('importantDatesStatus');
   try{const items=(sharedMasterPlan.importantDates||[]).filter(x=>String(x.id)!==String(id));await saveImportantDates(items);status.textContent='Important date removed from the shared calendar. Sync Google Calendar to remove its managed event.';status.className='notice ok';}
   catch(error){status.textContent=error.message||'Could not remove the important date.';status.className='notice warn';}
+}
+
+
+let adminJsonImportDraft=null;
+function clearAdminJsonImport(){
+  adminJsonImportDraft=null;
+  const file=document.getElementById('adminJsonImportFile');if(file)file.value='';
+  const preview=document.getElementById('adminJsonImportPreview');if(preview){preview.textContent='';preview.style.display='none';}
+  const apply=document.getElementById('adminJsonImportApply');if(apply)apply.disabled=true;
+  const status=document.getElementById('adminJsonImportStatus');if(status){status.textContent='Admin-only import. Preview and validate the file before applying changes.';status.className='notice';}
+}
+function validateAdminJsonImport(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('The JSON root must be an object.');
+  const hasDailySchedule=Array.isArray(raw.daily_schedule);
+  const mode=String(raw.mode||(hasDailySchedule?'replace':'merge')).toLowerCase();
+  if(!['merge','replace'].includes(mode))throw new Error('mode must be "merge" or "replace".');
+  let syllabus=raw.syllabus||raw.subjects;
+  let importedPlan=null;
+  // Support the uploaded UPSC 108-day schedule format directly.
+  if(hasDailySchedule){
+    if(raw.daily_schedule.length!==108)throw new Error('daily_schedule must contain exactly 108 days.');
+    const subjectFor=(main)=>{
+      const value=String(main||'').trim();
+      const low=value.toLowerCase();
+      if(/^fortune\s+ias\s+pts/i.test(value))return 'Fortune IAS PTS';
+      if(/^budget\b|^economic survey\b/i.test(value))return 'Economy';
+      if(/^governance and constitutional/i.test(value))return 'Polity';
+      if(/^medieval culture\b/i.test(value))return 'Art & Culture';
+      if(/^general science\b/i.test(value))return 'Science & Technology';
+      if(/^comprehensive analysis\b/i.test(value))return 'GS & CSAT Analysis';
+      const match=value.match(/^([^–—-]+)\s*[–—-]/);
+      return (match?match[1]:value).trim()||'General Studies';
+    };
+    const generated={};
+    importedPlan=raw.daily_schedule.map((day,index)=>{
+      if(!day||Number(day.day)!==index+1)throw new Error('daily_schedule must be ordered from Day 1 through Day 108.');
+      const date=String(day.date||'');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date!==isoAddDays(PRELIMS_START,index))throw new Error('Day '+(index+1)+' must use the fixed date '+isoAddDays(PRELIMS_START,index)+'.');
+      const main=String(day.main_topic||'').trim();
+      const tasks=Array.isArray(day.subtopics_and_tasks)?day.subtopics_and_tasks:[];
+      if(!main||!tasks.length||tasks.some(x=>typeof x!=='string'||!x.trim()))throw new Error('Day '+(index+1)+' needs main_topic and a non-empty subtopics_and_tasks array.');
+      const subject=subjectFor(main);
+      if(subject!=='Fortune IAS PTS'){
+        generated[subject]=generated[subject]||[];
+        [main,...tasks].forEach(topic=>{const t=String(topic).trim();if(t&&!generated[subject].some(x=>x.toLowerCase()===t.toLowerCase()))generated[subject].push(t);});
+      }
+      const isTest=/^fortune\s+ias\s+pts/i.test(main);
+      return {day:index+1,date,phase:isTest?'PTS / ART test day':(/analysis/i.test(main)?'Comprehensive analysis':(/revision|consolidation|final/i.test(main)?'Revision and consolidation':'First coverage')),subject,focus:[main,...tasks].join('; '),checkpoint:''};
+    });
+    if(!syllabus)syllabus=generated;
+  }
+  if(syllabus!==undefined){
+    if(!syllabus||typeof syllabus!=='object'||Array.isArray(syllabus))throw new Error('subjects/syllabus must be an object whose keys are subject names and values are topic arrays.');
+    const names=Object.keys(syllabus);
+    if(!names.length)throw new Error('The syllabus cannot be empty.');
+    if(names.length>100)throw new Error('A maximum of 100 subjects can be imported.');
+    names.forEach(subject=>{
+      if(!subject.trim()||subject.length>120)throw new Error('Subject names must contain 1–120 characters.');
+      if(!Array.isArray(syllabus[subject])||syllabus[subject].length>300)throw new Error('Topics for "'+subject+'" must be an array of at most 300 strings.');
+      const seen=new Set();
+      syllabus[subject].forEach(topic=>{
+        if(typeof topic!=='string'||!topic.trim()||topic.trim().length>240)throw new Error('Every topic in "'+subject+'" must be a non-empty string of at most 240 characters.');
+        const key=topic.trim().toLowerCase();if(seen.has(key))throw new Error('Duplicate topic "'+topic+'" in "'+subject+'".');seen.add(key);
+      });
+    });
+  }
+  let entries=raw.calendarEntries||raw.events||[];
+  if(!Array.isArray(entries))throw new Error('calendarEntries must be an array.');
+  entries=entries.slice();
+  if(Array.isArray(raw.fortune_ias_pts))raw.fortune_ias_pts.forEach((item,i)=>{
+    if(!item||!Array.isArray(item.tests)||!item.tests.length)throw new Error('fortune_ias_pts entry '+(i+1)+' must contain a tests array.');
+    item.tests.forEach(test=>entries.push({date:item.date,title:String(test),type:'Fortune IAS PTS',notes:'Scheduled Fortune IAS checkpoint'}));
+  });
+  if(entries.length>100)throw new Error('calendarEntries plus fortune_ias_pts must contain at most 100 entries.');
+  const checked=entries.map((item,i)=>{
+    if(!item||typeof item!=='object'||Array.isArray(item))throw new Error('Calendar entry '+(i+1)+' must be an object.');
+    const title=String(item.title||item.name||'').trim(),date=String(item.date||'').trim();
+    if(!title||title.length>120)throw new Error('Calendar entry '+(i+1)+' needs a title of 1–120 characters.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)throw new Error('Calendar entry '+(i+1)+' needs a valid YYYY-MM-DD date.');
+    const type=String(item.type||'Checkpoint').trim().slice(0,50);
+    const notes=String(item.notes||'').trim().slice(0,240);
+    return {title,date,type,notes};
+  });
+  if(syllabus===undefined&&!checked.length&&!importedPlan)throw new Error('Include subjects/syllabus, daily_schedule and/or calendarEntries.');
+  return {mode,syllabus:syllabus?JSON.parse(JSON.stringify(syllabus)):null,plan108:importedPlan,calendarEntries:checked};
+}
+async function previewAdminJsonImportFile(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  const file=document.getElementById('adminJsonImportFile')?.files?.[0];
+  const preview=document.getElementById('adminJsonImportPreview'),status=document.getElementById('adminJsonImportStatus'),apply=document.getElementById('adminJsonImportApply');
+  adminJsonImportDraft=null;if(apply)apply.disabled=true;
+  if(!file){if(status){status.textContent='Choose a .json file first.';status.className='notice warn';}return;}
+  try{
+    if(file.size>1024*1024)throw new Error('JSON file is too large. Maximum size is 1 MB.');
+    if(!/\.json$/i.test(file.name)&&file.type!=='application/json')throw new Error('Choose a JSON file.');
+    const raw=JSON.parse(await file.text());
+    const parsed=validateAdminJsonImport(raw);
+    adminJsonImportDraft=parsed;
+    const subjectCount=parsed.syllabus?Object.keys(parsed.syllabus).length:0;
+    const topicCount=parsed.syllabus?Object.values(parsed.syllabus).reduce((n,a)=>n+a.length,0):0;
+    if(preview){preview.style.display='block';preview.textContent=[
+      'JSON validation successful',
+      'Syllabus mode: '+(parsed.syllabus?parsed.mode:'unchanged'),
+      'Subjects: '+subjectCount,
+      'Topics: '+topicCount,
+      'Daily plan days: '+(parsed.plan108?parsed.plan108.length:'unchanged'),
+      'New calendar checkpoints: '+parsed.calendarEntries.length,
+      'Existing student progress: preserved',
+      'Existing personal Google Calendar events: untouched',
+      'Click "Apply JSON to shared plan" to commit these changes.'
+    ].join('\n');}
+    if(apply)apply.disabled=false;
+    if(status){status.textContent='File validated. No changes have been saved yet.';status.className='notice ok';}
+  }catch(error){
+    if(preview){preview.style.display='block';preview.textContent=error.message||'Could not read JSON file.';}
+    if(status){status.textContent='Import not applied. Correct the JSON and preview again.';status.className='notice warn';}
+  }
+}
+async function applyAdminJsonImport(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  if(!adminJsonImportDraft)throw new Error('Preview and validate a JSON file before applying it.');
+  const status=document.getElementById('adminJsonImportStatus'),apply=document.getElementById('adminJsonImportApply');
+  try{
+    const parsed=adminJsonImportDraft;
+    const ok=await window.siteConfirmPopup(
+      'Apply this JSON to the shared master plan? '+(parsed.syllabus?(parsed.mode==='replace'?'The shared subject/topic list will be replaced.':'Subjects and topics will be merged.'):'The syllabus will remain unchanged.')+' '+(parsed.plan108?'The 108-day plan will be replaced. ':'')+parsed.calendarEntries.length+' calendar checkpoint(s) will be added. Existing student progress is preserved.',
+      'Confirm JSON import','Apply import','Cancel'
+    );
+    if(!ok)return;
+    if(apply){apply.disabled=true;apply.textContent='Applying…';}
+    const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+    const current=sharedMasterPlan&&typeof sharedMasterPlan==='object'?sharedMasterPlan:{syllabus:DEFAULT_SYLLABUS,phases:[],importantDates:[]};
+    let nextSyllabus=JSON.parse(JSON.stringify(current.syllabus||DEFAULT_SYLLABUS));
+    if(parsed.syllabus){
+      if(parsed.mode==='replace')nextSyllabus=JSON.parse(JSON.stringify(parsed.syllabus));
+      else Object.entries(parsed.syllabus).forEach(([subject,topics])=>{
+        const existingTopics=Array.isArray(nextSyllabus[subject])?nextSyllabus[subject]:[];
+        const seen=new Set(existingTopics.map(x=>String(x).trim().toLowerCase()));
+        nextSyllabus[subject]=existingTopics.concat(topics.filter(x=>!seen.has(x.trim().toLowerCase())&&seen.add(x.trim().toLowerCase())));
+      });
+    }
+    const nextDates=Array.isArray(current.importantDates)?current.importantDates.slice():[];
+    const added=[];
+    parsed.calendarEntries.forEach(item=>{
+      const duplicate=nextDates.some(x=>String(x.date)===item.date&&String(x.title||'').trim().toLowerCase()===item.title.toLowerCase());
+      if(duplicate)return;
+      const id='json_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);
+      const record={id,title:item.title,date:item.date,type:item.type,notes:item.notes};
+      nextDates.push(record);added.push(record);
+    });
+    if(nextDates.length>100)throw new Error('The shared plan supports at most 100 important calendar dates. Remove some existing dates before importing more.');
+    const data={...current,syllabus:nextSyllabus,importantDates:nextDates,...(parsed.plan108?{plan108:parsed.plan108}:{}),updatedOn:today()};
+    if(existing)await replaceRecord(existing,data);else await createRecord('masterplan',data,'adminJsonImportStatus');
+    sharedMasterPlan=data;
+    if(parsed.plan108){adminPlanDraft=parsed.plan108.map(x=>({...x}));const planBox=document.getElementById('masterPlan108');if(planBox)planBox.value=format108Plan(adminPlanDraft);refreshAdminSubjectFilter();renderAdminPlanEditor();try{await gas('saveTelegramDailyPlan',adminPlanDraft);}catch(syncError){console.warn('Telegram daily plan import sync:',syncError.message);}}
+    adminSyllabusDraft=JSON.parse(JSON.stringify(nextSyllabus));
+    adminSyllabusSources=JSON.parse(JSON.stringify(current.sources||{}));
+    syncAdminSyllabusDraft();renderAdminSyllabusEditor();populateSyllabusSelectors();renderSyllabus();renderSubjectTracker();renderAdminImportantDates();renderCalendar();
+    await refreshAll();
+    scheduleGoogleCalendarAutoSync();
+    clearAdminJsonImport();
+    if(status){status.textContent='JSON import saved. '+Object.keys(parsed.syllabus||{}).length+' imported subject(s); '+(parsed.plan108?'108 daily plan days updated; ':'')+added.length+' new calendar checkpoint(s) added. Student progress and existing personal calendar events were preserved.';status.className='notice ok';}
+  }catch(error){
+    if(status){status.textContent=error.message||'Could not apply JSON import.';status.className='notice warn';}
+    if(typeof window.siteMessagePopup==='function')window.siteMessagePopup(error.message||'Could not apply JSON import.','JSON import error');
+  }finally{if(apply){apply.disabled=!adminJsonImportDraft;apply.textContent='Apply JSON to shared plan';}}
 }
 
 async function loadMasterPlan() {
