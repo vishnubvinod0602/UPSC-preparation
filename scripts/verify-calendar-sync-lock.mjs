@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const gs=await readFile(join(root,'Google_Apps_Script_Backend.gs'),'utf8');
 const api=await readFile(join(root,'netlify/functions/api.mjs'),'utf8');
-const html=await readFile(join(root,'public/index.html'),'utf8');
+const html=await readFile(join(root,'public/legacy/index.html'),'utf8');
 const failures=[];
 const fn=(name)=>{const start=gs.indexOf(`function ${name}(`);if(start<0)return '';const next=gs.indexOf('\nfunction ',start+10);return gs.slice(start,next<0?gs.length:next);};
 const sync=fn('googleCalendarSync_');

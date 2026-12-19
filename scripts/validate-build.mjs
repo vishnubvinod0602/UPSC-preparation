@@ -39,7 +39,7 @@ for (const path of checked.filter(path => path.endsWith(".gs"))) {
 
 const config = await readFile(join(root, "netlify/functions/_apps-script-config.mjs"), "utf8");
 const api = await readFile(join(root, "netlify/functions/api.mjs"), "utf8");
-const html = await readFile(join(root, "public/index.html"), "utf8");
+const html = await readFile(join(root, "public/legacy/index.html"), "utf8");
 const toml = await readFile(join(root, "netlify.toml"), "utf8");
 const envExample = await readFile(join(root, ".env.example"), "utf8");
 const gs = await readFile(join(root, "Google_Apps_Script_Backend.gs"), "utf8");
