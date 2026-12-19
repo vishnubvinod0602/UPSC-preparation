@@ -1892,7 +1892,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
 </style>
 
 <link rel="stylesheet" href="/dashdark/upsc-v81-theme.css">
-  <link rel="stylesheet" href="/dashdark/upsc-v82-redesign.css">
+<link rel="stylesheet" href="/dashdark/upsc-v82-reference-fix.css">
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -1992,7 +1992,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
     <button type="button" onclick="showTab('analytics')">Analyse</button><span>•</span>
     <button type="button" onclick="showTab('revision')">Improve</button>
   </nav>
-  <div class="ref-profile"><button class="ref-bell" type="button" onclick="showTab('calendar')" aria-label="Open reminders">🔔<i aria-hidden="true"></i></button><span class="ref-avatar" id="refAvatar">U</span><span class="ref-profile-copy"><small>STUDENT</small><strong id="refHeaderName">Student</strong></span><button class="ref-chevron" type="button" onclick="showTab('settings')" aria-label="Open profile settings">⌄</button></div>
+  <div class="ref-profile"><button class="ref-bell" type="button" onclick="showTab('calendar')" aria-label="Open reminders">🔔<i aria-hidden="true"></i></button><span class="ref-avatar" id="refAvatar">U</span><span class="ref-profile-copy"><small>STUDENT</small><strong id="refHeaderName">Student</strong></span><button class="ref-chevron" type="button" onclick="toggleProfileMenu()" aria-label="Open profile menu" aria-expanded="false" aria-controls="refProfileMenu">⌄</button><div class="ref-profile-menu" id="refProfileMenu" hidden><button type="button" onclick="showTab('settings');closeProfileMenu()">Profile &amp; Settings</button><button type="button" onclick="showTab('help');closeProfileMenu()">Help &amp; Support</button><button type="button" onclick="closeProfileMenu();signOut()">Sign Out</button></div></div>
 </div>
       <div class="workspace-intro">
         <div><span class="section-kicker">MONITORING COMMAND CENTRE</span><h2>Preparation monitoring overview</h2></div>
@@ -2004,20 +2004,20 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
           <button type="button" class="sidebar-toggle btn btn-primary" id="sidebarToggle" onclick="toggleWorkspaceSidebar()" aria-label="Open navigation menu" aria-expanded="false" aria-controls="workspaceNavItems" title="Open navigation menu">☰</button>
         </div>
         <div id="workspaceNavItems" class="workspace-nav-items" inert>
+        <button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Dashboard</span></button>
         <div class="nav-group-label">PLAN &amp; LEARN</div>
-<button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">Dashboard</span></button>
         <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus Tracker</span></button>
         <button class="tab btn btn-primary" data-tab="resources" onclick="showTab('resources')"><span class="nav-icon" aria-hidden="true">▱</span><span class="nav-label">Resources</span></button>
         <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Subject tracker</span></button>
-        <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Study Plan · 108 days</span></button>
+        <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Study Plan</span></button>
         <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">Notes &amp; Revision</span></button>
         <div class="nav-group-label">PRACTICE &amp; REVIEW</div>
-        <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily log</span></button>
+        <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily Study Tracker</span></button>
         <button class="tab btn btn-primary" data-tab="timer" onclick="showTab('timer');loadTimerState()"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study timer</span></button>
         <button class="tab btn btn-primary" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">MRI – Test Analysis</span></button>
-        <button class="tab btn btn-primary" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">GS mocks</span></button>
-        <button class="tab btn btn-primary" data-tab="csatmock" onclick="showTab('csatmock')"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">CSAT mocks</span></button>
-        <button class="tab btn btn-primary" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error lab</span></button>
+        <button class="tab btn btn-primary" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Mock Tests (GS)</span></button>
+        <button class="tab btn btn-primary" data-tab="csatmock" onclick="showTab('csatmock')"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">Mock Tests (CSAT)</span></button>
+        <button class="tab btn btn-primary" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error Lab</span></button>
         <button class="tab btn btn-primary" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT daily</span></button>
         <button class="tab btn btn-primary" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQ Practice</span></button>
         <button class="tab btn btn-primary" data-tab="questionBank" onclick="showTab('questionBank')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Question Bank</span></button>
@@ -5018,56 +5018,229 @@ function renderDashboardMRI(){
 }
 
 
+function toggleProfileMenu(){
+ const menu=document.getElementById('refProfileMenu');
+ const trigger=document.querySelector('#referenceTopbar .ref-chevron');
+ if(!menu||!trigger)return;
+ const open=menu.hidden;
+ menu.hidden=!open;
+ trigger.setAttribute('aria-expanded',String(open));
+}
+function closeProfileMenu(){
+ const menu=document.getElementById('refProfileMenu');
+ const trigger=document.querySelector('#referenceTopbar .ref-chevron');
+ if(menu)menu.hidden=true;
+ if(trigger)trigger.setAttribute('aria-expanded','false');
+}
 function renderReferenceDashboard(){
- const el=id=>document.getElementById(id), put=(id,v)=>{if(el(id))el(id).textContent=v;};
- const rows=myRows('mri').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(a.data.date||'').localeCompare(String(b.data.date||'')));
- const gs=rows.filter(r=>r.data.paper!=='CSAT'), cs=rows.filter(r=>r.data.paper==='CSAT');
- const weighted=list=>{let c=0,a=0;list.forEach(r=>{const x=Number(r.data.correct),y=Number(r.data.attempted);if(y>0&&x>=0&&x<=y){c+=x;a+=y;}});return a?100*c/a:null;};
- const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'%':'—';
- const allAcc=weighted(rows),gsAcc=weighted(gs),csAcc=weighted(cs);
- put('refTests',rows.length);put('refOverall',fmt(allAcc));put('refGsAccuracy',fmt(gsAcc));put('refCsatAccuracy',fmt(csAcc));
- const recent=rows.slice(-6),delta=recent.length>1?weighted([recent[recent.length-1]])-weighted([recent[recent.length-2]]):null;
+ const el=id=>document.getElementById(id);
+ const put=(id,value)=>{const node=el(id);if(node)node.textContent=String(value??'');};
+ const validRows=myRows('mri').filter(r=>mine(r)&&hasValidExamScore(r)&&r.data&&typeof r.data==='object')
+   .sort((a,b)=>String(a.data.date||'').localeCompare(String(b.data.date||''))||String(a.updatedAt||'').localeCompare(String(b.updatedAt||'')));
+ const isCsat=r=>String(r.data.paper||'').toUpperCase().includes('CSAT');
+ const gs=validRows.filter(r=>!isCsat(r)), cs=validRows.filter(isCsat);
+ const weighted=list=>{
+   let correct=0,attempted=0;
+   list.forEach(r=>{
+     const c=Number(r.data.correct),a=Number(r.data.attempted);
+     if(Number.isFinite(c)&&Number.isFinite(a)&&a>0&&c>=0&&c<=a){correct+=c;attempted+=a;}
+   });
+   return attempted>0?100*correct/attempted:null;
+ };
+ const fmt=value=>Number.isFinite(value)?value.toFixed(1)+'%':'—';
+ const safePct=value=>Number.isFinite(value)?Math.max(0,Math.min(100,value)):0;
+ const allAccuracy=weighted(validRows),gsAccuracy=weighted(gs),csatAccuracy=weighted(cs);
+ put('refTests',validRows.length);
+ put('refOverall',fmt(allAccuracy));
+ put('refGsAccuracy',fmt(gsAccuracy));
+ put('refCsatAccuracy',fmt(csatAccuracy));
+ const lastTwo=validRows.slice(-2);
+ let delta=null;
+ if(lastTwo.length===2&&isCsat(lastTwo[0])===isCsat(lastTwo[1])&&weighted([lastTwo[0]])!==null&&weighted([lastTwo[1]])!==null){
+   delta=weighted([lastTwo[1]])-weighted([lastTwo[0]]);
+ }else if(validRows.length>=6){
+   const previousWindow=weighted(validRows.slice(-6,-3)),recentWindow=weighted(validRows.slice(-3));
+   if(previousWindow!==null&&recentWindow!==null)delta=recentWindow-previousWindow;
+ }
  put('refImprovement',delta===null?'—':(delta>=0?'↑ ':'↓ ')+Math.abs(delta).toFixed(1)+'%');
  put('refRecentChange',delta===null?'—':(delta>=0?'+':'')+delta.toFixed(1)+'%');
- const identity=el('identity')?.textContent?.trim()||'Student';
- put('refWelcomeName','Welcome back, '+identity+'! 👋');put('refHeaderName',identity); const avatar=el('refAvatar'),profileImg=el('headerProfilePhoto'); if(avatar&&profileImg&&profileImg.src&&profileImg.src!==''){avatar.style.backgroundImage=`url("${profileImg.src}")`;avatar.style.backgroundSize='cover';avatar.textContent='';}
- put('refToday',new Date().toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}));
- const totalTests=12,completed=myRows('mock').filter(mine).length;put('refTestsCompleted',completed+' / '+totalTests);
- const progress=Math.round(Math.min(100,completed/totalTests*100));put('refProgress',progress+'%');
- if(el('refProgressRing'))el('refProgressRing').style.setProperty('--progress',progress+'%');
- if(el('refTestsBar'))el('refTestsBar').style.width=progress+'%';
- const studyRows=myRows('progress').filter(mine),weekStart=new Date();weekStart.setDate(weekStart.getDate()-6);
- const minutes=studyRows.filter(r=>r.data?.date&&new Date(r.data.date)>=weekStart).reduce((n,r)=>n+(Number(r.data.minutes)||0),0);
- const hours=minutes/60;put('refStudyHours',hours.toFixed(1)+' / 42 hrs');if(el('refStudyBar'))el('refStudyBar').style.width=Math.min(100,hours/42*100)+'%';
- const tracker=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='subjectTracker');
- const done=tracker.filter(r=>r.data.classDone||r.data.testDone).length;
- const coverage=tracker.length?Math.round(done/tracker.length*100):null;put('refSyllabus',coverage===null?'—':coverage+'%');if(el('refSyllabusBar'))el('refSyllabusBar').style.width=(coverage||0)+'%';
- if(el('refTrendChart')){
-  const points=recent.map(r=>({label:String(r.data.date||'').slice(5),value:weighted([r])}));
-  const valid=points.filter(x=>x.value!==null);
-  if(valid.length){const W=560,H=190,L=38,R=14,T=14,B=30, x=i=>L+i*(W-L-R)/Math.max(1,valid.length-1),y=v=>T+(100-v)*(H-T-B)/100;
-   let grid=[50,60,70,80,90].map(v=>`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="#e7e0e9"/><text x="4" y="${y(v)+4}" fill="#62566a" font-size="11">${v}%</text>`).join('');
-   let poly=valid.map((p,i)=>x(i)+','+y(p.value)).join(' ');
-   let circles=valid.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.value)}" r="4.5" fill="#70508F" stroke="white" stroke-width="2"/><text x="${x(i)}" y="${H-8}" text-anchor="middle" fill="#403448" font-size="10">${p.label}</text>`).join('');
-   el('refTrendChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Accuracy trend over last six MRI tests">${grid}<polyline points="${poly}" fill="none" stroke="#70508F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}</svg><div class="ref-chart-legend"><span>● MRI accuracy</span></div>`;
-  }
- }
- const insight=[];
- if(delta!==null)insight.push(['↗','Recent accuracy movement',`${delta>=0?'+':''}${delta.toFixed(1)} percentage points`]);
- const causes={};rows.forEach(r=>(r.data.rootCauseAnalysis||[]).forEach(c=>{causes[c.reason||'Other']=(causes[c.reason||'Other']||0)+(Number(c.count)||0);}));
- const cause=Object.entries(causes).sort((a,b)=>b[1]-a[1])[0];if(cause)insight.push(['◎','Most frequent RCA',`${cause[0]} (${cause[1]} questions)`]);
- if(hours>0)insight.push(['◷','Study time this week',`${hours.toFixed(1)} hours recorded`]);
- if(gs.length)insight.push(['★','GS/ART tests analysed',`${gs.length} saved evaluations`]);
- if(el('refInsights'))el('refInsights').innerHTML=insight.length?insight.map(x=>`<div class="ref-insight"><span>${x[0]}</span><div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join(''):'<p class="ref-empty">Save MRI tests and study logs to generate personal insights.</p>';
- const latest=rows[rows.length-1]?.data;
- if(latest){put('refLatestMri','Latest: '+(latest.date||'Date not recorded')+' · '+(latest.paper||'GS/ART'));const acc=weighted([rows[rows.length-1]]);const pairs=[['Attempts / Total',(latest.attempted??'—')+' / '+(latest.totalQuestions??'—')],['Score',(latest.score??'—')+' / 200'],['Accuracy',fmt(acc)],['Major RCA',cause?.[0]||'Not recorded'],['Action Focus',latest.actionFocus||latest.actionPlan||'Review saved MRI action plan']];if(el('refMriTable'))el('refMriTable').innerHTML=pairs.map(x=>`<div><span>${x[0]}</span><b>${String(x[1])}</b></div>`).join('');}
- else{put('refLatestMri','No MRI evaluation saved yet.');if(el('refMriTable'))el('refMriTable').innerHTML='<p class="ref-empty">Your latest saved MRI evaluation will appear here.</p>';}
- // Subject accuracy is only shown when the source record contains subject-level accuracy; no sample values are fabricated.
- const subjectMap={};rows.filter(r=>r.data.paper!=='CSAT').forEach(r=>(r.data.subjectBreakdown||r.data.subjects||[]).forEach(x=>{const name=x.subject||x.name;if(!name)return;const a=Number(x.attempted),c=Number(x.correct);if(a>0&&c>=0&&c<=a){subjectMap[name]??={c:0,a:0};subjectMap[name].c+=c;subjectMap[name].a+=a;}}));
- const subs=Object.entries(subjectMap).map(([n,v])=>[n,100*v.c/v.a]).sort((a,b)=>b[1]-a[1]).slice(0,7);
- if(el('refSubjects'))el('refSubjects').innerHTML=subs.length?subs.map(([n,v])=>`<div class="ref-subject"><span>${n.replace(/[&<>]/g,'')}</span><i><b style="width:${v}%"></b></i><strong>${v.toFixed(0)}%</strong></div>`).join(''):'<p class="ref-empty">Subject-wise accuracy requires subject-level question results in saved MRI records. No values are estimated.</p>';
-}
 
+ // Resolve the authenticated display name and photo from the existing signed-in account UI.
+ const identity=(el('headerIdentity')?.textContent||el('identity')?.textContent||'Student').trim()||'Student';
+ put('refWelcomeName','Welcome back, '+identity+'! 👋');
+ put('refHeaderName',identity);
+ const avatar=el('refAvatar'),profileImg=el('headerProfilePhoto');
+ if(avatar){
+   const src=profileImg?.getAttribute('src')?.trim()||'';
+   if(src&&!src.endsWith('/undefined')){avatar.style.backgroundImage='url("'+src.replace(/["\\\n\r]/g,'')+'")';avatar.style.backgroundSize='cover';avatar.style.backgroundPosition='center';avatar.textContent='';}
+   else {avatar.style.backgroundImage='';avatar.textContent=identity.slice(0,1).toUpperCase();}
+ }
+ put('refToday',new Date().toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}));
+
+ // Planned tests are derived from the application's configured GS and CSAT schedules.
+ const scheduledTotal=(Array.isArray(MOCK_DATES)?MOCK_DATES.length:0)+(Array.isArray(CSAT_MOCK_DATES)?CSAT_MOCK_DATES.length:0);
+ const completedGs=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).length;
+ const completedCsat=myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r)).length;
+ const completedTests=completedGs+completedCsat;
+ const testProgress=scheduledTotal?Math.min(100,completedTests/scheduledTotal*100):0;
+ put('refTestsCompleted',completedTests+' / '+scheduledTotal);
+ put('refProgress',Math.round(testProgress)+'%');
+ if(el('refProgressRing'))el('refProgressRing').style.setProperty('--progress',testProgress+'%');
+ if(el('refTestsBar'))el('refTestsBar').style.width=testProgress+'%';
+
+ // Study time: only this student's valid, dated study-log records from the last seven days.
+ const studyRows=myRows('progress').filter(r=>mine(r)&&r.data&&r.data.trackerKind!=='subjectTracker');
+ const weekStart=new Date();weekStart.setHours(0,0,0,0);weekStart.setDate(weekStart.getDate()-6);
+ const weekMinutes=studyRows.filter(r=>{
+   const date=r.data.date?new Date(r.data.date):null,mins=Number(r.data.minutes);
+   return date&&!Number.isNaN(date.getTime())&&date>=weekStart&&Number.isFinite(mins)&&mins>0;
+ }).reduce((sum,r)=>sum+Number(r.data.minutes),0);
+ const hours=weekMinutes/60,weeklyGoal=42;
+ put('refStudyHours',hours.toFixed(1)+' / '+weeklyGoal+' hrs');
+ if(el('refStudyBar'))el('refStudyBar').style.width=safePct(hours/weeklyGoal*100)+'%';
+
+ // Syllabus coverage uses the full syllabus topic denominator, not only already-saved tracker rows.
+ let totalTopics=0,completedTopics=0;
+ try{
+   const subjects=subjectTrackerSubjects();
+   subjects.forEach(subject=>{
+     const topics=subjectTrackerTopics(subject);totalTopics+=topics.length;
+     topics.forEach(topic=>{
+       const record=subjectTrackerRecords(subject,topic)[0];
+       if(record?.data&&(record.data.classDone||record.data.testDone))completedTopics++;
+     });
+   });
+ }catch(_){}
+ const coverage=totalTopics?completedTopics/totalTopics*100:null;
+ put('refSyllabus',coverage===null?'—':Math.round(coverage)+'%');
+ if(el('refSyllabusBar'))el('refSyllabusBar').style.width=safePct(coverage??0)+'%';
+
+ // Dual-series chart: six most recent distinct MRI test dates, split by actual GS/ART and CSAT records.
+ if(el('refTrendChart')){
+   const byDate=new Map();
+   validRows.slice(-24).forEach(r=>{
+     const date=String(r.data.date||'').trim();if(!date)return;
+     const slot=byDate.get(date)||{date,gs:null,csat:null};
+     const key=isCsat(r)?'csat':'gs';slot[key]=r;byDate.set(date,slot);
+   });
+   const slots=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-6);
+   const W=700,H=210,L=46,R=150,T=14,B=34,plotRight=W-R;
+   const x=i=>slots.length===1?(L+plotRight)/2:L+i*(plotRight-L)/Math.max(1,slots.length-1);
+   const y=v=>T+(100-safePct(v))*(H-T-B)/100;
+   const tickLines=[50,60,70,80,90].map(v=>`<line x1="${L}" y1="${y(v)}" x2="${plotRight}" y2="${y(v)}" stroke="#e5eaee" stroke-width="1"/><text x="${L-9}" y="${y(v)+4}" text-anchor="end" fill="#172033" font-size="12">${v}%</text>`).join('');
+   const axis=`<line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#9aa9b3"/><line x1="${L}" y1="${H-B}" x2="${plotRight}" y2="${H-B}" stroke="#cbd5dc"/>`;
+   const labels=slots.map((slot,i)=>{
+     const raw=slot.gs?.data?.name||slot.gs?.data?.testName||slot.csat?.data?.name||slot.csat?.data?.testName||slot.date;
+     const label=String(raw).length>11?String(raw).slice(0,10)+'…':String(raw);
+     return `<text x="${x(i)}" y="${H-8}" text-anchor="middle" fill="#172033" font-size="11">${esc(label)}</text>`;
+   }).join('');
+   const pathFor=key=>{
+     const segments=[];let current=[];
+     slots.forEach((slot,i)=>{
+       const row=slot[key],value=row?weighted([row]):null;
+       if(value===null){if(current.length)segments.push(current);current=[];}
+       else current.push({i,value});
+     });
+     if(current.length)segments.push(current);
+     return segments;
+   };
+   const gsSegments=pathFor('gs'),csSegments=pathFor('csat');
+   const makeLines=(segments,color,width)=>segments.map(seg=>seg.length>1?`<polyline points="${seg.map(p=>x(p.i)+','+y(p.value)).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`:``).join('');
+   const makeDots=(segments,color)=>segments.flat().map(p=>`<circle cx="${x(p.i)}" cy="${y(p.value)}" r="4.5" fill="#fff" stroke="${color}" stroke-width="2.5"/>`).join('');
+   const csArea=csSegments.map(seg=>seg.length>1?`<polygon points="${x(seg[0].i)},${H-B} ${seg.map(p=>x(p.i)+','+y(p.value)).join(' ')} ${x(seg[seg.length-1].i)},${H-B}" fill="#8b5cf6" opacity=".10"/>`:``).join('');
+   const legend=`<circle cx="${plotRight+24}" cy="66" r="5" fill="#1689e8"/><text x="${plotRight+38}" y="70" fill="#172033" font-size="13">GS/ART</text><circle cx="${plotRight+24}" cy="98" r="5" fill="#8b5cf6"/><text x="${plotRight+38}" y="102" fill="#172033" font-size="13">CSAT</text>`;
+   const hasData=gsSegments.length||csSegments.length;
+   el('refTrendChart').innerHTML=slots.length&&hasData
+    ?`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="GS/ART and CSAT accuracy across the six latest MRI test dates" preserveAspectRatio="xMidYMid meet">${tickLines}${axis}${csArea}${makeLines(gsSegments,'#1689e8',2.8)}${makeLines(csSegments,'#8b5cf6',2.8)}${makeDots(gsSegments,'#1689e8')}${makeDots(csSegments,'#8b5cf6')}${labels}${legend}</svg>`
+    :'<p class="ref-empty">Record GS/ART and CSAT MRI evaluations to populate the two performance series. No sample data is shown.</p>';
+ }
+
+ // Key insights from actual records only.
+ const insights=[];
+ if(delta!==null)insights.push(['↗','Accuracy improvement',`${delta>=0?'+':''}${delta.toFixed(1)} percentage points between the latest two MRI tests`]);
+ const causes={};
+ validRows.forEach(r=>{
+   const list=Array.isArray(r.data.rootCauseAnalysis)?r.data.rootCauseAnalysis:[];
+   list.forEach(c=>{
+     const label=String(c.reason||c.category||'Other').trim();
+     const count=Number(c.count??1);
+     if(label&&Number.isFinite(count)&&count>0)causes[label]=(causes[label]||0)+count;
+   });
+ });
+ const topCause=Object.entries(causes).sort((a,b)=>b[1]-a[1])[0];
+ if(topCause)insights.push(['◎','Most frequent RCA',`${topCause[0]} (${topCause[1]} questions)`]);
+ const testTimes=validRows.map(r=>Number((isCsat(r)?r.data.csatDiagnostics:r.data.gsDiagnostics)?.totalTime))
+   .filter(n=>Number.isFinite(n)&&n>0);
+ if(testTimes.length){
+   const average=testTimes.reduce((a,b)=>a+b,0)/testTimes.length;
+   insights.push(['◷','Average time per test',`${Math.floor(average/60)} hr ${Math.round(average%60)} min`]);
+ }
+ const best=validRows.map(r=>({row:r,accuracy:weighted([r])})).filter(x=>x.accuracy!==null).sort((a,b)=>b.accuracy-a.accuracy)[0];
+ if(best){
+   const paper=isCsat(best.row)?'CSAT':'GS/ART';
+   insights.push(['★','Best performance',`${paper} · ${best.accuracy.toFixed(1)}% (${best.row.data.date||'date unavailable'})`]);
+ }
+ if(el('refInsights'))el('refInsights').innerHTML=insights.length
+   ?insights.map(item=>`<div class="ref-insight"><span>${item[0]}</span><div><b>${esc(item[1])}</b><small>${esc(item[2])}</small></div></div>`).join('')
+   :'<p class="ref-empty">Your personal insights will appear after valid MRI evaluations are saved.</p>';
+
+ // Latest valid MRI record is already filtered to this authenticated student's records.
+ const latestRow=validRows[validRows.length-1],latest=latestRow?.data;
+ if(latest){
+   put('refLatestMri','Latest: '+(latest.testName||latest.name||latest.date||'MRI evaluation')+' · '+(isCsat(latestRow)?'CSAT':'GS/ART'));
+   const accuracy=weighted([latestRow]);
+   const attempts=Number(latest.attempted),total=Number(latest.totalQuestions);
+   const pairs=[
+     ['Attempts / Total',(Number.isFinite(attempts)?attempts:'—')+' / '+(Number.isFinite(total)&&total>0?total:'—')],
+     ['Score',Number.isFinite(Number(latest.score))?Number(latest.score).toFixed(1)+' / 200':'—'],
+     ['Accuracy',fmt(accuracy)],
+     ['Major RCA',(Array.isArray(latest.rootCauseAnalysis)?[...latest.rootCauseAnalysis].sort((a,b)=>(Number(b.count)||0)-(Number(a.count)||0))[0]?.reason:null)||'Not recorded'],
+     ['Action Focus',latest.actionFocus||latest.actionPlan||'Review the saved MRI action plan']
+   ];
+   if(el('refMriTable'))el('refMriTable').innerHTML=pairs.map(pair=>`<div><span>${esc(pair[0])}</span><b>${esc(pair[1])}</b></div>`).join('');
+ }else{
+   put('refLatestMri','No MRI evaluation saved yet.');
+   if(el('refMriTable'))el('refMriTable').innerHTML='<p class="ref-empty">No valid MRI evaluation is available for this account yet.</p>';
+ }
+
+ // Aggregate subject-level accuracy only where source records contain valid correct/attempted counts.
+ const subjectMap={};
+ const addSubjectResult=(nameValue,attemptedValue,correctValue)=>{
+   const name=String(nameValue||'').trim(),attempted=Number(attemptedValue),correct=Number(correctValue);
+   if(name&&Number.isFinite(attempted)&&attempted>0&&Number.isFinite(correct)&&correct>=0&&correct<=attempted){
+     subjectMap[name]??={correct:0,attempted:0};
+     subjectMap[name].correct+=correct;subjectMap[name].attempted+=attempted;
+   }
+ };
+ gs.forEach(r=>{
+   const source=r.data.subjectBreakdown||r.data.subjects||[];
+   const entries=Array.isArray(source)?source:Object.entries(source).map(([name,value])=>({name,...(value||{})}));
+   entries.forEach(item=>addSubjectResult(item.subject||item.name,item.attempted,item.correct));
+ });
+ // Daily study records with actual MCQ counts are a second valid source for subject-level accuracy.
+ studyRows.forEach(r=>{
+   if(r.data.trackerKind==='subjectTracker')return;
+   addSubjectResult(r.data.subject,r.data.attempted,r.data.correct);
+ });
+ const preferred=[
+   ['Polity',['polity']],['Economy',['economy']],['Environment',['environment','ecology']],
+   ['History',['history']],['Geography',['geography']],['S&T',['science','technology','science & technology','s&t']],
+   ['CA',['current affairs','ca']]
+ ];
+ const entries=Object.entries(subjectMap);
+ const matchesAlias=(name,aliases)=>aliases.some(alias=>name.toLowerCase()===alias||name.toLowerCase().includes(alias));
+ const chosen=preferred.map(([label,aliases])=>{
+   const matches=entries.filter(([name])=>matchesAlias(name,aliases));
+   const correct=matches.reduce((sum,[,value])=>sum+value.correct,0),attempted=matches.reduce((sum,[,value])=>sum+value.attempted,0);
+   return attempted?{label,accuracy:100*correct/attempted}:null;
+ }).filter(Boolean);
+ const extras=entries.filter(([name])=>!preferred.some(([,aliases])=>matchesAlias(name,aliases)))
+   .map(([name,value])=>({label:name,accuracy:100*value.correct/value.attempted}));
+ const subjectRows=[...chosen,...extras].slice(0,7);
+ if(el('refSubjects'))el('refSubjects').innerHTML=subjectRows.length
+   ?subjectRows.map(item=>`<div class="ref-subject"><span>${esc(item.label)}</span><i><b style="width:${safePct(item.accuracy)}%"></b></i><strong>${item.accuracy.toFixed(0)}%</strong></div>`).join('')
+   :'<p class="ref-empty">Subject-wise accuracy will appear when subject-level correct and attempted counts are included in GS/ART MRI records. No estimates are displayed.</p>';
+}
 function renderDashboard() {
   const statTotal=document.getElementById('statTotal');if(statTotal)statTotal.textContent=allRecords.filter(r=>r.recordType!=='groupstats').length;
   const statMine=document.getElementById('statMine');if(statMine)statMine.textContent=allRecords.filter(r=>mine(r)&&r.recordType!=='groupstats').length;
