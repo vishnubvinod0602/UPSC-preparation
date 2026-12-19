@@ -4,7 +4,7 @@
   <base href="/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#70508f">
+  <meta name="theme-color" content="#003b46">
   <meta name="description" content="Private two-student UPSC CSE Prelims study and progress dashboard.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1891,6 +1891,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
 }
 </style>
 
+<link rel="stylesheet" href="/dashdark/upsc-v81-theme.css">
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -1982,7 +1983,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
 
     <div id="workspace" class="hidden">
 <div id="referenceTopbar" class="reference-topbar">
-  <div class="ref-brand"><span class="ref-brand-mark" aria-hidden="true">☸</span><strong>UPSC Prelims <b>Preparation Studio</b></strong></div>
+  <div class="ref-brand"><span class="ref-brand-mark" aria-hidden="true"><img src="/dashdark/ashoka-emblem.svg" alt=""></span><strong>UPSC Prelims <b>Preparation Studio</b></strong></div>
   <nav class="ref-topnav" aria-label="Primary navigation">
     <button type="button" onclick="showTab('plan108')">Plan</button><span>•</span>
     <button type="button" onclick="showTab('syllabus')">Learn</button><span>•</span>
@@ -2005,8 +2006,10 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
         <div class="nav-group-label">PLAN &amp; LEARN</div>
 <button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">Dashboard</span></button>
         <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus Tracker</span></button>
+        <button class="tab btn btn-primary" data-tab="resources" onclick="showTab('resources')"><span class="nav-icon" aria-hidden="true">▱</span><span class="nav-label">Resources</span></button>
         <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Subject tracker</span></button>
         <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Study Plan · 108 days</span></button>
+        <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">Notes &amp; Revision</span></button>
         <div class="nav-group-label">PRACTICE &amp; REVIEW</div>
         <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily log</span></button>
         <button class="tab btn btn-primary" data-tab="timer" onclick="showTab('timer');loadTimerState()"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study timer</span></button>
@@ -2016,14 +2019,19 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
         <button class="tab btn btn-primary" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error lab</span></button>
         <button class="tab btn btn-primary" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT daily</span></button>
         <button class="tab btn btn-primary" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQ Practice</span></button>
-        <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">⟳</span><span class="nav-label">Notes &amp; Revision</span></button>
+        <button class="tab btn btn-primary" data-tab="questionBank" onclick="showTab('questionBank')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Question Bank</span></button>
+        
         <div class="nav-group-label">ANALYSE &amp; TRACK</div>
         <button class="tab btn btn-primary" data-tab="calendar" onclick="showTab('calendar')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Calendar</span></button>
         <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Progress Analytics</span></button>
+        <button class="tab btn btn-primary" onclick="openAnalyticsSection('dashdarkGsTrend',this)"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">Performance Trends</span></button>
+        <button class="tab btn btn-primary" onclick="openAnalyticsSection('insightMriRootCauseChart',this)"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">RCA Insights</span></button>
+        <button class="tab btn btn-primary" onclick="openAnalyticsSection('topicWeaknessSummary',this)"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Topic-wise Analysis</span></button>
         <button class="tab btn btn-primary" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly report</span></button>
         <div class="nav-group-label">ACCOUNT &amp; ADMINISTRATION</div>
         <button class="tab btn btn-primary" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Records</span></button>
-        <button class="tab btn btn-primary" data-tab="settings" onclick="showTab('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Settings</span></button>
+        <button class="tab btn btn-primary" data-tab="settings" onclick="showTab('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Profile &amp; Settings</span></button>
+        <button class="tab btn btn-primary" data-tab="help" onclick="showTab('help')"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-label">Help &amp; Support</span></button>
         <button type="button" class="tab btn btn-primary" onclick="signOut()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">Sign Out</span></button>
         <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></button>
       </div>
@@ -2087,6 +2095,13 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
       <button onclick="showTab('pyq')"><i>▤</i><span><b>Previous year questions</b><small>Practise exam-style questions</small></span><em>↗</em></button>
       <button onclick="showTab('calendar')"><i>▦</i><span><b>Calendar & schedule</b><small>See upcoming study commitments</small></span><em>↗</em></button>
       <button onclick="showTab('records')"><i>☷</i><span><b>Study records</b><small>Browse saved personal records</small></span><em>↗</em></button>
+      <button onclick="showTab('resources')"><i>▱</i><span><b>Resources</b><small>Official study sources</small></span><em>↗</em></button>
+      <button onclick="showTab('questionBank')"><i>▤</i><span><b>Question bank</b><small>PYQs, mocks and practice</small></span><em>↗</em></button>
+      <button onclick="openAnalyticsSection('dashdarkGsTrend',this)"><i>⌁</i><span><b>Performance trends</b><small>Score and accuracy trends</small></span><em>↗</em></button>
+      <button onclick="openAnalyticsSection('insightMriRootCauseChart',this)"><i>◎</i><span><b>RCA insights</b><small>Root-cause patterns</small></span><em>↗</em></button>
+      <button onclick="openAnalyticsSection('topicWeaknessSummary',this)"><i>⌗</i><span><b>Topic-wise analysis</b><small>Evidence-based weak areas</small></span><em>↗</em></button>
+      <button onclick="showTab('settings')"><i>⚙</i><span><b>Profile &amp; settings</b><small>Profile and passkey devices</small></span><em>↗</em></button>
+      <button onclick="showTab('help')"><i>?</i><span><b>Help &amp; support</b><small>Account and study help</small></span><em>↗</em></button>
     </div>
   </div>
   <!-- Compatibility targets retained for existing dashboard renderers and integrations. -->
@@ -2097,7 +2112,33 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
     <div id="mriScoreTrendChart"></div><div id="mriSelfAssessmentChart"></div><div id="mriRootCauseChart"></div><div id="mriCsatRatingsChart"></div><div id="mriCsatRoundsChart"></div>
     <div id="mriAdvancedInsights"></div><div id="mriDashboardSummary"></div>
   </div>
-</section><section id="tab-plan108" class="tabpane hidden">
+</section>      <section id="tab-resources" class="tabpane hidden">
+        <div class="card"><div class="topline"><div><span class="section-kicker">TRUSTED STUDY MATERIAL</span><h2>UPSC preparation resources</h2></div><span class="pill badge">Official &amp; primary sources</span></div>
+          <p class="muted">A curated launchpad for primary government sources and standard study material. Always verify the latest syllabus, notification and publication date on the source website.</p>
+          <div class="resource-grid">
+            <a class="resource-tile" href="https://upsc.gov.in/" target="_blank" rel="noopener noreferrer"><span>🏛️</span><div><b>UPSC official website</b><small>Notifications, syllabus, examination notices and previous papers.</small></div><em>↗</em></a>
+            <a class="resource-tile" href="https://ncert.nic.in/textbook.php" target="_blank" rel="noopener noreferrer"><span>📚</span><div><b>NCERT textbooks</b><small>Official school textbooks for foundational concepts.</small></div><em>↗</em></a>
+            <a class="resource-tile" href="https://epathshala.nic.in/" target="_blank" rel="noopener noreferrer"><span>📖</span><div><b>ePathshala</b><small>Digital textbooks and learning resources from NCERT.</small></div><em>↗</em></a>
+            <a class="resource-tile" href="https://pib.gov.in/" target="_blank" rel="noopener noreferrer"><span>📰</span><div><b>Press Information Bureau</b><small>Government releases and ministry updates.</small></div><em>↗</em></a>
+            <a class="resource-tile" href="https://prsindia.org/" target="_blank" rel="noopener noreferrer"><span>⚖️</span><div><b>PRS Legislative Research</b><small>Legislative briefs, policy explainers and Parliament updates.</small></div><em>↗</em></a>
+            <a class="resource-tile" href="https://www.indiabudget.gov.in/" target="_blank" rel="noopener noreferrer"><span>📊</span><div><b>Union Budget</b><small>Budget documents, statements and official economic data.</small></div><em>↗</em></a>
+            <a class="resource-tile" href="https://www.rbi.org.in/" target="_blank" rel="noopener noreferrer"><span>🏦</span><div><b>Reserve Bank of India</b><small>Monetary policy, reports, data and financial-sector publications.</small></div><em>↗</em></a>
+            <a class="resource-tile" href="https://www.isro.gov.in/" target="_blank" rel="noopener noreferrer"><span>🛰️</span><div><b>ISRO</b><small>Space missions, science updates and official programme information.</small></div><em>↗</em></a>
+          </div>
+        </div>
+      </section>
+      <section id="tab-questionBank" class="tabpane hidden">
+        <div class="card"><div class="topline"><div><span class="section-kicker">PRACTICE LIBRARY</span><h2>Question Bank</h2></div><span class="pill badge">Connected to your practice records</span></div>
+          <p class="muted">Use the existing PYQ tracker and mock-practice modules to organise question practice. This page does not invent or display unverified questions.</p>
+          <div class="question-hub-grid">
+            <article class="question-hub-card"><span>▤</span><h3>Previous Year Questions</h3><p>Track PYQ completion by subject, topic and exam year, with private notes and mistakes to revisit.</p><button type="button" class="btn btn-primary" onclick="showTab('pyq')">Open PYQ practice</button></article>
+            <article class="question-hub-card"><span>◎</span><h3>GS mock tests</h3><p>Record mock performance and connect weak areas to your syllabus and MRI analysis.</p><button type="button" class="btn btn-primary" onclick="showTab('mocks')">Open GS mocks</button></article>
+            <article class="question-hub-card"><span>◉</span><h3>CSAT practice</h3><p>Maintain daily aptitude practice and review CSAT mock qualification trends.</p><button type="button" class="btn btn-primary" onclick="showTab('csat')">Open CSAT practice</button></article>
+            <article class="question-hub-card"><span>⚑</span><h3>Error Lab</h3><p>Convert incorrect answers into tagged errors and track recurring causes.</p><button type="button" class="btn btn-primary" onclick="showTab('errors')">Review errors</button></article>
+          </div>
+        </div>
+      </section>
+<section id="tab-plan108" class="tabpane hidden">
         <div class="card">
           <div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green badge">28 Dec 2026 – 14 Apr 2027</span></div>
           <p class="muted">The 108-day plan uses a realistic coverage sequence, rolling recall and dedicated revision/consolidation days. Sectional checkpoints are aligned selectively to Fortune PTS; ART and comprehensive GS tests do not control this plan. The admin can edit every day; each student records progress independently. 15 April is the transition to the full-mock phase.</p>
@@ -2394,6 +2435,18 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
           </div>
           <div id="weeklyReportStatus" class="notice" role="status" aria-live="polite">Unlock your study records to generate your weekly report.</div>
           <div id="weeklyReportHistory"></div>
+        </div>
+      </section>
+      <section id="tab-help" class="tabpane hidden">
+        <div class="card"><div><span class="section-kicker">HELP CENTRE</span><h2>Help &amp; Support</h2></div><p class="muted">Quick guidance for the study workspace, records and account access.</p>
+          <div class="help-list">
+            <details open><summary>My dashboard shows incomplete or empty analytics</summary><p>Unlock your study session and confirm that MRI evaluations, mock tests and study logs have been saved. Analytics are evidence-based and remain blank where no matching records exist.</p></details>
+            <details><summary>When should the passkey prompt appear?</summary><p>Use your registered passkey when the encrypted study session is locked or has expired. If the session is already unlocked, routine page navigation should not request another passkey.</p></details>
+            <details><summary>I cannot load my study records</summary><p>Check your internet connection and refresh once. Avoid clearing site data or browser storage because the local encrypted study key may be needed to reopen your records. If the problem continues, contact the authorised study-group administrator.</p></details>
+            <details><summary>How do I recover passkey access?</summary><p>Open Profile &amp; Settings, find Passkey devices and use the recovery QR workflow. Share a recovery request only with the authorised administrator. Recovery approval does not expose your study records.</p></details>
+            <details><summary>How are shared and private records handled?</summary><p>Shared study-plan information can be viewed by both students. Personal notes, individual progress and private diagnostic details remain scoped to the record owner. Use the Records page to export your available data.</p></details>
+          </div>
+          <div class="support-actions"><button class="btn btn-primary" type="button" onclick="showTab('settings')">Open account settings</button><button class="btn btn-subtle-neutral secondary" type="button" onclick="showTab('records')">Open study records</button></div>
         </div>
       </section>
       <section id="tab-settings" class="tabpane hidden">
@@ -5216,6 +5269,16 @@ function showTab(name) {
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
   if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); loadProfilePhoto(); }
+}
+function openAnalyticsSection(targetId,navButton){
+  showTab('analytics');
+  document.querySelectorAll('#workspaceSidebar .tab').forEach(button=>button.classList.remove('active'));
+  const activeNav=navButton&&navButton.closest('#workspaceSidebar')?navButton:document.querySelector('#workspaceSidebar .tab[data-tab="analytics"]');
+  if(activeNav)activeNav.classList.add('active');
+  window.setTimeout(()=>{
+    const target=document.getElementById(targetId);
+    if(target){const panel=target.closest('.card,article,section')||target;panel.scrollIntoView({behavior:'smooth',block:'start'});}
+  },220);
 }
 function setProfilePhotoUi(dataUrl) {
   const safe=String(dataUrl||'');
