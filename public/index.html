@@ -1963,6 +1963,154 @@ body.is-authenticated #workspace .workspace-intro{display:none!important}
 @media(prefers-reduced-motion:reduce){#referenceTopbar *,#workspaceSidebar *{transition:none!important;animation:none!important}}
 </style>
 
+
+<style id="ui-visibility-menu-repair">
+/* One authoritative authenticated shell: no legacy main padding or competing grid offsets. */
+html,body{min-height:100%;width:100%;overflow-x:hidden}
+body.is-authenticated{background:#edf3fb!important;color:#111b2d!important}
+body.is-authenticated main{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important}
+body.is-authenticated #signedIn{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+body.is-authenticated #workspace.hidden{display:none!important}
+body.is-authenticated #workspace:not(.hidden){
+ display:grid!important;grid-template-columns:264px minmax(0,1fr)!important;
+ grid-template-rows:78px minmax(0,1fr)!important;gap:0!important;
+ width:100%!important;max-width:none!important;min-width:0!important;min-height:100vh!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important;align-items:stretch!important;
+ background:linear-gradient(135deg,#e8effa,#f7f9ff 55%,#eaf2ff)!important;
+}
+#referenceTopbar{grid-column:1/-1!important;grid-row:1!important;min-width:0!important}
+body.is-authenticated #workspaceSidebar{
+ grid-column:1!important;grid-row:2!important;position:sticky!important;top:78px!important;
+ display:flex!important;flex-direction:column!important;align-self:start!important;
+ width:264px!important;height:calc(100vh - 78px)!important;max-height:calc(100vh - 78px)!important;
+ min-width:0!important;margin:0!important;padding:14px 10px 24px!important;
+ overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+ border:0!important;border-right:1px solid #193d5b!important;border-radius:0!important;
+ background:linear-gradient(180deg,#071c32 0%,#0b2947 100%)!important;
+ box-shadow:3px 0 16px #10294312!important;scrollbar-width:thin!important;scrollbar-color:#47627d transparent!important;
+}
+#workspaceSidebar .sidebar-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;min-height:28px!important;margin:0 4px 10px!important;padding:3px 6px 10px!important;border-bottom:1px solid #6b819866!important}
+#workspaceSidebar .sidebar-heading-label{display:block!important;color:#a9c1d7!important;font-size:10px!important;font-weight:850!important;letter-spacing:.15em!important}
+#workspaceSidebar .sidebar-toggle{display:none!important}
+#workspaceNavItems{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important;opacity:1!important;visibility:visible!important}
+#workspaceNavItems[inert]{pointer-events:none!important}
+#workspaceSidebar .nav-group-label{display:flex!important;align-items:center!important;gap:9px!important;margin:15px 8px 6px!important;padding:0!important;color:#69c6f3!important;font-size:10px!important;font-weight:900!important;letter-spacing:.12em!important;line-height:1.3!important;text-transform:uppercase!important;white-space:nowrap!important}
+#workspaceSidebar .nav-group-label:after{content:"";height:1px;flex:1;background:#58748e88}
+#workspaceSidebar .tab{
+ display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;min-width:0!important;
+ min-height:37px!important;margin:0!important;padding:7px 10px!important;
+ border:1px solid transparent!important;border-radius:8px!important;background:transparent!important;
+ color:#e5edf7!important;text-align:left!important;font-size:12px!important;font-weight:620!important;
+ line-height:1.25!important;white-space:normal!important;box-shadow:none!important;transform:none!important;
+}
+#workspaceSidebar .tab .nav-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:21px!important;height:21px!important;min-width:21px!important;flex:0 0 21px!important;
+ margin:0!important;padding:0!important;border-radius:5px!important;background:#ffffff0d!important;
+ color:#a9d7ed!important;font-size:15px!important;line-height:1!important}
+#workspaceSidebar .tab .nav-label{display:block!important;min-width:0!important;overflow-wrap:anywhere!important;color:inherit!important}
+#workspaceSidebar .tab:hover:not(.active){background:#ffffff12!important;color:#fff!important}
+#workspaceSidebar .tab.active{background:linear-gradient(100deg,#176ba6,#1261a1)!important;border-color:#2678b7!important;color:#fff!important;box-shadow:0 4px 12px #0002!important}
+#workspaceSidebar .tab.active .nav-icon{background:#ffffff20!important;color:#fff!important}
+#workspaceSidebar .tab.hidden{display:none!important}
+body.is-authenticated #workspace>.tabpane{
+ grid-column:2!important;grid-row:2!important;align-self:start!important;
+ width:100%!important;max-width:none!important;min-width:0!important;
+ margin:0!important;padding:20px clamp(14px,1.8vw,28px) 36px!important;
+ box-sizing:border-box!important;overflow:visible!important;
+}
+body.is-authenticated #workspace>.tabpane.hidden{display:none!important}
+body.is-authenticated #workspace .workspace-intro{display:none!important}
+.dashboard-reference{width:100%!important;max-width:1500px!important;min-width:0!important;margin:0 auto!important}
+.dashboard-reference .ref-welcome{min-width:0!important}
+.ref-kpis{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.ref-top-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)!important}
+.ref-bottom-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.15fr)!important}
+.ref-lower-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.ref-feature-hub{min-width:0!important}
+#workspace .tabpane .card,#workspace .tabpane .grid,#workspace .tabpane .two,
+#workspace .tabpane .three,#workspace .tabpane .four{min-width:0!important;max-width:100%!important}
+#workspace .tabpane .tablewrap,#workspace .tabpane .tracker-table-wrap{max-width:100%!important;overflow-x:auto!important}
+#workspace .tabpane input,#workspace .tabpane select,#workspace .tabpane textarea{max-width:100%!important;box-sizing:border-box!important}
+#workspace .tabpane button{max-width:100%;white-space:normal}
+#workspace .tabpane h1,#workspace .tabpane h2,#workspace .tabpane h3{overflow-wrap:anywhere}
+#workspace .tabpane .actions{display:flex;flex-wrap:wrap;gap:8px}
+#workspace .tabpane .actions button{flex:0 1 auto}
+@media(max-width:1250px) and (min-width:981px){
+ .ref-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .ref-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body.is-authenticated #workspace:not(.hidden){grid-template-columns:238px minmax(0,1fr)!important}
+ body.is-authenticated #workspaceSidebar{width:238px!important}
+ #referenceTopbar{gap:12px!important;padding-left:16px!important;padding-right:16px!important}
+ .ref-brand{min-width:220px!important;padding-right:12px!important}
+ .ref-brand strong{font-size:16px!important}
+ .ref-brand-mark{width:44px!important;height:50px!important;flex-basis:44px!important}
+ .ref-topnav{gap:8px!important}
+ .ref-topnav button{font-size:12px!important}
+ .prelims-countdown{min-width:205px!important;flex-basis:225px!important}
+ .countdown-units b{font-size:15px!important}
+ .ref-profile-copy strong{max-width:105px!important;font-size:12px!important}
+ .ref-avatar{width:39px!important;height:39px!important;flex-basis:39px!important}
+}
+@media(max-width:980px){
+ body.is-authenticated #workspace:not(.hidden){display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;min-height:100vh!important}
+ #referenceTopbar{position:relative!important;top:auto!important;order:0!important;width:100%!important;height:auto!important;min-height:78px!important;flex-wrap:wrap!important;padding:9px 14px!important}
+ body.is-authenticated #workspaceSidebar{position:relative!important;top:auto!important;order:1!important;width:calc(100% - 24px)!important;height:auto!important;max-height:none!important;margin:10px 12px 0!important;padding:9px!important;border:1px solid #23445f!important;border-radius:11px!important}
+ #workspaceSidebar .sidebar-heading{margin:0!important;padding:0!important;border:0!important}
+ #workspaceSidebar .sidebar-heading-label{display:none!important}
+ #workspaceSidebar .sidebar-toggle{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;min-height:39px!important;padding:7px 10px!important;border:0!important;border-radius:8px!important;background:#ffffff10!important;color:#fff!important;font-size:13px!important;font-weight:750!important}
+ #workspaceSidebar .sidebar-toggle:after{content:"Study workspace navigation";margin-right:auto;color:inherit;font-size:12px}
+ #workspaceSidebar.menu-open .sidebar-toggle:after{content:"Close navigation"}
+ #workspaceNavItems{display:none!important}
+ #workspaceSidebar.menu-open #workspaceNavItems{display:flex!important;flex-direction:column!important;max-height:54vh!important;overflow-y:auto!important;margin-top:9px!important;padding-top:8px!important;border-top:1px solid #6b819866!important}
+ #workspaceSidebar .nav-group-label{margin:10px 8px 4px!important}
+ #workspaceSidebar .tab{min-height:36px!important}
+ body.is-authenticated #workspace>.tabpane{order:2!important;width:100%!important;padding:16px 14px 28px!important}
+ .ref-topnav{display:none!important}
+}
+@media(max-width:760px){
+ #referenceTopbar{min-height:120px!important;height:120px!important;padding:8px 12px!important}
+ .ref-brand{min-width:0!important;flex:1 1 48%!important;border:0!important;padding:0!important;gap:8px!important}
+ .ref-brand-mark{width:38px!important;height:44px!important;flex-basis:38px!important}
+ .ref-brand strong{font-size:14px!important}
+ .ref-profile{margin-left:auto!important;gap:6px!important}
+ .ref-bell{width:28px!important;height:30px!important;margin:0!important}
+ .ref-avatar{width:34px!important;height:34px!important;flex-basis:34px!important}
+ .ref-profile-copy strong{max-width:82px!important;font-size:10px!important}
+ .prelims-countdown{position:absolute!important;left:12px!important;right:12px!important;bottom:7px!important;width:auto!important;min-width:0!important;max-width:none!important;flex:1 1 auto!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;margin:0!important;padding:5px 8px!important;gap:4px!important}
+ .countdown-heading{font-size:8px!important;gap:5px!important}
+ .countdown-heading small{display:none!important}
+ .countdown-units{gap:3px!important}
+ .countdown-units div{min-width:22px!important}
+ .countdown-units b{font-size:13px!important}
+ .countdown-units small{font-size:6px!important}
+ .countdown-units i{font-size:9px!important}
+ .ref-welcome{align-items:flex-start!important;flex-direction:column!important}
+ .welcome-right{width:100%!important;justify-content:space-between!important}
+ .parliament-card{width:140px!important;height:88px!important}
+ .parliament-card img{height:59px!important}
+ .ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ .ref-top-grid,.ref-bottom-grid,.ref-lower-grid,.ref-feature-grid{grid-template-columns:1fr!important}
+ .ref-kpi{min-height:82px!important;padding:10px!important}
+ .ref-kpi strong{font-size:20px!important}
+ .ref-card{padding:14px!important}
+ body.is-authenticated #workspace>.tabpane{padding:13px 10px 24px!important}
+ #workspaceSidebar.menu-open #workspaceNavItems{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 6px!important}
+ #workspaceSidebar.menu-open .nav-group-label{grid-column:1/-1!important}
+ #workspaceSidebar.menu-open .tab{min-width:0!important;font-size:11px!important;padding:6px 7px!important}
+}
+@media(max-width:390px){
+ .ref-profile-copy{display:none!important}
+ .ref-brand strong{font-size:12px!important}
+ .countdown-heading{font-size:7px!important}
+ .countdown-units b{font-size:11px!important}
+ .countdown-units div{min-width:18px!important}
+ .parliament-card{width:118px!important;height:80px!important}
+ .parliament-card img{height:51px!important}
+ .ref-kpis{grid-template-columns:1fr 1fr!important}
+}
+@media(prefers-reduced-motion:reduce){#workspaceSidebar *{transition:none!important;animation:none!important}}
+</style>
+
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -2084,30 +2232,40 @@ body.is-authenticated #workspace .workspace-intro{display:none!important}
           <button type="button" class="sidebar-toggle btn btn-primary" id="sidebarToggle" onclick="toggleWorkspaceSidebar()" aria-label="Open navigation menu" aria-expanded="false" aria-controls="workspaceNavItems" title="Open navigation menu">☰</button>
         </div>
         <div id="workspaceNavItems" class="workspace-nav-items" inert>
-        <button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Dashboard</span></button>
-        <div class="nav-group-label">Plan &amp; Learn</div>
-        <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Study Plan</span></button>
-        <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus Tracker</span></button>
-        <button class="tab btn btn-primary" data-tab="resources" onclick="showTab('resources')"><span class="nav-icon" aria-hidden="true">▱</span><span class="nav-label">Resources</span></button>
-        <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">Notes &amp; Revision</span></button>
+          <button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Dashboard</span></button>
 
-        <div class="nav-group-label">Practice &amp; Review</div>
-        <button class="tab btn btn-primary" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Mock Tests</span></button>
-        <button class="tab btn btn-primary" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">MRI – Test Analysis</span></button>
-        <button class="tab btn btn-primary" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQ Practice</span></button>
-        <button class="tab btn btn-primary" data-tab="questionBank" onclick="showTab('questionBank')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Question Bank</span></button>
+          <div class="nav-group-label">PLAN &amp; LEARN</div>
+          <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus</span></button>
+          <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Subject Tracker</span></button>
+          <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">108-day Study Plan</span></button>
+          <button class="tab btn btn-primary" data-tab="resources" onclick="showTab('resources')"><span class="nav-icon" aria-hidden="true">▱</span><span class="nav-label">Resources</span></button>
 
-        <div class="nav-group-label">Analyse &amp; Track</div>
-        <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-label">Progress Analytics</span></button>
-        <button class="tab btn btn-primary" onclick="openAnalyticsSection('dashdarkGsTrend',this)"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Performance Trends</span></button>
-        <button class="tab btn btn-primary" onclick="openAnalyticsSection('insightMriRootCauseChart',this)"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">RCA Insights</span></button>
-        <button class="tab btn btn-primary" onclick="openAnalyticsSection('topicWeaknessSummary',this)"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Topic-wise Analysis</span></button>
+          <div class="nav-group-label">PRACTICE &amp; REVIEW</div>
+          <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">☑</span><span class="nav-label">Daily Study Log</span></button>
+          <button class="tab btn btn-primary" data-tab="timer" onclick="showTab('timer')"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study Timer</span></button>
+          <button class="tab btn btn-primary" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">MRI Evaluator</span></button>
+          <button class="tab btn btn-primary" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">GS Mock Analyser</span></button>
+          <button class="tab btn btn-primary" data-tab="csatmock" onclick="showTab('csatmock')"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">CSAT Mock Analyser</span></button>
+          <button class="tab btn btn-primary" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error Lab</span></button>
+          <button class="tab btn btn-primary" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT Daily Practice</span></button>
+          <button class="tab btn btn-primary" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">PYQ Tracker</span></button>
+          <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">↻</span><span class="nav-label">Revision Planner</span></button>
+          <button class="tab btn btn-primary" data-tab="questionBank" onclick="showTab('questionBank')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Question Bank</span></button>
 
-        <div class="nav-group-label">Account &amp; Administration</div>
-        <button class="tab btn btn-primary" data-tab="settings" onclick="showTab('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Profile &amp; Settings</span></button>
-        <button class="tab btn btn-primary" data-tab="help" onclick="showTab('help')"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-label">Help &amp; Support</span></button>
-        <button type="button" class="tab btn btn-primary" onclick="signOut()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">Sign Out</span></button>
-        <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin Command Centre</span></button>
+          <div class="nav-group-label">ANALYSE &amp; TRACK</div>
+          <button class="tab btn btn-primary" data-tab="calendar" onclick="showTab('calendar')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Calendar</span></button>
+          <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-label">Insights &amp; Analytics</span></button>
+          <button class="tab btn btn-primary" onclick="openAnalyticsSection('dashdarkGsTrend',this)"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Performance Trends</span></button>
+          <button class="tab btn btn-primary" onclick="openAnalyticsSection('insightMriRootCauseChart',this)"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Root Cause Insights</span></button>
+          <button class="tab btn btn-primary" onclick="openAnalyticsSection('topicWeaknessSummary',this)"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Topic-wise Analysis</span></button>
+          <button class="tab btn btn-primary" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly Report</span></button>
+
+          <div class="nav-group-label">ACCOUNT &amp; ADMINISTRATION</div>
+          <button class="tab btn btn-primary" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Records &amp; Backups</span></button>
+          <button class="tab btn btn-primary" data-tab="settings" onclick="showTab('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Settings &amp; Profile</span></button>
+          <button class="tab btn btn-primary" data-tab="help" onclick="showTab('help')"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-label">Help &amp; Support</span></button>
+          <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin Command Centre</span></button>
+          <button type="button" class="tab btn btn-primary" onclick="signOut()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">Sign Out</span></button>
         </div>     </nav>
 
       <section id="tab-dashboard" class="tabpane dashboard-reference">
@@ -5528,9 +5686,11 @@ async function timerAction(mode,action) {
 
 function showTab(name) {
   if(name==='admin' && window.isAdmin!==true) { alert('Administrator access only.'); return; }
-  document.querySelectorAll('.tabpane').forEach(x=>x.classList.add('hidden'));
-  document.getElementById('tab-'+name).classList.remove('hidden');
-  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
+  const target=document.getElementById('tab-'+name);
+  if(!target){ console.warn('Workspace section not found:',name); return; }
+  document.querySelectorAll('#workspace > .tabpane').forEach(x=>x.classList.add('hidden'));
+  target.classList.remove('hidden');
+  document.querySelectorAll('#workspaceSidebar .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
   setWorkspaceMenuOpen(false);
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
