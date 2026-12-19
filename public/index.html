@@ -2111,6 +2111,177 @@ body.is-authenticated #workspace .workspace-intro{display:none!important}
 @media(prefers-reduced-motion:reduce){#workspaceSidebar *{transition:none!important;animation:none!important}}
 </style>
 
+
+<style id="responsive-all-browsers-scroll-sync-v86">
+/* v86: single page-level vertical scroll. Sidebar and active dashboard now move together. */
+:root{color-scheme:light}
+html{width:100%;min-width:320px;min-height:100%;overflow-x:clip;overflow-y:auto;scroll-behavior:auto}
+body{width:100%;min-width:320px;min-height:100%;margin:0;overflow-x:clip;overflow-y:visible}
+body.is-authenticated{min-height:100vh;min-height:100dvh}
+body.is-authenticated main,body.is-authenticated #signedIn{width:100%;max-width:none;min-width:0}
+body.is-authenticated #workspace:not(.hidden){
+ display:grid!important;
+ grid-template-columns:minmax(218px,clamp(218px,19vw,276px)) minmax(0,1fr)!important;
+ grid-template-rows:auto auto!important;
+ align-items:start!important;
+ width:100%!important;min-width:0!important;max-width:none!important;
+ min-height:100vh!important;min-height:100dvh!important;height:auto!important;
+ margin:0!important;padding:0!important;gap:0!important;overflow:visible!important;
+}
+#referenceTopbar{
+ position:sticky!important;top:0!important;z-index:100!important;
+ grid-column:1/-1!important;grid-row:1!important;
+ width:100%!important;min-width:0!important;max-width:none!important;
+ margin:0!important;box-sizing:border-box!important;
+}
+body.is-authenticated #workspaceSidebar{
+ grid-column:1!important;grid-row:2!important;
+ position:relative!important;top:auto!important;align-self:stretch!important;
+ width:auto!important;min-width:0!important;height:auto!important;max-height:none!important;
+ min-height:calc(100vh - 78px)!important;min-height:calc(100dvh - 78px)!important;
+ margin:0!important;padding:14px 10px 24px!important;
+ overflow:visible!important;overscroll-behavior:initial!important;
+}
+#workspaceNavItems{
+ display:flex!important;flex-direction:column!important;
+ height:auto!important;max-height:none!important;overflow:visible!important;
+ opacity:1!important;visibility:visible!important;
+}
+#workspaceNavItems[inert]{pointer-events:none!important}
+body.is-authenticated #workspaceSidebar .tab{min-width:0!important;width:100%!important}
+body.is-authenticated #workspace>.tabpane{
+ grid-column:2!important;grid-row:2!important;align-self:start!important;
+ width:100%!important;min-width:0!important;max-width:none!important;
+ min-height:calc(100vh - 78px)!important;min-height:calc(100dvh - 78px)!important;
+ height:auto!important;margin:0!important;
+ padding:20px clamp(12px,1.8vw,28px) 40px!important;
+ box-sizing:border-box!important;overflow:visible!important;
+}
+body.is-authenticated #workspace>.tabpane.hidden{display:none!important}
+body.is-authenticated #workspace>.tabpane *{min-width:0}
+body.is-authenticated #workspace .dashboard-reference{width:100%;max-width:1560px;margin-inline:auto}
+body.is-authenticated #workspace .ref-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+body.is-authenticated #workspace .ref-top-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
+body.is-authenticated #workspace .ref-bottom-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.15fr)}
+body.is-authenticated #workspace .ref-lower-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.is-authenticated #workspace .ref-card,
+body.is-authenticated #workspace .ref-kpi{min-width:0;max-width:100%;box-sizing:border-box}
+body.is-authenticated #workspace img,
+body.is-authenticated #workspace svg,
+body.is-authenticated #workspace canvas{max-width:100%;height:auto}
+body.is-authenticated #workspace .tablewrap,
+body.is-authenticated #workspace .tracker-table-wrap,
+body.is-authenticated #workspace .table-scroll{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+body.is-authenticated #workspace table{max-width:100%}
+body.is-authenticated #workspace input,
+body.is-authenticated #workspace select,
+body.is-authenticated #workspace textarea{max-width:100%;min-width:0;box-sizing:border-box}
+body.is-authenticated #workspace .grid,
+body.is-authenticated #workspace .two,
+body.is-authenticated #workspace .three,
+body.is-authenticated #workspace .four{min-width:0;max-width:100%}
+body.is-authenticated #workspace .actions{display:flex;flex-wrap:wrap;gap:8px}
+body.is-authenticated #workspace .actions>*{max-width:100%}
+
+/* Standard laptop / smaller desktop. */
+@media(max-width:1280px){
+ body.is-authenticated #workspace:not(.hidden){grid-template-columns:238px minmax(0,1fr)!important}
+ body.is-authenticated #workspaceSidebar{padding-inline:8px!important}
+ body.is-authenticated #workspace .ref-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body.is-authenticated #workspace .ref-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #referenceTopbar{gap:12px!important;padding-inline:16px!important}
+ .ref-brand{min-width:0!important;flex:0 1 auto!important}
+ .ref-brand strong{font-size:16px!important}
+ .ref-topnav{gap:8px!important}
+ .prelims-countdown{min-width:0!important;flex:0 1 235px!important}
+}
+@media(max-width:980px){
+ body.is-authenticated #workspace:not(.hidden){
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  min-height:100vh!important;min-height:100dvh!important;
+ }
+ #referenceTopbar{position:sticky!important;top:0!important;order:0!important;flex-wrap:wrap!important}
+ body.is-authenticated #workspaceSidebar{
+  order:1!important;position:relative!important;top:auto!important;
+  width:calc(100% - 24px)!important;min-height:0!important;height:auto!important;max-height:none!important;
+  margin:10px 12px 0!important;padding:9px!important;overflow:visible!important;
+  border:1px solid #23445f!important;border-radius:11px!important;
+ }
+ #workspaceSidebar .sidebar-heading{margin:0!important;padding:0!important;border:0!important}
+ #workspaceSidebar .sidebar-heading-label{display:none!important}
+ #workspaceSidebar .sidebar-toggle{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;min-height:40px!important}
+ #workspaceSidebar .sidebar-toggle:after{content:"Study workspace navigation";margin-right:auto;font-size:12px}
+ #workspaceSidebar.menu-open .sidebar-toggle:after{content:"Close navigation"}
+ #workspaceNavItems{display:none!important}
+ #workspaceSidebar.menu-open #workspaceNavItems{
+  display:flex!important;flex-direction:column!important;
+  height:auto!important;max-height:none!important;overflow:visible!important;
+  margin-top:9px!important;padding-top:8px!important;border-top:1px solid #6b819866!important;
+ }
+ body.is-authenticated #workspace>.tabpane{
+  order:2!important;width:100%!important;min-height:0!important;
+  padding:15px clamp(10px,2.5vw,20px) 32px!important;
+ }
+}
+@media(max-width:760px){
+ #referenceTopbar{min-height:118px!important;height:auto!important;padding:8px 12px 54px!important}
+ .ref-brand{min-width:0!important;flex:1 1 46%!important;gap:8px!important;border:0!important;padding:0!important}
+ .ref-brand-mark{width:38px!important;height:44px!important;flex-basis:38px!important}
+ .ref-brand strong{font-size:13px!important;white-space:normal!important;line-height:1.12!important}
+ .ref-topnav{display:none!important}
+ .ref-profile{margin-left:auto!important;gap:6px!important}
+ .ref-bell{width:28px!important;height:30px!important;margin:0!important}
+ .ref-avatar{width:34px!important;height:34px!important;flex-basis:34px!important}
+ .ref-profile-copy strong{max-width:78px!important;font-size:10px!important}
+ .prelims-countdown{
+  position:absolute!important;left:10px!important;right:10px!important;bottom:6px!important;
+  width:auto!important;min-width:0!important;max-width:none!important;flex:1 1 auto!important;
+  flex-direction:row!important;align-items:center!important;justify-content:space-between!important;
+  margin:0!important;padding:5px 8px!important;gap:4px!important;
+ }
+ .countdown-heading{font-size:8px!important;gap:4px!important}
+ .countdown-heading small{display:none!important}
+ .countdown-units{gap:3px!important}
+ .countdown-units div{min-width:21px!important}
+ .countdown-units b{font-size:12px!important}
+ .countdown-units small{font-size:6px!important}
+ .countdown-units i{font-size:8px!important}
+ body.is-authenticated #workspace .ref-welcome{align-items:flex-start!important;flex-direction:column!important}
+ body.is-authenticated #workspace .welcome-right{width:100%!important;justify-content:space-between!important}
+ body.is-authenticated #workspace .parliament-card{width:140px!important;height:88px!important}
+ body.is-authenticated #workspace .parliament-card img{height:59px!important;object-fit:contain!important}
+ body.is-authenticated #workspace .ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.is-authenticated #workspace .ref-top-grid,
+ body.is-authenticated #workspace .ref-bottom-grid,
+ body.is-authenticated #workspace .ref-lower-grid,
+ body.is-authenticated #workspace .ref-feature-grid{grid-template-columns:minmax(0,1fr)}
+ #workspaceSidebar.menu-open #workspaceNavItems{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 6px!important
+ }
+ #workspaceSidebar.menu-open .nav-group-label{grid-column:1/-1!important}
+ #workspaceSidebar.menu-open .tab{font-size:11px!important;padding:7px!important}
+}
+@media(max-width:390px){
+ #referenceTopbar{min-height:112px!important;padding-bottom:51px!important}
+ .ref-profile-copy{display:none!important}
+ .ref-brand strong{font-size:12px!important}
+ .countdown-heading{font-size:7px!important}
+ .countdown-units b{font-size:10px!important}
+ .countdown-units div{min-width:18px!important}
+ body.is-authenticated #workspace .ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.is-authenticated #workspace .parliament-card{width:118px!important;height:80px!important}
+ body.is-authenticated #workspace .parliament-card img{height:51px!important}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:980px){
+ #referenceTopbar{position:relative!important}
+ body.is-authenticated #workspaceSidebar.menu-open #workspaceNavItems{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto!important}
+ #referenceTopbar *,#workspaceSidebar *,#workspace *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+</style>
+
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -2379,8 +2550,13 @@ body.is-authenticated #workspace .workspace-intro{display:none!important}
 <section id="tab-plan108" class="tabpane hidden">
         <div class="card">
           <div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green badge">28 Dec 2026 – 14 Apr 2027</span></div>
-          <p class="muted">The 108-day plan uses a realistic coverage sequence, rolling recall and dedicated revision/consolidation days. Sectional checkpoints are aligned selectively to Fortune PTS; ART and comprehensive GS tests do not control this plan. The admin can edit every day; each student records progress independently. 15 April is the transition to the full-mock phase.</p>
+          <p class="muted">The 108-day plan is rebuilt from the 20-section Master Topic Checklist and Fortune IAS PTS Prime 2027 Cycle 1. It includes the published PTS / ART / comprehensive checkpoints that fall within the plan, and follows Fortune’s weekly rhythm: Sunday PYQ lab + weekly test, Wednesday mentor-led peer analysis, Saturday revision. The admin can edit every day; each student records progress independently.</p>
           <div id="plan108Summary" class="grid"></div>
+          <div id="pts-cycle-reference" class="notice" style="margin-top:12px">
+            <strong>Fortune IAS PTS Prime 2027 · Cycle 1 alignment</strong>
+            <div class="muted">Within this 108-day window: ART 02 · 03 Jan; PTS 11 · 10 Jan; PTS 12 · 17 Jan; PTS 13 · 24 Jan; PTS 14 · 31 Jan; ART 03 · 07 Feb; PTS 16 · 14 Feb; PTS 17 · 21 Feb; PTS 18 · 28 Feb; PTS 19 · 07 Mar; ART 04 · 14 Mar; PTS 21 · 21 Mar; PTS 22 · 04 Apr; PTS 24 · 11 Apr.</div>
+            <div class="muted">Daily routine: Monday, Tuesday, Thursday and Friday · planner + daily test + content enrichment. Wednesday · mentor-led peer analysis. Saturday · revision. Sunday · PYQ lab + weekly test.</div>
+          </div>
           <div id="plan108Phases"></div>
           <div class="tablewrap"><table class="table"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
           <div class="notice" style="margin-top:12px">Daily throughout: 30 minutes of CSAT practice, current affairs and short active recall. Weekly rhythm: Wednesday peer/doubt analysis, Saturday revision and backlog repair, Sunday PYQ lab plus a short weekly quiz. Use PTS sectional tests only on the marked dates; do not add PTS ART or comprehensive GS tests to this plan. Full-length mocks belong to the separate phase after 14 April.</div>
@@ -2891,7 +3067,7 @@ body.is-authenticated #workspace .workspace-intro{display:none!important}
           <textarea id="masterSyllabus" class="hidden" rows="12" aria-hidden="true"></textarea>
           <div class="admin-plan-editor-head"><div><span class="admin-section-tag">PHASE MANAGEMENT</span><h3>Preparation phase notes</h3><p>Manage each phase note separately. These notes explain the purpose and boundaries of each preparation stage.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="openPhaseNoteEditor(-1)">+ Add phase note</button></div>
           <div id="adminPhaseNotes" class="admin-phase-grid"><div class="admin-empty">Preparation phase notes load after sign-in.</div></div>
-          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">108-DAY SCHEDULE</span><h3>Daily plan editor</h3><p>Choose a subject to filter its study days, then edit each day in a focused pop-up. Dates remain fixed from 28 Dec 2026 to 14 Apr 2027.</p></div><div class="admin-plan-count">108 <small>days</small></div></div>
+          <div class="admin-plan-editor-head"><div><span class="admin-section-tag">108-DAY SCHEDULE</span><h3>Daily plan editor</h3><p>Choose a subject to filter its study days, then edit each day in a focused pop-up. Dates remain fixed from 28 Dec 2026 to 14 Apr 2027. PTS and ART dates are locked to the Fortune IAS Cycle 1 schedule.</p></div><div class="admin-plan-count">108 <small>days</small></div></div>
           <div class="admin-editor-toolbar"><select class="form-control" id="adminPlanSubjectFilter" aria-label="Filter daily plan by subject" onchange="renderAdminPlanEditor()"><option value="all">All subjects · 108 days</option></select><input class="form-control" id="adminPlanSearch" type="search" placeholder="Search subject, topic or checkpoint" oninput="renderAdminPlanEditor()"><span class="admin-lock">Edit one day at a time</span></div>
           <div id="adminDailyPlanList" class="admin-day-list"><div class="admin-empty">The 108-day plan loads after sign-in.</div></div>
           <textarea id="masterPlan108" class="admin-plan-textarea hidden" rows="18" spellcheck="false" aria-hidden="true"></textarea>
@@ -3013,7 +3189,7 @@ function updatePrelimsCountdown() {
 }
 const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04-27','2027-04-30','2027-05-03','2027-05-06','2027-05-09','2027-05-12','2027-05-15','2027-05-18'];
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
-const DEFAULT_SYLLABUS = { 'Polity':['Constitutional framework','Preamble','Fundamental Rights','Directive Principles','Fundamental Duties','Union Executive','Parliament','Judiciary','Federalism','Local Government','Constitutional and statutory bodies','Governance'], 'Modern History':['European arrival','British expansion','Revolt of 1857','Socio-religious reform','National movement 1885–1919','Gandhian phase','Constitutional developments','Post-independence basics'], 'Ancient History':['Prehistory','Indus Valley Civilisation','Vedic period','Mahajanapadas','Mauryan Empire','Post-Mauryan period','Gupta period','Early South India'], 'Medieval History':['Delhi Sultanate','Vijayanagara and Bahmani','Mughal Empire','Marathas','Bhakti and Sufi movements'], 'Art & Culture':['Architecture','Sculpture','Painting','Music and dance','Literature','Religion and philosophy'], 'Geography':['Physical geography','Indian physiography','Climate','Drainage','Soils','Agriculture','Minerals and industries','World mapping'], 'Economy':['National income','Inflation','Money and banking','Fiscal policy','External sector','Budget','Growth and development'], 'Environment & Ecology':['Ecology basics','Biodiversity','Protected areas','Climate change','Pollution','Environmental laws and conventions'], 'Science & Technology':['Space','Nuclear technology','Biotechnology','IT and AI','Defence technology','Health technology'], 'Current Affairs':['Government schemes','Reports and indices','Environment in news','Science in news','International relations','Places in news'], 'CSAT':['Comprehension','Logical reasoning','Analytical ability','Basic numeracy','Data interpretation']};
+const DEFAULT_SYLLABUS = {"Ancient Indian History": ["Sources of ancient Indian history", "Archaeological, literary and foreign accounts", "Prehistoric period — Palaeolithic, Mesolithic and Neolithic", "Chalcolithic cultures", "Indus Valley / Harappan Civilisation", "Harappan town planning, society, economy and trade", "Harappan sites, seals, pottery and artefacts", "Decline of Harappan Civilisation", "Early Vedic period", "Later Vedic period", "Vedic polity, society, economy and religion", "Mahajanapadas", "Rise of Magadha", "Buddhism — origin, teachings, councils and sects", "Jainism — Tirthankaras, teachings and councils", "Ajivikas and other religious traditions", "Mauryan Empire — Chandragupta, Bindusara and Ashoka", "Mauryan administration and economy", "Ashoka's Dhamma, edicts and inscriptions", "Post-Mauryan kingdoms — Indo-Greeks, Shakas, Kushanas and Satavahanas", "Sangam Age and early South Indian kingdoms", "Ancient trade routes, ports and overseas contacts", "Gupta Empire — rulers, administration and economy", "Gupta age society, literature and science", "Harshavardhana and his administration", "Early medieval transition", "Ancient education centres and universities", "Ancient mathematics, astronomy and medicine", "Ancient coins, scripts and inscriptions", "Chronology and important historical personalities"], "Ancient Indian Art & Culture": ["Indus Valley art, seals and sculptures", "Mauryan art and architecture", "Ashokan pillars and inscriptions", "Buddhist architecture — stupas, chaityas and viharas", "Sanchi, Bharhut and Amaravati", "Rock-cut architecture and cave temples", "Ajanta, Ellora, Elephanta and Bagh Caves", "Gandhara School of Art", "Mathura School of Art", "Amaravati School of Art", "Gupta art and sculpture", "Nagara temple architecture", "Dravida temple architecture", "Vesara temple architecture", "Important temples and their architectural features", "Ancient Indian painting and murals", "Ancient Indian literature", "Vedic literature and Upanishads", "Buddhist and Jain literature", "Sanskrit, Pali and Prakrit literature", "Sangam literature and Tamil traditions", "Six schools of Indian philosophy", "Ancient music and musical instruments", "Origins of classical dance", "Ancient theatre and dramaturgy", "Natya Shastra", "Ancient scientific and technological traditions", "Important archaeological and cultural sites"], "Medieval Indian History": ["Early medieval India", "Rajput kingdoms", "Pallavas and Chalukyas", "Rashtrakutas and Palas", "Cholas, Cheras and Pandyas", "Regional kingdoms and their administration", "Delhi Sultanate — Mamluk dynasty", "Khalji dynasty", "Tughlaq dynasty", "Sayyid dynasty", "Lodi dynasty", "Delhi Sultanate administration", "Revenue and military administration", "Vijayanagara Empire", "Vijayanagara administration, economy and society", "Bahmani kingdom", "Deccan Sultanates and regional powers", "Mughal Empire — Babur and Humayun", "Akbar and his administration", "Jahangir, Shah Jahan and Aurangzeb", "Mansabdari and Jagirdari systems", "Mughal revenue administration", "Mughal relations with Rajputs and regional powers", "Mughal economy, society and culture", "Decline of the Mughal Empire", "Marathas — Shivaji and successors", "Ashtapradhan system", "Maratha administration and expansion", "Sikh political history and rise of Sikh power", "Bhakti movement", "Sufi movement", "Medieval trade, agriculture and urbanisation", "Advent of European trading companies"], "Medieval Indian Art & Culture": ["Indo-Islamic architecture", "Delhi Sultanate architecture", "Mughal architecture and monuments", "Regional temple architecture", "Palaces, forts and tombs", "Mughal painting", "Rajput painting", "Pahari painting", "Deccan painting", "Bhakti saints and their teachings", "Sufi saints and orders", "Bhakti and Sufi literature", "Medieval regional languages", "Medieval Sanskrit and Persian literature", "Hindustani music", "Carnatic music — historical development", "Medieval musical instruments", "Classical and regional dance traditions", "Folk theatre and puppetry", "Medieval education and learning centres", "Cultural developments under regional kingdoms"], "Modern Indian History": ["European arrival in India", "Portuguese, Dutch, English, French and Danish settlements", "Carnatic Wars", "British expansion in India", "Battle of Plassey and Battle of Buxar", "Anglo-Mysore Wars", "Anglo-Maratha Wars", "Anglo-Sikh Wars", "Subsidiary Alliance", "Doctrine of Lapse", "British land revenue systems", "Permanent Settlement", "Ryotwari System", "Mahalwari System", "British economic policies and deindustrialisation", "Governor-Generals and Viceroys", "Important British Acts from 1773 to 1947", "Regulating Act and Pitt's India Act", "Charter Acts", "Indian Councils Acts", "Government of India Acts", "Development of education under British rule", "Development of press and newspapers", "Socio-religious reform movements", "Brahmo Samaj and Arya Samaj", "Ramakrishna Mission and other reform movements", "Important reformers and personalities", "Revolt of 1857 — causes, leaders and consequences", "Tribal revolts", "Peasant movements and agrarian struggles", "Indigo Revolt and Deccan Riots", "Eka Movement", "Formation of Indian National Congress", "Moderates and Extremists", "Surat Split", "Swadeshi Movement", "Revolutionary movements in India and abroad", "Home Rule Movement", "Gandhian movements", "Champaran, Kheda and Ahmedabad movements", "Non-Cooperation Movement", "Civil Disobedience Movement", "Quit India Movement", "Simon Commission", "Nehru Report", "Round Table Conferences", "Constitutional negotiations", "Subhas Chandra Bose and INA", "Forward Bloc", "Naval Mutiny", "Important Congress sessions", "Important commissions and committees", "Freedom struggle personalities and chronology", "Partition and independence", "Post-independence integration of princely states"], "Modern Indian Art & Culture": ["Colonial architecture in India", "Indo-European architectural influences", "Modern Indian painting", "Bengal School of Art", "Raja Ravi Varma", "Important modern Indian painters", "Modern Indian literature", "Important literary movements and personalities", "Development of modern Indian languages", "Modern Indian theatre", "Indian cinema and its development", "Modern Indian music", "Cultural organisations and academies", "Museums and cultural institutions", "Modern heritage conservation", "Important cultural festivals and institutions"], "Indian Polity & Governance": ["Historical background of the Constitution", "Constituent Assembly and making of the Constitution", "Salient features of the Constitution", "Preamble", "Union and its Territory", "Citizenship", "Fundamental Rights", "Directive Principles of State Policy", "Fundamental Duties", "Constitutional amendments", "Basic Structure Doctrine", "Important constitutional schedules", "Union Executive", "President and Vice-President", "Prime Minister and Council of Ministers", "Attorney General of India", "Parliament — composition and functions", "Parliamentary procedure", "Types of bills", "Money Bill and Finance Bill", "Parliamentary privileges", "Parliamentary committees", "Anti-defection law", "Parliamentary devices and motions", "State Executive", "Governor and Chief Minister", "State Legislature", "Judiciary — Supreme Court and High Courts", "Judicial review and judicial activism", "Tribunals and quasi-judicial bodies", "Federalism", "Centre–State relations", "Inter-State relations", "Emergency provisions", "Local government", "Panchayati Raj institutions", "Municipalities and urban local bodies", "Election Commission", "Electoral reforms", "Political parties and recognition", "CAG", "UPSC and State PSCs", "Finance Commission", "GST Council", "Constitutional bodies", "Statutory bodies", "Non-constitutional bodies", "Cooperative societies", "RTI and citizen charters", "Social audits", "E-governance and digital governance", "Pressure groups and civil society", "Civil services and accountability", "Governance reforms and transparency"], "Indian Economy": ["Basic economic concepts", "Microeconomics and macroeconomics", "Demand and supply", "Elasticity of demand and supply", "Market structures", "National income accounting", "GDP, GNP, NNP and GVA", "GDP deflator and base year", "Economic growth and development", "Inflation — types, causes and measurement", "Deflation and disinflation", "Money and monetary aggregates", "High-powered money and money multiplier", "RBI and its functions", "Monetary Policy Committee", "Monetary policy instruments", "Repo, SDF, MSF and bank rate", "Open Market Operations", "Government securities and treasury bills", "Banking system and banking regulation", "Public, private and foreign banks", "Regional Rural Banks", "Cooperative banks", "Small Finance Banks and Payment Banks", "NBFCs and microfinance", "NPAs and insolvency", "Insolvency and Bankruptcy Code", "Financial inclusion", "Digital payments, UPI and CBDC", "Financial markets", "Money market and capital market", "SEBI and financial regulators", "Shares, bonds and debentures", "Mutual funds and ETFs", "REITs and InvITs", "Financial instruments and derivatives", "Public finance", "Union and State budgets", "Government receipts and expenditure", "Fiscal deficit, revenue deficit and primary deficit", "Public debt and government borrowing", "FRBM Act", "Direct and indirect taxes", "GST and its structure", "Finance Commission and fiscal federalism", "Balance of Payments", "Current and capital accounts", "Exchange rates", "Foreign exchange reserves", "FDI and FPI", "WTO and international trade", "Agriculture and the Indian economy", "MSP and agricultural pricing", "Procurement and buffer stocks", "PDS and food security", "Agricultural credit and crop insurance", "Irrigation and agricultural marketing", "Food processing and allied sectors", "Industrial policy", "MSMEs and PLI", "Services sector", "Infrastructure and logistics", "Poverty and unemployment", "Inequality and inclusive growth", "Labour reforms and gig economy", "Social security", "Liberalisation, Privatisation and Globalisation"], "Budget & Economic Survey": ["Budget terminology and classifications", "Revenue and capital receipts", "Revenue and capital expenditure", "Tax and non-tax revenue", "Direct and indirect taxes", "GST components", "Fiscal deficit and other deficit indicators", "Government borrowing", "Public debt and liabilities", "Subsidies and their classification", "FRBM targets and provisions", "Finance Commission recommendations", "Budget documents and statements", "Economic Survey indicators", "Economic Survey chapters and findings", "Major Budget announcements", "Important economic schemes", "Current economic developments"], "Physical Geography": ["Universe and solar system", "Origin and evolution of Earth", "Latitude, longitude and time zones", "Rotation and revolution", "Seasons, solstices and equinoxes", "Interior of the Earth", "Rocks and rock cycle", "Minerals and geological time scale", "Continental drift", "Sea-floor spreading", "Plate tectonics", "Earthquakes and seismic waves", "Volcanoes and volcanic landforms", "Weathering and mass movement", "Geomorphological processes", "Fluvial landforms", "Glacial landforms", "Aeolian landforms", "Coastal landforms", "Atmosphere — composition and structure", "Insolation and heat budget", "Temperature distribution and inversion", "Pressure belts", "Planetary and local winds", "Jet streams", "Humidity and condensation", "Clouds and precipitation", "Cyclones and anticyclones", "Air masses and fronts", "World climate classification", "Ocean-floor relief", "Ocean temperature and salinity", "Ocean currents", "Tides and waves", "Coral reefs", "Biomes and natural vegetation", "Biogeographical regions", "Human and economic geography", "World mapping"], "Indian Geography": ["India's location, extent and boundaries", "Neighbouring countries", "Himalayan ranges and important passes", "Northern Plains", "Peninsular Plateau", "Coastal plains", "Indian islands", "Indian drainage systems", "Himalayan and Peninsular rivers", "River tributaries and basins", "River interlinking", "Dams and multipurpose projects", "Indian monsoon mechanism", "Seasons and rainfall distribution", "Western disturbances", "Tropical cyclones", "El Niño and La Niña", "Indian soil types", "Natural vegetation and forest types", "Major crops and cropping seasons", "Agricultural regions", "Irrigation systems", "Minerals and energy resources", "Industrial regions", "Industrial corridors", "Population distribution", "Migration and urbanisation", "Transport networks", "Ports and waterways", "Disaster-prone regions", "India map practice"], "Environment & Ecology": ["Ecology fundamentals", "Ecosystem structure and functions", "Food chains and food webs", "Ecological pyramids", "Ecological succession", "Nutrient cycles", "Ecological productivity", "Biomes and biodiversity", "Species interactions", "Ecological niches", "Endemic, invasive, keystone and flagship species", "Biodiversity hotspots", "IUCN categories and Red List", "Wildlife conservation programmes", "National parks", "Wildlife sanctuaries", "Conservation reserves and community reserves", "Biosphere reserves", "Ramsar sites", "Forest conservation", "Community-based conservation", "Wildlife corridors", "Air pollution", "Water pollution", "Soil and noise pollution", "Marine pollution", "Solid waste management", "Plastic waste and e-waste", "Biomedical waste", "Environmental Impact Assessment", "Environmental laws and institutions", "Wildlife Protection Act", "Forest Conservation Act", "Environment Protection Act", "Biological Diversity Act", "National Green Tribunal", "UNFCCC", "Kyoto Protocol", "Paris Agreement", "Convention on Biological Diversity", "CITES", "Ramsar Convention", "Convention on Migratory Species", "Montreal Protocol", "Climate finance", "Carbon markets and carbon credits", "Carbon sequestration", "Climate change mitigation and adaptation", "Renewable energy", "Green hydrogen", "Sustainable agriculture and agroecology", "Green technologies"], "Science & Technology": ["Basic Physics", "Basic Chemistry", "Basic Biology", "Human physiology", "Genetics and molecular biology", "DNA and RNA", "Gene editing and CRISPR", "Stem cells and regenerative medicine", "Biotechnology", "Vaccines and immunology", "Diseases and diagnostic technologies", "Medical technology", "Nanotechnology", "Robotics and automation", "Quantum technology", "Quantum computing", "Semiconductors and chip technology", "Artificial Intelligence", "Machine learning", "Large Language Models and generative AI", "Cybersecurity and encryption", "Blockchain", "Internet of Things", "Drones and unmanned systems", "3D printing", "Advanced materials", "Space science", "Satellites and satellite applications", "Remote sensing", "Navigation systems", "Launch vehicles", "Important ISRO missions", "Nuclear fission and fusion", "Nuclear reactors", "Radiation and nuclear applications", "Defence technology", "Missile technology", "Stealth technology", "Drone swarms", "Aircraft and aviation technology", "Deep Ocean Mission", "National Quantum Mission", "GenomeIndia Project", "Green hydrogen technology"], "International Relations": ["India's foreign policy", "Neighbourhood First Policy", "India and Bangladesh", "India and Nepal", "India and Bhutan", "India and Sri Lanka", "India and Maldives", "India and Myanmar", "India and Pakistan", "India and China", "India and Afghanistan", "India and the United States", "India and Russia", "India and Japan", "India and the European Union", "India and West Asia", "India and Africa", "India and the Indo-Pacific", "India and ASEAN", "India and BIMSTEC", "QUAD", "BRICS", "G20", "G7", "SCO", "SAARC", "United Nations and its agencies", "WTO", "IMF", "World Bank", "International treaties and conventions", "International organisations and headquarters", "UN Peacekeeping", "International connectivity projects", "Global summits and declarations", "Indian diaspora", "Strategic partnerships and defence cooperation"], "Government Schemes & Social Sector": ["Central Sector Schemes", "Centrally Sponsored Schemes", "Agriculture and farmers' welfare", "Rural development", "Poverty alleviation", "Employment and livelihood", "Health and nutrition", "Education", "Women and child development", "Social justice and empowerment", "Tribal welfare", "Housing and urban development", "Financial inclusion", "Skill development", "Digital India and technology", "Water and sanitation", "Renewable energy and environment", "Ministry-wise scheme classification", "Scheme objectives and beneficiaries", "Implementing ministries and agencies", "Funding patterns and eligibility", "Important recent scheme changes"], "Current Affairs": ["National developments", "International developments", "Government policies and initiatives", "Important bills and Acts", "Supreme Court judgments", "Constitutional and legislative developments", "Government reports", "National and international indices", "Important rankings", "Committees and commissions", "Places in news", "Species in news", "Protected areas in news", "Science and technology in news", "Space missions", "Defence developments", "Military exercises", "International summits", "Awards and honours", "Important books and authors", "Important personalities", "Important days and themes", "Sports events and achievements", "Films and cultural personalities", "UNESCO heritage and cultural developments", "Archaeological discoveries", "Current affairs linked to static subjects"], "Defence & Security": ["Indian Armed Forces structure", "Army, Navy and Air Force commands", "Defence organisations and institutions", "Defence research and development", "Missiles and missile systems", "Aircraft and naval platforms", "Submarines and naval technology", "Defence exercises", "Defence procurement", "Defence corridors and indigenisation", "Cybersecurity", "Cyber warfare", "Intelligence and investigative agencies", "CBI, NIA and other investigative institutions", "Central Economic Intelligence Bureau", "Serious Fraud Investigation Office", "INTERPOL", "Border management", "Internal security developments", "Emerging security technologies"], "Public Administration & Administrative Reasoning": ["Accountability", "Transparency", "Equity", "Delegation", "Coordination", "Leadership and motivation", "Administrative ethics and integrity", "Conflict resolution", "Decision-making", "Vigilance and reporting mechanisms", "Public procurement", "Quality control", "Public service delivery", "Citizen-centric administration", "Administrative communication", "Interpersonal skills", "Office communication", "Notices, memoranda and official letters", "Minutes and reports", "Communication barriers", "Workplace problem-solving"], "CSAT — Quantitative Aptitude": ["Number system", "Divisibility rules", "HCF and LCM", "Remainders", "Surds and indices", "Algebra", "Linear and quadratic equations", "Ratio and proportion", "Percentages", "Averages and weighted averages", "Profit, loss and discount", "Mixtures and allegations", "Simple and compound interest", "Time and work", "Pipes and cisterns", "Time, speed and distance", "Trains, boats and streams", "Problems on ages", "Clocks and calendars", "Progressions", "Permutations and combinations", "Probability", "Geometry", "Mensuration", "Data interpretation", "Data sufficiency"], "CSAT — Reasoning & Comprehension": ["Coding and decoding", "Blood relations", "Direction sense", "Number and alphabet series", "Ranking and order", "Seating arrangements", "Puzzles", "Syllogisms", "Logical deductions", "Statement and assumption", "Statement and conclusion", "Statement and argument", "Course of action", "Critical reasoning", "True and false statements", "Non-verbal reasoning", "Passage comprehension", "Inference-based questions", "Main idea and central theme", "Author's tone and intention", "Elimination techniques", "Interpersonal skills", "Communication skills", "Decision-making and problem-solving"]};
 let currentEmail='', studentLabel='', currentDisplayName='', pendingProfilePhotoDataUrl='', cryptoKey=null, allRecords=[], telegramChecklistDays=[], activeSessionId='', activeSessionExpiresAt=0, sessionExpiryTimer=null;
 // The login screen cannot query a private Telegram profile before identity verification.
 // Keep only the display label (never credentials or study data) on this browser for its greeting.
@@ -5115,13 +5291,101 @@ const PLAN_BLOCKS = [
 ];
 function makeDefault108Plan() {
   const rows=[];
-  PLAN_BLOCKS.forEach(([a,b,phase,subject,topics])=>{
-    for(let day=a;day<=b;day++){
-      const focus=topics[(day-a)%topics.length];
-      rows.push({day,date:isoAddDays(PRELIMS_START,day-1),phase,subject,focus,checkpoint:phase==='Sectional test'?'Sectional test + analysis':''});
+  const subjectGroups=[
+    ['Indian Polity & Governance',14],
+    ['Modern Indian History',10],
+    ['Environment & Ecology',10],
+    ['CSAT — Quantitative Aptitude',6],
+    ['CSAT — Reasoning & Comprehension',4],
+    ['Indian Economy',12],
+    ['Science & Technology',7],
+    ['Ancient Indian History',5],
+    ['Ancient Indian Art & Culture',4],
+    ['Medieval Indian History',5],
+    ['Medieval Indian Art & Culture',3],
+    ['Physical Geography',7],
+    ['Indian Geography',6],
+    ['Budget & Economic Survey',4],
+    ['Government Schemes & Social Sector',2],
+    ['International Relations',2],
+    ['Defence & Security',2],
+    ['Public Administration & Administrative Reasoning',2],
+    ['Modern Indian Art & Culture',2],
+    ['Current Affairs',1]
+  ];
+  const topics=DEFAULT_SYLLABUS;
+  const queues={};
+  subjectGroups.forEach(([s])=>queues[s]=(topics[s]||[]).slice());
+  const tests={
+    '2027-01-03':['ART 02','Revision test of PTS 06–08; economy, science & technology, ancient history/culture'],
+    '2027-01-10':['PTS 11','Indian Polity 02 + July 2026 current affairs'],
+    '2027-01-17':['PTS 12','Physical Geography + August 2026 current affairs'],
+    '2027-01-24':['PTS 13','Medieval India & Art/Culture + September 2026 current affairs'],
+    '2027-01-31':['PTS 14','CSAT 03: revision of CSAT 01 and CSAT 02'],
+    '2027-02-07':['ART 03','Revision test of PTS 11–13'],
+    '2027-02-14':['PTS 16','Indian Economy 02 + October 2026 current affairs'],
+    '2027-02-21':['PTS 17','Indian Geography + November 2026 current affairs'],
+    '2027-02-28':['PTS 18','Modern India 02 + December 2026 current affairs'],
+    '2027-03-07':['PTS 19','CSAT 04: averages, percentages, profit/loss, ratios, mixtures, syllogism, work/time, pipes, ranking, comprehension'],
+    '2027-03-14':['ART 04','Revision test of PTS 16–18'],
+    '2027-03-21':['PTS 21','Budget & Economic Survey + current affairs through Dec 2026'],
+    '2027-04-04':['PTS 22','Comprehensive 01 + current affairs Jan 2026–Feb 2027'],
+    '2027-04-11':['PTS 24','Comprehensive 02 + current affairs Jan 2026–Mar 2027']
+  };
+  const subjectForTest={
+    '2027-01-10':'Indian Polity & Governance','2027-01-17':'Physical Geography',
+    '2027-01-24':'Medieval Indian History','2027-01-31':'CSAT — Quantitative Aptitude',
+    '2027-02-14':'Indian Economy','2027-02-21':'Indian Geography',
+    '2027-02-28':'Modern Indian History','2027-03-07':'CSAT — Reasoning & Comprehension',
+    '2027-03-21':'Budget & Economic Survey'
+  };
+  const start=new Date('2026-12-28T12:00:00');
+  let groupIndex=0, topicCursor={};
+  for(let day=1;day<=108;day++){
+    const dt=new Date(start);dt.setDate(start.getDate()+day-1);
+    const date=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+    const dow=dt.getDay();
+    if(tests[date]){
+      const [code,desc]=tests[date];
+      rows.push({day,date,phase:code.startsWith('ART')?'ART revision test':code.startsWith('PTS 2')?'Comprehensive PTS test':'PTS sectional test',
+        subject:subjectForTest[date]||'Integrated GS / CSAT',focus:desc,checkpoint:code+' · take test, analyse every error, update Error Lab and next actions'});
+      continue;
     }
-  });
-  return rows;
+    // Weekly rhythm from Fortune's schedule: Wed peer analysis, Sat revision, Sun PYQ + weekly test.
+    if(dow===3){
+      rows.push({day,date,phase:'Mentor-led peer analysis',subject:'Integrated GS / CSAT',focus:'Discuss progress, clarify doubts, explain difficult concepts, review test performance and resolve backlog.',checkpoint:'Fortune weekly rhythm · Wednesday'});
+      continue;
+    }
+    if(dow===6){
+      rows.push({day,date,phase:'Weekly revision',subject:'Rolling revision',focus:'Revise the week’s completed topics using active recall, short notes, maps and error-log questions.',checkpoint:'Fortune weekly rhythm · Saturday'});
+      continue;
+    }
+    if(dow===0){
+      rows.push({day,date,phase:'PYQ lab & weekly test',subject:'Integrated GS / CSAT',focus:'Solve topic-wise PYQs, identify question trends, take a timed weekly quiz and set priorities for the next week.',checkpoint:'Fortune weekly rhythm · Sunday'});
+      continue;
+    }
+    // Follow subject allocations in a deliberate sequence, with CSAT interleaved.
+    while(groupIndex<subjectGroups.length && queues[subjectGroups[groupIndex][0]].length===0) groupIndex++;
+    if(groupIndex>=subjectGroups.length) groupIndex=0;
+    let subject=subjectGroups[groupIndex][0];
+    // Daily study slots rotate through the allocated sequence; preserve each PDF topic exactly.
+    let topic=queues[subject].shift();
+    if(!topic){
+      groupIndex=(groupIndex+1)%subjectGroups.length;
+      subject=subjectGroups[groupIndex][0];topic=queues[subject].shift()||'Topic-wise consolidation and PYQs';
+    }
+    rows.push({day,date,phase:subject.startsWith('CSAT')?'CSAT practice + first coverage':'First coverage',subject,
+      focus:topic+' · read core source, make concise notes, solve 25–40 MCQs and log mistakes.',
+      checkpoint:'Daily plan + short test + current affairs; 30 minutes CSAT practice'});
+    if(queues[subject].length===0) groupIndex++;
+  }
+  // The complete syllabus remains available in the tracker; daily rows also make a final integrated sweep.
+  while(rows.length<108){
+    const day=rows.length+1,dt=new Date(start);dt.setDate(start.getDate()+day-1);
+    const date=dt.toISOString().slice(0,10);
+    rows.push({day,date,phase:'Final consolidation',subject:'Integrated GS / CSAT',focus:'Full syllabus recall, mixed PYQs, maps, current affairs and error-log repair.',checkpoint:'Prepare for comprehensive PTS and full-length mock phase'});
+  }
+  return rows.slice(0,108);
 }
 function format108Plan(rows) {
   return rows.map(x=>[x.day,x.date,x.phase,x.subject,x.focus,x.checkpoint||''].join(' | ')).join('\n');
@@ -6094,7 +6358,10 @@ function downloadMRIRecord(id){
  }
  @media screen{body{max-width:194mm;margin:0 auto;padding:8mm;background:#fff}.gs-page-two{margin-top:12mm;border-top:1px dashed #bbb;padding-top:8mm}}
  </style>
-</head><body>${body}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`;
+</head><body>${body}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script>
+
+
+</body></html>`;
  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to download the MRI PDF.');
  w.document.open();w.document.write(html);w.document.close();
 }function setWorkspaceMenuOpen(open, returnFocus=false){
@@ -6195,6 +6462,33 @@ function toggleWorkspaceSidebar(){
     }
   });
   window.addEventListener('appinstalled', () => installButton.classList.remove('visible'));
+})();
+</script>
+<script id="responsive-nav-state-v86">
+(function(){
+  var lastDesktop=window.matchMedia('(min-width: 981px)').matches;
+  function syncResponsiveNav(){
+    var desktop=window.matchMedia('(min-width: 981px)').matches;
+    var sidebar=document.getElementById('workspaceSidebar');
+    var items=document.getElementById('workspaceNavItems');
+    var button=document.getElementById('sidebarToggle');
+    if(!sidebar||!items||!button)return;
+    if(desktop){
+      sidebar.classList.add('menu-open');
+      items.inert=false;items.setAttribute('aria-hidden','false');
+      button.setAttribute('aria-expanded','true');
+    }else{
+      if(lastDesktop) sidebar.classList.remove('menu-open');
+      var expanded=sidebar.classList.contains('menu-open');
+      items.inert=!expanded;items.setAttribute('aria-hidden',String(!expanded));
+      button.setAttribute('aria-expanded',String(expanded));
+    }
+    lastDesktop=desktop;
+  }
+  window.addEventListener('resize',syncResponsiveNav,{passive:true});
+  window.addEventListener('orientationchange',syncResponsiveNav,{passive:true});
+  document.addEventListener('DOMContentLoaded',syncResponsiveNav);
+  syncResponsiveNav();
 })();
 </script>
 </body>
