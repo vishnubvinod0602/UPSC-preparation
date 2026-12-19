@@ -500,7 +500,7 @@ async function googleCalendarSetEmail_(user,args) {
 async function googleCalendarSync_(user,args) {
   const payload=args[0]||{};
   const events=payload.events;
-  if(!Array.isArray(events)||events.length<1||events.length>15) throw new Error("Calendar sync requires between 1 and 15 events per batch; empty batches are not allowed.");
+  if(!Array.isArray(events)||events.length<1||events.length>3) throw new Error("Calendar sync requires between 1 and 3 events per batch; empty batches are not allowed.");
   const batchIndex=Number(payload.batchIndex);
   const totalBatches=Number(payload.totalBatches);
   const syncId=String(payload.syncId||"").trim();

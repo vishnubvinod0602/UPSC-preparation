@@ -2291,16 +2291,50 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 <script id="site-wide-message-popup-v1">
 (function(){
   if(window.__siteMessagePopupReady)return;window.__siteMessagePopupReady=true;
-  var queue=[],active=false;
-  var css=document.createElement('style');css.textContent=`#siteMessageOverlay{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,35,.58);display:none;align-items:center;justify-content:center;padding:18px}#siteMessageOverlay.open{display:flex}#siteMessageDialog{width:min(520px,100%);max-height:min(78vh,680px);overflow:auto;background:#fff;color:#17243a;border-radius:16px;box-shadow:0 22px 70px rgba(0,0,0,.3);padding:22px;font:15px/1.5 Inter,Arial,sans-serif}#siteMessageDialog h2{margin:0 0 10px;font-size:19px;color:#17243a}#siteMessageText{white-space:pre-wrap;overflow-wrap:anywhere;color:#344256;margin:0 0 18px}#siteMessageDetails{display:none;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f8;border-radius:8px;padding:10px;font:12px/1.4 monospace;max-height:180px;overflow:auto;margin:0 0 16px}#siteMessageActions{display:flex;justify-content:flex-end;gap:9px}#siteMessageClose{border:0;border-radius:9px;background:#174f86;color:white;font-weight:650;padding:10px 20px;cursor:pointer}#siteMessageTitle{display:flex;align-items:center;gap:9px}#siteMessageTitle:before{content:'!';display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff0e8;color:#b42318;font-weight:800}`;document.head.appendChild(css);
-  function ensure(){var o=document.getElementById('siteMessageOverlay');if(o)return o;o=document.createElement('div');o.id='siteMessageOverlay';o.setAttribute('role','presentation');o.innerHTML='<section id="siteMessageDialog" role="alertdialog" aria-modal="true" aria-labelledby="siteMessageTitle"><h2 id="siteMessageTitle">Message</h2><p id="siteMessageText"></p><pre id="siteMessageDetails"></pre><div id="siteMessageActions"><button id="siteMessageClose" type="button">OK</button></div></section>';document.body.appendChild(o);o.querySelector('#siteMessageClose').addEventListener('click',close);o.addEventListener('click',function(e){if(e.target===o)close();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open'))close();});return o;}
-  function close(){var o=document.getElementById('siteMessageOverlay');if(o)o.classList.remove('open');active=false;queue.shift();if(queue.length)setTimeout(show,0);}
-  function show(){if(active||!queue.length)return;active=true;var m=queue[0],o=ensure();o.querySelector('#siteMessageTitle').textContent=m.title;o.querySelector('#siteMessageText').textContent=m.message;o.querySelector('#siteMessageDetails').textContent=m.details||'';o.querySelector('#siteMessageDetails').style.display=m.details?'block':'none';o.classList.add('open');o.querySelector('#siteMessageClose').focus();}
-  function notify(message,title,details){queue.push({message:String(message==null?'An unexpected issue occurred.':message),title:title||'Message',details:details||''});show();}
+  var queue=[],active=false,currentResolve=null;
+  var css=document.createElement('style');css.textContent=`#siteMessageOverlay{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,35,.58);display:none;align-items:center;justify-content:center;padding:18px}#siteMessageOverlay.open{display:flex}#siteMessageDialog{width:min(520px,100%);max-height:min(78vh,680px);overflow:auto;background:#fff;color:#17243a;border-radius:16px;box-shadow:0 22px 70px rgba(0,0,0,.3);padding:22px;font:15px/1.5 Inter,Arial,sans-serif}#siteMessageDialog h2{margin:0 0 10px;font-size:19px;color:#17243a}#siteMessageText{white-space:pre-wrap;overflow-wrap:anywhere;color:#344256;margin:0 0 18px}#siteMessageDetails{display:none;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f8;border-radius:8px;padding:10px;font:12px/1.4 monospace;max-height:180px;overflow:auto;margin:0 0 16px}#siteMessageActions{display:flex;justify-content:flex-end;gap:9px}#siteMessageClose,#siteMessageCancel,#siteMessageConfirm{border:0;border-radius:9px;font-weight:650;padding:10px 20px;cursor:pointer}#siteMessageClose,#siteMessageConfirm{background:#174f86;color:white}#siteMessageCancel{background:#edf1f7;color:#33445e}#siteMessageTitle{display:flex;align-items:center;gap:9px}#siteMessageTitle:before{content:'!';display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff0e8;color:#b42318;font-weight:800}`;document.head.appendChild(css);
+  function ensure(){
+    var o=document.getElementById('siteMessageOverlay');if(o)return o;
+    o=document.createElement('div');o.id='siteMessageOverlay';o.setAttribute('role','presentation');
+    o.innerHTML='<section id="siteMessageDialog" role="alertdialog" aria-modal="true" aria-labelledby="siteMessageTitle"><h2 id="siteMessageTitle">Message</h2><p id="siteMessageText"></p><pre id="siteMessageDetails"></pre><div id="siteMessageActions"><button id="siteMessageCancel" type="button">Cancel</button><button id="siteMessageConfirm" type="button">Continue</button><button id="siteMessageClose" type="button">OK</button></div></section>';
+    document.body.appendChild(o);
+    o.querySelector('#siteMessageClose').addEventListener('click',function(){close(true);});
+    o.querySelector('#siteMessageCancel').addEventListener('click',function(){close(false);});
+    o.querySelector('#siteMessageConfirm').addEventListener('click',function(){close(true);});
+    o.addEventListener('click',function(e){if(e.target===o)close(false);});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open'))close(false);});
+    return o;
+  }
+  function close(result){
+    var o=document.getElementById('siteMessageOverlay');if(o)o.classList.remove('open');
+    var resolve=currentResolve;currentResolve=null;active=false;queue.shift();
+    if(resolve)resolve(!!result);
+    if(queue.length)setTimeout(show,0);
+  }
+  function show(){
+    if(active||!queue.length)return;active=true;
+    var m=queue[0],o=ensure();o.querySelector('#siteMessageTitle').textContent=m.title;
+    o.querySelector('#siteMessageText').textContent=m.message;
+    o.querySelector('#siteMessageDetails').textContent=m.details||'';
+    o.querySelector('#siteMessageDetails').style.display=m.details?'block':'none';
+    o.querySelector('#siteMessageClose').style.display=m.confirm?'none':'inline-block';
+    o.querySelector('#siteMessageCancel').style.display=m.confirm?'inline-block':'none';
+    o.querySelector('#siteMessageConfirm').style.display=m.confirm?'inline-block':'none';
+    if(m.confirm){o.querySelector('#siteMessageCancel').textContent=m.cancelLabel||'Cancel';o.querySelector('#siteMessageConfirm').textContent=m.confirmLabel||'Continue';}
+    o.classList.add('open');(m.confirm?o.querySelector('#siteMessageCancel'):o.querySelector('#siteMessageClose')).focus();
+  }
+  function notify(message,title,details){queue.push({message:String(message==null?'An unexpected issue occurred.':message),title:title||'Message',details:details||'',confirm:false});show();}
   window.siteMessagePopup=notify;
+  window.siteConfirmPopup=function(message,title,confirmLabel,cancelLabel){
+    return new Promise(function(resolve){queue.push({message:String(message||''),title:title||'Please confirm',confirm:true,confirmLabel:confirmLabel||'Continue',cancelLabel:cancelLabel||'Cancel',resolve:resolve});show();});
+  };
   window.alert=function(message){notify(message,'Message');};
   window.addEventListener('error',function(e){if(e&&e.message)notify(e.message,'Unexpected website error',e.filename?e.filename+':'+(e.lineno||'')+(e.colno?':'+e.colno:''):'');});
   window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,msg=r&&(r.message||r);notify(msg||'An asynchronous operation failed.','Unexpected website error',r&&r.stack?r.stack:'');});
+  var originalShow=show;
+  // Resolve each queued confirmation when its own dialog is dismissed.
+  var rawClose=close;
+  close=function(result){var item=queue[0],resolve=item&&item.confirm?item.resolve:null;rawClose(result);if(resolve)resolve(!!result);};
 })();
 </script>
 <header class="app-header">
@@ -4402,6 +4436,13 @@ function buildGoogleCalendarEvents(){
 let calendarSyncInProgress=false;
 async function syncGoogleCalendar(){
   if(calendarSyncInProgress)return;
+  const approved=await window.siteConfirmPopup(
+    'You are about to synchronize this student\'s UPSC data with the saved Google Calendar. During final reconciliation, previously app-managed events that are no longer present in the website data may be deleted. Unrelated events created manually in Google Calendar are preserved. Continue with resync?',
+    'Confirm Google Calendar resync',
+    'Continue & sync',
+    'Cancel'
+  );
+  if(!approved)return;
   if(!googleCalendarConnected){
     googleCalendarMessage('Checking Google Calendar registration…');
     await refreshGoogleCalendarStatus();
@@ -4418,7 +4459,7 @@ async function syncGoogleCalendar(){
   const syncId=`gcal_${(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch(_){return `${Date.now()}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;}})()}`;
   try{
     const events=buildGoogleCalendarEvents();
-    const batchSize=15;
+    const batchSize=3;
     if(!Array.isArray(events)||events.length===0)throw new Error("There are no valid calendar events to synchronize. Existing calendar events were left unchanged.");
     const totalBatches=Math.ceil(events.length/batchSize);
     if(totalBatches>1000)throw new Error(`This sync contains ${totalBatches} batches; the current safe limit is 1,000. No calendar cleanup was started.`);
