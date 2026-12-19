@@ -2288,6 +2288,21 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 
 </head>
 <body class="login-screen" data-auth-page>
+<script id="site-wide-message-popup-v1">
+(function(){
+  if(window.__siteMessagePopupReady)return;window.__siteMessagePopupReady=true;
+  var queue=[],active=false;
+  var css=document.createElement('style');css.textContent=`#siteMessageOverlay{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,35,.58);display:none;align-items:center;justify-content:center;padding:18px}#siteMessageOverlay.open{display:flex}#siteMessageDialog{width:min(520px,100%);max-height:min(78vh,680px);overflow:auto;background:#fff;color:#17243a;border-radius:16px;box-shadow:0 22px 70px rgba(0,0,0,.3);padding:22px;font:15px/1.5 Inter,Arial,sans-serif}#siteMessageDialog h2{margin:0 0 10px;font-size:19px;color:#17243a}#siteMessageText{white-space:pre-wrap;overflow-wrap:anywhere;color:#344256;margin:0 0 18px}#siteMessageDetails{display:none;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f8;border-radius:8px;padding:10px;font:12px/1.4 monospace;max-height:180px;overflow:auto;margin:0 0 16px}#siteMessageActions{display:flex;justify-content:flex-end;gap:9px}#siteMessageClose{border:0;border-radius:9px;background:#174f86;color:white;font-weight:650;padding:10px 20px;cursor:pointer}#siteMessageTitle{display:flex;align-items:center;gap:9px}#siteMessageTitle:before{content:'!';display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#fff0e8;color:#b42318;font-weight:800}`;document.head.appendChild(css);
+  function ensure(){var o=document.getElementById('siteMessageOverlay');if(o)return o;o=document.createElement('div');o.id='siteMessageOverlay';o.setAttribute('role','presentation');o.innerHTML='<section id="siteMessageDialog" role="alertdialog" aria-modal="true" aria-labelledby="siteMessageTitle"><h2 id="siteMessageTitle">Message</h2><p id="siteMessageText"></p><pre id="siteMessageDetails"></pre><div id="siteMessageActions"><button id="siteMessageClose" type="button">OK</button></div></section>';document.body.appendChild(o);o.querySelector('#siteMessageClose').addEventListener('click',close);o.addEventListener('click',function(e){if(e.target===o)close();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open'))close();});return o;}
+  function close(){var o=document.getElementById('siteMessageOverlay');if(o)o.classList.remove('open');active=false;queue.shift();if(queue.length)setTimeout(show,0);}
+  function show(){if(active||!queue.length)return;active=true;var m=queue[0],o=ensure();o.querySelector('#siteMessageTitle').textContent=m.title;o.querySelector('#siteMessageText').textContent=m.message;o.querySelector('#siteMessageDetails').textContent=m.details||'';o.querySelector('#siteMessageDetails').style.display=m.details?'block':'none';o.classList.add('open');o.querySelector('#siteMessageClose').focus();}
+  function notify(message,title,details){queue.push({message:String(message==null?'An unexpected issue occurred.':message),title:title||'Message',details:details||''});show();}
+  window.siteMessagePopup=notify;
+  window.alert=function(message){notify(message,'Message');};
+  window.addEventListener('error',function(e){if(e&&e.message)notify(e.message,'Unexpected website error',e.filename?e.filename+':'+(e.lineno||'')+(e.colno?':'+e.colno:''):'');});
+  window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,msg=r&&(r.message||r);notify(msg||'An asynchronous operation failed.','Unexpected website error',r&&r.stack?r.stack:'');});
+})();
+</script>
 <header class="app-header">
   <div class="header-inner">
     <div class="brand-lockup">
@@ -2794,7 +2809,7 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
             <div class="topline"><div><h3>Google Calendar integration</h3><p class="muted">Use your Google account email. The shared 108-day plan is placed in one calendar shared with both students; your personal records go to your individual calendar.</p></div><span id="googleCalendarStatus" class="pill badge">Checking connection…</span></div>
             <div class="actions calendar-controls">
               <label class="sr-only" for="googleCalendarEmail">Google account email</label><input class="form-control" id="googleCalendarEmail" type="email" autocomplete="email" placeholder="your Google account email" style="max-width:280px"><button type="button" class="btn btn-primary" id="googleCalendarConnect" onclick="connectGoogleCalendar()">Save Google email &amp; share calendars</button>
-              <button type="button" class="btn btn-primary" id="googleCalendarSync" onclick="syncGoogleCalendar()" disabled>Sync now</button>
+              <button type="button" class="btn btn-primary" id="googleCalendarSync" onclick="syncGoogleCalendar()">Sync now</button>
               
             </div>
             <div id="googleCalendarMessage" class="muted" role="status" aria-live="polite">The Apps Script owner creates and manages the calendars. Google sends calendar-sharing invitations to the email addresses entered by each student.</div>
@@ -4314,12 +4329,12 @@ async function refreshGoogleCalendarStatus(){
     const lockNotice=document.getElementById('googleCalendarSyncLockNotice'),lockInfo=result.syncLock||{};
     const locked=!!lockInfo.locked;
     if(lockNotice){lockNotice.hidden=!locked;lockNotice.textContent=lockInfo.active?'Your calendar synchronization is in progress. Other tabs and students are temporarily prevented from starting another sync.':(lockInfo.message||'Another student is synchronizing the shared calendar. Please wait before starting your sync.');}
-    if(sync)sync.disabled=!googleCalendarConnected||locked||calendarSyncInProgress;
+    if(sync)sync.disabled=locked||calendarSyncInProgress;
     googleCalendarMessage(locked?(lockInfo.message||'A calendar synchronization is already in progress. Wait until it finishes before starting another sync.'):(googleCalendarConnected?(result.sharingStatus||'Registration is saved. Your sync lock is clear; you can synchronize now.'):'Enter the Google account email you want to use for this student.'));
   }catch(error){
     status.textContent='Status check failed';
     googleCalendarConnected=false;
-    const sync=document.getElementById('googleCalendarSync');if(sync)sync.disabled=true;
+    const sync=document.getElementById('googleCalendarSync');if(sync)sync.disabled=false;
     const detail=String(error&&error.message||'Could not check Google Calendar.');
     googleCalendarMessage(detail,true);
     console.error('[Google Calendar status]',detail);
@@ -4332,7 +4347,7 @@ async function refreshGoogleCalendarSyncLock(){
     const locked=!!lockInfo.locked;
     const notice=document.getElementById('googleCalendarSyncLockNotice'),sync=document.getElementById('googleCalendarSync');
     if(notice){notice.hidden=!locked;notice.textContent=lockInfo.active?'Your calendar synchronization is in progress. Other tabs and students are temporarily prevented from starting another sync.':(lockInfo.message||'Another student is synchronizing the shared calendar. Please wait before starting your sync.');}
-    if(sync&&!calendarSyncInProgress)sync.disabled=locked||!googleCalendarConnected;
+    if(sync&&!calendarSyncInProgress)sync.disabled=locked;
     if(!calendarSyncInProgress)googleCalendarMessage(locked?(lockInfo.message||'Another calendar synchronization is in progress. Please wait.'):(googleCalendarConnected?'No active sync lock. Calendar synchronization is available.':'Register your Google account email before syncing.'));
     return lockInfo;
   }catch(error){console.warn('[Google Calendar lock refresh]',error);}
@@ -4374,6 +4389,16 @@ function buildGoogleCalendarEvents(){
 let calendarSyncInProgress=false;
 async function syncGoogleCalendar(){
   if(calendarSyncInProgress)return;
+  if(!googleCalendarConnected){
+    googleCalendarMessage('Checking Google Calendar registration…');
+    await refreshGoogleCalendarStatus();
+    if(!googleCalendarConnected){
+      googleCalendarMessage('Calendar is not connected yet. Enter your Google account email and select “Save Google email & share calendars” before syncing.',true);
+      const emailInput=document.getElementById('googleCalendarEmail');
+      if(emailInput)emailInput.focus();
+      return;
+    }
+  }
   calendarSyncInProgress=true;
   const button=document.getElementById('googleCalendarSync');
   if(button){button.disabled=true;button.textContent='Syncing…';}
@@ -4412,7 +4437,7 @@ async function syncGoogleCalendar(){
   }finally{
     calendarSyncInProgress=false;
     const lockInfo=await refreshGoogleCalendarSyncLock();
-    if(button){button.disabled=!googleCalendarConnected||!!(lockInfo&&lockInfo.locked);button.textContent='Sync now';}
+    if(button){button.disabled=!!(lockInfo&&lockInfo.locked);button.textContent='Sync now';}
   }
 }
 function calendarLegend(){

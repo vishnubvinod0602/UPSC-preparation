@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v89: network-first UI refresh with offline fallback. */
-const CACHE_NAME = 'upsc-studio-shell-v89';
+/* UPSC Studio service worker v90: network-first UI refresh with offline fallback. */
+const CACHE_NAME = 'upsc-studio-shell-v90';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
