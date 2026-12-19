@@ -1309,11 +1309,52 @@ function googleCalendarDate_(dateText) {
 function googleCalendarValidateShared_(item) {
   const key=String(item.sourceKey||""),date=String(item.date||"");
   const dayMatch=key.match(/^plan108-(\d{1,3})-(study|checkpoint|csat)$/);
-  if(dayMatch){const day=Number(dayMatch[1]);if(day<1||day>108)throw new Error("Invalid shared plan day.");const expected=new Date(Date.UTC(2026,11,28+(day-1)));const expectedDate=Utilities.formatDate(expected,"UTC","yyyy-MM-dd");if(date!==expectedDate)throw new Error("Shared plan event date does not match its 108-day plan day.");return;}
-  const mockMatch=key.match(/^scheduled-gs-mock-(\d{1,2})$/);
-  const mockDates=["2027-04-15","2027-04-18","2027-04-21","2027-04-24","2027-04-27","2027-04-30","2027-05-03","2027-05-06","2027-05-09","2027-05-12","2027-05-15","2027-05-18"];
-  if(mockMatch&&Number(mockMatch[1])>=1&&Number(mockMatch[1])<=mockDates.length&&date===mockDates[Number(mockMatch[1])-1])return;
-  throw new Error("This event is not an approved shared 108-day plan event.");
+  if(dayMatch){
+    const day=Number(dayMatch[1]);
+    if(day<1||day>108)throw new Error("Invalid shared plan day.");
+    const expected=new Date(Date.UTC(2026,11,28+(day-1)));
+    const expectedDate=Utilities.formatDate(expected,"UTC","yyyy-MM-dd");
+    if(date!==expectedDate)throw new Error("Shared plan event date does not match its 108-day plan day.");
+    return;
+  }
+
+  // Scheduled mock checkpoints and their one-day-prior reminders are approved
+  // shared calendar events. Keep the date list aligned with the frontend schedule.
+  const gsDates=["2027-04-15","2027-04-18","2027-04-21","2027-04-24","2027-04-27","2027-04-30","2027-05-03","2027-05-06","2027-05-09","2027-05-12","2027-05-15","2027-05-18"];
+  const csatDates=["2027-04-19","2027-04-25","2027-05-01","2027-05-07","2027-05-13","2027-05-19"];
+  const mockPatterns=[
+    {regex:/^scheduled-gs-mock-(\d{1,2})$/,dates:gsDates},
+    {regex:/^scheduled-gs-mock-reminder-(\d{1,2})$/,dates:gsDates,reminder:true},
+    {regex:/^scheduled-csat-mock-(\d{1,2})$/,dates:csatDates},
+    {regex:/^scheduled-csat-mock-reminder-(\d{1,2})$/,dates:csatDates,reminder:true}
+  ];
+  for(let i=0;i<mockPatterns.length;i++){
+    const rule=mockPatterns[i],match=key.match(rule.regex);
+    if(!match)continue;
+    const index=Number(match[1])-1;
+    if(index<0||index>=rule.dates.length)throw new Error("Invalid scheduled mock checkpoint.");
+    let expected=rule.dates[index];
+    if(rule.reminder){
+      const d=new Date(expected+"T00:00:00Z");
+      d.setUTCDate(d.getUTCDate()-1);
+      expected=d.toISOString().slice(0,10);
+    }
+    if(date!==expected)throw new Error("Scheduled mock checkpoint date does not match the approved mock schedule.");
+    return;
+  }
+
+  // Important dates are authored in the shared, administrator-managed master plan.
+  // The encrypted master plan is intentionally not decrypted by this backend;
+  // require that a shared master-plan record exists and constrain the source key.
+  const importantMatch=key.match(/^prelims-important-([A-Za-z0-9_-]{1,120})$/);
+  if(importantMatch){
+    const rows=getRecordRows();
+    const hasSharedMasterPlan=rows.some(row=>String(row[3]||"")==="masterplan");
+    if(!hasSharedMasterPlan)throw new Error("No approved shared master plan exists for this important-date checkpoint.");
+    return;
+  }
+
+  throw new Error("This event is not an approved shared calendar checkpoint.");
 }
 function googleCalendarEventRegistry_() {
   const ss=getDatabase();let sheet=ss.getSheetByName(GOOGLE_CALENDAR_EVENT_REGISTRY_SHEET);
