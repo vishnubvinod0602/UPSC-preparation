@@ -75,7 +75,7 @@
 
     /* ── PREPARATION STUDIO: visual system ───────────────────────── */
     :root {
-      --ink:#17263a; --muted:#718096; --line:#e4e9ef; --bg:#f3f5f7;
+      --ink:#17263a; --muted:#596779; --line:#e4e9ef; --bg:#f3f5f7;
       --blue:#235c55; --blue2:#e8f2ef; --green:#167b61; --red:#b5473d;
       --paper:#ffffff; --navy:#132b34; --gold:#d7a85b;
       --shadow:0 12px 34px rgba(22,42,52,.065);
@@ -243,7 +243,7 @@
     .admin-hero-mark { position:relative; z-index:1; display:grid; place-items:center; width:76px; height:76px; flex:0 0 76px; border:1px solid rgba(231,197,142,.45); border-radius:23px; color:#e8c78f; font-size:36px; background:rgba(255,255,255,.055); }
     .admin-overview-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; margin-bottom:27px; }
     .admin-overview-card { min-width:0; padding:16px 17px; border:1px solid #e3eae7; border-radius:14px; background:linear-gradient(145deg,#fff,#f8fbfa); }
-    .admin-overview-label { display:block; color:#82918e; font-size:9px; font-weight:900; letter-spacing:.12em; }
+    .admin-overview-label { display:block; color:#596b64; font-size:9px; font-weight:900; letter-spacing:.12em; }
     .admin-overview-card strong { display:block; color:#1b4548; font-size:23px; letter-spacing:-.045em; margin:7px 0 3px; }
     .admin-overview-card small { color:#82908e; font-size:10px; }
     .admin-section-heading { display:flex; justify-content:space-between; align-items:end; gap:16px; margin:25px 3px 12px; }
@@ -277,7 +277,7 @@
     .admin-plan-editor-head { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:19px 0 5px; margin-top:12px; border-top:1px solid #edf1ef; }
     .admin-plan-editor-head h3 { margin-top:8px; }
     .admin-plan-count { flex:0 0 auto; color:#1b5550; font-size:26px; font-weight:900; letter-spacing:-.06em; }
-    .admin-plan-count small { display:block; color:#8b9994; text-align:center; font-size:9px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+    .admin-plan-count small { display:block; color:#596b64; text-align:center; font-size:9px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
     .admin-plan-textarea { min-height:390px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; line-height:1.65; white-space:pre; }
     .admin-save-row { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:13px; }
     .admin-master-status { flex:1; }
@@ -318,7 +318,7 @@
     .mri-chart-card h3 { margin:0 0 3px; color:#1d2939; }
     .mri-chart { width:100%; min-height:190px; overflow:hidden; }
     .mri-chart svg { display:block; width:100%; height:auto; max-height:250px; }
-    .mri-chart-empty { display:grid; place-items:center; min-height:150px; color:#98a2b3; font-size:12px; text-align:center; border:1px dashed #d0d5dd; border-radius:10px; padding:15px; }
+    .mri-chart-empty { display:grid; place-items:center; min-height:150px; color:#667085; font-size:12px; text-align:center; border:1px dashed #d0d5dd; border-radius:10px; padding:15px; }
     .mri-chart-legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:7px; color:#667085; font-size:11px; }
     .mri-chart-legend span { display:inline-flex; align-items:center; gap:5px; }
     .mri-chart-legend i { display:inline-block; width:8px; height:8px; border-radius:50%; }
@@ -471,36 +471,37 @@
     .exam-loader-brand{font-size:9px;font-weight:900;letter-spacing:.16em;color:#76517f}
     .exam-loader-count{padding:6px 9px;border-radius:30px;background:#eee2f4;color:#76517f;font-size:9px;font-weight:800;letter-spacing:.08em}
     .exam-loader-title{position:relative;margin:0 0 7px;font-size:clamp(21px,4vw,26px);line-height:1.15;letter-spacing:-.045em;color:#39283f}
-    .exam-loader-copy{position:relative;margin:0;color:#796b7c;font-size:12px;line-height:1.55}
+    .exam-loader-copy{position:relative;margin:0;color:#625568;font-size:12px;line-height:1.55}
     .exam-loader-motivation{position:relative;display:flex;align-items:flex-start;gap:9px;margin-top:16px;padding:11px 13px;border:1px solid #f0d9ce;border-radius:13px;background:rgba(255,247,239,.82);color:#76517f;font-size:11px;font-weight:750;line-height:1.5}
     .exam-loader-motivation-mark{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:#f7e1d8;color:#a65e57;font-size:13px}
     .exam-loader-motivation span:last-child{transition:opacity .25s ease}
     .exam-journey{position:relative;margin:58px 4px 22px;padding:0 0 2px}
     .exam-journey-track{position:relative;height:7px;overflow:visible;border-radius:20px;background:#eadfeb;box-shadow:inset 0 1px 2px rgba(57,40,63,.08)}
-    .exam-journey-track:after{content:"";display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#a98bb8 0%,#d98a7c 52%,#e8b96f 100%);opacity:.95;animation:exam-route-progress 6s cubic-bezier(.45,0,.55,1) infinite alternate}
-    .exam-walker{position:absolute;z-index:3;display:block;left:0;top:-41px;width:34px;height:48px;animation:exam-walk-route 6s cubic-bezier(.45,0,.55,1) infinite alternate;filter:drop-shadow(0 3px 2px rgba(65,39,72,.16));will-change:transform}
+    .exam-journey-track:after{content:"";display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#a98bb8 0%,#d98a7c 52%,#e8b96f 100%);opacity:.95;animation:exam-route-progress 7s cubic-bezier(.45,0,.55,1) infinite alternate}
+    .exam-walker{position:absolute;z-index:3;display:block;left:0;top:-41px;width:34px;height:48px;animation:exam-walk-route 7s ease-in-out infinite alternate;filter:drop-shadow(0 3px 2px rgba(65,39,72,.16));will-change:left}
     .exam-walker svg{display:block;width:34px;height:48px;overflow:visible}
     .exam-walker svg circle,.exam-walker svg path{stroke:#76517f}
     .exam-walker svg circle{fill:#d98a7c;stroke:none}
     .exam-walker svg path:last-child{stroke:#d98a7c}
     .exam-walker .walker-arm-a,.exam-walker .walker-leg-a{transform-box:fill-box;transform-origin:top center;animation:exam-walk-limbs .42s ease-in-out infinite alternate}
     .exam-walker .walker-arm-b,.exam-walker .walker-leg-b{transform-box:fill-box;transform-origin:top center;animation:exam-walk-limbs .42s ease-in-out infinite alternate-reverse}
-    .exam-stations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+    .exam-stations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
     .exam-station{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0}
     .exam-station-mark{width:10px;height:10px;border:2px solid #fff8f2;border-radius:50%;background:#bba8c2;box-shadow:0 0 0 3px rgba(169,139,184,.18);animation:exam-stage-glow 6s ease-in-out infinite}
     .exam-station:nth-child(2) .exam-station-mark{animation-delay:1.8s}
-    .exam-station:nth-child(3) .exam-station-mark{animation-delay:3.6s}
+    .exam-station:nth-child(3) .exam-station-mark{animation-delay:3.2s}
+    .exam-station:nth-child(4) .exam-station-mark{animation-delay:4.8s}
     .exam-station strong{color:#65536a;font-size:10px;letter-spacing:.08em}
-    .exam-station small{color:#98899b;font-size:9px}
+    .exam-station small{color:#6b5d70;font-size:9px}
     .exam-loader-status{display:flex;align-items:center;gap:10px;padding-top:16px;border-top:1px solid #eadfeb;color:#69566f;font-size:11px;font-weight:700}
     .exam-loader-spinner{width:14px;height:14px;flex:0 0 14px;border:2px solid #e6d8e9;border-top-color:#9b76a7;border-right-color:#d98a7c;border-radius:50%;animation:spin .75s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
-    @keyframes exam-walk-route{0%{transform:translateX(0)}48%{transform:translateX(calc(50% - 17px))}100%{transform:translateX(calc(100% - 34px))}}
-    @keyframes exam-route-progress{0%{width:0}48%{width:50%}100%{width:100%}}
+    @keyframes exam-walk-route{0%{left:0}33.333%{left:calc(33.333% - 17px)}66.666%{left:calc(66.666% - 17px)}100%{left:calc(100% - 34px)}}
+    @keyframes exam-route-progress{0%{width:0}33.333%{width:33.333%}66.666%{width:66.666%}100%{width:100%}}
     @keyframes exam-walk-limbs{from{transform:rotate(-23deg)}to{transform:rotate(23deg)}}
     @keyframes exam-stage-glow{0%,28%,100%{box-shadow:0 0 0 3px rgba(169,139,184,.14);transform:scale(1);background:#bba8c2}12%,20%{box-shadow:0 0 0 7px rgba(217,138,124,.2);transform:scale(1.22);background:#d98a7c}}
     @media(max-width:520px){.exam-loader{padding:14px}.exam-loader-panel{padding:24px 20px 20px;border-radius:20px}.exam-loader-top{margin-bottom:20px}.exam-loader-count{font-size:8px}.exam-journey{margin-top:56px}.exam-station strong{font-size:9px}.exam-station small{font-size:8px}}
-    @media(prefers-reduced-motion:reduce){.exam-loader-spinner,.exam-walker,.exam-walker .walker-arm-a,.exam-walker .walker-arm-b,.exam-walker .walker-leg-a,.exam-walker .walker-leg-b,.exam-station-mark,.exam-journey-track:after{animation:none!important}.exam-walker{transform:translateX(0);top:-41px}.exam-journey-track:after{width:34%;transform:none}}
+    @media(prefers-reduced-motion:reduce){.exam-loader-spinner,.exam-walker .walker-arm-a,.exam-walker .walker-arm-b,.exam-walker .walker-leg-a,.exam-walker .walker-leg-b,.exam-station-mark{animation:none!important}.exam-walker{animation:exam-walk-route 18s linear infinite alternate!important}.exam-journey-track:after{animation:exam-route-progress 18s linear infinite alternate!important}}
   
     /* Subject-wise chapter tracker */
     .subject-tracker-head{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;padding:18px;border:1px solid #dfe8e2;border-radius:12px;background:#f7faf7}
@@ -1842,6 +1843,15 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
           <div><span class="section-kicker">ACCOUNT & SECURITY</span><h2>Settings</h2></div>
           <p>Manage the passkeys registered to your Telegram account and review device access.</p>
         </div>
+      <div class="card" id="displayNameSettingsCard" style="margin-bottom:16px">
+        <h3>Student display name</h3>
+        <p class="muted">Change the name shown in Telegram timers, study-partner progress and group updates. This setting applies only to your verified Telegram account.</p>
+        <div class="grid" style="grid-template-columns:minmax(0,1fr) auto;align-items:end">
+          <div><label for="dashboardDisplayName">Your display name</label><input class="form-control" id="dashboardDisplayName" maxlength="60" autocomplete="name" placeholder="Enter your preferred name"></div>
+          <button class="btn btn-primary" id="saveDashboardDisplayName" type="button" onclick="saveDashboardDisplayName()">Save name</button>
+        </div>
+        <div id="dashboardDisplayNameStatus" class="muted" role="status" aria-live="polite" style="margin-top:8px"></div>
+      </div>
       <div class="card" id="passkeyManagementCard" style="margin-bottom:16px">
         <h3>Passkey devices</h3>
         <p class="muted">Add a PRF-enabled passkey for this Telegram account. The passkey unlocks the existing encrypted study-record key on this device.</p>
@@ -2032,7 +2042,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
 
 <div id="examLoader" class="exam-loader hidden" role="status" aria-live="polite" aria-label="Loading UPSC preparation workspace">
   <div class="exam-loader-panel">
-    <div class="exam-loader-top"><span class="exam-loader-brand">UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">3 STAGES · ONE JOURNEY</span></div>
+    <div class="exam-loader-top"><span class="exam-loader-brand">UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">4 STAGES · ONE JOURNEY</span></div>
     <h2 class="exam-loader-title" id="examLoaderTitle">Preparing your study space</h2>
     <p class="exam-loader-copy" id="examLoaderCopy">One step at a time. Keep moving forward.</p>
     <div class="exam-loader-motivation" aria-live="polite"><span class="exam-loader-motivation-mark" aria-hidden="true">✦</span><span id="examLoaderMotivation">Every focused session is a step closer to your goal.</span></div>
@@ -2050,10 +2060,11 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         </svg>
         </div>
       </div>
-      <div class="exam-stations">
+      <div class="exam-stations" style="grid-template-columns:repeat(4,minmax(0,1fr))">
         <div class="exam-station"><span class="exam-station-mark"></span><strong>PRELIMS</strong><small>Build the base</small></div>
         <div class="exam-station"><span class="exam-station-mark"></span><strong>MAINS</strong><small>Develop depth</small></div>
         <div class="exam-station"><span class="exam-station-mark"></span><strong>INTERVIEW</strong><small>Find your voice</small></div>
+        <div class="exam-station"><span class="exam-station-mark"></span><strong>LBSNAA</strong><small>Begin service</small></div>
       </div>
     </div>
     <div class="exam-loader-status"><span class="exam-loader-spinner" aria-hidden="true"></span><span id="examLoaderStatus">Checking your secure session…</span></div>
@@ -2139,7 +2150,7 @@ function updatePrelimsCountdown() {
 const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04-27','2027-04-30','2027-05-03','2027-05-06','2027-05-09','2027-05-12','2027-05-15','2027-05-18'];
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
 const DEFAULT_SYLLABUS = { 'Polity':['Constitutional framework','Preamble','Fundamental Rights','Directive Principles','Fundamental Duties','Union Executive','Parliament','Judiciary','Federalism','Local Government','Constitutional and statutory bodies','Governance'], 'Modern History':['European arrival','British expansion','Revolt of 1857','Socio-religious reform','National movement 1885–1919','Gandhian phase','Constitutional developments','Post-independence basics'], 'Ancient History':['Prehistory','Indus Valley Civilisation','Vedic period','Mahajanapadas','Mauryan Empire','Post-Mauryan period','Gupta period','Early South India'], 'Medieval History':['Delhi Sultanate','Vijayanagara and Bahmani','Mughal Empire','Marathas','Bhakti and Sufi movements'], 'Art & Culture':['Architecture','Sculpture','Painting','Music and dance','Literature','Religion and philosophy'], 'Geography':['Physical geography','Indian physiography','Climate','Drainage','Soils','Agriculture','Minerals and industries','World mapping'], 'Economy':['National income','Inflation','Money and banking','Fiscal policy','External sector','Budget','Growth and development'], 'Environment & Ecology':['Ecology basics','Biodiversity','Protected areas','Climate change','Pollution','Environmental laws and conventions'], 'Science & Technology':['Space','Nuclear technology','Biotechnology','IT and AI','Defence technology','Health technology'], 'Current Affairs':['Government schemes','Reports and indices','Environment in news','Science in news','International relations','Places in news'], 'CSAT':['Comprehension','Logical reasoning','Analytical ability','Basic numeracy','Data interpretation']};
-let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[], telegramChecklistDays=[];
+let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[], telegramChecklistDays=[], activeSessionId='', activeSessionExpiresAt=0, sessionExpiryTimer=null;
 window.isAdmin=false;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -2320,6 +2331,8 @@ function applyRoleVisibility(isAdmin) {
 }
 async function onTelegramSession(auth,options={}) {
   currentEmail=String(auth.id); studentLabel=auth.student;
+  activeSessionId=String(auth.sessionId||activeSessionId||'');activeSessionExpiresAt=Number(auth.sessionExpiresAt||activeSessionExpiresAt||0);
+  scheduleSessionExpiry(activeSessionExpiresAt);
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds;
   applyRoleVisibility(auth.isAdmin === true);
   if(!options.deferView) setAuthenticationView(true);
@@ -2329,12 +2342,64 @@ async function onTelegramSession(auth,options={}) {
   await loadMasterPlan();
   hideExamLoader();
 }
+const SESSION_KEY_DB='upsc-study-session-key-v1';
+function openSessionKeyDb(){
+  return new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window)){reject(new Error('Secure session-key storage is unavailable.'));return;}
+    const request=indexedDB.open(SESSION_KEY_DB,1);
+    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('keys'))db.createObjectStore('keys',{keyPath:'cacheId'});};
+    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('Could not open secure session-key storage.'));
+  });
+}
+async function saveSessionStudyKey(account,sessionId,expiresAt,key){
+  if(!account||!sessionId||!Number.isFinite(expiresAt)||expiresAt<=Date.now()||!key)return;
+  const db=await openSessionKeyDb(),cacheId=String(account)+':'+String(sessionId);
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction('keys','readwrite'),store=tx.objectStore('keys');const cursor=store.openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){if(c.value.account===String(account)&&c.value.cacheId!==cacheId)c.delete();c.continue();}};store.put({cacheId,account:String(account),sessionId:String(sessionId),expiresAt:Number(expiresAt),key});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Session-key save was cancelled.'));});}finally{db.close();}
+}
+async function getSessionStudyKey(account,sessionId,expiresAt){
+  if(!account||!sessionId||!Number.isFinite(expiresAt)||expiresAt<=Date.now())return null;
+  const db=await openSessionKeyDb();
+  try{return await new Promise((resolve,reject)=>{const tx=db.transaction('keys','readonly'),request=tx.objectStore('keys').get(String(account)+':'+String(sessionId));request.onsuccess=()=>{const item=request.result;if(!item||item.account!==String(account)||item.sessionId!==String(sessionId)||item.expiresAt<=Date.now()||item.expiresAt>expiresAt+5000){resolve(null);return;}resolve(item.key||null);};request.onerror=()=>reject(request.error);});}finally{db.close();}
+}
+async function clearSessionStudyKeys(account){
+  try{const db=await openSessionKeyDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction('keys','readwrite'),store=tx.objectStore('keys');if(account){const cursor=store.openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){if(c.value.account===String(account))c.delete();c.continue();}};}else store.clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}}catch(error){console.warn('Could not clear cached study key:',error);}
+}
+function scheduleSessionExpiry(expiresAt){
+  if(sessionExpiryTimer)clearTimeout(sessionExpiryTimer);
+  const remaining=Number(expiresAt)-Date.now();
+  if(!Number.isFinite(remaining)||remaining<=0){expireStudySession();return;}
+  sessionExpiryTimer=setTimeout(expireStudySession,Math.min(remaining,2147483000));
+}
+async function expireStudySession(){
+  if(sessionExpiryTimer)clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;
+  const account=currentEmail;
+  cryptoKey=null;allRecords=[];currentEmail='';studentLabel='';activeSessionId='';activeSessionExpiresAt=0;
+  await clearSessionStudyKeys(account);
+  try{await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'});}catch(_){}
+  closePasskeyUnlockDialog();document.getElementById('workspace')?.classList.add('hidden');
+  const status=document.getElementById('status');if(status)status.textContent='Your secure session has expired. Sign in again with your passkey.';
+  setAuthenticationView(false);applyRoleVisibility(false);
+}
 async function checkExistingSession() {
   showExamLoader('Checking your study space','Verifying your sign-in before opening your preparation workspace.','Checking secure Telegram session…');
   try {
     const auth = await gas('authenticate');
-    await onTelegramSession(auth);
+    await onTelegramSession(auth,{deferView:true});
+    activeSessionId=String(auth.sessionId||'');activeSessionExpiresAt=Number(auth.sessionExpiresAt||0);
+    let cachedKey=null;
+    try{cachedKey=await getSessionStudyKey(currentEmail,activeSessionId,activeSessionExpiresAt);}catch(storageError){console.warn('Cached session key unavailable:',storageError);}
+    if(cachedKey){
+      cryptoKey=cachedKey;
+      try{const refreshed=await refreshAll({throwOnError:true});if(!refreshed||refreshed.ok!==true)throw new Error('Study records could not be refreshed.');setAuthenticationView(true);document.getElementById('unlockCard')?.classList.add('hidden');document.getElementById('workspace')?.classList.remove('hidden');document.body.classList.remove('study-locked');try{await loadPasskeyDevices();}catch(error){console.warn('Passkey device list could not be refreshed:',error);}}
+      catch(restoreError){cryptoKey=null;await clearSessionStudyKeys(currentEmail);setAuthenticationView(true);document.getElementById('unlockCard')?.classList.remove('hidden');document.getElementById('workspace')?.classList.add('hidden');document.getElementById('passkeyUnlockStatus').textContent='Your active sign-in is valid, but this device could not restore its encrypted study key. Unlock once with your passkey to continue.';console.warn('Session key restoration failed:',restoreError);}
+    }else{
+      setAuthenticationView(true);document.getElementById('unlockCard')?.classList.remove('hidden');document.getElementById('workspace')?.classList.add('hidden');
+      const unlockStatus=document.getElementById('passkeyUnlockStatus');if(unlockStatus)unlockStatus.textContent='Your sign-in is active. Unlock your encrypted records once on this device; future reloads during this session will restore them automatically.';
+    }
   } catch (e) {
+    await clearSessionStudyKeys();
+    if(sessionExpiryTimer)clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;activeSessionId='';activeSessionExpiresAt=0;cryptoKey=null;
+
     const loginUrl = new URL(window.location.href);
     const loginError = loginUrl.searchParams.get('login_error');
     if (loginError) {
@@ -2487,6 +2552,9 @@ async function unlockWithPrfAssertion(credentialId,prfSalt,prfBytes,suppliedWrap
     const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64urlToBuffer(result.wrap.iv)},wrappingKey,base64urlToBuffer(result.wrap.wrappedKey));
     if(raw.byteLength!==32)throw new Error('The recovered study key has an invalid length.');
     cryptoKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},true,['encrypt','decrypt']);
+    if(currentEmail&&activeSessionId&&activeSessionExpiresAt>Date.now()){
+      try{const cachedKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);await saveSessionStudyKey(currentEmail,activeSessionId,activeSessionExpiresAt,cachedKey);}catch(cacheError){console.warn('Could not cache the study key for this active session:',cacheError);}
+    }
     new Uint8Array(raw).fill(0);
   } finally { if(prfBytes)prfBytes.fill(0); }
   // Keep the application locked until every required record has been fetched,
@@ -2537,13 +2605,15 @@ async function startPasskeyLogin() {
     await unlockWithPrfAssertion(credential.id,meta.prfSalt,new Uint8Array(prfResult),verifyPayload.keyWrap,{showLockedScreen:false});
     status.textContent='';
   } catch(e) {
-    cryptoKey=null;currentEmail='';studentLabel='';allRecords=[];
+    if(sessionExpiryTimer)clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;cryptoKey=null;currentEmail='';studentLabel='';allRecords=[];activeSessionId='';activeSessionExpiresAt=0;await clearSessionStudyKeys();
     applyRoleVisibility(false);setAuthenticationView(false);
     try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(_) {}
     status.textContent=e.message||'Passkey sign-in failed.';
   }
   finally {button.disabled=false;hideExamLoader();}
 }
+// The unlock dialog is deliberately user-triggered only. Initial passkey sign-in unlocks records inline;
+// the separate unlock surface is shown only when an authenticated identity has no in-memory study key.
 function openPasskeyUnlockDialog() {
   const dialog=document.getElementById('passkeyUnlockDialog');
   const status=document.getElementById('passkeyUnlockStatus');
@@ -4428,8 +4498,25 @@ function showTab(name) {
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
-  if (name === 'settings') loadPasskeyDevices();
+  if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); }
 }
+async function loadDashboardDisplayName() {
+  const input=document.getElementById('dashboardDisplayName'),status=document.getElementById('dashboardDisplayNameStatus');
+  if(!input||!status)return;
+  status.textContent='Loading your saved display name…';
+  try { const profile=await gas('getTelegramProfile'); input.value=String(profile.displayName||'').slice(0,60); status.textContent=profile.customized?'Your custom name is saved.':'Using your Telegram account name until you choose a custom name.'; }
+  catch(error){ status.textContent='Could not load your name: '+error.message; }
+}
+async function saveDashboardDisplayName() {
+  const input=document.getElementById('dashboardDisplayName'),status=document.getElementById('dashboardDisplayNameStatus'),button=document.getElementById('saveDashboardDisplayName');
+  const name=String(input?.value||'').trim().replace(/\s+/g,' ');
+  if(name.length<2||name.length>60){status.textContent='Enter a name between 2 and 60 characters.';return;}
+  button.disabled=true;status.textContent='Saving your display name…';
+  try { const profile=await gas('saveTelegramProfile',name); input.value=profile.displayName||name; status.textContent='Your display name has been saved and will appear in Telegram timers and partner progress.'; }
+  catch(error){status.textContent='Could not save your name: '+error.message;}
+  finally{button.disabled=false;}
+}
+
 function exportEncryptedBackup() {
   const payload={backupType:'UPSC encrypted backup',version:1,exportedAt:new Date().toISOString(),records:allRecords.map(({createdAt,updatedAt,ownerEmail,recordType,recordId,ciphertext,iv})=>({createdAt,updatedAt,ownerEmail,recordType,recordId,ciphertext,iv}))};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='UPSC-encrypted-backup.json';a.click();URL.revokeObjectURL(url);
@@ -4442,7 +4529,9 @@ function exportData() {
 async function signOut() {
   hideExamLoader();
   try { await fetch('/.netlify/functions/logout',{method:'POST',credentials:'same-origin'}); } catch(e) {}
-  currentEmail='';cryptoKey=null;allRecords=[];
+  await clearSessionStudyKeys(currentEmail);
+  if(sessionExpiryTimer)clearTimeout(sessionExpiryTimer);sessionExpiryTimer=null;
+  currentEmail='';cryptoKey=null;allRecords=[];activeSessionId='';activeSessionExpiresAt=0;
   closePasskeyUnlockDialog();
   document.getElementById('unlockCard')?.classList.remove('hidden');
   document.getElementById('workspace')?.classList.add('hidden');
@@ -4454,17 +4543,40 @@ async function signOut() {
 
 async function loadAdminSettings() {
   if(!window.isAdmin)return;
+  const el=document.getElementById('adminStatus');
   try {
-    const r=await gas('getAdminSettings'),s=r.schedule;
+    const r=await gas('getAdminSettings');
+    const s=r&&r.schedule;
+    if(!s||typeof s!=='object'||Array.isArray(s)) {
+      throw new Error('The backend did not return notification settings. Deploy the latest Google Apps Script backend, then reload Admin Controls.');
+    }
+    const defaults={
+      daily:{enabled:true,time:'07:00'},
+      newspaper:{enabled:true,time:'06:30'},
+      csat:{enabled:true,time:'19:00'},
+      revision:{enabled:true,time:'08:00'},
+      mock:{enabled:true,time:'07:00',daysBefore:1}
+    };
+    let missing=[];
     [['Daily','daily'],['Newspaper','newspaper'],['Csat','csat'],['Revision','revision'],['Mock','mock']].forEach(([cap,k])=>{
-      document.getElementById('s'+cap+'Enabled').checked=!!s[k].enabled;
-      document.getElementById('s'+cap+'Time').value=s[k].time;
+      const item=s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k])?s[k]:defaults[k];
+      if(item===defaults[k])missing.push(k);
+      const enabled=document.getElementById('s'+cap+'Enabled');
+      const time=document.getElementById('s'+cap+'Time');
+      if(enabled)enabled.checked=item.enabled===true;
+      if(time)time.value=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(item.time||''))?item.time:defaults[k].time;
     });
-    document.getElementById('sMockDays').value=s.mock.daysBefore;
-    const el=document.getElementById('adminStatus');
-    el.textContent='Admin: '+r.adminLabel+' · Bot token: '+(r.telegramConfigured?'configured':'not configured')+' · Group destination: '+(r.recipientsConfigured?'configured':'not configured');
-    el.className='notice '+(r.telegramConfigured&&r.recipientsConfigured?'ok':'warn');
-  }catch(e){const el=document.getElementById('adminStatus');el.textContent=e.message;el.className='notice warn';}
+    const mock=s.mock&&typeof s.mock==='object'&&!Array.isArray(s.mock)?s.mock:defaults.mock;
+    const days=Number(mock.daysBefore);
+    document.getElementById('sMockDays').value=Number.isInteger(days)&&days>=0&&days<=14?days:defaults.mock.daysBefore;
+    if(missing.length){
+      el.textContent='Some schedule entries were missing ('+missing.join(', ')+'); safe defaults are displayed. Save only after confirming these settings.';
+      el.className='notice warn';
+    } else {
+      el.textContent='Admin: '+(r.adminLabel||'Verified administrator')+' · Bot token: '+(r.telegramConfigured?'configured':'not configured')+' · Group destination: '+(r.recipientsConfigured?'configured':'not configured');
+      el.className='notice '+(r.telegramConfigured&&r.recipientsConfigured?'ok':'warn');
+    }
+  }catch(e){if(el){el.textContent=e.message;el.className='notice warn';}}
 }
 async function saveTelegramSchedule() {
   const schedule={timezone:'Asia/Kolkata',

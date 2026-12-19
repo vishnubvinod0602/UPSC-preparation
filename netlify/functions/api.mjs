@@ -116,7 +116,9 @@ async function sessionUser(event) {
     id,
     name: String(payload.name || ""),
     username: String(payload.username || ""),
-    isAdmin: id === adminId()
+    isAdmin: id === adminId(),
+    sessionExpiresAt: Number(payload.exp || 0) * 1000,
+    sessionId: `${Number(payload.iat || 0)}.${Number(payload.exp || 0)}`
   };
 }
 
@@ -651,9 +653,12 @@ async function handler(event) {
       if (!profile?.kdfSalt) throw new Error("The encrypted-record key derivation profile is unavailable.");
       const secret = new TextEncoder().encode(env("SESSION_SECRET"));
       if (secret.byteLength < 32) throw new Error("SESSION_SECRET must be at least 32 bytes.");
-      const token = await new SignJWT({ tgId: user.id, name: user.name, username: "", authMethod: "passkey" }).setProtectedHeader({ alg: "HS256" }).setIssuer("upsc-study-group").setAudience("upsc-study-group").setIssuedAt().setExpirationTime("12h").sign(secret);
+      const issuedAt = Math.floor(Date.now() / 1000);
+      const expiresAt = issuedAt + 12 * 60 * 60;
+      const sessionId = `${issuedAt}.${expiresAt}`;
+      const token = await new SignJWT({ tgId: user.id, name: user.name, username: "", authMethod: "passkey" }).setProtectedHeader({ alg: "HS256" }).setIssuer("upsc-study-group").setAudience("upsc-study-group").setIssuedAt(issuedAt).setExpirationTime(expiresAt).sign(secret);
       const cookie = `study_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
-      return json(200, { ok: true, verified: true, auth: { id: user.id, name: user.name, username: "", student: user.name, isAdmin: user.isAdmin, allowedIds: ids, kdfSalt: profile.kdfSalt }, prfSalt: item.prfSalt, keyWrap: finalized.wrap || null }, { "Set-Cookie": cookie });
+      return json(200, { ok: true, verified: true, auth: { id: user.id, name: user.name, username: "", student: user.name, isAdmin: user.isAdmin, allowedIds: ids, kdfSalt: profile.kdfSalt, sessionExpiresAt: expiresAt * 1000, sessionId }, prfSalt: item.prfSalt, keyWrap: finalized.wrap || null }, { "Set-Cookie": cookie });
     }
 
     const user = await sessionUser(event);
@@ -825,7 +830,9 @@ Ended: ${nowIST} IST`;
           : "Student 2",
         isAdmin: user.isAdmin,
         allowedIds: allowedIds(),
-        kdfSalt: result.kdfSalt
+        kdfSalt: result.kdfSalt,
+        sessionExpiresAt: user.sessionExpiresAt,
+        sessionId: user.sessionId
       });
     }
 

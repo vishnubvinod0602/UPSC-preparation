@@ -1622,9 +1622,9 @@ function handleAction(data) {
   if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getTelegramDailyPlan")return getTelegramDailyPlan_(args);
-  if(action==="getTelegramChecklist")return getTelegramChecklist_(user,args);
-  if(action==="getTelegramChecklistHistory")return getTelegramChecklistHistory_(user,args);
-  if(action==="toggleTelegramChecklist")return toggleTelegramChecklist_(user,args);
+  if(action==="getTelegramChecklist")return getTelegramChecklist_(getUser(data),args);
+  if(action==="getTelegramChecklistHistory")return getTelegramChecklistHistory_(getUser(data),args);
+  if(action==="toggleTelegramChecklist")return toggleTelegramChecklist_(getUser(data),args);
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="claimNotification")return claimNotification(args);
   if(action==="markNotificationSent")return markNotificationSent(args);
