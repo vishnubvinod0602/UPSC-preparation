@@ -1395,6 +1395,31 @@ function googleCalendarAbortSync_(user,args) {
     return {ok:true,aborted:true,message:"Sync session cancelled. No stale events were deleted; a later successful sync will reconcile the managed events."};
   } finally { guard.releaseLock(); }
 }
+function googleCalendarStopAllSyncLocks_(user) {
+  // A student may stop only their own active synchronization. Administrators
+  // do not get a cross-student override: the lock owner must release it.
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(10000)) throw new Error("Calendar sync is currently writing a batch. Retry stopping your sync in a few seconds.");
+  try {
+    const props=PropertiesService.getScriptProperties();
+    const current=googleCalendarSyncLockRead_();
+    if(!current || Number(current.expiresAt)<=Date.now()) return {ok:true,stopped:false,clearedSessions:0,message:"You do not have an active calendar sync lock."};
+    if(String(current.ownerId)!==String(user.id)) throw new Error("You can stop only your own calendar sync. The active lock belongs to another student.");
+    // Clear only this owner's lock and progress state; preserve every other
+    // student's sync state and all calendar events/registry rows.
+    props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+    let clearedSessions=0;
+    const all=props.getProperties();
+    Object.keys(all).filter(k=>k.indexOf("GCAL_SYNC_")===0).forEach(k=>{
+      try {
+        const state=JSON.parse(all[k]);
+        if(String(state.userId)===String(user.id)){props.deleteProperty(k);clearedSessions++;}
+      } catch(e) {}
+    });
+    return {ok:true,stopped:true,clearedSessions:clearedSessions,message:"Your calendar sync was stopped. Other students' syncs and calendar data were not changed."};
+  } finally { guard.releaseLock(); }
+}
+
 function googleCalendarSyncLockStatus_(user) {
   const current=googleCalendarSyncLockRead_();
   if(!current||Number(current.expiresAt)<=Date.now())return {locked:false,active:false};
@@ -1643,6 +1668,7 @@ function handleAction(data) {
   if(action==="googleCalendarFinalizeSync") return googleCalendarFinalizeSync_(user,args);
   if(action==="googleCalendarAbortSync") return googleCalendarAbortSync_(user,args);
   if(action==="googleCalendarSyncLockStatus") return {ok:true,syncLock:googleCalendarSyncLockStatus_(user)};
+  if(action==="googleCalendarStopAllSyncLocks")return googleCalendarStopAllSyncLocks_(user);
   if(["googleCalendarDiagnostics","getGoogleCalendarDiagnostics"].includes(action)) {
     requireAdmin_(user);
     return googleCalendarDiagnostics_();

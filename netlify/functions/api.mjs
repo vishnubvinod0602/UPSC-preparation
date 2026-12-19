@@ -524,6 +524,10 @@ async function googleCalendarAbortSync_(user,args) {
 async function googleCalendarSyncLockStatus_(user) {
   return await appsScript("googleCalendarSyncLockStatus", [], user);
 }
+async function googleCalendarStopAllSyncLocks_(user) {
+  if (!user || user.isAdmin !== true) throw new Error("Administrator access only.");
+  return await appsScript("googleCalendarStopAllSyncLocks", [], user);
+}
 
 async function appsScriptPing() {
   const config = getAppsScriptConfig();
@@ -669,6 +673,7 @@ async function handler(event) {
     if (action === "googleCalendarFinalizeSync") return json(200, await googleCalendarFinalizeSync_(user,args));
     if (action === "googleCalendarAbortSync") return json(200, await googleCalendarAbortSync_(user,args));
     if (action === "googleCalendarSyncLockStatus") return json(200, await googleCalendarSyncLockStatus_(user));
+    if (action === "googleCalendarStopAllSyncLocks") return json(200, await googleCalendarStopAllSyncLocks_(user));
     if (action === "googleCalendarDiagnostics") {
       if (!user.isAdmin) throw new Error("Administrator access only.");
       const resolved = getAppsScriptConfig();
