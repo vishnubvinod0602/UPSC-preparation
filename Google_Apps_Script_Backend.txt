@@ -139,49 +139,9 @@ function validateSchedule(schedule) {
   });
   return result;
 }
-
-const RECORD_CHUNKS_SHEET_ = "EncryptedRecordChunks";
-const RECORD_CHUNK_SIZE_ = 45000;
-const RECORD_CHUNK_MARKER_ = "__UPSC_CHUNKED_V1__:";
-function getRecordChunksSheet_() {
-  const ss=getDatabase();
-  let sh=ss.getSheetByName(RECORD_CHUNKS_SHEET_);
-  if(!sh){sh=ss.insertSheet(RECORD_CHUNKS_SHEET_);sh.appendRow(["RecordId","OwnerId","Part","CiphertextChunk"]);}
-  return sh;
-}
-function deleteRecordChunks_(recordId) {
-  const sh=getRecordChunksSheet_(),last=sh.getLastRow();
-  if(last<2)return;
-  const vals=sh.getRange(2,1,last-1,4).getValues();
-  for(let i=vals.length-1;i>=0;i--)if(String(vals[i][0])===String(recordId))sh.deleteRow(i+2);
-}
-function storeRecordCiphertext_(recordId,ownerId,ciphertext) {
-  const value=String(ciphertext);
-  if(value.length<=RECORD_CHUNK_SIZE_)return value;
-  const sh=getRecordChunksSheet_(),rows=[];
-  for(let i=0;i<value.length;i+=RECORD_CHUNK_SIZE_)
-    rows.push([String(recordId),String(ownerId),rows.length,value.slice(i,i+RECORD_CHUNK_SIZE_)]);
-  sh.getRange(sh.getLastRow()+1,1,rows.length,4).setValues(rows);
-  return RECORD_CHUNK_MARKER_+rows.length;
-}
-function loadRecordCiphertext_(recordId,storedValue) {
-  const marker=String(storedValue||"");
-  if(!marker.startsWith(RECORD_CHUNK_MARKER_))return marker;
-  const count=Number(marker.slice(RECORD_CHUNK_MARKER_.length));
-  if(!Number.isInteger(count)||count<1||count>100)throw new Error("Encrypted record chunk metadata is invalid.");
-  const sh=getRecordChunksSheet_(),last=sh.getLastRow();
-  if(last<2)throw new Error("Encrypted record chunks are missing.");
-  const vals=sh.getRange(2,1,last-1,4).getValues()
-    .filter(r=>String(r[0])===String(recordId))
-    .sort((a,b)=>Number(a[2])-Number(b[2]));
-  if(vals.length!==count)throw new Error("Encrypted record is incomplete ("+vals.length+"/"+count+" chunks).");
-  for(let i=0;i<count;i++)if(Number(vals[i][2])!==i)throw new Error("Encrypted record chunk sequence is invalid.");
-  return vals.map(r=>String(r[3]||"")).join("");
-}
-
 function validateRecord(record) {
   if(!record||!ALLOWED_RECORD_TYPES.includes(String(record.recordType))||!record.ciphertext||!record.iv)throw new Error("Incomplete encrypted record.");
-  if(String(record.ciphertext).length>4500000||String(record.iv).length>100)throw new Error("Encrypted record is too large or invalid (maximum 4.5 MB).");
+  if(String(record.ciphertext).length>90000||String(record.iv).length>100)throw new Error("Encrypted record is too large or invalid.");
 }
 /**
  * SERVER-SIDE READ ISOLATION
@@ -214,7 +174,7 @@ function listRecords(user) {
     .map(row => ({
       createdAt: row[0], updatedAt: row[1], ownerEmail: String(row[2]),
       recordType: String(row[3]), recordId: String(row[4]),
-      ciphertext: loadRecordCiphertext_(String(row[4]),row[5]), iv: String(row[6])
+      ciphertext: String(row[5]), iv: String(row[6])
     }));
   return { ok: true, currentEmail: String(user.id), records };
 }
@@ -244,7 +204,7 @@ function saveRecord(user,args) {
   if(String(record.recordType)==="groupstats")throw new Error("Group comparison snapshots must use the dedicated publish action.");
   if(String(record.recordType)==="masterplan")requireAdmin_(user);
   const now=new Date().toISOString(),id=Utilities.getUuid(),lock=LockService.getScriptLock();lock.waitLock(10000);
-  try{const stored=storeRecordCiphertext_(id,user.id,record.ciphertext);getSheet(RECORDS_SHEET).appendRow([now,now,user.id,record.recordType,id,stored,record.iv]);}
+  try{getSheet(RECORDS_SHEET).appendRow([now,now,user.id,record.recordType,id,record.ciphertext,record.iv]);}
   finally{lock.releaseLock();}
   return {ok:true,recordId:id};
 }
@@ -270,7 +230,6 @@ function updateOrDeleteRecord(user,action,args) {
       throw new Error("You can modify only your own records.");
     }
     if(action==="deleteRecord"){
-      deleteRecordChunks_(recordId);
       sheet.deleteRow(sheetRow);
       SpreadsheetApp.flush();
       return {ok:true,recordId,deleted:true};
@@ -278,9 +237,7 @@ function updateOrDeleteRecord(user,action,args) {
     const record=args[1];
     validateRecord(record);
     if(existingType!==String(record.recordType))throw new Error("Record type cannot be changed.");
-    deleteRecordChunks_(recordId);
-    const stored=storeRecordCiphertext_(recordId,ownerId,record.ciphertext);
-    sheet.getRange(sheetRow,2,1,6).setValues([[new Date().toISOString(),row[2],row[3],row[4],stored,record.iv]]);
+    sheet.getRange(sheetRow,2,1,6).setValues([[new Date().toISOString(),row[2],row[3],row[4],record.ciphertext,record.iv]]);
     SpreadsheetApp.flush();
     return {ok:true,recordId,updated:true};
   } finally {
