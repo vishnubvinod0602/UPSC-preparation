@@ -4303,7 +4303,20 @@ function calendarEventColor(kind){
 }
 
 let googleCalendarConnected=false;
-function googleCalendarMessage(text,isError=false){const node=document.getElementById('googleCalendarMessage');if(node){const label=node.querySelector('[data-calendar-progress-label]');if(label){label.textContent=text;}else{node.textContent=text;}node.style.color=isError?'#b91c1c':'';}}
+function googleCalendarMessage(text,isError=false){
+  const message=String(text||'');
+  const node=document.getElementById('googleCalendarMessage');
+  if(node){
+    const label=node.querySelector('[data-calendar-progress-label]');
+    if(label){label.textContent=message;}else{node.textContent=message;}
+    node.style.color=isError?'#b91c1c':'';
+  }
+  // Calendar failures are caught locally, so they do not reach the global
+  // unhandled-error listener. Explicitly surface them in the site-wide dialog.
+  if(isError && typeof window.siteMessagePopup==='function'){
+    window.siteMessagePopup(message,'Google Calendar error');
+  }
+}
 function googleCalendarProgress(done,total,batchDone,batchTotal,state='Syncing',phase='events'){
   const panel=document.getElementById('googleCalendarProgress');if(!panel)return;
   panel.hidden=false;
