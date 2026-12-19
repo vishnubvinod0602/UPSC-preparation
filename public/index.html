@@ -1891,8 +1891,9 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
 }
 </style>
 
-<link rel="stylesheet" href="/dashdark/upsc-v81-theme.css">
-<link rel="stylesheet" href="/dashdark/upsc-v82-reference-fix.css">
+<link rel="stylesheet" href="/dashdark/upsc-v81-theme.css?v=83">
+<link rel="stylesheet" href="/dashdark/upsc-v82-reference-fix.css?v=83">
+  <link rel="stylesheet" href="/dashdark/upsc-v84-reference-ui.css?v=84">
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -1984,7 +1985,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
 
     <div id="workspace" class="hidden">
 <div id="referenceTopbar" class="reference-topbar">
-  <div class="ref-brand"><span class="ref-brand-mark" aria-hidden="true"><img src="/dashdark/ashoka-emblem.svg" alt=""></span><strong>UPSC Prelims <b>Preparation Studio</b></strong></div>
+  <div class="ref-brand"><span class="ref-brand-mark" aria-hidden="true"><img src="/dashdark/reference-ashoka-emblem.png" alt=""></span><strong>UPSC Prelims <b>Preparation Studio</b></strong></div>
   <nav class="ref-topnav" aria-label="Primary navigation">
     <button type="button" onclick="showTab('plan108')">Plan</button><span>•</span>
     <button type="button" onclick="showTab('syllabus')">Learn</button><span>•</span>
@@ -1992,7 +1993,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
     <button type="button" onclick="showTab('analytics')">Analyse</button><span>•</span>
     <button type="button" onclick="showTab('revision')">Improve</button>
   </nav>
-  <div class="ref-profile"><button class="ref-bell" type="button" onclick="showTab('calendar')" aria-label="Open reminders">🔔<i aria-hidden="true"></i></button><span class="ref-avatar" id="refAvatar">U</span><span class="ref-profile-copy"><small>STUDENT</small><strong id="refHeaderName">Student</strong></span><button class="ref-chevron" type="button" onclick="toggleProfileMenu()" aria-label="Open profile menu" aria-expanded="false" aria-controls="refProfileMenu">⌄</button><div class="ref-profile-menu" id="refProfileMenu" hidden><button type="button" onclick="showTab('settings');closeProfileMenu()">Profile &amp; Settings</button><button type="button" onclick="showTab('help');closeProfileMenu()">Help &amp; Support</button><button type="button" onclick="closeProfileMenu();signOut()">Sign Out</button></div></div>
+  <div class="ref-profile"><button class="ref-bell" type="button" onclick="showTab('calendar')" aria-label="Open reminders">🔔<i aria-hidden="true"></i></button><span class="ref-avatar" id="refAvatar">U</span><span class="ref-profile-copy"><small>Student</small><strong id="refHeaderName">Student</strong></span><button class="ref-chevron" type="button" onclick="toggleProfileMenu()" aria-label="Open profile menu" aria-expanded="false" aria-controls="refProfileMenu">⌄</button><div class="ref-profile-menu" id="refProfileMenu" hidden><button type="button" onclick="showTab('settings');closeProfileMenu()">Profile &amp; Settings</button><button type="button" onclick="showTab('help');closeProfileMenu()">Help &amp; Support</button><button type="button" onclick="closeProfileMenu();signOut()">Sign Out</button></div></div>
 </div>
       <div class="workspace-intro">
         <div><span class="section-kicker">MONITORING COMMAND CENTRE</span><h2>Preparation monitoring overview</h2></div>
@@ -2005,42 +2006,34 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
         </div>
         <div id="workspaceNavItems" class="workspace-nav-items" inert>
         <button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Dashboard</span></button>
-        <div class="nav-group-label">PLAN &amp; LEARN</div>
+        <div class="nav-group-label">Plan &amp; Learn</div>
+        <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Study Plan</span></button>
         <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus Tracker</span></button>
         <button class="tab btn btn-primary" data-tab="resources" onclick="showTab('resources')"><span class="nav-icon" aria-hidden="true">▱</span><span class="nav-label">Resources</span></button>
-        <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Subject tracker</span></button>
-        <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Study Plan</span></button>
         <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">Notes &amp; Revision</span></button>
-        <div class="nav-group-label">PRACTICE &amp; REVIEW</div>
-        <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily Study Tracker</span></button>
-        <button class="tab btn btn-primary" data-tab="timer" onclick="showTab('timer');loadTimerState()"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study timer</span></button>
-        <button class="tab btn btn-primary" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">MRI – Test Analysis</span></button>
-        <button class="tab btn btn-primary" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Mock Tests (GS)</span></button>
-        <button class="tab btn btn-primary" data-tab="csatmock" onclick="showTab('csatmock')"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">Mock Tests (CSAT)</span></button>
-        <button class="tab btn btn-primary" data-tab="errors" onclick="showTab('errors')"><span class="nav-icon" aria-hidden="true">⚑</span><span class="nav-label">Error Lab</span></button>
-        <button class="tab btn btn-primary" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT daily</span></button>
+
+        <div class="nav-group-label">Practice &amp; Review</div>
+        <button class="tab btn btn-primary" data-tab="mocks" onclick="showTab('mocks')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">Mock Tests</span></button>
+        <button class="tab btn btn-primary" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">MRI – Test Analysis</span></button>
         <button class="tab btn btn-primary" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQ Practice</span></button>
         <button class="tab btn btn-primary" data-tab="questionBank" onclick="showTab('questionBank')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Question Bank</span></button>
-        
-        <div class="nav-group-label">ANALYSE &amp; TRACK</div>
-        <button class="tab btn btn-primary" data-tab="calendar" onclick="showTab('calendar')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Calendar</span></button>
-        <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Progress Analytics</span></button>
-        <button class="tab btn btn-primary" onclick="openAnalyticsSection('dashdarkGsTrend',this)"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">Performance Trends</span></button>
+
+        <div class="nav-group-label">Analyse &amp; Track</div>
+        <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-label">Progress Analytics</span></button>
+        <button class="tab btn btn-primary" onclick="openAnalyticsSection('dashdarkGsTrend',this)"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Performance Trends</span></button>
         <button class="tab btn btn-primary" onclick="openAnalyticsSection('insightMriRootCauseChart',this)"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">RCA Insights</span></button>
         <button class="tab btn btn-primary" onclick="openAnalyticsSection('topicWeaknessSummary',this)"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Topic-wise Analysis</span></button>
-        <button class="tab btn btn-primary" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly report</span></button>
-        <div class="nav-group-label">ACCOUNT &amp; ADMINISTRATION</div>
-        <button class="tab btn btn-primary" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Records</span></button>
+
+        <div class="nav-group-label">Account &amp; Administration</div>
         <button class="tab btn btn-primary" data-tab="settings" onclick="showTab('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Profile &amp; Settings</span></button>
         <button class="tab btn btn-primary" data-tab="help" onclick="showTab('help')"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-label">Help &amp; Support</span></button>
         <button type="button" class="tab btn btn-primary" onclick="signOut()"><span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">Sign Out</span></button>
-        <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></button>
-      </div>
-      </nav>
+        <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin Command Centre</span></button>
+        </div>     </nav>
 
       <section id="tab-dashboard" class="tabpane dashboard-reference">
   <div class="ref-welcome">
-    <div class="ref-welcome-copy"><div class="ref-welcome-title"><span class="ref-sprout" aria-hidden="true">🌾</span><div><h1 id="refWelcomeName">Welcome back!</h1><p>Track your preparation, analyse your performance and improve consistently.</p></div></div><div class="ref-welcome-actions"><button onclick="showTab('timer');loadTimerState()">◷ &nbsp; Start study timer</button><button onclick="showTab('weeklyReport')">View weekly report ↗</button></div></div>
+    <div class="ref-welcome-copy"><div class="ref-welcome-title"><span class="ref-sprout" aria-hidden="true">🌱</span><div><h1 id="refWelcomeName">Welcome back!</h1><p>Track your preparation, analyse your performance and improve consistently.</p></div></div><div class="ref-welcome-actions"><button onclick="showTab('timer');loadTimerState()">◷ &nbsp; Start study timer</button><button onclick="showTab('weeklyReport')">View weekly report ↗</button></div></div>
     <aside class="ref-date-card"><div id="refToday" class="ref-date">▦ &nbsp; Today</div><small>UPSC CSE · PRELIMS 2027</small></aside>
   </div>
   <div class="ref-kpis">
@@ -2052,7 +2045,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
   </div>
   <div class="ref-top-grid">
     <article class="ref-card ref-prep">
-      <h2>◎ &nbsp;Preparation Overview</h2>
+      <h2><span class="ref-heading-icon" aria-hidden="true">◎</span><span>Preparation Overview</span></h2>
       <div class="ref-prep-body">
         <div class="ref-ring" id="refProgressRing"><div><strong id="refProgress">—</strong><span>Overall<br>Progress</span></div></div>
         <div class="ref-bars">
@@ -2063,21 +2056,21 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
       </div>
     </article>
     <article class="ref-card ref-trend">
-      <h2>⌁ &nbsp;Performance Trend (Last 6 Tests)</h2>
+      <h2><span class="ref-heading-icon" aria-hidden="true">⌁</span><span>Performance Trend (Last 6 Tests)</span></h2>
       <div id="refTrendChart" class="ref-chart"><p class="ref-empty">Save MRI evaluations to populate your performance trend.</p></div>
     </article>
   </div>
   <div class="ref-bottom-grid">
     <article class="ref-card">
-      <h2>▥ &nbsp;Key Insights</h2>
+      <h2><span class="ref-heading-icon" aria-hidden="true">▥</span><span>Key Insights</span></h2>
       <div class="ref-insights" id="refInsights"><p class="ref-empty">Your preparation insights will appear here as you record tests and study sessions.</p></div>
     </article>
     <article class="ref-card">
-      <h2>◈ &nbsp;Subject-wise Accuracy (GS/ART)</h2>
+      <h2><span class="ref-heading-icon" aria-hidden="true">◈</span><span>Subject-wise Accuracy (GS/ART)</span></h2>
       <div id="refSubjects" class="ref-subjects"><p class="ref-empty">Subject-wise accuracy will appear when subject-level results are recorded.</p></div>
     </article>
     <article class="ref-card ref-mri">
-      <h2>▤ &nbsp;Recent MRI Summary</h2>
+      <h2><span class="ref-heading-icon" aria-hidden="true">▤</span><span>Recent MRI Summary</span></h2>
       <p id="refLatestMri" class="ref-subtitle">No MRI evaluation saved yet.</p>
       <div class="ref-summary-table" id="refMriTable"></div>
       <button class="ref-analysis-btn" onclick="showTab('mri')">↗ &nbsp;View Full Analysis</button>
@@ -2092,7 +2085,6 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
     <div class="ref-feature-grid">
       <button onclick="showTab('timer');loadTimerState()"><i>◷</i><span><b>Study timer</b><small>Individual and shared sessions</small></span><em>↗</em></button>
       <button onclick="showTab('errors')"><i>⚑</i><span><b>Error Lab</b><small>Review mistakes and root causes</small></span><em>↗</em></button>
-      <button onclick="showTab('csat')"><i>⌁</i><span><b>CSAT daily practice</b><small>Build aptitude consistency</small></span><em>↗</em></button>
       <button onclick="showTab('pyq')"><i>▤</i><span><b>Previous year questions</b><small>Practise exam-style questions</small></span><em>↗</em></button>
       <button onclick="showTab('calendar')"><i>▦</i><span><b>Calendar & schedule</b><small>See upcoming study commitments</small></span><em>↗</em></button>
       <button onclick="showTab('records')"><i>☷</i><span><b>Study records</b><small>Browse saved personal records</small></span><em>↗</em></button>
@@ -2101,6 +2093,11 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
       <button onclick="openAnalyticsSection('dashdarkGsTrend',this)"><i>⌁</i><span><b>Performance trends</b><small>Score and accuracy trends</small></span><em>↗</em></button>
       <button onclick="openAnalyticsSection('insightMriRootCauseChart',this)"><i>◎</i><span><b>RCA insights</b><small>Root-cause patterns</small></span><em>↗</em></button>
       <button onclick="openAnalyticsSection('topicWeaknessSummary',this)"><i>⌗</i><span><b>Topic-wise analysis</b><small>Evidence-based weak areas</small></span><em>↗</em></button>
+      <button onclick="showTab('subjectTracker')"><i>▦</i><span><b>Subject tracker</b><small>Track syllabus topic completion</small></span><em>↗</em></button>
+      <button onclick="showTab('progress')"><i>↗</i><span><b>Daily study tracker</b><small>Record study sessions and MCQs</small></span><em>↗</em></button>
+      <button onclick="showTab('csatmock')"><i>◉</i><span><b>CSAT mock tests</b><small>Track qualifying-paper performance</small></span><em>↗</em></button>
+      <button onclick="showTab('weeklyReport')"><i>▤</i><span><b>Weekly report</b><small>Review your weekly preparation</small></span><em>↗</em></button>
+      <button onclick="showTab('csat')"><i>⌁</i><span><b>CSAT daily practice</b><small>Build aptitude consistency</small></span><em>↗</em></button>
       <button onclick="showTab('settings')"><i>⚙</i><span><b>Profile &amp; settings</b><small>Profile and passkey devices</small></span><em>↗</em></button>
       <button onclick="showTab('help')"><i>?</i><span><b>Help &amp; support</b><small>Account and study help</small></span><em>↗</em></button>
     </div>
@@ -5066,34 +5063,34 @@ function renderReferenceDashboard(){
  put('refRecentChange',delta===null?'—':(delta>=0?'+':'')+delta.toFixed(1)+'%');
 
  // Resolve the authenticated display name and photo from the existing signed-in account UI.
- const identity=(el('headerIdentity')?.textContent||el('identity')?.textContent||'Student').trim()||'Student';
+ const identity=(currentDisplayName||el('headerIdentity')?.textContent||el('identity')?.textContent||studentLabel||'Student').trim()||'Student';
  put('refWelcomeName','Welcome back, '+identity+'! 👋');
  put('refHeaderName',identity);
  const avatar=el('refAvatar'),profileImg=el('headerProfilePhoto');
  if(avatar){
    const src=profileImg?.getAttribute('src')?.trim()||'';
-   if(src&&!src.endsWith('/undefined')){avatar.style.backgroundImage='url("'+src.replace(/["\\\n\r]/g,'')+'")';avatar.style.backgroundSize='cover';avatar.style.backgroundPosition='center';avatar.textContent='';}
+   if(src&&!src.endsWith('/undefined')){avatar.style.setProperty('background-image','url("'+src.replace(/["\\\n\r]/g,'')+'")','important');avatar.style.setProperty('background-size','cover','important');avatar.style.setProperty('background-position','center','important');avatar.textContent='';}
    else {avatar.style.backgroundImage='';avatar.textContent=identity.slice(0,1).toUpperCase();}
  }
- put('refToday',new Date().toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}));
+ put('refToday',new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'2-digit',month:'short',year:'numeric'}));
 
  // Planned tests are derived from the application's configured GS and CSAT schedules.
  const scheduledTotal=(Array.isArray(MOCK_DATES)?MOCK_DATES.length:0)+(Array.isArray(CSAT_MOCK_DATES)?CSAT_MOCK_DATES.length:0);
- const completedGs=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).length;
- const completedCsat=myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r)).length;
+ const completedGsDates=new Set(myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).map(r=>String(r.data?.date||'')));
+ const completedCsatDates=new Set(myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r)).map(r=>String(r.data?.date||'')));
+ const completedGs=MOCK_DATES.filter(date=>completedGsDates.has(date)).length;
+ const completedCsat=CSAT_MOCK_DATES.filter(date=>completedCsatDates.has(date)).length;
  const completedTests=completedGs+completedCsat;
- const testProgress=scheduledTotal?Math.min(100,completedTests/scheduledTotal*100):0;
+ const testProgress=scheduledTotal?Math.min(100,completedTests/scheduledTotal*100):null;
  put('refTestsCompleted',completedTests+' / '+scheduledTotal);
- put('refProgress',Math.round(testProgress)+'%');
- if(el('refProgressRing'))el('refProgressRing').style.setProperty('--progress',testProgress+'%');
- if(el('refTestsBar'))el('refTestsBar').style.width=testProgress+'%';
+ if(el('refTestsBar'))el('refTestsBar').style.width=safePct(testProgress??0)+'%';
 
  // Study time: only this student's valid, dated study-log records from the last seven days.
  const studyRows=myRows('progress').filter(r=>mine(r)&&r.data&&r.data.trackerKind!=='subjectTracker');
  const weekStart=new Date();weekStart.setHours(0,0,0,0);weekStart.setDate(weekStart.getDate()-6);
  const weekMinutes=studyRows.filter(r=>{
    const date=r.data.date?new Date(r.data.date):null,mins=Number(r.data.minutes);
-   return date&&!Number.isNaN(date.getTime())&&date>=weekStart&&Number.isFinite(mins)&&mins>0;
+   return date&&!Number.isNaN(date.getTime())&&date>=weekStart&&date<=new Date()&&Number.isFinite(mins)&&mins>0;
  }).reduce((sum,r)=>sum+Number(r.data.minutes),0);
  const hours=weekMinutes/60,weeklyGoal=42;
  put('refStudyHours',hours.toFixed(1)+' / '+weeklyGoal+' hrs');
@@ -5114,24 +5111,37 @@ function renderReferenceDashboard(){
  const coverage=totalTopics?completedTopics/totalTopics*100:null;
  put('refSyllabus',coverage===null?'—':Math.round(coverage)+'%');
  if(el('refSyllabusBar'))el('refSyllabusBar').style.width=safePct(coverage??0)+'%';
+ const studyProgress=safePct(hours/weeklyGoal*100);
+ const progressParts=[testProgress,studyProgress,coverage].filter(value=>Number.isFinite(value));
+ const overallProgress=progressParts.length?progressParts.reduce((sum,value)=>sum+value,0)/progressParts.length:null;
+ put('refProgress',overallProgress===null?'—':Math.round(overallProgress)+'%');
+ if(el('refProgressRing'))el('refProgressRing').style.setProperty('--progress',safePct(overallProgress??0)+'%');
 
- // Dual-series chart: six most recent distinct MRI test dates, split by actual GS/ART and CSAT records.
+ // Dual-series chart: plot the six latest real MRI test identifiers, not six dates.
+ // Same test identifiers can carry both paper results; repeated same-paper records stay separate.
  if(el('refTrendChart')){
-   const byDate=new Map();
-   validRows.slice(-24).forEach(r=>{
-     const date=String(r.data.date||'').trim();if(!date)return;
-     const slot=byDate.get(date)||{date,gs:null,csat:null};
-     const key=isCsat(r)?'csat':'gs';slot[key]=r;byDate.set(date,slot);
+   const byTest=new Map();
+   validRows.forEach((r,index)=>{
+     const date=String(r.data.date||'').trim();
+     const paperKey=isCsat(r)?'csat':'gs';
+     const rawLabel=String(r.data.testCode||r.data.testId||r.data.testName||r.data.name||date||'').trim();
+     const baseKey=rawLabel?'test:'+rawLabel.toLocaleLowerCase():'record:'+(r.id||r.recordId||r.updatedAt||index);
+     let key=baseKey,slot=byTest.get(key);
+     if(slot&&slot[paperKey]){key=baseKey+'#'+paperKey+'#'+index;slot=null;}
+     if(!slot){slot={key,label:rawLabel||('Test '+(index+1)),date,gs:null,csat:null,sortAt:String(r.updatedAt||date||index)};byTest.set(key,slot);}
+     slot[paperKey]=r;
+     if(date&&(!slot.date||date>slot.date))slot.date=date;
+     if(String(r.updatedAt||'')>slot.sortAt)slot.sortAt=String(r.updatedAt);
    });
-   const slots=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-6);
-   const W=700,H=210,L=46,R=150,T=14,B=34,plotRight=W-R;
-   const x=i=>slots.length===1?(L+plotRight)/2:L+i*(plotRight-L)/Math.max(1,slots.length-1);
+   const slots=[...byTest.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.sortAt.localeCompare(b.sortAt)).slice(-6);
+   const W=700,H=210,L=58,R=105,T=14,B=34,plotRight=W-R,pointStart=L+50,pointEnd=plotRight-42;
+   const x=i=>slots.length===1?(pointStart+pointEnd)/2:pointStart+i*(pointEnd-pointStart)/Math.max(1,slots.length-1);
    const y=v=>T+(100-safePct(v))*(H-T-B)/100;
    const tickLines=[50,60,70,80,90].map(v=>`<line x1="${L}" y1="${y(v)}" x2="${plotRight}" y2="${y(v)}" stroke="#e5eaee" stroke-width="1"/><text x="${L-9}" y="${y(v)+4}" text-anchor="end" fill="#172033" font-size="12">${v}%</text>`).join('');
    const axis=`<line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#9aa9b3"/><line x1="${L}" y1="${H-B}" x2="${plotRight}" y2="${H-B}" stroke="#cbd5dc"/>`;
    const labels=slots.map((slot,i)=>{
-     const raw=slot.gs?.data?.name||slot.gs?.data?.testName||slot.csat?.data?.name||slot.csat?.data?.testName||slot.date;
-     const label=String(raw).length>11?String(raw).slice(0,10)+'…':String(raw);
+     const raw=slot.label||slot.gs?.data?.testCode||slot.gs?.data?.testName||slot.csat?.data?.testCode||slot.csat?.data?.testName||slot.date;
+     const label=String(raw||'Test').length>11?String(raw||'Test').slice(0,10)+'…':String(raw||'Test');
      return `<text x="${x(i)}" y="${H-8}" text-anchor="middle" fill="#172033" font-size="11">${esc(label)}</text>`;
    }).join('');
    const pathFor=key=>{
@@ -5147,11 +5157,11 @@ function renderReferenceDashboard(){
    const gsSegments=pathFor('gs'),csSegments=pathFor('csat');
    const makeLines=(segments,color,width)=>segments.map(seg=>seg.length>1?`<polyline points="${seg.map(p=>x(p.i)+','+y(p.value)).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`:``).join('');
    const makeDots=(segments,color)=>segments.flat().map(p=>`<circle cx="${x(p.i)}" cy="${y(p.value)}" r="4.5" fill="#fff" stroke="${color}" stroke-width="2.5"/>`).join('');
-   const csArea=csSegments.map(seg=>seg.length>1?`<polygon points="${x(seg[0].i)},${H-B} ${seg.map(p=>x(p.i)+','+y(p.value)).join(' ')} ${x(seg[seg.length-1].i)},${H-B}" fill="#8b5cf6" opacity=".10"/>`:``).join('');
-   const legend=`<circle cx="${plotRight+24}" cy="66" r="5" fill="#1689e8"/><text x="${plotRight+38}" y="70" fill="#172033" font-size="13">GS/ART</text><circle cx="${plotRight+24}" cy="98" r="5" fill="#8b5cf6"/><text x="${plotRight+38}" y="102" fill="#172033" font-size="13">CSAT</text>`;
+   const csArea=csSegments.map(seg=>seg.length>1?`<polygon points="${x(seg[0].i)},${H-B} ${seg.map(p=>x(p.i)+','+y(p.value)).join(' ')} ${x(seg[seg.length-1].i)},${H-B}" fill="url(#refCsatAreaFill)"/>`:``).join('');
+   const legend=`<circle cx="${plotRight+20}" cy="66" r="5" fill="#1689e8"/><text x="${plotRight+49}" y="70" fill="#172033" font-size="13">GS/ART</text><circle cx="${plotRight+20}" cy="98" r="5" fill="#8b5cf6"/><text x="${plotRight+49}" y="102" fill="#172033" font-size="13">CSAT</text>`;
    const hasData=gsSegments.length||csSegments.length;
    el('refTrendChart').innerHTML=slots.length&&hasData
-    ?`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="GS/ART and CSAT accuracy across the six latest MRI test dates" preserveAspectRatio="xMidYMid meet">${tickLines}${axis}${csArea}${makeLines(gsSegments,'#1689e8',2.8)}${makeLines(csSegments,'#8b5cf6',2.8)}${makeDots(gsSegments,'#1689e8')}${makeDots(csSegments,'#8b5cf6')}${labels}${legend}</svg>`
+    ?`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="GS/ART and CSAT accuracy across the six latest MRI tests" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="refCsatAreaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8b5cf6" stop-opacity=".18"/><stop offset="100%" stop-color="#8b5cf6" stop-opacity=".015"/></linearGradient></defs>${tickLines}${axis}${csArea}${makeLines(gsSegments,'#1689e8',2.8)}${makeLines(csSegments,'#8b5cf6',2.8)}${makeDots(gsSegments,'#1689e8')}${makeDots(csSegments,'#8b5cf6')}${labels}${legend}</svg>`
     :'<p class="ref-empty">Record GS/ART and CSAT MRI evaluations to populate the two performance series. No sample data is shown.</p>';
  }
 
@@ -5189,10 +5199,11 @@ function renderReferenceDashboard(){
  if(latest){
    put('refLatestMri','Latest: '+(latest.testName||latest.name||latest.date||'MRI evaluation')+' · '+(isCsat(latestRow)?'CSAT':'GS/ART'));
    const accuracy=weighted([latestRow]);
-   const attempts=Number(latest.attempted),total=Number(latest.totalQuestions);
+   const numericField=value=>value!==null&&value!==undefined&&String(value).trim()!==''&&Number.isFinite(Number(value))?Number(value):null;
+   const attempts=numericField(latest.attempted),total=numericField(latest.totalQuestions)??(isCsat(latestRow)?80:100),score=numericField(latest.score);
    const pairs=[
-     ['Attempts / Total',(Number.isFinite(attempts)?attempts:'—')+' / '+(Number.isFinite(total)&&total>0?total:'—')],
-     ['Score',Number.isFinite(Number(latest.score))?Number(latest.score).toFixed(1)+' / 200':'—'],
+     ['Attempts / Total',(attempts!==null&&attempts>=0?attempts:'—')+' / '+(total!==null&&total>0?total:'—')],
+     ['Score',score!==null&&score>=0&&score<=200?String(score.toFixed(1)).replace(/\.0$/,'')+' / 200':'—'],
      ['Accuracy',fmt(accuracy)],
      ['Major RCA',(Array.isArray(latest.rootCauseAnalysis)?[...latest.rootCauseAnalysis].sort((a,b)=>(Number(b.count)||0)-(Number(a.count)||0))[0]?.reason:null)||'Not recorded'],
      ['Action Focus',latest.actionFocus||latest.actionPlan||'Review the saved MRI action plan']
@@ -5720,7 +5731,7 @@ async function saveMRI(){
  const rcaReasons=cs?['Carelessness']:MRI_RCA;
  const rca=rcaReasons.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:mriCountQuestionNumbers(v('mriRcaQ'+i))}));
  const csatRoundData={round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}},gsRoundData={round1:{time:v('mriGsR1Time'),accuracy:v('mriGsR1Acc')},round2:{time:v('mriGsR2Time'),accuracy:v('mriGsR2Acc')},round3:{time:v('mriGsR3Time'),accuracy:v('mriGsR3Acc')}};
- const data={testCode:(MRI_EDIT_RECORD_ID&&MRI_EDIT_ORIGINAL_TEST_CODE)?MRI_EDIT_ORIGINAL_TEST_CODE:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
+ const data={testCode:(MRI_EDIT_RECORD_ID&&MRI_EDIT_ORIGINAL_TEST_CODE)?MRI_EDIT_ORIGINAL_TEST_CODE:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',totalQuestions:maxAttempted,attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
  if(!data.date||!data.testName)return setText('mriStatus','Test date and name are required.');
  if(MRI_EDIT_RECORD_ID){const row=myRows('mri').find(x=>String(x.recordId)===String(MRI_EDIT_RECORD_ID)&&mine(x));if(!row)return setText('mriStatus','The MRI record could not be found or is not yours. Refresh and try again.');await replaceRecord(row,data);MRI_EDIT_RECORD_ID=null;MRI_EDIT_ORIGINAL_TEST_CODE=null;document.getElementById('mriSaveButton').textContent='Save MRI evaluation';document.getElementById('mriCancelEdit').classList.add('hidden');setText('mriStatus','MRI evaluation updated successfully.');}else{await createRecord('mri',data,'mriStatus');}renderMRIHistory();renderDashboardMRI();
 }
