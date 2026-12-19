@@ -4206,6 +4206,7 @@ async function createRecord(type,payload,statusId) {
     await gas('saveRecord',{recordType:type,...encrypted});
     setText(statusId,'Saved securely.',true);
     await refreshAll();
+    scheduleGoogleCalendarAutoSync();
     return true;
   } catch(e) { setText(statusId,e.message); return false; }
 }
@@ -4421,21 +4422,120 @@ async function diagnoseGoogleCalendarConnection(){
 async function connectGoogleCalendar(){
   const input=document.getElementById('googleCalendarEmail'),email=String(input?.value||'').trim();if(!email){googleCalendarMessage('Enter your Google account email first.',true);return;}
   const button=document.getElementById('googleCalendarConnect');if(button){button.disabled=true;button.textContent='Saving…';}
-  try{const result=await gas('googleCalendarSetEmail',{email});googleCalendarConnected=true;await refreshGoogleCalendarStatus();googleCalendarMessage(result.message||'Calendar invitations sent.');}
+  try{const result=await gas('googleCalendarSetEmail',{email});googleCalendarConnected=true;await refreshGoogleCalendarStatus();googleCalendarMessage(result.message||'Calendar invitations sent.');scheduleGoogleCalendarAutoSync();}
   catch(error){googleCalendarMessage(error.message||'Could not configure Google Calendar.',true);}
   finally{if(button){button.disabled=false;button.textContent=googleCalendarConnected?'Update Google email':'Save Google email & share calendars';}}
 }
 function buildGoogleCalendarEvents(){
-  const events=[];const add=(sourceKey,date,summary,description='',scope='personal')=>{if(!date||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(date)))return;events.push({sourceKey:String(sourceKey),date:String(date),summary:String(summary||'UPSC study event'),description:String(description||''),scope});};
-  build108DayPlan().forEach(item=>{add(`plan108-${item.day}-study`,item.date,`UPSC Plan · Day ${item.day} · ${item.subject||''}`,`${item.phase||''}\n${item.focus||''}`,'shared');if(item.checkpoint)add(`plan108-${item.day}-checkpoint`,item.date,`UPSC Checkpoint · ${item.checkpoint}`,`Shared 108-day preparation plan · Day ${item.day}`,'shared');add(`plan108-${item.day}-csat`,item.date,'Daily CSAT practice · 30 minutes','Shared daily CSAT practice reminder.','shared');});
-  MOCK_DATES.forEach((date,i)=>add(`scheduled-gs-mock-${i+1}`,date,`Scheduled GS full-length mock ${i+1}`,'Scheduled mock from the shared preparation calendar.','shared'));
-  (sharedMasterPlan.importantDates||[]).forEach((item,i)=>add(`prelims-important-${item.id||i}`,item.date,item.title,`${item.type||'Prelims milestone'}${item.notes?'\n'+item.notes:''}`,'shared'));
-  (allRecords||[]).filter(r=>r&&r.data&&mine(r)).forEach(r=>{const meta=calendarEventMeta(r);if(!meta||!meta.date)return;const id=String(r.recordId||`${r.recordType}-${meta.date}-${meta.label}`).slice(0,250);add(`personal-${r.recordType}-${id}`,meta.date,meta.label,`Personal ${r.recordType} entry recorded in UPSC Prelims Preparation Studio.`,'personal');});
-  const unique=new Map();events.forEach(e=>unique.set(e.scope+':'+e.sourceKey,e));return [...unique.values()];
+  const events=[];
+  const add=(sourceKey,date,summary,description='',scope='shared')=>{
+    if(!date||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(date)))return;
+    const cleanSummary=String(summary||'').trim();
+    if(!cleanSummary)return;
+    events.push({
+      sourceKey:String(sourceKey),
+      date:String(date),
+      summary:cleanSummary,
+      description:String(description||'').trim(),
+      scope
+    });
+  };
+
+  // Daily study events: the event name is ONLY the subject.
+  // The description contains ONLY the subject and its assigned topics.
+  build108DayPlan().forEach(item=>{
+    const subject=String(item.subject||'').trim();
+    const topics=String(item.focus||'').trim();
+    if(subject){
+      const description=[
+        `Subject: ${subject}`,
+        topics?`Topics: ${topics}`:''
+      ].filter(Boolean).join('\n');
+      add(`plan108-${item.day}-study`,item.date,subject,description,'shared');
+    }
+
+    // 108-day plan milestones are kept as distinct checkpoint events.
+    const checkpoint=String(item.checkpoint||'').trim();
+    if(checkpoint){
+      add(
+        `plan108-${item.day}-checkpoint`,
+        item.date,
+        `Important checkpoint: ${checkpoint}`,
+        '',
+        'shared'
+      );
+    }
+  });
+
+  // Scheduled mock dates remain on the calendar as checkpoints, not study events.
+  const dayBefore=(date)=>{
+    const d=new Date(`${date}T00:00:00Z`);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date))||Number.isNaN(d.getTime()))return '';
+    d.setUTCDate(d.getUTCDate()-1);
+    return d.toISOString().slice(0,10);
+  };
+  (Array.isArray(MOCK_DATES)?MOCK_DATES:[]).forEach((date,i)=>{
+    add(`scheduled-gs-mock-${i+1}`,date,`Important checkpoint: GS full-length mock ${i+1}`,'','shared');
+    const reminderDate=dayBefore(date);
+    if(reminderDate)add(`scheduled-gs-mock-reminder-${i+1}`,reminderDate,`Important checkpoint: Reminder — GS full-length mock ${i+1}`,'','shared');
+  });
+  (Array.isArray(CSAT_MOCK_DATES)?CSAT_MOCK_DATES:[]).forEach((date,i)=>{
+    add(`scheduled-csat-mock-${i+1}`,date,`Important checkpoint: CSAT mock ${i+1}`,'','shared');
+    const reminderDate=dayBefore(date);
+    if(reminderDate)add(`scheduled-csat-mock-reminder-${i+1}`,reminderDate,`Important checkpoint: Reminder — CSAT mock ${i+1}`,'','shared');
+  });
+
+  // Admin-entered important dates remain as named checkpoints.
+  (sharedMasterPlan.importantDates||[]).forEach((item,i)=>{
+    if(!item||!item.date||!item.title)return;
+    const title=String(item.title).trim();
+    add(
+      `prelims-important-${item.id||i}`,
+      item.date,
+      `Important checkpoint: ${title}`,
+      '',
+      'shared'
+    );
+  });
+
+  // Keep this student's own logged activities as personal checkpoints.
+  // Exclude subject-tracker bookkeeping rows that are not calendar activities.
+  (allRecords||[]).filter(r=>r&&r.data&&mine(r)).forEach(r=>{
+    const meta=calendarEventMeta(r);
+    if(!meta||!meta.date)return;
+    const id=String(r.recordId||`${r.recordType}-${meta.date}-${meta.label}`).slice(0,250);
+    const label=String(meta.label||r.recordType||'Personal activity').trim();
+    add(
+      `personal-${r.recordType}-${id}`,
+      meta.date,
+      `Important checkpoint: ${label}`,
+      '',
+      'personal'
+    );
+  });
+
+  const unique=new Map();
+  events.forEach(event=>unique.set(event.scope+':'+event.sourceKey,event));
+  return [...unique.values()];
 }
 let calendarSyncInProgress=false;
-async function syncGoogleCalendar(){
+let googleCalendarAutoSyncTimer=null;
+let googleCalendarAutoSyncQueued=false;
+function scheduleGoogleCalendarAutoSync(){
+  if(!googleCalendarConnected)return;
+  if(googleCalendarAutoSyncTimer)clearTimeout(googleCalendarAutoSyncTimer);
+  googleCalendarAutoSyncTimer=setTimeout(()=>{
+    googleCalendarAutoSyncTimer=null;
+    if(calendarSyncInProgress){googleCalendarAutoSyncQueued=true;return;}
+    syncGoogleCalendar({confirm:false,source:'automatic'}).catch(error=>{
+      googleCalendarMessage(error&&error.message?error.message:'Automatic Google Calendar sync failed.',true);
+    });
+  },1200);
+}
+async function syncGoogleCalendar(options={}){
   if(calendarSyncInProgress)return;
+  const requireConfirmation=options.confirm!==false;
+  if(requireConfirmation){
   const approved=await window.siteConfirmPopup(
     'You are about to synchronize this student\'s UPSC data with the saved Google Calendar. During final reconciliation, previously app-managed events that are no longer present in the website data may be deleted. Unrelated events created manually in Google Calendar are preserved. Continue with resync?',
     'Confirm Google Calendar resync',
@@ -4443,6 +4543,7 @@ async function syncGoogleCalendar(){
     'Cancel'
   );
   if(!approved)return;
+  }
   if(!googleCalendarConnected){
     googleCalendarMessage('Checking Google Calendar registration…');
     await refreshGoogleCalendarStatus();
@@ -4492,6 +4593,7 @@ async function syncGoogleCalendar(){
     calendarSyncInProgress=false;
     const lockInfo=await refreshGoogleCalendarSyncLock();
     if(button){button.disabled=!!(lockInfo&&lockInfo.locked);button.textContent='Sync now';}
+    if(googleCalendarAutoSyncQueued){googleCalendarAutoSyncQueued=false;scheduleGoogleCalendarAutoSync();}
   }
 }
 function calendarLegend(){
@@ -5093,6 +5195,7 @@ async function saveMasterPlan() {
     try{await gas('saveTelegramDailyPlan',plan108);}catch(syncError){checklistSync=' The Telegram daily checklist plan could not be refreshed: '+syncError.message;}
     const el=document.getElementById('masterPlanStatus');el.textContent='Shared syllabus and 108-day plan saved for both students. Historical progress has been preserved.'+checklistSync;el.className=checklistSync?'notice warn':'notice ok';
     await refreshAll();
+    scheduleGoogleCalendarAutoSync();
   } catch(e) { const el=document.getElementById('masterPlanStatus');el.textContent=e.message;el.className='notice warn'; }
 }
 function populateSyllabusSelectors() {
@@ -5867,7 +5970,7 @@ async function replaceRecord(r,data) {
 }
 async function deleteOwnRecord(id) {
   if(!confirm('Delete this record permanently?'))return;
-  try { await gas('deleteRecord',id); await refreshAll(); } catch(e) { alert(e.message); }
+  try { await gas('deleteRecord',id); await refreshAll(); scheduleGoogleCalendarAutoSync(); } catch(e) { alert(e.message); }
 }
 function renderAllRecords() {
   const host=document.getElementById('allRecords'); if(!host)return;
