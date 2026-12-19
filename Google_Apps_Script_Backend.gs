@@ -21,6 +21,8 @@ const APP_TITLE = "UPSC CSE Study Group";
 const RECORDS_SHEET = "EncryptedRecords";
 const META_SHEET = "AppMeta";
 const SENT_SHEET = "SentNotifications";
+const TELEGRAM_DAILY_PLAN_SHEET = "TelegramDailyPlan";
+const TELEGRAM_CHECKLIST_SHEET = "TelegramChecklistProgress";
 const PASSKEY_SHEET = "PasskeyCredentials";
 const PASSKEY_WRAP_SHEET = "PasskeyKeyWraps";
 const WEEKLY_REPORT_SHEET = "WeeklyReportSnapshots";
@@ -31,6 +33,7 @@ const WEEKLY_REPORT_HEADERS = ["WeekStart","WeekEnd","StudentId","StudentName","
 const DEFAULT_SCHEDULE = {
   timezone: "Asia/Kolkata",
   daily: { enabled: true, time: "07:00" },
+  newspaper: { enabled: true, time: "06:30" },
   csat: { enabled: true, time: "19:00" },
   revision: { enabled: true, time: "08:00" },
   mock: { enabled: true, time: "07:00", daysBefore: 1 }
@@ -124,12 +127,12 @@ function getUser(data) {
 function requireAdmin_(user) { if(!user||user.isAdmin!==true)throw new Error("Administrator access only."); }
 function getSchedule(raw) {
   let saved={};try{saved=JSON.parse(raw||"{}");}catch(e){saved={};}
-  return {timezone:"Asia/Kolkata",daily:{...DEFAULT_SCHEDULE.daily,...(saved.daily||{})},csat:{...DEFAULT_SCHEDULE.csat,...(saved.csat||{})},revision:{...DEFAULT_SCHEDULE.revision,...(saved.revision||{})},mock:{...DEFAULT_SCHEDULE.mock,...(saved.mock||{})}};
+  return {timezone:"Asia/Kolkata",daily:{...DEFAULT_SCHEDULE.daily,...(saved.daily||{})},newspaper:{...DEFAULT_SCHEDULE.newspaper,...(saved.newspaper||{})},csat:{...DEFAULT_SCHEDULE.csat,...(saved.csat||{})},revision:{...DEFAULT_SCHEDULE.revision,...(saved.revision||{})},mock:{...DEFAULT_SCHEDULE.mock,...(saved.mock||{})}};
 }
 function validateSchedule(schedule) {
   const result={timezone:"Asia/Kolkata"};
-  ["daily","csat","revision","mock"].forEach(key=>{
-    const item=schedule&&schedule[key]?schedule[key]:{},time=String(item.time||"");
+  ["daily","newspaper","csat","revision","mock"].forEach(key=>{
+    const item=schedule&&schedule[key]?schedule[key]:(DEFAULT_SCHEDULE[key]||{}),time=String(item.time||"");
     if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error("Invalid time for "+key+".");
     result[key]={enabled:item.enabled===true,time};
     if(key==="mock"){const days=Number(item.daysBefore);if(!Number.isInteger(days)||days<0||days>14)throw new Error("Mock notice must be 0–14 days.");result.mock.daysBefore=days;}
@@ -241,6 +244,21 @@ function updateOrDeleteRecord(user,action,args) {
     lock.releaseLock();
   }
 }
+
+function getTelegramProfile(user) {
+  const key="TELEGRAM_DISPLAY_NAME_"+String(user.id);
+  const saved=String(getMeta(key)||"").trim();
+  const fallback=String(user.name||user.username||"").trim();
+  return {ok:true,displayName:(saved||fallback).slice(0,60),customized:!!saved};
+}
+function saveTelegramProfile(user,args) {
+  const name=String(args[0]||"").trim().replace(/\s+/g," ");
+  if(name.length<2||name.length>60)throw new Error("Display name must contain 2 to 60 characters.");
+  if(/[\u0000-\u001f\u007f]/.test(name))throw new Error("Display name contains unsupported characters.");
+  setMeta("TELEGRAM_DISPLAY_NAME_"+String(user.id),name);
+  return {ok:true,displayName:name,customized:true};
+}
+
 function getAdminSettings(user) {
   requireAdmin_(user);
   return {ok:true,adminLabel:user.name||("Telegram ID "+user.id),schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE")),telegramConfigured:false,recipientsConfigured:false};
@@ -266,7 +284,7 @@ function claimNotification(args) {
         const status = String(rows[i][3] || "");
         if (status === "sent") return { ok: true, claimed: false, reason: "already_sent" };
         const age = Date.now() - new Date(rows[i][0]).getTime();
-        if (status === "claimed" && Number.isFinite(age) && age < 10 * 60 * 1000)
+        if (status === "claimed" && Number.isFinite(age) && age < 2 * 60 * 1000)
           return { ok: true, claimed: false, reason: "already_claimed" };
         sheet.getRange(i + 2, 1).setValue(new Date().toISOString());
         sheet.getRange(i + 2, 4).setValue("claimed");
@@ -548,6 +566,45 @@ function storageDiagnostics(user) {
 }
 
 
+
+/* ================= TELEGRAM TIMER PANEL REGISTRY =================
+ * Keeps one reusable timer-control panel message per configured group.
+ * Stored in Script Properties; does not touch student records or encryption.
+ */
+const TELEGRAM_TIMER_PANEL_PREFIX_ = "TELEGRAM_TIMER_PANEL_";
+function getTelegramTimerPanel_(user, args) {
+  requireAdmin_(user);
+  const chatId = String((args[0] || {}).chatId || "");
+  if (!/^-?\d+$/.test(chatId)) throw new Error("Invalid Telegram group ID.");
+  const raw = PropertiesService.getScriptProperties().getProperty(TELEGRAM_TIMER_PANEL_PREFIX_ + chatId);
+  if (!raw) return { ok: true, messageId: null };
+  try {
+    const saved = JSON.parse(raw);
+    const messageId = Number(saved && saved.messageId);
+    return { ok: true, messageId: Number.isSafeInteger(messageId) && messageId > 0 ? messageId : null };
+  } catch (e) {
+    return { ok: true, messageId: null };
+  }
+}
+function saveTelegramTimerPanel_(user, args) {
+  requireAdmin_(user);
+  const item = args[0] || {};
+  const chatId = String(item.chatId || "");
+  const messageId = Number(item.messageId);
+  if (!/^-?\d+$/.test(chatId) || !Number.isSafeInteger(messageId) || messageId <= 0) {
+    throw new Error("Invalid Telegram timer panel reference.");
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    PropertiesService.getScriptProperties().setProperty(
+      TELEGRAM_TIMER_PANEL_PREFIX_ + chatId,
+      JSON.stringify({ messageId: messageId, updatedAt: new Date().toISOString() })
+    );
+    return { ok: true, saved: true, messageId: messageId };
+  } finally { lock.releaseLock(); }
+}
+
 /* ================= SERVER-CONTROLLED STUDY TIMERS =================
  * One individual timer per Telegram account and one shared group timer.
  * Active state is server-side; completed sessions are logged once.
@@ -750,7 +807,7 @@ function adminRecordReset_(user) {
   const result = { ok: false, scope: "record", deletedRows: {}, errors: [], authenticationPreserved: true };
   try {
     const ss = getDatabase();
-    const targets = [RECORDS_SHEET, TIMER_LOG_SHEET, WEEKLY_REPORT_SHEET, SENT_SHEET];
+    const targets = [RECORDS_SHEET, TIMER_LOG_SHEET, WEEKLY_REPORT_SHEET, SENT_SHEET, TELEGRAM_CHECKLIST_SHEET];
     // Preflight all present platform sheets before making the first destructive change.
     const sheets = {};
     targets.forEach(name => {
@@ -822,32 +879,35 @@ function studyTimer(user, args) {
   try {
     const now = Date.now();
     let state = readTimerState_(mode, user);
+    const previousStatus = state.status;
+    const previousElapsedMs = timerElapsedMs_(state, now);
+    let changed = false;
     if (action === "start") {
       if (state.status === "idle") {
         state = { mode, status: "running", sessionId: Utilities.getUuid(), startedAt: new Date(now).toISOString(), segmentStartedAt: now, accumulatedMs: 0 };
-        writeTimerState_(mode, user, state);
+        writeTimerState_(mode, user, state); changed = true;
       }
     } else if (action === "pause") {
       if (state.status === "running") {
-        state.accumulatedMs = timerElapsedMs_(state, now);
+        state.accumulatedMs = previousElapsedMs;
         state.status = "paused"; state.segmentStartedAt = 0;
-        writeTimerState_(mode, user, state);
+        writeTimerState_(mode, user, state); changed = true;
       }
     } else if (action === "resume") {
       if (state.status === "paused") {
         state.status = "running";
         state.segmentStartedAt = now;
-        writeTimerState_(mode, user, state);
+        writeTimerState_(mode, user, state); changed = true;
       }
     } else if (action === "stop") {
       if (state.status !== "idle") {
-        const duration = timerElapsedMs_(state, now);
+        const duration = previousElapsedMs;
         timerLogSheet_().appendRow([state.sessionId, mode, mode === "individual" ? user.id : "SHARED", state.startedAt, new Date(now).toISOString(), duration, new Date(now).toISOString()]);
         state = emptyTimerState_(mode);
-        writeTimerState_(mode, user, state);
+        writeTimerState_(mode, user, state); changed = true;
       }
     }
-    return { ok: true, timer: publicTimerState_(state, now), controls: "Any authenticated student may control the shared timer; individual timers are account-specific." };
+    return { ok: true, timer: publicTimerState_(state, now), transition: { changed, previousStatus, currentStatus: state.status, previousElapsedMs }, controls: "Any authenticated student may control the shared timer; individual timers are account-specific." };
   } finally { lock.releaseLock(); }
 }
 
@@ -874,7 +934,7 @@ function validateWeeklySnapshot_(user, raw) {
     "gsMocks","avgGsScore","csatEntries","csatMocks","pyqEntries","revisionEntries",
     "errorsLogged","mriTests","avgMriScore","individualTimerMs","sharedTimerMs"
   ];
-  const clean = { weekStart: weekStart, weekEnd: weekEnd, studentName: String(user.name || user.username || "Student").slice(0,80) };
+  const clean = { weekStart: weekStart, weekEnd: weekEnd, studentName: String(user.name || user.username || "Student").slice(0,80), checklistDataAvailable: s.checklistDataAvailable !== false };
   numericKeys.forEach(function(key) {
     const value = Number(s[key] || 0);
     if (!Number.isFinite(value) || value < 0 || value > 1000000000000) throw new Error("Invalid weekly report metric: " + key);
@@ -1477,10 +1537,94 @@ function googleCalendarSync_(user,args) {
   }
 }
 
+function telegramDailyPlanSheet_() {
+  const ss=getDatabase();let sheet=ss.getSheetByName(TELEGRAM_DAILY_PLAN_SHEET);
+  if(!sheet){sheet=ss.insertSheet(TELEGRAM_DAILY_PLAN_SHEET);sheet.appendRow(["Day","Date","Phase","Subject","Focus","Checkpoint","UpdatedAt"]);}
+  if(sheet.getLastRow()===0)sheet.appendRow(["Day","Date","Phase","Subject","Focus","Checkpoint","UpdatedAt"]);
+  return sheet;
+}
+function saveTelegramDailyPlan_(user,args) {
+  requireAdmin_(user);
+  const rows=Array.isArray(args[0])?args[0]:[];
+  if(rows.length!==108)throw new Error("Telegram checklist mirror requires exactly the existing 108 plan rows.");
+  const start=new Date(Date.UTC(2026,11,28));
+  const clean=rows.map((r,i)=>{
+    const day=Number(r&&r.day),date=String(r&&r.date||""),expected=new Date(start.getTime()+i*86400000).toISOString().slice(0,10);
+    if(day!==i+1||date!==expected)throw new Error("Telegram checklist mirror must preserve the existing 108-day sequence and dates.");
+    const phase=String(r.phase||"").trim().slice(0,100),subject=String(r.subject||"").trim().slice(0,120),focus=String(r.focus||"").trim().slice(0,250),checkpoint=String(r.checkpoint||"").trim().slice(0,180);
+    if(!phase||!subject||!focus)throw new Error("Each mirrored checklist day needs phase, subject and focus.");
+    return [day,date,phase,subject,focus,checkpoint,new Date()];
+  });
+  const sheet=telegramDailyPlanSheet_();
+  if(sheet.getLastRow()>1)sheet.getRange(2,1,sheet.getLastRow()-1,7).clearContent();
+  sheet.getRange(2,2,clean.length,1).setNumberFormat("@");
+  sheet.getRange(2,1,clean.length,7).setValues(clean);
+  return {ok:true,rows:clean.length,message:"Daily Telegram checklist mirror updated without changing the master plan."};
+}
+function isRealIsoDate_(value) {
+  const text=String(value||"");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(text))return false;
+  const parts=text.split("-").map(Number),date=new Date(0);
+  date.setUTCHours(0,0,0,0);date.setUTCFullYear(parts[0],parts[1]-1,parts[2]);
+  return date.getUTCFullYear()===parts[0]&&date.getUTCMonth()===parts[1]-1&&date.getUTCDate()===parts[2];
+}
+function telegramChecklistTaskCount_(date) {
+  const plan=getTelegramDailyPlan_([date]).item;
+  return plan&&String(plan.checkpoint||"").trim()?7:6;
+}
+function getTelegramDailyPlan_(args) {
+  const date=String(args[0]||"");
+  if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
+  const ss=getDatabase(),sheet=ss.getSheetByName(TELEGRAM_DAILY_PLAN_SHEET);
+  if(!sheet||sheet.getLastRow()<2)return {ok:true,item:null};
+  const rows=sheet.getRange(2,1,sheet.getLastRow()-1,6).getValues();
+  const found=rows.find(r=>String(r[1]||"")===date);
+  return {ok:true,item:found?{day:Number(found[0]),date:String(found[1]),phase:String(found[2]),subject:String(found[3]),focus:String(found[4]),checkpoint:String(found[5]||"")}:null};
+}
+
+
+function telegramChecklistSheet_() {
+  const ss=getDatabase();let sh=ss.getSheetByName(TELEGRAM_CHECKLIST_SHEET);
+  if(!sh){sh=ss.insertSheet(TELEGRAM_CHECKLIST_SHEET);sh.appendRow(["UserId","Date","TaskId","Completed","UpdatedAt"]);sh.setFrozenRows(1);}
+  return sh;
+}
+function getTelegramChecklist_(user,args) {
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const date=String(args[0]||"");if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
+  const sh=telegramChecklistSheet_(),last=sh.getLastRow(),done=[];
+  if(last>1){const rows=sh.getRange(2,1,last-1,5).getValues();rows.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)done.push(String(r[2]));});}
+  return {ok:true,date,completed:done};
+}
+function getTelegramChecklistHistory_(user,args) {
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const from=String(args[0]||"0000-01-01"),to=String(args[1]||"9999-12-31");if(!isRealIsoDate_(from)||!isRealIsoDate_(to)||from>to)throw new Error("Invalid checklist history date range.");const sh=telegramChecklistSheet_(),last=sh.getLastRow(),days={};
+  if(last>1)sh.getRange(2,1,last-1,5).getValues().forEach(r=>{const d=String(r[1]||"");if(String(r[0])===String(user.id)&&d>=from&&d<=to&&r[3]===true)days[d]=(days[d]||0)+1;});
+  return {ok:true,days:Object.keys(days).sort().map(date=>({date,completedCount:days[date]}))};
+}
+function toggleTelegramChecklist_(user,args) {
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const date=String(args[0]||""),taskId=String(args[1]||"");
+  if(!isRealIsoDate_(date)||!/^[0-6]$/.test(taskId)||Number(taskId)>=telegramChecklistTaskCount_(date))throw new Error("Invalid checklist item.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const sh=telegramChecklistSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,5).getValues():[];
+    const idx=rows.findIndex(r=>String(r[0])===String(user.id)&&String(r[1])===date&&String(r[2])===taskId);
+    const current=idx>=0&&rows[idx][3]===true,next=!current,now=new Date();
+    if(idx>=0)sh.getRange(idx+2,4,1,2).setValues([[next,now]]);else sh.appendRow([String(user.id),date,taskId,next,now]);
+    SpreadsheetApp.flush();
+    const completed=[];const fresh=sh.getRange(2,1,Math.max(0,sh.getLastRow()-1),5).getValues();fresh.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)completed.push(String(r[2]));});
+    return {ok:true,date,taskId,completed};
+  }finally{lock.releaseLock();}
+}
+
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
+  if(action==="getTelegramDailyPlan")return getTelegramDailyPlan_(args);
+  if(action==="getTelegramChecklist")return getTelegramChecklist_(user,args);
+  if(action==="getTelegramChecklistHistory")return getTelegramChecklistHistory_(user,args);
+  if(action==="toggleTelegramChecklist")return toggleTelegramChecklist_(user,args);
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="claimNotification")return claimNotification(args);
   if(action==="markNotificationSent")return markNotificationSent(args);
@@ -1510,6 +1654,10 @@ function handleAction(data) {
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
   if(action==="studyTimer")return studyTimer(user,args);
+  if(action==="getTelegramProfile")return getTelegramProfile(user);
+  if(action==="saveTelegramProfile")return saveTelegramProfile(user,args);
+  if(action==="getTelegramTimerPanel")return getTelegramTimerPanel_(user,args);
+  if(action==="saveTelegramTimerPanel")return saveTelegramTimerPanel_(user,args);
   if(action==="prepareAdminReset")return prepareAdminReset_(user,args);
   if(action==="cancelAdminReset")return cancelAdminReset_(user,args);
   if(action==="adminReset")return adminReset(user,args);
@@ -1520,6 +1668,7 @@ function handleAction(data) {
   if(action==="saveRecord")return saveRecord(user,args);
   if(action==="updateRecord"||action==="deleteRecord")return updateOrDeleteRecord(user,action,args);
   if(action==="getAdminSettings")return getAdminSettings(user);
+  if(action==="saveTelegramDailyPlan")return saveTelegramDailyPlan_(user,args);
   if(action==="saveAdminSettings")return saveAdminSettings(user,args);
   if(action==="listPasskeys")return listPasskeys(user);
   if(action==="savePasskeyChallenge")return savePasskeyChallenge(user,args);

@@ -71,12 +71,20 @@ function addDays(dateString, days) {
   return date.toISOString().slice(0, 10);
 }
 
+async function getMiniAppLink(token) {
+  const response = await fetch(`https://api.telegram.org/bot${token}/getMe`, { method: "POST" });
+  const data = await response.json();
+  if (!response.ok || data.ok !== true || !data.result?.username) throw new Error(data.description || "Could not resolve the Telegram Mini App bot username.");
+  return `https://t.me/${data.result.username}?startapp=study`;
+}
+
 async function handler(event) {
   const token = process.env.TELEGRAM_NOTIFY_BOT_TOKEN;
+  const miniAppBotToken = process.env.TELEGRAM_TIMER_BOT_TOKEN;
   const chat = process.env.TELEGRAM_GROUP_CHAT_ID;
 
   if (!token || !chat) {
-    throw new Error("Telegram bot token or group ID is missing.");
+    throw new Error("Telegram notification bot token or group ID is missing.");
   }
 
   // Read the saved schedule from Apps Script.
@@ -98,12 +106,13 @@ async function handler(event) {
   const due = [];
 
   const messages = {
-    daily: "Daily UPSC study reminder: update today's progress and complete your planned targets.",
+    daily: "📋 Your daily UPSC checklist is ready. Open the Telegram Study Mini App to view and update your personal checklist and focus timer. Both students can see each other’s progress and encourage one another.",
+    newspaper: "📰 Good morning! Newspaper time. Read today's newspaper, identify important national and international developments, and make concise issue-based notes for UPSC. Focus on relevance, causes, implications and possible solutions.",
     csat: "CSAT reminder: complete your daily 30-minute CSAT practice.",
     revision: "Revision check: review your revision planner and error log."
   };
 
-  for (const key of ["daily", "csat", "revision"]) {
+  for (const key of ["daily", "newspaper", "csat", "revision"]) {
     const item = schedule[key];
 
     if (!item?.enabled) continue;
@@ -112,12 +121,17 @@ async function handler(event) {
     const scheduledMinute = h * 60 + m;
 
     if (
-      minute >= scheduledMinute &&
-      minute < scheduledMinute + 5
+      minute >= scheduledMinute
     ) {
+      let text = messages[key];
+      if (key === "daily") {
+        if (!miniAppBotToken) throw new Error("TELEGRAM_TIMER_BOT_TOKEN is required for the Telegram Study Mini App.");
+        due.push({ key: `daily_${date}`, text, deliveryToken: token, needsMiniAppLink: true });
+        continue;
+      }
       due.push({
         key: `${key}_${date}`,
-        text: messages[key]
+        text
       });
     }
   }
@@ -134,7 +148,6 @@ async function handler(event) {
 
     if (
       minute >= scheduledMinute &&
-      minute < scheduledMinute + 5 &&
       MOCK.includes(targetDate)
     ) {
       due.push({
@@ -150,12 +163,15 @@ async function handler(event) {
   for (const item of due) {
     // Atomically claim the notification key before contacting Telegram. The
     // Apps Script lock prevents overlapping scheduled invocations from sending
-    // the same reminder. A stale claim can be reclaimed after ten minutes.
+    // the same reminder. A failed delivery claim can be reclaimed after two minutes; reminders remain eligible after their scheduled time until successfully delivered.
     const claim = await appsScript("claimNotification", [item.key]);
     if (!claim.claimed) { skippedCount++; continue; }
 
+    const deliveryToken = item.deliveryToken || token;
+    let deliveryText = item.text;
+    if (item.needsMiniAppLink) deliveryText += `\n\n📱 Open Study Mini App: ${await getMiniAppLink(miniAppBotToken)}`;
     const response = await fetch(
-      `https://api.telegram.org/bot${token}/sendMessage`,
+      `https://api.telegram.org/bot${deliveryToken}/sendMessage`,
       {
         method: "POST",
         headers: {
@@ -163,7 +179,7 @@ async function handler(event) {
         },
         body: JSON.stringify({
           chat_id: chat,
-          text: item.text
+          text: deliveryText
         })
       }
     );

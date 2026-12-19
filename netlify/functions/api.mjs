@@ -22,6 +22,7 @@ const WEBAUTHN_RP_NAME = "UPSC CSE Study Group";
 const DEFAULT_SCHEDULE = {
   timezone: "Asia/Kolkata",
   daily: { enabled: true, time: "07:00" },
+  newspaper: { enabled: true, time: "06:30" },
   csat: { enabled: true, time: "19:00" },
   revision: { enabled: true, time: "08:00" },
   mock: { enabled: true, time: "07:00", daysBefore: 1 }
@@ -232,8 +233,8 @@ function validateRecord(record) {
 function validateSchedule(schedule) {
   const result = { timezone: "Asia/Kolkata" };
 
-  for (const key of ["daily", "csat", "revision", "mock"]) {
-    const item = schedule?.[key] || {};
+  for (const key of ["daily", "newspaper", "csat", "revision", "mock"]) {
+    const item = schedule?.[key] || DEFAULT_SCHEDULE[key] || {};
     const time = String(item.time || "");
 
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
@@ -541,6 +542,17 @@ async function appsScriptPing() {
   return { reachable: true, authenticated: true, httpStatus: response.status, service: payload.service };
 }
 
+function isRealIsoDateApi_(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+function indiaDateApi_() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 async function handler(event) {
   try {
     const requestUrl = new URL(event.rawUrl);
@@ -745,19 +757,10 @@ async function handler(event) {
       const mode = String(request.mode || "individual");
       const timerAction = String(request.action || "state");
 
-      // Read server state before start/stop so only real transitions announce.
-      let wasIdle = false;
-      let wasActive = false;
-      let previousElapsedMs = 0;
-      if (["start", "stop"].includes(timerAction) && ["individual", "shared"].includes(mode)) {
-        const before = await appsScript("studyTimer", [{ mode, action: "state" }], user);
-        wasIdle = before.timer && before.timer.status === "idle";
-        wasActive = before.timer && ["running", "paused"].includes(before.timer.status);
-        previousElapsedMs = Number(before.timer && before.timer.elapsedMs || 0);
-      }
-
+      // Apps Script returns transition metadata from inside the same ScriptLock
+      // that mutates the timer. This avoids read-before-write races between students.
       const result = await appsScript("studyTimer", args, user);
-      const student = String(user.name || user.username || "A student").trim();
+      const transition = result.transition || {};
       const timerLabel = mode === "shared"
         ? "Shared group timer (for both students)"
         : "Individual study timer";
@@ -767,14 +770,18 @@ async function handler(event) {
 
       let announcement = "";
       let warningText = "";
-      if (timerAction === "start" && wasIdle && result.timer && result.timer.status === "running") {
+      if (timerAction === "start" && transition.changed === true && result.timer && result.timer.status === "running") {
+        const profile = await appsScript("getTelegramProfile", [], user);
+        const student = String(profile.displayName || user.name || user.username || "A student").trim();
         announcement = `⏱️ Study timer started
 Started by: ${student}
 Timer: ${timerLabel}
 Started: ${nowIST} IST`;
         warningText = "Timer started, but the Telegram group announcement could not be sent.";
-      } else if (timerAction === "stop" && wasActive && result.timer && result.timer.status === "idle") {
-        const elapsedSeconds = Math.floor(Math.max(0, previousElapsedMs) / 1000);
+      } else if (timerAction === "stop" && transition.changed === true && result.timer && result.timer.status === "idle") {
+        const profile = await appsScript("getTelegramProfile", [], user);
+        const student = String(profile.displayName || user.name || user.username || "A student").trim();
+        const elapsedSeconds = Math.floor(Math.max(0, Number(transition.previousElapsedMs || 0)) / 1000);
         const elapsed = [Math.floor(elapsedSeconds / 3600), Math.floor((elapsedSeconds % 3600) / 60), elapsedSeconds % 60]
           .map(value => String(value).padStart(2, "0")).join(":");
         announcement = `⏹️ Study timer ended
@@ -869,6 +876,46 @@ Ended: ${nowIST} IST`;
       }
 
       const result = await appsScript(action, args, user);
+      return json(200, result);
+    }
+
+    if (action === "getTelegramProfile" || action === "saveTelegramProfile") {
+      if (action === "saveTelegramProfile") {
+        const name = String(args[0] || "").trim().replace(/\s+/g, " ");
+        if (name.length < 2 || name.length > 60) throw new Error("Display name must contain 2 to 60 characters.");
+      }
+      return json(200, await appsScript(action, args, user));
+    }
+
+    if (action === "getTelegramDailyPlan") {
+      const date = String(args[0] || "");
+      if (!isRealIsoDateApi_(date)) throw new Error("A valid daily-plan date is required.");
+      return json(200, await appsScript("getTelegramDailyPlan", [date], user));
+    }
+    if (action === "getTelegramChecklist" || action === "getTelegramChecklistHistory" || action === "toggleTelegramChecklist") {
+      return json(200, await appsScript(action, args, user));
+    }
+    if (action === "getTelegramGroupChecklistSummary") {
+      const date = String(args[0] || "");
+      if (!isRealIsoDateApi_(date) || date !== indiaDateApi_()) throw new Error("Partner progress is available only for today's checklist.");
+      const ids = allowedIds();
+      const students = await Promise.all(ids.map(async (id) => {
+        const studentUser = { id, name: id === user.id ? user.name : "", username: "", isAdmin: id === adminId() };
+        const [profile, saved] = await Promise.all([
+          appsScript("getTelegramProfile", [], studentUser),
+          appsScript("getTelegramChecklist", [date], studentUser)
+        ]);
+        const name = String(profile.displayName || (id === user.id ? user.name : "Study partner") || "Study partner").slice(0, 60);
+        return { id, name, completed: Array.isArray(saved.completed) ? saved.completed.map(String) : [] };
+      }));
+      return json(200, { ok: true, date, students });
+    }
+
+    if (action === "saveTelegramDailyPlan") {
+      const admin = await requireAdmin(event);
+      const rows = Array.isArray(args[0]) ? args[0] : [];
+      if (rows.length !== 108) throw new Error("Telegram checklist plan must contain exactly 108 rows.");
+      const result = await appsScript("saveTelegramDailyPlan", [rows], admin);
       return json(200, result);
     }
 

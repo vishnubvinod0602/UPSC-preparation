@@ -63,6 +63,7 @@ function studentLines(item) {
     `• CSAT: ${Number(s.csatEntries || 0)} practice logs · ${Number(s.csatMocks || 0)} mocks · PYQs: ${Number(s.pyqEntries || 0)}`,
     `• Revisions: ${Number(s.revisionEntries || 0)} · Errors logged: ${Number(s.errorsLogged || 0)} · Topics covered: ${Number(s.topicsCovered || 0)}`,
     `• Timer: ${(Number(s.individualTimerMs || 0) / 3600000 + Number(s.sharedTimerMs || 0) / 3600000).toFixed(1)} h (individual + shared)`,
+    ...(s.checklistDataAvailable === false ? ["⚠️ Telegram checklist history was unavailable; study-day count may exclude checklist-only days."] : []),
     `• Weak subjects: ${weak}`,
     `• Main subject focus: ${focus}`
   ].join("\n");

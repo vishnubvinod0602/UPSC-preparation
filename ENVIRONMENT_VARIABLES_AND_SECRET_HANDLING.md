@@ -18,7 +18,7 @@ Set all 14 names below in **Netlify → Site configuration → Environment varia
 | `TELEGRAM_OIDC_CLIENT_ID` | Telegram OIDC application client ID. |
 | `TELEGRAM_OIDC_CLIENT_SECRET` | Matching Telegram OIDC client secret. |
 | `TELEGRAM_REDIRECT_URI` | Exact HTTPS callback URL registered in Telegram, ending `/.netlify/functions/auth-callback`. |
-| `TELEGRAM_TIMER_BOT_TOKEN` | Token for the timer-control bot. |
+| `TELEGRAM_TIMER_BOT_TOKEN` | Token for the timer-control bot and interactive daily checklist buttons. |
 | `TELEGRAM_WEBHOOK_SECRET` | 32–256 characters; used as Telegram's webhook secret token. |
 | `WEBAUTHN_ORIGIN` | Exact HTTPS origin of the production website, with no path or trailing slash. |
 | `WEBAUTHN_RP_ID` | Hostname only, with no scheme or path; must equal the host in `WEBAUTHN_ORIGIN`. |
@@ -42,3 +42,9 @@ A successful response must include `ok: true`, `appsScriptReachable: true`, and 
 ## Telegram login troubleshooting
 
 The callback uses state-specific, short-lived PKCE cookies so concurrent login tabs do not overwrite each other's verifier or nonce. If Telegram still returns `invalid_grant`, verify the exact redirect URI and confirm that the authorization and callback are on the same site/domain. Start a fresh login after each failed attempt; authorization codes are single-use and short-lived. Never manually replay a callback URL or share its `code` parameter.
+
+## Telegram Mini App (v39)
+
+The timer bot also serves the Telegram Study Mini App. Keep `TELEGRAM_TIMER_BOT_TOKEN` and `SESSION_SECRET` configured. The Mini App verifies Telegram's signed `initData` on the server and issues the existing signed session cookie; no additional secret is required. Display names are edited by each student from Settings inside the Telegram Mini App and saved per Telegram account in the Apps Script metadata sheet; no name environment variables are required.
+
+Scheduled group reminders remain separate messages sent with `TELEGRAM_NOTIFY_BOT_TOKEN`. The daily reminder includes a deep link to the Mini App. Configure the timer bot's Main Mini App URL in BotFather as `https://YOUR-SITE/telegram-mini-app.html`, then run the existing **Post timer buttons to Telegram group** setup action to register the webhook, set the private menu button and update the group launch panel.

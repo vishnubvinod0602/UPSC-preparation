@@ -43,6 +43,12 @@ const html = await readFile(join(root, "public/index.html"), "utf8");
 const toml = await readFile(join(root, "netlify.toml"), "utf8");
 const envExample = await readFile(join(root, ".env.example"), "utf8");
 const gs = await readFile(join(root, "Google_Apps_Script_Backend.gs"), "utf8");
+const telegramTimer = await readFile(join(root, "netlify/functions/telegram-timer.mjs"), "utf8");
+const telegramSetup = await readFile(join(root, "netlify/functions/telegram-timer-setup.mjs"), "utf8");
+const miniApp = await readFile(join(root, "public/telegram-mini-app.html"), "utf8");
+const miniAppAuth = await readFile(join(root, "netlify/functions/telegram-miniapp-auth.mjs"), "utf8");
+const telegramSchedule = await readFile(join(root, "netlify/functions/telegram-schedule.mjs"), "utf8");
+const serviceWorker = await readFile(join(root, "public/sw.js"), "utf8");
 
 if (!config.includes("process.env.APPS_SCRIPT_URL")) failures.push("Apps Script URL must be read from Netlify environment only.");
 if (config.includes("script.google.com/macros/s/")) failures.push("A deployed Apps Script URL is hardcoded in source; remove it and use APPS_SCRIPT_URL.");
@@ -52,6 +58,35 @@ if (!api.includes("assertWebAuthnConfig")) failures.push("Explicit WebAuthn envi
 if (!gs.includes('if(action==="health")')) failures.push("Apps Script authenticated health action is missing.");
 if (!toml.includes('functions = "netlify/functions"')) failures.push("Netlify functions directory is not configured.");
 if (!html.includes("function gas(")) failures.push("Frontend API request helper is missing.");
+const callbackAckAt = telegramTimer.indexOf('await acknowledge("Processing your request…")');
+const adminResetAt = telegramTimer.indexOf('appsScript("adminReset"');
+if (callbackAckAt < 0 || adminResetAt < 0 || callbackAckAt > adminResetAt) failures.push("Telegram admin callbacks must be acknowledged before slow Apps Script reset operations.");
+if (!telegramTimer.includes('data.startsWith("timer|") || data.startsWith("check|")')) failures.push("Legacy timer/checklist callbacks must be redirected to the Telegram Mini App.");
+if (!telegramTimer.includes('if (callbackId && !callbackAcknowledged)')) failures.push("Telegram callback failure acknowledgement fallback is missing.");
+if (!telegramSetup.includes('appsScript("getTelegramTimerPanel"') || !telegramSetup.includes('appsScript("saveTelegramTimerPanel"') || !telegramSetup.includes('"editMessageText"')) failures.push("Telegram timer setup must reuse and persist the existing panel message.");
+if (!gs.includes('if(action==="getTelegramTimerPanel")') || !gs.includes('if(action==="saveTelegramTimerPanel")')) failures.push("Apps Script Telegram timer panel registry actions are missing.");
+if (!miniApp.includes("window.Telegram") || !miniApp.includes("getTelegramGroupChecklistSummary") || !miniApp.includes("sharedStartBtn")) failures.push("Telegram Mini App must include Telegram launch integration, shared progress and shared timer controls.");
+if (!miniAppAuth.includes('createHmac("sha256", "WebAppData")') || !miniAppAuth.includes('timingSafeEqual') || !miniAppAuth.includes("ALLOWED_TELEGRAM_IDS")) failures.push("Telegram Mini App server-side signature verification and approved-account gate are missing.");
+if (!telegramSetup.includes('"setChatMenuButton"') || !telegramSetup.includes('startapp=study')) failures.push("Telegram Mini App menu button and group deep link setup are missing.");
+if (!telegramSetup.includes('"pinChatMessage"') || !telegramSetup.includes("buttonPanelPinned") || !telegramSetup.includes("pinWarning")) failures.push("Telegram group Mini App launch panel must be pinned when bot permissions allow, with a graceful warning otherwise.");
+if (!api.includes('action === "getTelegramGroupChecklistSummary"')) failures.push("Authenticated two-student checklist summary route is missing.");
+if (!api.includes('action === "getTelegramDailyPlan"')) failures.push("Telegram Mini App daily-plan API route is missing.");
+if (!api.includes('action === "toggleTelegramChecklist"')) failures.push("Telegram checklist toggle API route is missing.");
+if (!miniApp.includes("api('toggleTelegramChecklist',dateIST(),i)")) failures.push("Mini App checklist toggle arguments must be passed as separate API arguments.");
+if (!gs.includes('transition: { changed, previousStatus, currentStatus: state.status, previousElapsedMs }')) failures.push("Timer transition metadata must be returned atomically from Apps Script.");
+if (!api.includes('transition.changed === true')) failures.push("Timer announcements must depend on the atomic timer transition result.");
+if (!api.includes('date !== indiaDateApi_()')) failures.push("Partner checklist summary must be restricted to today's checklist.");
+if (!miniApp.includes('id="retryBtn"') || !miniApp.includes('refreshTimers()') || !miniApp.includes('refreshProgress()')) failures.push("Mini App retry and authoritative refresh handling are missing.");
+if (!gs.includes('checklistDataAvailable: s.checklistDataAvailable !== false')) failures.push("Weekly report must preserve checklist-history availability metadata.");
+if (!telegramSchedule.includes('minute >= scheduledMinute')) failures.push("Scheduled reminders must remain eligible after their scheduled minute until delivered.");
+if (!telegramSchedule.includes('needsMiniAppLink') || !telegramSchedule.includes('TELEGRAM_NOTIFY_BOT_TOKEN')) failures.push("Scheduled group reminders must remain separate messages with a Mini App entry link.");
+if (serviceWorker.includes("cache.put('/index.html', response.clone())") && !serviceWorker.includes("url.pathname === '/telegram-mini-app.html'")) failures.push("Service worker must not cache the Telegram Mini App as the offline dashboard index.");
+const miniAppScripts = [...miniApp.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(match => match[1]).filter(script => script.trim());
+for (const script of miniAppScripts) {
+  const temp = join(root, ".telegram-mini-app-build-check.js");
+  try { await writeFile(temp, script, "utf8"); const result = spawnSync(process.execPath, ["--check", temp], { encoding: "utf8" }); if (result.status !== 0) failures.push(`Telegram Mini App inline JavaScript: ${result.stderr || result.stdout}`); }
+  finally { await unlink(temp).catch(() => {}); }
+}
 for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }

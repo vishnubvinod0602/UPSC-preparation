@@ -1,7 +1,7 @@
 /* UPSC Preparation Studio service worker.
    Only the static application shell is cached. API, authentication,
    user records, and Netlify functions are always network-only. */
-const CACHE_NAME = 'upsc-studio-shell-v29';
+const CACHE_NAME = 'upsc-studio-shell-v41';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -38,6 +38,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/.netlify/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
+  // Telegram Mini App must always load the live page and must never replace the
+  // offline dashboard's cached index.html navigation fallback.
+  if (url.pathname === '/telegram-mini-app.html') {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {

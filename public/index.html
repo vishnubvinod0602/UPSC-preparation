@@ -462,53 +462,45 @@
     .login-journey-steps { display:flex;align-items:center;gap:10px;font-size:9px;font-weight:800;letter-spacing:.05em; }
     .login-journey-steps b { font-weight:800;white-space:nowrap; }
     .login-journey-steps i { display:block;width:26px;height:1px;background:rgba(255,255,255,.32); }
-    /* Shared study loader: warm plum / lavender / coral visual system. */
-    .exam-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:20px;background:rgba(43,27,48,.72);backdrop-filter:blur(9px);opacity:1;visibility:visible;transition:opacity .2s ease,visibility .2s ease}
+    /* Shared UPSC journey loader: person walks through Prelims, Mains and Interview. */
+    .exam-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:20px;background:rgba(43,27,48,.76);backdrop-filter:blur(10px);opacity:1;visibility:visible;transition:opacity .2s ease,visibility .2s ease}
     .exam-loader.hidden{opacity:0;visibility:hidden;pointer-events:none}
-    .exam-loader-panel{position:relative;overflow:hidden;width:min(480px,100%);padding:30px 30px 24px;border:1px solid rgba(255,255,255,.72);border-radius:24px;background:linear-gradient(145deg,#fff8f2 0%,#f4eafa 58%,#fff0e8 100%);color:#39283f;box-shadow:0 28px 90px rgba(25,12,30,.32)}
+    .exam-loader-panel{position:relative;overflow:hidden;width:min(500px,100%);padding:30px 30px 24px;border:1px solid rgba(255,255,255,.72);border-radius:24px;background:linear-gradient(145deg,#fff8f2 0%,#f4eafa 58%,#fff0e8 100%);color:#39283f;box-shadow:0 28px 90px rgba(25,12,30,.32)}
     .exam-loader-panel:before{content:"";position:absolute;width:190px;height:190px;right:-88px;top:-100px;border-radius:50%;background:radial-gradient(circle,rgba(224,139,124,.26),rgba(224,139,124,0) 70%);pointer-events:none}
-    .exam-loader-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+    .exam-loader-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
     .exam-loader-brand{font-size:9px;font-weight:900;letter-spacing:.16em;color:#76517f}
     .exam-loader-count{padding:6px 9px;border-radius:30px;background:#eee2f4;color:#76517f;font-size:9px;font-weight:800;letter-spacing:.08em}
     .exam-loader-title{position:relative;margin:0 0 7px;font-size:clamp(21px,4vw,26px);line-height:1.15;letter-spacing:-.045em;color:#39283f}
     .exam-loader-copy{position:relative;margin:0;color:#796b7c;font-size:12px;line-height:1.55}
-    .exam-journey{position:relative;margin:27px 0 22px;padding:0 4px}
-    .exam-loader-orbit{display:grid;place-items:center;width:78px;height:78px;margin:0 auto 22px;border-radius:50%;background:conic-gradient(from 0deg,#d98a7c 0 28%,#e8c17d 28% 54%,#a98bb8 54% 78%,#d98a7c 78%);animation:loader-orbit 2.8s linear infinite;box-shadow:0 8px 25px rgba(119,76,125,.16)}
-    .exam-loader-orbit:before{content:"";grid-area:1/1;width:62px;height:62px;border-radius:50%;background:#fbf4f1;box-shadow:inset 0 0 0 1px rgba(118,81,127,.12)}
-    .exam-loader-orbit:after{content:"";grid-area:1/1;width:12px;height:12px;border-radius:50%;background:#76517f;box-shadow:0 -20px 0 #d98a7c,14px 14px 0 #e8b96f,-14px 14px 0 #a98bb8;animation:loader-pulse 1.4s ease-in-out infinite alternate}
-    .exam-journey-track{height:7px;overflow:hidden;border-radius:20px;background:#eadfeb}
-    .exam-journey-track:after{content:"";display:block;width:42%;height:100%;border-radius:20px;background:linear-gradient(90deg,#a98bb8,#d98a7c,#e8b96f);animation:loader-progress 1.65s ease-in-out infinite}
-    .exam-walker{position:absolute;z-index:2;display:block;left:0;top:0;width:34px;height:48px;animation:exam-walk-route 6s cubic-bezier(.45,0,.55,1) infinite alternate;filter:drop-shadow(0 3px 2px rgba(65,39,72,.16))}
+    .exam-loader-motivation{position:relative;display:flex;align-items:flex-start;gap:9px;margin-top:16px;padding:11px 13px;border:1px solid #f0d9ce;border-radius:13px;background:rgba(255,247,239,.82);color:#76517f;font-size:11px;font-weight:750;line-height:1.5}
+    .exam-loader-motivation-mark{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:#f7e1d8;color:#a65e57;font-size:13px}
+    .exam-loader-motivation span:last-child{transition:opacity .25s ease}
+    .exam-journey{position:relative;margin:58px 4px 22px;padding:0 0 2px}
+    .exam-journey-track{position:relative;height:7px;overflow:visible;border-radius:20px;background:#eadfeb;box-shadow:inset 0 1px 2px rgba(57,40,63,.08)}
+    .exam-journey-track:after{content:"";display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#a98bb8 0%,#d98a7c 52%,#e8b96f 100%);opacity:.95;animation:exam-route-progress 6s cubic-bezier(.45,0,.55,1) infinite alternate}
+    .exam-walker{position:absolute;z-index:3;display:block;left:0;top:-41px;width:34px;height:48px;animation:exam-walk-route 6s cubic-bezier(.45,0,.55,1) infinite alternate;filter:drop-shadow(0 3px 2px rgba(65,39,72,.16));will-change:transform}
     .exam-walker svg{display:block;width:34px;height:48px;overflow:visible}
     .exam-walker svg circle,.exam-walker svg path{stroke:#76517f}
     .exam-walker svg circle{fill:#d98a7c;stroke:none}
     .exam-walker svg path:last-child{stroke:#d98a7c}
     .exam-walker .walker-arm-a,.exam-walker .walker-leg-a{transform-box:fill-box;transform-origin:top center;animation:exam-walk-limbs .42s ease-in-out infinite alternate}
     .exam-walker .walker-arm-b,.exam-walker .walker-leg-b{transform-box:fill-box;transform-origin:top center;animation:exam-walk-limbs .42s ease-in-out infinite alternate-reverse}
-    .exam-journey-track{position:relative;margin-top:44px}
-    .exam-journey-track:after{width:100%;transform:none;animation:none;opacity:.9}
-    .exam-station{position:relative}
-    .exam-station-mark{animation:exam-stage-glow 1.8s ease-in-out infinite}
-    .exam-station:nth-child(2) .exam-station-mark{animation-delay:.6s}
-    .exam-station:nth-child(3) .exam-station-mark{animation-delay:1.2s}
-    .exam-stations{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}
-    .exam-station{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
-    .exam-station-mark{width:8px;height:8px;border:0;border-radius:50%;background:#c6b2cb;box-shadow:0 0 0 4px rgba(169,139,184,.13)}
-    .exam-station:nth-child(2) .exam-station-mark{background:#d98a7c;box-shadow:0 0 0 4px rgba(217,138,124,.13)}
-    .exam-station:nth-child(3) .exam-station-mark{background:#e2b86e;box-shadow:0 0 0 4px rgba(226,184,110,.16)}
-    .exam-station strong{color:#65536a;font-size:9px;letter-spacing:.08em}
+    .exam-stations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+    .exam-station{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0}
+    .exam-station-mark{width:10px;height:10px;border:2px solid #fff8f2;border-radius:50%;background:#bba8c2;box-shadow:0 0 0 3px rgba(169,139,184,.18);animation:exam-stage-glow 6s ease-in-out infinite}
+    .exam-station:nth-child(2) .exam-station-mark{animation-delay:1.8s}
+    .exam-station:nth-child(3) .exam-station-mark{animation-delay:3.6s}
+    .exam-station strong{color:#65536a;font-size:10px;letter-spacing:.08em}
     .exam-station small{color:#98899b;font-size:9px}
     .exam-loader-status{display:flex;align-items:center;gap:10px;padding-top:16px;border-top:1px solid #eadfeb;color:#69566f;font-size:11px;font-weight:700}
     .exam-loader-spinner{width:14px;height:14px;flex:0 0 14px;border:2px solid #e6d8e9;border-top-color:#9b76a7;border-right-color:#d98a7c;border-radius:50%;animation:spin .75s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
-    @keyframes loader-orbit{to{transform:rotate(360deg)}}
-    @keyframes loader-pulse{to{transform:scale(.78);opacity:.72}}
-    @keyframes loader-progress{0%{transform:translateX(-110%)}100%{transform:translateX(340%)}}
     @keyframes exam-walk-route{0%{transform:translateX(0)}48%{transform:translateX(calc(50% - 17px))}100%{transform:translateX(calc(100% - 34px))}}
+    @keyframes exam-route-progress{0%{width:0}48%{width:50%}100%{width:100%}}
     @keyframes exam-walk-limbs{from{transform:rotate(-23deg)}to{transform:rotate(23deg)}}
-    @keyframes exam-stage-glow{0%,100%{box-shadow:0 0 0 4px rgba(169,139,184,.12);transform:scale(1)}50%{box-shadow:0 0 0 7px rgba(217,138,124,.18);transform:scale(1.12)}}
-    @media(max-width:520px){.exam-loader{padding:14px}.exam-loader-panel{padding:24px 20px 20px;border-radius:20px}.exam-loader-top{margin-bottom:20px}.exam-loader-count{font-size:8px}.exam-loader-orbit{width:68px;height:68px}.exam-loader-orbit:before{width:54px;height:54px}}
-    @media(prefers-reduced-motion:reduce){.exam-loader-orbit,.exam-loader-orbit:after,.exam-journey-track:after,.exam-loader-spinner,.exam-walker,.exam-walker .walker-arm-a,.exam-walker .walker-arm-b,.exam-walker .walker-leg-a,.exam-walker .walker-leg-b,.exam-station-mark{animation:none!important}.exam-walker{transform:translateX(calc(50% - 17px))}.exam-journey-track:after{width:100%;transform:none}}
+    @keyframes exam-stage-glow{0%,28%,100%{box-shadow:0 0 0 3px rgba(169,139,184,.14);transform:scale(1);background:#bba8c2}12%,20%{box-shadow:0 0 0 7px rgba(217,138,124,.2);transform:scale(1.22);background:#d98a7c}}
+    @media(max-width:520px){.exam-loader{padding:14px}.exam-loader-panel{padding:24px 20px 20px;border-radius:20px}.exam-loader-top{margin-bottom:20px}.exam-loader-count{font-size:8px}.exam-journey{margin-top:56px}.exam-station strong{font-size:9px}.exam-station small{font-size:8px}}
+    @media(prefers-reduced-motion:reduce){.exam-loader-spinner,.exam-walker,.exam-walker .walker-arm-a,.exam-walker .walker-arm-b,.exam-walker .walker-leg-a,.exam-walker .walker-leg-b,.exam-station-mark,.exam-journey-track:after{animation:none!important}.exam-walker{transform:translateX(0);top:-41px}.exam-journey-track:after{width:34%;transform:none}}
   
     /* Subject-wise chapter tracker */
     .subject-tracker-head{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;padding:18px;border:1px solid #dfe8e2;border-radius:12px;background:#f7faf7}
@@ -1988,13 +1980,30 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <div class="card admin-card">
           <div id="adminStatus" class="notice admin-status">Loading admin settings…</div>
           <div class="admin-reminder-grid">
-            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◷</span><span class="admin-tile-type">DAILY</span></div><h3>Daily study reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sDailyEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sDailyTime" value="07:00"></div>
+            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◷</span><span class="admin-tile-type">DAILY</span></div><h3>Daily study checklist</h3><label class="checkline admin-check"><input type="checkbox" id="sDailyEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sDailyTime" value="07:00"></div>
+            <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">📰</span><span class="admin-tile-type">NEWSPAPER</span></div><h3>Morning newspaper reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sNewspaperEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sNewspaperTime" value="06:30"></div>
             <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◉</span><span class="admin-tile-type">CSAT</span></div><h3>CSAT practice reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sCsatEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sCsatTime" value="19:00"></div>
             <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">↻</span><span class="admin-tile-type">REVISION</span></div><h3>Revision & error-log check</h3><label class="checkline admin-check"><input type="checkbox" id="sRevisionEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sRevisionTime" value="08:00"></div>
             <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">▤</span><span class="admin-tile-type">MOCK TEST</span></div><h3>GS mock reminder</h3><label class="checkline admin-check"><input type="checkbox" id="sMockEnabled"> Enabled</label><label>Delivery time · IST</label><input type="time" id="sMockTime" value="07:00"><label>Days before mock · 0 = same day</label><input class="form-control" type="number" id="sMockDays" min="0" max="14" value="1"></div>
           </div>
           <div class="admin-actionbar"><div><strong>Apply notification settings</strong><small>Changes are shared by both students.</small></div><div class="actions"><button onclick="saveTelegramSchedule()" class="btn btn-primary">Save schedule</button><button class="secondary btn btn-subtle-neutral" onclick="sendTelegramTest()">Send test message</button><button class="secondary btn btn-subtle-neutral" onclick="loadAdminSettings()">Reload</button></div></div>
           <p class="admin-security-note">Bot credentials and group destination remain stored securely in Netlify environment variables.</p>
+        </div>
+
+        <div class="admin-section-heading">
+          <div><div class="admin-eyebrow dark">02 / EXAM MILESTONES</div><h2>Prelims application dates</h2><p>Add official application and examination milestones to the shared study calendar. These dates do not alter the 108-day plan.</p></div>
+          <span class="admin-section-tag gold">ADMIN EDITABLE</span>
+        </div>
+        <div class="card admin-card" id="adminImportantDatesCard">
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+            <div><label for="importantDateTitle">Event title</label><input class="form-control" id="importantDateTitle" maxlength="120" placeholder="e.g. UPSC Prelims application opens"></div>
+            <div><label for="importantDateValue">Date</label><input class="form-control" id="importantDateValue" type="date"></div>
+            <div><label for="importantDateType">Milestone type</label><select class="form-control" id="importantDateType"><option value="Application">Application</option><option value="Notification">Notification</option><option value="Correction window">Correction window</option><option value="Admit card">Admit card</option><option value="Examination">Examination</option><option value="Other">Other</option></select></div>
+            <div><label for="importantDateNotes">Notes (optional)</label><input class="form-control" id="importantDateNotes" maxlength="240" placeholder="Official notice / reminder details"></div>
+          </div>
+          <div class="actions" style="margin-top:12px"><button type="button" class="btn btn-primary" onclick="addImportantPrelimsDate()">+ Add important date</button><button type="button" class="btn btn-subtle-neutral secondary" onclick="renderAdminImportantDates()">Refresh list</button></div>
+          <div id="importantDatesStatus" class="notice" role="status" aria-live="polite">Important dates are shared with both students and appear in the monthly calendar.</div>
+          <div id="adminImportantDatesList"></div>
         </div>
 
         <div class="admin-section-heading admin-master-heading">
@@ -2026,10 +2035,10 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     <div class="exam-loader-top"><span class="exam-loader-brand">UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">3 STAGES · ONE JOURNEY</span></div>
     <h2 class="exam-loader-title" id="examLoaderTitle">Preparing your study space</h2>
     <p class="exam-loader-copy" id="examLoaderCopy">One step at a time. Keep moving forward.</p>
+    <div class="exam-loader-motivation" aria-live="polite"><span class="exam-loader-motivation-mark" aria-hidden="true">✦</span><span id="examLoaderMotivation">Every focused session is a step closer to your goal.</span></div>
     <div class="exam-journey">
-      <div class="exam-loader-orbit" aria-hidden="true"></div>
-      <div class="exam-journey-track" aria-hidden="true"></div>
-      <div class="exam-walker" aria-hidden="true">
+      <div class="exam-journey-track" aria-hidden="true">
+        <div class="exam-walker" aria-hidden="true">
         <svg viewBox="0 0 34 48" fill="none" xmlns="http://www.w3.org/2000/svg">
           <circle cx="17" cy="6" r="4.2" fill="#244D48"/>
           <path d="M17 12V27" stroke="#244D48" stroke-width="4" stroke-linecap="round"/>
@@ -2039,6 +2048,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
           <path class="walker-leg-b" d="M18 27L25 41" stroke="#244D48" stroke-width="3.8" stroke-linecap="round"/>
           <path d="M6 44H13M22 44H29" stroke="#B88D51" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
+        </div>
       </div>
       <div class="exam-stations">
         <div class="exam-station"><span class="exam-station-mark"></span><strong>PRELIMS</strong><small>Build the base</small></div>
@@ -2129,30 +2139,88 @@ function updatePrelimsCountdown() {
 const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04-27','2027-04-30','2027-05-03','2027-05-06','2027-05-09','2027-05-12','2027-05-15','2027-05-18'];
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
 const DEFAULT_SYLLABUS = { 'Polity':['Constitutional framework','Preamble','Fundamental Rights','Directive Principles','Fundamental Duties','Union Executive','Parliament','Judiciary','Federalism','Local Government','Constitutional and statutory bodies','Governance'], 'Modern History':['European arrival','British expansion','Revolt of 1857','Socio-religious reform','National movement 1885–1919','Gandhian phase','Constitutional developments','Post-independence basics'], 'Ancient History':['Prehistory','Indus Valley Civilisation','Vedic period','Mahajanapadas','Mauryan Empire','Post-Mauryan period','Gupta period','Early South India'], 'Medieval History':['Delhi Sultanate','Vijayanagara and Bahmani','Mughal Empire','Marathas','Bhakti and Sufi movements'], 'Art & Culture':['Architecture','Sculpture','Painting','Music and dance','Literature','Religion and philosophy'], 'Geography':['Physical geography','Indian physiography','Climate','Drainage','Soils','Agriculture','Minerals and industries','World mapping'], 'Economy':['National income','Inflation','Money and banking','Fiscal policy','External sector','Budget','Growth and development'], 'Environment & Ecology':['Ecology basics','Biodiversity','Protected areas','Climate change','Pollution','Environmental laws and conventions'], 'Science & Technology':['Space','Nuclear technology','Biotechnology','IT and AI','Defence technology','Health technology'], 'Current Affairs':['Government schemes','Reports and indices','Environment in news','Science in news','International relations','Places in news'], 'CSAT':['Comprehension','Logical reasoning','Analytical ability','Basic numeracy','Data interpretation']};
-let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[];
+let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[], telegramChecklistDays=[];
 window.isAdmin=false;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 async function gas(fn,...args) {
-  let response;
+  // Keep the shared loader active through the complete API lifecycle, including
+  // response-body reading and JSON parsing (not only until fetch headers arrive).
+  beginTrackedRequest();
   try {
-    response = await fetch('/.netlify/functions/api?action='+encodeURIComponent(fn), {
-      method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
-      body: JSON.stringify({args})
-    });
-  } catch (e) {
-    throw new Error('Network error calling '+fn+': '+(e.message||'connection failed'));
+    let response;
+    try {
+      response = await fetch('/.netlify/functions/api?action='+encodeURIComponent(fn), {
+        method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
+        body: JSON.stringify({args})
+      });
+    } catch (e) {
+      throw new Error('Network error calling '+fn+': '+(e.message||'connection failed'));
+    }
+    const raw = await response.text();
+    let payload;
+    try { payload = JSON.parse(raw); }
+    catch { throw new Error(fn+' returned non-JSON response (HTTP '+response.status+'). '+raw.slice(0,240)); }
+    if (!response.ok) throw new Error(fn+' failed (HTTP '+response.status+'): '+(payload.error || payload.message || raw.slice(0,240)));
+    if (payload && payload.ok === false) throw new Error(fn+' failed: '+(payload.error || 'server returned ok=false'));
+    return payload;
+  } finally {
+    endTrackedRequest();
   }
-  const raw = await response.text();
-  let payload;
-  try { payload = JSON.parse(raw); }
-  catch { throw new Error(fn+' returned non-JSON response (HTTP '+response.status+'). '+raw.slice(0,240)); }
-  if (!response.ok) throw new Error(fn+' failed (HTTP '+response.status+'): '+(payload.error || payload.message || raw.slice(0,240)));
-  if (payload && payload.ok === false) throw new Error(fn+' failed: '+(payload.error || 'server returned ok=false'));
-  return payload;
 }
-let examLoaderManual=false,examLoaderPending=0,examLoaderShowTimer=null,examLoaderHideTimer=null;
+let examLoaderManual=false,examLoaderPending=0,examLoaderShowTimer=null,examLoaderHideTimer=null,examLoaderMotivationTimer=null,examLoaderMotivationIndex=0;
+const EXAM_LOADER_MOTIVATIONS= [
+  "You do not need to finish everything today. Make the next step count.",
+  "Every focused hour is an investment in the officer you are working to become.",
+  "Prelims rewards clear thinking built through steady, repeated practice.",
+  "Every question you analyse teaches you how to think more precisely.",
+  "Mains is strengthened by the habit of reading deeply and writing clearly.",
+  "Your consistency on ordinary days creates confidence on examination day.",
+  "A difficult topic becomes manageable when you break it into smaller steps.",
+  "Progress is not always loud. Sometimes it is simply showing up again.",
+  "One honest revision session is better than a day spent worrying about the syllabus.",
+  "Learn from each mistake. It is feedback, not a verdict on your ability.",
+  "Build understanding first. Speed and accuracy grow from a strong foundation.",
+  "You are allowed to move slowly. Just do not stop moving forward.",
+  "Each mock test is practice in decision-making under pressure.",
+  "Revise what matters, practise what challenges you, and trust the process.",
+  "Good answers begin with clear thinking. Give your ideas room to develop.",
+  "Every page you understand today makes tomorrow’s revision easier.",
+  "Your preparation is a series of small promises kept to yourself.",
+  "When concentration feels difficult, return to the next useful task.",
+  "Be patient with the process and demanding about your daily effort.",
+  "An error reviewed today can become a mark earned tomorrow.",
+  "Build a calm mind alongside a strong command of the syllabus.",
+  "You do not need a perfect study day. You need a purposeful one.",
+  "Keep your goals ambitious and your next action simple.",
+  "Clarity grows when you connect concepts instead of memorising in isolation.",
+  "Every revision cycle makes important ideas easier to retrieve.",
+  "Your answer-writing skill improves one thoughtful paragraph at a time.",
+  "Stay curious. A questioning mind is one of your strongest study tools.",
+  "Preparation is not a race against others. It is a commitment to improve.",
+  "Protect your focus. Give the task in front of you your best attention.",
+  "When the journey feels long, remember why you chose to begin.",
+  "Prelims tests judgement. Practise eliminating options with care and reason.",
+  "Mains rewards structure, relevance and depth. Build those habits daily.",
+  "The interview begins with knowing your own thoughts and experiences clearly.",
+  "Let discipline carry you on days when motivation feels quiet.",
+  "One more concept understood. One more weakness addressed. Keep going.",
+  "You are building more than knowledge: patience, resilience and perspective.",
+  "Use feedback as a map. Adjust your method and continue with confidence.",
+  "Your future is shaped by the quality of the effort you make today.",
+  "Pause, breathe, and return to the work with a fresh mind.",
+  "Every stage is approached one deliberate step at a time."
+];
+function startExamLoaderMotivation(){
+  if(examLoaderMotivationTimer||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  examLoaderMotivationTimer=setInterval(()=>{
+    const el=document.getElementById('examLoaderMotivation');if(!el||document.getElementById('examLoader')?.classList.contains('hidden'))return;
+    examLoaderMotivationIndex=(examLoaderMotivationIndex+1)%EXAM_LOADER_MOTIVATIONS.length;
+    el.style.opacity='0';setTimeout(()=>{if(el&& !document.getElementById('examLoader')?.classList.contains('hidden')){el.textContent=EXAM_LOADER_MOTIVATIONS[examLoaderMotivationIndex];el.style.opacity='1';}},220);
+  },5200);
+}
+function stopExamLoaderMotivation(){if(examLoaderMotivationTimer){clearInterval(examLoaderMotivationTimer);examLoaderMotivationTimer=null;}}
 function paintExamLoader(title,copy,status) {
   const overlay=document.getElementById('examLoader');if(!overlay)return;
   const titleEl=document.getElementById('examLoaderTitle'),copyEl=document.getElementById('examLoaderCopy'),statusEl=document.getElementById('examLoaderStatus');
@@ -2160,6 +2228,7 @@ function paintExamLoader(title,copy,status) {
   if(copyEl)copyEl.textContent=copy||'Preparing the next step in your study journey.';
   if(statusEl)statusEl.textContent=status||'Please wait…';
   overlay.classList.remove('hidden');
+  startExamLoaderMotivation();
 }
 function showExamLoader(title,copy,status) {
   examLoaderManual=true;
@@ -2171,13 +2240,13 @@ function hideExamLoader() {
   examLoaderManual=false;
   if(examLoaderPending>0)return;
   if(examLoaderHideTimer)clearTimeout(examLoaderHideTimer);
-  examLoaderHideTimer=setTimeout(()=>{if(!examLoaderManual&&examLoaderPending===0)document.getElementById('examLoader')?.classList.add('hidden');},180);
+  examLoaderHideTimer=setTimeout(()=>{if(!examLoaderManual&&examLoaderPending===0){document.getElementById('examLoader')?.classList.add('hidden');stopExamLoaderMotivation();}},180);
 }
 function beginTrackedRequest() {
   examLoaderPending++;
   if(examLoaderHideTimer){clearTimeout(examLoaderHideTimer);examLoaderHideTimer=null;}
   if(!examLoaderManual&&!examLoaderShowTimer){
-    examLoaderShowTimer=setTimeout(()=>{examLoaderShowTimer=null;if(examLoaderPending>0&&!examLoaderManual)paintExamLoader('Working on your study space','Your request is being processed. This may take a moment.','Connecting securely…');},220);
+    examLoaderShowTimer=setTimeout(()=>{examLoaderShowTimer=null;if(examLoaderPending>0&&!examLoaderManual)paintExamLoader('Working on your study space','Your request is being processed. This may take a moment.','Connecting securely…');},360);
   }
 }
 function endTrackedRequest() {
@@ -2186,7 +2255,7 @@ function endTrackedRequest() {
     if(examLoaderShowTimer){clearTimeout(examLoaderShowTimer);examLoaderShowTimer=null;}
     if(!examLoaderManual){
       if(examLoaderHideTimer)clearTimeout(examLoaderHideTimer);
-      examLoaderHideTimer=setTimeout(()=>{if(!examLoaderManual&&examLoaderPending===0)document.getElementById('examLoader')?.classList.add('hidden');},260);
+      examLoaderHideTimer=setTimeout(()=>{if(!examLoaderManual&&examLoaderPending===0){document.getElementById('examLoader')?.classList.add('hidden');stopExamLoaderMotivation();}},260);
     }
   }
 }
@@ -2588,11 +2657,16 @@ async function buildWeeklyReportSnapshot(range) {
     .sort((a,b) => a.accuracy - b.accuracy).slice(0,5)
     .map(x => ({ subject: x.subject, accuracy: Number(x.accuracy.toFixed(1)), attempted: x.attempted }));
   const timer = await gas("getWeeklyTimerSummary", range);
+  let checklistDays=[];
+  let checklistDataAvailable=true;
+  try { const h=await gas('getTelegramChecklistHistory', range.weekStart, range.weekEnd); checklistDays=Array.isArray(h.days)?h.days.map(x=>x.date):[]; } catch(e) { checklistDataAvailable=false; console.warn('Checklist consistency unavailable for weekly snapshot:',e.message); }
+  const studyDateSet=new Set([...progress.map(r=>String(r.data.date).slice(0,10)),...checklistDays]);
   const avg = rows => {const scored=rows.filter(hasValidExamScore);return scored.length?scored.reduce((sum,r)=>sum+Number(r.data.score),0)/scored.length:null;};
   return {
     ...range,
     studentName: studentLabel || "Student",
-    studyDays: new Set(progress.map(r => String(r.data.date).slice(0,10))).size,
+    studyDays: studyDateSet.size,
+    checklistDataAvailable,
     progressEntries: progress.length,
     topicsCovered: new Set(progress.map(r => String(r.data.topic || "").trim()).filter(Boolean)).size,
     mcqAttempted: attempted, mcqCorrect: correct, mcqWrong: wrong,
@@ -2679,6 +2753,7 @@ function renderWeeklyReports() {
           <div class="stat"><span>GS mock average</span><strong>${Number(s.avgGsScore || 0).toFixed(1)}/200</strong></div>
           <div class="stat"><span>Total timer hours*</span><strong>${hours.toFixed(1)}</strong></div>
         </div>
+        ${s.checklistDataAvailable === false ? '<p class="muted">⚠ Telegram checklist history could not be loaded for this report; the study-day count may be incomplete.</p>' : ''}
         <div class="grid">
           <div class="stat"><span>Individual timer</span><strong>${individualHours.toFixed(1)} h</strong></div>
           <div class="stat"><span>Shared timer</span><strong>${sharedHours.toFixed(1)} h</strong></div>
@@ -2759,6 +2834,13 @@ async function refreshAll(options={}) {
     for(const row of result.records) {
       try { allRecords.push({...row,data:await decryptRow(row),decryptError:false}); }
       catch(e) { allRecords.push({...row,data:null,decryptError:true}); }
+    }
+    try {
+      const checklistHistory = await gas('getTelegramChecklistHistory', '0000-01-01', today());
+      telegramChecklistDays = Array.isArray(checklistHistory.days) ? checklistHistory.days : [];
+    } catch (checklistError) {
+      console.warn('Telegram checklist history could not be loaded:', checklistError.message);
+      telegramChecklistDays = [];
     }
     // Publish only aggregate counters and averages; never share source records,
     // notes, explanations, topic-level errors, or encrypted personal records.
@@ -3038,7 +3120,7 @@ function calendarEventColor(kind){
   return ({
     'planned-study':'#4f46e5','planned-checkpoint':'#d97706','planned-csat':'#0d9488',
     'personal-study':'#2563eb','personal-mock':'#7c3aed','personal-csat':'#0f766e',
-    'personal-pyq':'#0284c7','personal-revision':'#ca8a04','personal-error':'#dc2626'
+    'personal-pyq':'#0284c7','personal-revision':'#ca8a04','personal-error':'#dc2626','Important exam date':'#c45b70'
   })[kind]||'#64748b';
 }
 
@@ -3121,6 +3203,7 @@ function buildGoogleCalendarEvents(){
   const events=[];const add=(sourceKey,date,summary,description='',scope='personal')=>{if(!date||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(date)))return;events.push({sourceKey:String(sourceKey),date:String(date),summary:String(summary||'UPSC study event'),description:String(description||''),scope});};
   build108DayPlan().forEach(item=>{add(`plan108-${item.day}-study`,item.date,`UPSC Plan · Day ${item.day} · ${item.subject||''}`,`${item.phase||''}\n${item.focus||''}`,'shared');if(item.checkpoint)add(`plan108-${item.day}-checkpoint`,item.date,`UPSC Checkpoint · ${item.checkpoint}`,`Shared 108-day preparation plan · Day ${item.day}`,'shared');add(`plan108-${item.day}-csat`,item.date,'Daily CSAT practice · 30 minutes','Shared daily CSAT practice reminder.','shared');});
   MOCK_DATES.forEach((date,i)=>add(`scheduled-gs-mock-${i+1}`,date,`Scheduled GS full-length mock ${i+1}`,'Scheduled mock from the shared preparation calendar.','shared'));
+  (sharedMasterPlan.importantDates||[]).forEach((item,i)=>add(`prelims-important-${item.id||i}`,item.date,item.title,`${item.type||'Prelims milestone'}${item.notes?'\n'+item.notes:''}`,'shared'));
   (allRecords||[]).filter(r=>r&&r.data&&mine(r)).forEach(r=>{const meta=calendarEventMeta(r);if(!meta||!meta.date)return;const id=String(r.recordId||`${r.recordType}-${meta.date}-${meta.label}`).slice(0,250);add(`personal-${r.recordType}-${id}`,meta.date,meta.label,`Personal ${r.recordType} entry recorded in UPSC Prelims Preparation Studio.`,'personal');});
   const unique=new Map();events.forEach(e=>unique.set(e.scope+':'+e.sourceKey,e));return [...unique.values()];
 }
@@ -3230,6 +3313,7 @@ function renderCalendar() {
     if(event)add(event.date,event.label,event.kind);
   });
   MOCK_DATES.forEach((d,i)=>add(d,`Scheduled GS full-length mock ${i+1}`,'Planned mock'));
+  (sharedMasterPlan.importantDates||[]).forEach(item=>add(item.date,`PRELIMS MILESTONE · ${item.title}${item.type?' · '+item.type:''}${item.notes?' — '+item.notes:''}`,'Important exam date'));
   const start=(first.getDay()+6)%7;
   let cells='<div class="tablewrap"><table class="calendar"><thead><tr>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<th>${x}</th>`).join('')+'</tr></thead><tbody><tr>';
   for(let i=0;i<start;i++)cells+='<td></td>';
@@ -3317,7 +3401,22 @@ function renderMockSyllabusCorrelation() {
   myRows('progress').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
   myRows('error').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
   myRows('revision').filter(mine).forEach(r=>addTopic(r.data?.subject,r.data?.topic));
-  const mocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const recordedMocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r));
+  const mriRecords=myRows('mri').filter(r=>mine(r)&&r.data&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.data.date||''))&&Number.isFinite(Number(r.data.score))&&Number(r.data.score)>=0&&Number(r.data.score)<=200);
+  // Fortune comprehensive GS + CSAT papers scheduled on the same date form one full-mock sitting.
+  // Keep the GS mark as the GS score and the CSAT mark as the separate qualifying-gate score.
+  const comprehensivePairs=[];
+  if(typeof FORTUNE_PTS!=='undefined'){
+    const gsTests=FORTUNE_PTS.filter(t=>t[3]==='GS'&&/Comprehensive/i.test(t[2]));
+    gsTests.forEach(gs=>{
+      const csat=FORTUNE_PTS.find(t=>t[1]===gs[1]&&t[3]==='CSAT');
+      if(!csat)return;
+      const gsMri=mriRecords.filter(r=>String(r.data.testCode||'')===gs[0]&&r.data.paper==='GS').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+      const csatMri=mriRecords.filter(r=>String(r.data.testCode||'')===csat[0]&&r.data.paper==='CSAT').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+      if(gsMri&&csatMri)comprehensivePairs.push({date:gs[1],gs,csat,gsMri,csatMri});
+    });
+  }
+  const mocks=[...recordedMocks,...comprehensivePairs.filter(p=>!recordedMocks.some(r=>String(r.data.date||'')===p.date)).map(p=>({data:{date:p.date,name:`Fortune ${p.gs[0]} + ${p.csat[0]} Comprehensive GS + CSAT`,score:Number(p.gsMri.data.score)},_fromMriPair:true}))].sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
   const matched=new Map(),unmatched=[];
   mocks.forEach(r=>{
     const raw=String(r.data?.weak||'').trim();if(!raw)return;
@@ -3343,34 +3442,68 @@ function renderPrelimsReadiness() {
   if(!summary||!componentsHost||!actionsHost)return;
   const rows=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker');
   const decided=rows.reduce((n,r)=>n+(Number(r.data.correct)||0)+(Number(r.data.wrong)||0),0),correct=rows.reduce((n,r)=>n+(Number(r.data.correct)||0),0);
-  const mocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const recordedMocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r));
+  const mriRecords=myRows('mri').filter(r=>mine(r)&&r.data&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.data.date||''))&&Number.isFinite(Number(r.data.score))&&Number(r.data.score)>=0&&Number(r.data.score)<=200);
+  // Fortune comprehensive GS + CSAT papers scheduled on the same date form one full-mock sitting.
+  // Keep the GS mark as the GS score and the CSAT mark as the separate qualifying-gate score.
+  const comprehensivePairs=[];
+  if(typeof FORTUNE_PTS!=='undefined'){
+    const gsTests=FORTUNE_PTS.filter(t=>t[3]==='GS'&&/Comprehensive/i.test(t[2]));
+    gsTests.forEach(gs=>{
+      const csat=FORTUNE_PTS.find(t=>t[1]===gs[1]&&t[3]==='CSAT');
+      if(!csat)return;
+      const gsMri=mriRecords.filter(r=>String(r.data.testCode||'')===gs[0]&&r.data.paper==='GS').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+      const csatMri=mriRecords.filter(r=>String(r.data.testCode||'')===csat[0]&&r.data.paper==='CSAT').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+      if(gsMri&&csatMri)comprehensivePairs.push({date:gs[1],gs,csat,gsMri,csatMri});
+    });
+  }
+  const mocks=[...recordedMocks,...comprehensivePairs.filter(p=>!recordedMocks.some(r=>String(r.data.date||'')===p.date)).map(p=>({data:{date:p.date,name:`Fortune ${p.gs[0]} + ${p.csat[0]} Comprehensive GS + CSAT`,score:Number(p.gsMri.data.score)},_fromMriPair:true}))].sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
   const revisions=myRows('revision').filter(mine),completed=revisions.filter(r=>r.data?.completed),scored=completed.filter(r=>r.data.recallScore!==''&&r.data.recallScore!=null&&Number.isFinite(Number(r.data.recallScore))&&Number(r.data.recallScore)>=0&&Number(r.data.recallScore)<=100);
   const errors=myRows('error').filter(mine),syllabusRows=myRows('syllabus').filter(mine);
   const latestSyllabus=new Map();syllabusRows.forEach(r=>{const k=`${String(r.data.subject||'').toLowerCase()}|${String(r.data.topic||'').toLowerCase()}`;if(!latestSyllabus.has(k)||String(r.data.date||'')>=String(latestSyllabus.get(k).data.date||''))latestSyllabus.set(k,r);});
   const master=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;let totalTopics=0,completedTopics=0,trackedTopics=0;
   Object.entries(master).forEach(([subject,topics])=>(topics||[]).forEach(topic=>{totalTopics++;const r=latestSyllabus.get(`${subject.toLowerCase()}|${String(topic).toLowerCase()}`);if(r){trackedTopics++;if(isSyllabusStatusComplete(r.data.status))completedTopics++;}}));
-  const csatMocks=myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
+  const recordedCsatMocks=myRows('csatmock').filter(r=>mine(r)&&hasValidExamScore(r));
+  // A Fortune comprehensive CSAT MRI is a CSAT mock result in its own right.
+  // It does not depend on the GS MRI being saved; only the paired GS mock count requires both papers.
+  const comprehensiveCsatMocks=[];
+  if(typeof FORTUNE_PTS!=='undefined'){
+    const comprehensiveGs=FORTUNE_PTS.filter(t=>t[3]==='GS'&&/Comprehensive/i.test(t[2]));
+    comprehensiveGs.forEach(gs=>{
+      const csat=FORTUNE_PTS.find(t=>t[1]===gs[1]&&t[3]==='CSAT');
+      if(!csat)return;
+      const csatMri=mriRecords.filter(r=>String(r.data.testCode||'')===csat[0]&&r.data.paper==='CSAT').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))[0];
+      if(csatMri)comprehensiveCsatMocks.push({data:{date:gs[1],name:`Fortune ${csat[0]} Comprehensive CSAT`,score:Number(csatMri.data.score),testCode:csat[0]},_fromMriPair:true});
+    });
+  }
+  const csatMocks=[...recordedCsatMocks,...comprehensiveCsatMocks.filter(p=>!recordedCsatMocks.some(r=>String(r.data.date||'')===p.data.date))].sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')));
   const csatLatest=csatMocks[0],csatTwo=csatMocks.slice(0,2);
   const readinessDaysAgo=iso=>{if(!iso)return null;const d=new Date(String(iso)+'T00:00:00');return Number.isNaN(d.getTime())?null:Math.floor((new Date(today()+'T00:00:00')-d)/86400000);};
   const studyDays=new Set(rows.filter(r=>r.data.date&&readinessDaysAgo(r.data.date)!==null&&readinessDaysAgo(r.data.date)>=0&&readinessDaysAgo(r.data.date)<28).map(r=>r.data.date)).size;
   const components=[];
   const add=(name,weight,score,evidence,action)=>{if(score===null||!Number.isFinite(score))return;components.push({name,weight,score:Math.max(0,Math.min(100,score)),evidence,action});};
-  if(mocks.length){const recent=mocks.slice(0,3),mean=recent.reduce((n,r)=>n+Number(r.data.score),0)/recent.length;add('GS mock performance',25,mean/200*100,`${recent.length} latest mock(s); average ${mean.toFixed(1)}/200`,'Review the latest mock and address the lowest-scoring areas.');}
-  if(decided>=5)add('Topic MCQ accuracy',20,correct/decided*100,`${decided} decided topic-level MCQs; ${(correct/decided*100).toFixed(1)}% accuracy`,'Practise weak topics with timed, topic-specific MCQ sets.');
+  if(mocks.length){const recent=mocks.slice(0,3),mean=recent.reduce((n,r)=>n+Number(r.data.score),0)/recent.length;add('GS mock performance',20,mean/200*100,`${recent.length} latest mock(s); average ${mean.toFixed(1)}/200`,'Review the latest mock and address the lowest-scoring areas.');}
+  if(decided>=5)add('Topic MCQ accuracy',15,correct/decided*100,`${decided} decided topic-level MCQs; ${(correct/decided*100).toFixed(1)}% accuracy`,'Practise weak topics with timed, topic-specific MCQ sets.');
   if(totalTopics>0&&trackedTopics>0){const progressScore=completedTopics/totalTopics*100;add('Syllabus milestone coverage',15,progressScore,`${completedTopics}/${totalTopics} master-syllabus topics marked complete; ${trackedTopics} tracked`,'Update topic status and confidence only after completing the milestone.');}
-  if(scored.length){const mean=scored.reduce((n,r)=>n+Number(r.data.recallScore),0)/scored.length;add('Revision recall',15,mean,`${scored.length} completed revisions with recall scores; average ${mean.toFixed(1)}/100`,'Use active recall and record a score after each completed revision.');}
+  if(scored.length){const mean=scored.reduce((n,r)=>n+Number(r.data.recallScore),0)/scored.length;add('Revision recall',10,mean,`${scored.length} completed revisions with recall scores; average ${mean.toFixed(1)}/100`,'Use active recall and record a score after each completed revision.');}
   const pyqs=myRows('pyq').filter(mine),pyqTopics=new Set(pyqs.map(r=>`${String(r.data.subject||'').toLowerCase()}|${String(r.data.topic||'').toLowerCase()}`).filter(k=>!k.endsWith('|')));
   if(pyqs.length)add('PYQ engagement',10,Math.min(100,pyqTopics.size/Math.max(1,totalTopics)*100),`${pyqs.length} PYQ log(s) across ${pyqTopics.size} distinct subject-topic pair(s); no unlogged PYQs assumed`,'Continue PYQs topic-wise and log years and question counts accurately.');
+  if(mriRecords.length){
+    const recentMri=mriRecords.slice().sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||''))).slice(0,3);
+    const mriMean=recentMri.reduce((n,r)=>n+Math.max(0,Math.min(200,Number(r.data.score)||0)),0)/recentMri.length;
+    const pairedCount=comprehensivePairs.filter(p=>recentMri.some(r=>r.recordId===p.gsMri.recordId||r.recordId===p.csatMri.recordId)).length;
+    add('MRI test performance',15,mriMean/200*100,`${recentMri.length} latest MRI evaluation(s); average ${mriMean.toFixed(1)}/200${pairedCount?`; includes ${pairedCount} paired Fortune comprehensive sitting(s)`:''}`,'Use MRI root-cause analysis and the recorded action plan to improve the next test.');
+  }
   if(errors.length){const resolved=errors.filter(r=>r.data?.resolved).length;add('Error-resolution discipline',10,resolved/errors.length*100,`${resolved}/${errors.length} logged errors marked resolved`,'Revisit unresolved errors and mark them resolved only after correcting the underlying concept.');}
   if(rows.length){add('Study consistency',5,studyDays/28*100,`${studyDays} distinct study-log days in the last 28 days`,'Build a sustainable, regular study rhythm and log study days.');}
   const totalWeight=components.reduce((n,c)=>n+c.weight,0),index=totalWeight?components.reduce((n,c)=>n+c.score*c.weight,0)/totalWeight:null,coverage=totalWeight/100*100;
   const status=index===null?'Insufficient data':index>=75?'Strong recorded preparation':index>=60?'Developing readiness':'Needs focused improvement';
   let csatStatus='No CSAT mock recorded';if(csatLatest)csatStatus=Number(csatLatest.data.score)>=66.67?'Latest mock above qualifying mark':'Latest mock below qualifying mark';
   if(csatTwo.length===2&&csatTwo.every(r=>Number(r.data.score)<66.67))csatStatus='Two latest mocks below qualifying mark';
-  summary.innerHTML=`<div class="grid"><div class="stat"><span>Prelims Readiness Index</span><strong>${index===null?'—':index.toFixed(1)+'/100'}</strong><span>${esc(status)}</span></div><div class="stat"><span>Evidence coverage</span><strong>${coverage.toFixed(0)}%</strong><span>${components.length}/7 components available</span></div><div class="stat"><span>GS mocks used</span><strong>${Math.min(mocks.length,3)}</strong><span>${mocks.length} valid score(s) logged</span></div><div class="stat"><span>CSAT gate</span><strong style="font-size:1rem">${esc(csatStatus)}</strong><span>Qualifying benchmark: 66.67/200</span></div></div><p class="muted">Index = weighted average of available components only. Missing components are not scored as zero. Coverage is the share of the full 100-point weight supported by data. GS mock component uses up to the latest 3 recorded scores; topic MCQ component requires at least 5 decided attempts. PYQ engagement measures the share of master-syllabus topics with at least one logged PYQ entry; it does not measure how many historical questions exist or have been solved.</p>`;
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Prelims Readiness Index</span><strong>${index===null?'—':index.toFixed(1)+'/100'}</strong><span>${esc(status)}</span></div><div class="stat"><span>Evidence coverage</span><strong>${coverage.toFixed(0)}%</strong><span>${components.length}/8 components available</span></div><div class="stat"><span>GS mocks used</span><strong>${Math.min(mocks.length,3)}</strong><span>${mocks.length} valid score(s) logged</span></div><div class="stat"><span>CSAT gate</span><strong style="font-size:1rem">${esc(csatStatus)}</strong><span>Qualifying benchmark: 66.67/200</span></div></div><p class="muted">Index = weighted average of available components only. Missing components are not scored as zero. Coverage is the share of the full 100-point weight supported by data. GS mock component uses up to the latest 3 recorded full-length scores; paired Fortune comprehensive GS + CSAT MRI evaluations count as one full GS mock sitting, with the GS mark used for GS performance and the CSAT mark retained for the separate CSAT gate. MRI performance uses up to the latest 3 MRI scores. Topic MCQ component requires at least 5 decided attempts. PYQ engagement measures the share of master-syllabus topics with at least one logged PYQ entry; it does not measure how many historical questions exist or have been solved.</p>`;
   componentsHost.innerHTML='';components.forEach(c=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(c.name)}</b><b>${c.score.toFixed(1)}/100</b></div><div class="muted">Weight ${c.weight}% · ${esc(c.evidence)}</div><div class="progressbar"><i style="width:${c.score}%"></i></div>`;componentsHost.appendChild(d);});
   const latestMri=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')))[0];
-  const actions=[];if(latestMri){const md=latestMri.data||{},diag=md.csatDiagnostics||{};if((diag.preparationRating!==''&&diag.preparationRating!=null&&Number(diag.preparationRating)<=2)||(diag.practiceRating!==''&&diag.practiceRating!=null&&Number(diag.practiceRating)<=2)||diag.timeManagement==='Poor'||(diag.stress!==''&&diag.stress!=null&&Number(diag.stress)>=4))actions.push('Review the latest MRI diagnostic signals and complete its recorded improvement action plan.');}if(!mocks.length)actions.push('Record GS full-length mock scores to establish the exam-performance baseline.');if(decided<5)actions.push('Log at least five topic-specific decided MCQs before accuracy is used in the index.');if(totalTopics&&!trackedTopics)actions.push('Start updating the master-syllabus topic tracker.');if(!scored.length)actions.push('Record recall scores when completing revisions.');if(!pyqs.length)actions.push('Begin logging topic-wise PYQ work.');if(!errors.length)actions.push('Use the error lab to capture recurring mistakes; no errors is not assumed to mean zero errors.');if(!csatLatest||Number(csatLatest.data.score)<66.67)actions.push('Treat CSAT as a separate qualifying gate and work towards consistent scores above 66.67/200.');if(!actions.length)actions.push('Maintain the routine, review weak topics, and verify readiness across multiple fresh mocks.');
+  const actions=[];if(latestMri){const md=latestMri.data||{},diag=md.csatDiagnostics||{};if((diag.preparationRating!==''&&diag.preparationRating!=null&&Number(diag.preparationRating)<=2)||(diag.practiceRating!==''&&diag.practiceRating!=null&&Number(diag.practiceRating)<=2)||diag.timeManagement==='Poor'||(diag.stress!==''&&diag.stress!=null&&Number(diag.stress)>=4))actions.push('Review the latest MRI diagnostic signals and complete its recorded improvement action plan.');}if(!mriRecords.length)actions.push('Complete and save MRI evaluations so test performance and diagnostic evidence contribute to readiness.');if(!mocks.length)actions.push('Record GS full-length mock scores to establish the exam-performance baseline.');if(decided<5)actions.push('Log at least five topic-specific decided MCQs before accuracy is used in the index.');if(totalTopics&&!trackedTopics)actions.push('Start updating the master-syllabus topic tracker.');if(!scored.length)actions.push('Record recall scores when completing revisions.');if(!pyqs.length)actions.push('Begin logging topic-wise PYQ work.');if(!errors.length)actions.push('Use the error lab to capture recurring mistakes; no errors is not assumed to mean zero errors.');if(!csatLatest||Number(csatLatest.data.score)<66.67)actions.push('Treat CSAT as a separate qualifying gate and work towards consistent scores above 66.67/200.');if(!actions.length)actions.push('Maintain the routine, review weak topics, and verify readiness across multiple fresh mocks.');
   actionsHost.innerHTML='<h3>Next actions from recorded evidence</h3>'+actions.map(a=>`<div class="entry">${esc(a)}</div>`).join('');
 }
 
@@ -3453,15 +3586,15 @@ function renderConsistencyBacklog() {
   const summary=document.getElementById('consistencyBacklogSummary'),details=document.getElementById('consistencyBacklogDetails');
   if(!summary||!details)return;
   const logs=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker'&&r.data?.date);
-  const dateSet=new Set(logs.map(r=>r.data.date));
+  const dateSet=new Set([...logs.map(r=>String(r.data.date).slice(0,10)),...telegramChecklistDays.map(x=>String(x.date).slice(0,10))]);
   const daysAgo=iso=>{const d=new Date(String(iso)+'T00:00:00');return Number.isNaN(d.getTime())?9999:Math.floor((new Date(today()+'T00:00:00')-d)/86400000);};
   const last7=new Set([...dateSet].filter(d=>daysAgo(d)>=0&&daysAgo(d)<7)).size,last28=new Set([...dateSet].filter(d=>daysAgo(d)>=0&&daysAgo(d)<28)).size;
   const revisions=myRows('revision').filter(r=>mine(r)&&!r.data.completed),overdue=revisions.filter(r=>r.data.dueDate&&r.data.dueDate<today()),upcoming=revisions.filter(r=>r.data.dueDate&&r.data.dueDate>=today());
   const openErrors=myRows('error').filter(r=>mine(r)&&!r.data.resolved),dueErrors=openErrors.filter(r=>r.data.revisit&&r.data.revisit<=today());
   const latestSyllabus=new Map();myRows('syllabus').filter(mine).forEach(r=>{const k=String(r.data.subject||'')+'|'+String(r.data.topic||'');if(!latestSyllabus.has(k)||String(r.data.date||'')>=String(latestSyllabus.get(k).data.date||''))latestSyllabus.set(k,r);});
   let incompleteTopics=0,totalTopics=0;Object.entries(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS).forEach(([subject,topics])=>(topics||[]).forEach(topic=>{totalTopics++;const r=latestSyllabus.get(subject+'|'+topic);if(!r||!isSyllabusStatusComplete(r.data.status))incompleteTopics++;}));
-  summary.innerHTML=`<div class="grid"><div class="stat"><span>Study-log days · 7d</span><strong>${last7}/7</strong></div><div class="stat"><span>Study-log days · 28d</span><strong>${last28}/28</strong></div><div class="stat"><span>Overdue revisions</span><strong>${overdue.length}</strong></div><div class="stat"><span>Open errors</span><strong>${openErrors.length}</strong></div></div>`;
-  details.innerHTML=`<div class="entry"><div class="topline"><b>Revision backlog</b><b>${revisions.length} pending</b></div><div class="muted">${overdue.length} overdue · ${upcoming.length} upcoming</div><div class="progressbar"><i style="width:${revisions.length?overdue.length/revisions.length*100:0}%"></i></div></div><div class="entry"><div class="topline"><b>Error-resolution backlog</b><b>${openErrors.length} unresolved</b></div><div class="muted">${dueErrors.length} revisit date(s) due</div></div><div class="entry"><div class="topline"><b>Syllabus milestones</b><b>${incompleteTopics}/${totalTopics} not yet marked complete</b></div><div class="muted">Includes topics with no progress record; it is a tracking backlog, not proof they have not been studied.</div></div><div class="notice">Study consistency counts distinct dates with a personal daily progress record. It does not infer study activity from timer data or assume unlogged days were missed.</div>`;
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>Consistency days · 7d</span><strong>${last7}/7</strong></div><div class="stat"><span>Consistency days · 28d</span><strong>${last28}/28</strong></div><div class="stat"><span>Overdue revisions</span><strong>${overdue.length}</strong></div><div class="stat"><span>Open errors</span><strong>${openErrors.length}</strong></div></div>`;
+  details.innerHTML=`<div class="entry"><div class="topline"><b>Revision backlog</b><b>${revisions.length} pending</b></div><div class="muted">${overdue.length} overdue · ${upcoming.length} upcoming</div><div class="progressbar"><i style="width:${revisions.length?overdue.length/revisions.length*100:0}%"></i></div></div><div class="entry"><div class="topline"><b>Error-resolution backlog</b><b>${openErrors.length} unresolved</b></div><div class="muted">${dueErrors.length} revisit date(s) due</div></div><div class="entry"><div class="topline"><b>Syllabus milestones</b><b>${incompleteTopics}/${totalTopics} not yet marked complete</b></div><div class="muted">Includes topics with no progress record; it is a tracking backlog, not proof they have not been studied.</div></div><div class="notice">Consistency counts distinct dates with either a personal daily progress record or at least one completed item in your Telegram daily checklist. A date is counted once even if both sources are used. Timer activity alone does not count.</div>`;
 }
 
 let analyticsNeedsRender=true;
@@ -3630,11 +3763,53 @@ function saveAdminEditorModal(){
  closeAdminEditorModal();
 }
 function syncAdminPlanDraft(){const box=document.getElementById('masterPlan108');if(box)box.value=format108Plan(adminPlanDraft);}
+function renderAdminImportantDates(){
+  const host=document.getElementById('adminImportantDatesList');if(!host)return;
+  const items=Array.isArray(sharedMasterPlan.importantDates)?sharedMasterPlan.importantDates:[];
+  if(!items.length){host.innerHTML='<p class="muted">No important Prelims dates added yet.</p>';return;}
+  host.innerHTML=items.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(item=>`<div class="entry"><div class="topline"><b>${esc(item.title)}</b><span class="pill badge">${esc(item.type||'Milestone')}</span></div><div class="muted">${esc(item.date)}${item.notes?' · '+esc(item.notes):''}</div><div class="actions"><button type="button" class="btn btn-danger danger" onclick="deleteImportantPrelimsDate('${String(item.id).replace(/'/g,"\\'")}')">Remove date</button></div></div>`).join('');
+}
+async function saveImportantDates(nextItems){
+  if(!window.isAdmin)throw new Error('Administrator access is required.');
+  const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+  if(!existing)throw new Error('The shared master plan has not loaded. Reload the master plan and try again.');
+  const data={...sharedMasterPlan,importantDates:nextItems,updatedOn:today()};
+  await replaceRecord(existing,data);sharedMasterPlan=data;await refreshAll();renderAdminImportantDates();renderCalendar();
+}
+async function addImportantPrelimsDate(){
+  const status=document.getElementById('importantDatesStatus');
+  try{
+    if(!window.isAdmin)throw new Error('Administrator access is required.');
+    const title=String(document.getElementById('importantDateTitle')?.value||'').trim();
+    const date=String(document.getElementById('importantDateValue')?.value||'');
+    const type=String(document.getElementById('importantDateType')?.value||'Other');
+    const notes=String(document.getElementById('importantDateNotes')?.value||'').trim();
+    if(!title)throw new Error('Enter an event title.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)throw new Error('Choose a valid date.');
+    const items=Array.isArray(sharedMasterPlan.importantDates)?sharedMasterPlan.importantDates.slice():[];
+    if(items.length>=100)throw new Error('A maximum of 100 important dates can be stored.');
+    if(items.some(x=>x.date===date&&String(x.title).toLowerCase()===title.toLowerCase()))throw new Error('This event is already listed for that date.');
+    const id='prelims_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+    items.push({id,title,date,type,notes});
+    status.textContent='Saving shared important date…';status.className='notice';
+    await saveImportantDates(items);
+    document.getElementById('importantDateTitle').value='';document.getElementById('importantDateNotes').value='';
+    status.textContent='Important date saved. It now appears in both students’ monthly calendars. Sync Google Calendar to publish it there.';status.className='notice ok';
+  }catch(error){status.textContent=error.message||'Could not save the important date.';status.className='notice warn';}
+}
+async function deleteImportantPrelimsDate(id){
+  if(!window.isAdmin)return;
+  if(!confirm('Remove this important date from the shared calendar?'))return;
+  const status=document.getElementById('importantDatesStatus');
+  try{const items=(sharedMasterPlan.importantDates||[]).filter(x=>String(x.id)!==String(id));await saveImportantDates(items);status.textContent='Important date removed from the shared calendar. Sync Google Calendar to remove its managed event.';status.className='notice ok';}
+  catch(error){status.textContent=error.message||'Could not remove the important date.';status.className='notice warn';}
+}
+
 async function loadMasterPlan() {
   try {
     const rows=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
     if(rows.length) sharedMasterPlan=rows[0].data;
-    else sharedMasterPlan={syllabus:DEFAULT_SYLLABUS,phases:[]};
+    else sharedMasterPlan={syllabus:DEFAULT_SYLLABUS,phases:[],importantDates:[]};
     adminSyllabusDraft=JSON.parse(JSON.stringify(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS));
     adminSyllabusSources=JSON.parse(JSON.stringify(sharedMasterPlan.sources||{}));
     syncAdminSyllabusDraft();renderAdminSyllabusEditor();
@@ -3649,11 +3824,12 @@ async function loadMasterPlan() {
       '15 Apr onward: Separate full-length mock phase; comprehensive tests are not part of the 108-day plan'
     ]).slice();renderAdminPhaseNotes();
     adminPlanDraft=build108DayPlan().map(x=>({...x}));
+    if(window.isAdmin){try{await gas('saveTelegramDailyPlan',adminPlanDraft);}catch(syncError){console.warn('Telegram daily checklist plan sync:',syncError.message);}}
     const planBox=document.getElementById('masterPlan108');
     if(planBox && window.isAdmin) planBox.value=format108Plan(adminPlanDraft);
     refreshAdminSubjectFilter();renderAdminPlanEditor();
     populateSyllabusSelectors();
-    renderSyllabus();renderSubjectTracker();
+    renderSyllabus();renderSubjectTracker();renderAdminImportantDates();
   } catch(e) { console.warn('Master plan load:',e); }
 }
 async function saveMasterPlan() {
@@ -3665,11 +3841,13 @@ async function saveMasterPlan() {
     const phases=adminPhaseDraft.map(x=>x.trim()).filter(Boolean);
     const plan108=parse108Plan(document.getElementById('masterPlan108').value);
     const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
-    const data={syllabus,sources:JSON.parse(JSON.stringify(adminSyllabusSources||{})),phases,plan108,updatedOn:today()};
+    const data={...sharedMasterPlan,syllabus,sources:JSON.parse(JSON.stringify(adminSyllabusSources||{})),phases,plan108,importantDates:Array.isArray(sharedMasterPlan.importantDates)?sharedMasterPlan.importantDates:[],updatedOn:today()};
     if(existing) await replaceRecord(existing,data);
     else await createRecord('masterplan',data,'masterPlanStatus');
     sharedMasterPlan=data;
-    const el=document.getElementById('masterPlanStatus');el.textContent='Shared syllabus and 108-day plan saved for both students. Historical progress has been preserved.';el.className='notice ok';
+    let checklistSync='';
+    try{await gas('saveTelegramDailyPlan',plan108);}catch(syncError){checklistSync=' The Telegram daily checklist plan could not be refreshed: '+syncError.message;}
+    const el=document.getElementById('masterPlanStatus');el.textContent='Shared syllabus and 108-day plan saved for both students. Historical progress has been preserved.'+checklistSync;el.className=checklistSync?'notice warn':'notice ok';
     await refreshAll();
   } catch(e) { const el=document.getElementById('masterPlanStatus');el.textContent=e.message;el.className='notice warn'; }
 }
@@ -4278,7 +4456,7 @@ async function loadAdminSettings() {
   if(!window.isAdmin)return;
   try {
     const r=await gas('getAdminSettings'),s=r.schedule;
-    [['Daily','daily'],['Csat','csat'],['Revision','revision'],['Mock','mock']].forEach(([cap,k])=>{
+    [['Daily','daily'],['Newspaper','newspaper'],['Csat','csat'],['Revision','revision'],['Mock','mock']].forEach(([cap,k])=>{
       document.getElementById('s'+cap+'Enabled').checked=!!s[k].enabled;
       document.getElementById('s'+cap+'Time').value=s[k].time;
     });
@@ -4291,6 +4469,7 @@ async function loadAdminSettings() {
 async function saveTelegramSchedule() {
   const schedule={timezone:'Asia/Kolkata',
     daily:{enabled:document.getElementById('sDailyEnabled').checked,time:document.getElementById('sDailyTime').value},
+    newspaper:{enabled:document.getElementById('sNewspaperEnabled').checked,time:document.getElementById('sNewspaperTime').value},
     csat:{enabled:document.getElementById('sCsatEnabled').checked,time:document.getElementById('sCsatTime').value},
     revision:{enabled:document.getElementById('sRevisionEnabled').checked,time:document.getElementById('sRevisionTime').value},
     mock:{enabled:document.getElementById('sMockEnabled').checked,time:document.getElementById('sMockTime').value,daysBefore:Number(document.getElementById('sMockDays').value)}};

@@ -1,6 +1,6 @@
 # UPSC Study Timer — Telegram Group Buttons
 
-The timer is controlled from an inline-button panel posted by the bot in the configured Telegram group. Students do not need to type timer commands.
+The timer is controlled from an inline-button panel posted by the bot in the configured Telegram group. Students do not need to type timer commands. The same webhook also handles the interactive daily study checklist; see `README_TELEGRAM_DAILY_CHECKLIST_PERSISTENCE.md`.
 
 ## Button panel
 
@@ -9,7 +9,7 @@ The panel contains separate controls for:
 - **My timer** — actions apply only to the approved student who taps the button.
 - **Shared timer** — one shared session for both students; the session is stored and logged once.
 
-Each timer has **Start**, **Pause**, **Resume**, **Stop**, and **Status** buttons. After a button is tapped, the bot updates the panel with the timer state and elapsed time.
+Each timer has **Start**, **Pause**, **Resume**, **Stop**, and **Status** buttons. After a button is tapped, the bot updates the panel with the timer state and elapsed time. Individual timer updates identify the student who performed the action; shared timer updates remain labelled as shared.
 
 Only the two IDs in `ALLOWED_TELEGRAM_IDS` and button taps made in `TELEGRAM_GROUP_CHAT_ID` are accepted. Either approved student can control the shared timer. The bot does not disclose private study records.
 
@@ -29,7 +29,7 @@ See `README_TELEGRAM_ADMIN_RESETS.md` for exact reset scope and deployment instr
 
 ## Deployment
 
-1. Copy the updated `Apps_Script_Storage_Isolation.gs` into the existing Apps Script project and deploy a new web-app version. Do not run `setupDatabase()` or change `KDF_SALT`.
+1. Replace the canonical `Google_Apps_Script_Backend.gs` in the existing Apps Script project with the complete file from this release and deploy a new web-app version. `Apps_Script_Storage_Isolation.gs` is only a placeholder; do not use it as the backend. Do not run `setupDatabase()` or change `KDF_SALT`.
 2. Deploy the complete `UPSC-preparation` folder to the existing GitHub repository / Netlify site.
 3. Confirm the existing Telegram and API environment variables remain configured in Netlify and redeploy.
 4. Sign in to the website as the admin, open **Study timer**, and click **Post timer buttons to Telegram group**. This registers the webhook and posts the inline-button panel.
@@ -57,3 +57,16 @@ Telegram privacy mode can remain enabled because the bot receives button callbac
 - Start, pause, resume, stop, and status return the expected state and elapsed time.
 - An unapproved group member cannot change timer state.
 - A button tap from another chat is rejected.
+
+## v39 migration
+
+Timer and daily-checklist interactions have moved from Telegram inline callbacks into `public/telegram-mini-app.html`. Use the Mini App for personal/shared timers and checklist completion. Old timer/checklist buttons are now rejected with a migration notice. The admin reset callback controls remain. Scheduled reminders continue as separate ordinary group messages, with the daily reminder linking to the Mini App. See `README_TELEGRAM_MINI_APP-v39.md` for BotFather and deployment setup.
+
+
+## v40 reliability fixes
+
+The Mini App daily-plan route and checklist toggle argument contract are corrected. Timer transition metadata is now generated atomically under the Apps Script timer lock; announcements are sent only when the underlying timer actually changes. The Mini App includes retry and authoritative refresh behavior. See `README_TELEGRAM_MINI_APP-v40.md`.
+
+
+## v42 group Mini App entry point
+The timer bot setup posts or updates a reusable group message with a Telegram Mini App deep-link button and attempts to pin it. Grant the bot pin-message permission in the group and rerun the admin setup action if the pin attempt reports a warning.
