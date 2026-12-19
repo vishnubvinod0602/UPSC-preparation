@@ -313,7 +313,14 @@
     .admin-empty{padding:24px;text-align:center;color:#84938d;font-size:11px;border:1px dashed #dbe5e0;border-radius:12px}
     @media(max-width:650px){.admin-day-row{grid-template-columns:42px 1fr auto;gap:8px}.admin-day-date{grid-column:2}.admin-day-main{grid-column:1/-1;grid-row:2}.admin-day-row button{grid-column:3;grid-row:1}.admin-phase-grid,.admin-modal-grid{grid-template-columns:1fr}.admin-modal-grid .wide{grid-column:auto}.admin-editor-modal{padding:17px}}
 
-    /* MRI dashboard charts */
+    .mri-advanced-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-top:16px}
+.mri-insight-kpi{min-width:0;padding:14px;border:1px solid var(--line,#e4e7ec);border-radius:12px;background:var(--surface,#fff)}
+.mri-insight-kpi span{display:block;color:var(--muted,#667085);font-size:11px;font-weight:700;letter-spacing:.03em}
+.mri-insight-kpi strong{display:block;margin-top:7px;color:var(--ink,#1d2939);font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.mri-insight-kpi small{display:block;margin-top:5px;color:var(--muted,#667085);font-size:11px;line-height:1.45}
+.nav-group-label{padding:12px 10px 4px;color:var(--muted,#667085);font-size:9px;font-weight:900;letter-spacing:.13em;text-transform:uppercase}
+body.is-authenticated #workspaceSidebar:not(.menu-open) .nav-group-label{display:none!important}
+/* MRI dashboard charts */
     .mri-chart-grid { align-items:stretch; }
     .mri-chart-card { min-width:0; padding:15px; border:1px solid #e4e7ec; border-radius:13px; background:#fff; }
     .mri-chart-card h3 { margin:0 0 3px; color:#1d2939; }
@@ -1504,10 +1511,12 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
           <button type="button" class="sidebar-toggle btn btn-primary" id="sidebarToggle" onclick="toggleWorkspaceSidebar()" aria-label="Open navigation menu" aria-expanded="false" aria-controls="workspaceNavItems" title="Open navigation menu">☰</button>
         </div>
         <div id="workspaceNavItems" class="workspace-nav-items" inert>
+        <div class="nav-group-label">PLAN &amp; LEARN</div>
 <button class="tab active btn btn-primary" data-tab="dashboard" onclick="showTab('dashboard')"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-label">Overview</span></button>
         <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Syllabus</span></button>
         <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Subject tracker</span></button>
         <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">108-day plan</span></button>
+        <div class="nav-group-label">PRACTICE &amp; REVIEW</div>
         <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">Daily log</span></button>
         <button class="tab btn btn-primary" data-tab="timer" onclick="showTab('timer');loadTimerState()"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-label">Study timer</span></button>
         <button class="tab btn btn-primary" data-tab="mri" onclick="showTab('mri')"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-label">MRI evaluator</span></button>
@@ -1517,9 +1526,11 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
         <button class="tab btn btn-primary" data-tab="csat" onclick="showTab('csat')"><span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-label">CSAT daily</span></button>
         <button class="tab btn btn-primary" data-tab="pyq" onclick="showTab('pyq')"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">PYQs</span></button>
         <button class="tab btn btn-primary" data-tab="revision" onclick="showTab('revision')"><span class="nav-icon" aria-hidden="true">⟳</span><span class="nav-label">Revision</span></button>
+        <div class="nav-group-label">ANALYSE &amp; TRACK</div>
         <button class="tab btn btn-primary" data-tab="calendar" onclick="showTab('calendar')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-label">Calendar</span></button>
         <button class="tab btn btn-primary" data-tab="analytics" onclick="showTab('analytics')"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-label">Insights</span></button>
         <button class="tab btn btn-primary" data-tab="weeklyReport" onclick="showTab('weeklyReport')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">Weekly report</span></button>
+        <div class="nav-group-label">ACCOUNT &amp; ADMINISTRATION</div>
         <button class="tab btn btn-primary" data-tab="records" onclick="showTab('records')"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Records</span></button>
         <button class="tab btn btn-primary" data-tab="settings" onclick="showTab('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Settings</span></button>
         <button class="tab hidden btn btn-primary" id="adminTabButton" data-tab="admin" onclick="showTab('admin')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Admin</span></button>
@@ -1606,6 +1617,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
             <div class="mri-chart-card"><h3>Root-cause distribution</h3><p class="muted">Question counts recorded against each reason</p><div id="mriRootCauseChart" class="mri-chart" role="img" aria-label="MRI root cause distribution"></div></div>
             <div class="mri-chart-card"><h3>CSAT diagnostic profile</h3><p class="muted">Average self-ratings and three-round accuracy</p><div class="muted" style="margin-top:8px">Self-ratings · 1 to 5</div><div id="mriCsatRatingsChart" class="mri-chart" role="img" aria-label="MRI CSAT self-ratings"></div><div class="muted" style="margin-top:8px">Three-round accuracy · percentage</div><div id="mriCsatRoundsChart" class="mri-chart" role="img" aria-label="MRI CSAT three-round accuracy"></div></div>
           </div>
+          <div id="insightMriAdvancedInsights" class="mri-advanced-insights" aria-live="polite"></div>
           <div id="mriDashboardSummary" class="notice" style="margin-top:14px">Save MRI evaluations to populate these graphs.</div>
         </article>
 
@@ -4430,6 +4442,23 @@ function renderDashboardMRI(){
   const summaryText=!rows.length?'No MRI evaluations saved yet. Save your first GS / ART or CSAT evaluation to populate the charts.':`Your MRI data: ${rows.length} evaluation(s) · ${gs.length} GS / ART · ${cs.length} CSAT${gsAvg!==null?' · GS / ART average '+gsAvg.toFixed(1)+'/200':''}${csAvg!==null?' · CSAT average '+csAvg.toFixed(1)+'/200':''}.`;
   const chartMap={mriScoreTrendChart:scoreChart,mriSelfAssessmentChart:selfChart,mriRootCauseChart:rootChart,mriCsatRatingsChart:csatRatingsChart,mriCsatRoundsChart:csatRoundsChart,insightMriScoreTrendChart:scoreChart,insightMriSelfAssessmentChart:selfChart,insightMriRootCauseChart:rootChart,insightMriCsatRatingsChart:csatRatingsChart,insightMriCsatRoundsChart:csatRoundsChart};
   Object.entries(chartMap).forEach(([id,html])=>{const el=document.getElementById(id);if(el)el.innerHTML=html;});
+  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const weightedAccuracy=list=>{const p=list.map(r=>({c:Number(r.correct),a:Number(r.attempted)})).filter(x=>x.a>0&&x.c>=0&&x.c<=x.a);return p.length?100*p.reduce((s,x)=>s+x.c,0)/p.reduce((s,x)=>s+x.a,0):null;};
+  const last3=list=>list.slice(-3),delta=list=>list.length>1?Number(list.at(-1).score)-Number(list.at(-2).score):null;
+  const fmt=n=>n===null||!Number.isFinite(n)?'—':n.toFixed(1);
+  const gs3=last3(gs),cs3=last3(cs),gsChange=delta(gs),csChange=delta(cs);
+  const times=rows.map(r=>Number((r.paper==='CSAT'?r.csatDiagnostics:r.gsDiagnostics)?.totalTime)).filter(n=>Number.isFinite(n)&&n>0);
+  const avgTime=times.length?times.reduce((a,b)=>a+b,0)/times.length:null,topCause=causeItems[0];
+  const cards=[
+   ['Overall accuracy',weightedAccuracy(rows)===null?'—':fmt(weightedAccuracy(rows))+'%',`${rows.length} valid MRI records; weighted by attempted questions`],
+   ['GS / ART · last 3 average',gs3.length?fmt(gs3.reduce((s,r)=>s+Number(r.score),0)/gs3.length)+'/200':'—',gsChange===null?'Need at least two GS / ART tests':`Latest score change ${gsChange>=0?'+':''}${fmt(gsChange)} marks`],
+   ['CSAT · last 3 average',cs3.length?fmt(cs3.reduce((s,r)=>s+Number(r.score),0)/cs3.length)+'/200':'—',csChange===null?'Need at least two CSAT tests':`Latest score change ${csChange>=0?'+':''}${fmt(csChange)} marks`],
+   ['GS / ART accuracy',weightedAccuracy(gs)===null?'—':fmt(weightedAccuracy(gs))+'%',`${gs.length} GS / ART records`],
+   ['CSAT accuracy',weightedAccuracy(cs)===null?'—':fmt(weightedAccuracy(cs))+'%',`${cs.length} CSAT records`],
+   ['Average test time',avgTime===null?'—':fmt(avgTime)+' min',`${times.length} records with time recorded`],
+   ['Most frequent root cause',topCause?safe(topCause[0]):'—',topCause?`${topCause[1]} question(s) tagged across saved records`:'Add RCA question numbers to identify patterns']
+  ].map(([label,value,note])=>`<article class="mri-insight-kpi"><span>${label}</span><strong>${value}</strong><small>${note}</small></article>`).join('');
+  ['mriAdvancedInsights','insightMriAdvancedInsights'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=cards;});
   ['mriDashboardSummary','insightMriSummary'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=summaryText;});
 }
 
@@ -4849,7 +4878,7 @@ function mriPaperChanged(){
 }
 function updateMRI(){const a=Number(document.getElementById('mriAttempted').value)||0,c=Number(document.getElementById('mriCorrect').value)||0,w=Math.max(0,a-c),cs=document.getElementById('mriPaper').value==='CSAT';document.getElementById('mriWrong').textContent=w;document.getElementById('mriScore').textContent=(cs?2.5*c-(5/6)*w:2*c-(2/3)*w).toFixed(2)+' / 200';updateMriRcaCounts();}
 function clearMRI(){
-  MRI_EDIT_RECORD_ID=null;
+  MRI_EDIT_RECORD_ID=null;MRI_EDIT_ORIGINAL_TEST_CODE=null;
   const sb=document.getElementById('mriSaveButton');if(sb)sb.textContent='Save MRI evaluation';
   document.getElementById('mriCancelEdit')?.classList.add('hidden');
   const resetIds=['mriAttempted','mriCorrect','mriCoverage','mriClarity','mriPractice','mriReflection','mriOther','mriPreparation','mriPracticeCSAT','mriComp','mriLogic','mriQuant','mriTotalTime','mriCompTime','mriTimeManage','mriStress','mriEasy','mriTrap','mriR1Time','mriR1Acc','mriR2Time','mriR2Acc','mriR3Time','mriR3Acc','mriGsR1Time','mriGsR1Acc','mriGsR2Time','mriGsR2Acc','mriGsR3Time','mriGsR3Acc','mriGsTotalTime','mriGsTimeManage','mriGsStress','mriMentor','mriAction'];
@@ -4860,6 +4889,7 @@ function clearMRI(){
   setText('mriStatus','');
 }
 let MRI_EDIT_RECORD_ID=null;
+let MRI_EDIT_ORIGINAL_TEST_CODE=null;
 async function saveMRI(){
  const attempted=Number(document.getElementById('mriAttempted').value)||0,correct=Number(document.getElementById('mriCorrect').value)||0;
  if(correct>attempted)return setText('mriStatus','Correct cannot exceed attempted.');
@@ -4870,15 +4900,15 @@ async function saveMRI(){
  const rcaReasons=cs?['Carelessness']:MRI_RCA;
  const rca=rcaReasons.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:mriCountQuestionNumbers(v('mriRcaQ'+i))}));
  const csatRoundData={round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}},gsRoundData={round1:{time:v('mriGsR1Time'),accuracy:v('mriGsR1Acc')},round2:{time:v('mriGsR2Time'),accuracy:v('mriGsR2Acc')},round3:{time:v('mriGsR3Time'),accuracy:v('mriGsR3Acc')}};
- const data={testCode:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
+ const data={testCode:(MRI_EDIT_RECORD_ID&&MRI_EDIT_ORIGINAL_TEST_CODE)?MRI_EDIT_ORIGINAL_TEST_CODE:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
  if(!data.date||!data.testName)return setText('mriStatus','Test date and name are required.');
- if(MRI_EDIT_RECORD_ID){const row=myRows('mri').find(x=>String(x.recordId)===String(MRI_EDIT_RECORD_ID)&&mine(x));if(!row)return setText('mriStatus','The MRI record could not be found or is not yours. Refresh and try again.');await replaceRecord(row,data);MRI_EDIT_RECORD_ID=null;document.getElementById('mriSaveButton').textContent='Save MRI evaluation';document.getElementById('mriCancelEdit').classList.add('hidden');setText('mriStatus','MRI evaluation updated successfully.');}else{await createRecord('mri',data,'mriStatus');}renderMRIHistory();renderDashboardMRI();
+ if(MRI_EDIT_RECORD_ID){const row=myRows('mri').find(x=>String(x.recordId)===String(MRI_EDIT_RECORD_ID)&&mine(x));if(!row)return setText('mriStatus','The MRI record could not be found or is not yours. Refresh and try again.');await replaceRecord(row,data);MRI_EDIT_RECORD_ID=null;MRI_EDIT_ORIGINAL_TEST_CODE=null;document.getElementById('mriSaveButton').textContent='Save MRI evaluation';document.getElementById('mriCancelEdit').classList.add('hidden');setText('mriStatus','MRI evaluation updated successfully.');}else{await createRecord('mri',data,'mriStatus');}renderMRIHistory();renderDashboardMRI();
 }
 function renderMRIHistory(){
  const host=document.getElementById('mriHistory');if(!host)return;host.innerHTML='';
  const rows=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date).localeCompare(String(a.data.date)));
  if(!rows.length){host.textContent='No MRI evaluations saved yet.';return;}
- rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode||'MRI')} · ${esc(r.data.testName||'')}</b><span class="pill badge">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${Number(r.data.attempted)||0} attempted · ${Number(r.data.correct)||0} correct · ${Number(r.data.wrong)||0} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p><div class="actions"><button class="btn btn-subtle-neutral" onclick="editMRIRecord('${esc(r.recordId)}')">Edit</button><button class="btn btn-subtle-neutral" onclick="downloadMRIRecord('${esc(r.recordId)}')">Download PDF</button><button class="btn btn-danger" onclick="deleteMRIRecord('${esc(r.recordId)}')">Delete</button></div>`;host.appendChild(d);});
+ rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(r.data.testCode||'MRI')} · ${esc(r.data.testName||'')}</b><span class="pill badge">${esc(r.data.paper)} · ${esc(r.data.date)}</span></div><div class="muted">${Number(r.data.attempted)||0} attempted · ${Number(r.data.correct)||0} correct · ${Number(r.data.wrong)||0} wrong · Score ${fmt(r.data.score,2)}/200</div><p><b>Action:</b> ${esc(r.data.actionPlan||'Not entered')}</p><p><b>Reflection:</b> ${esc(r.data.personalReflection||'Not entered')}</p><div class="actions"><button class="btn btn-subtle-neutral" onclick="editMRIRecord('${esc(r.recordId)}')">Edit</button><button class="btn btn-subtle-neutral" onclick="downloadMRIRecord('${esc(r.recordId)}')">Print / Save PDF</button><button class="btn btn-danger" onclick="deleteMRIRecord('${esc(r.recordId)}')">Delete</button></div>`;host.appendChild(d);});
 }
 async function deleteMRIRecord(id){
  const row=myRows('mri').find(x=>String(x.recordId)===String(id)&&mine(x));
@@ -4915,8 +4945,13 @@ async function deleteMRIRecord(id){
 function cancelMRIEdit(){clearMRI();setText('mriStatus','Editing cancelled.');}
 function editMRIRecord(id){
  const row=myRows('mri').find(x=>String(x.recordId)===String(id)&&mine(x));if(!row)return alert('MRI record not found or access denied.');
- const d=row.data||{},cs=d.paper==='CSAT';MRI_EDIT_RECORD_ID=row.recordId;
+ const d=row.data||{},cs=d.paper==='CSAT';MRI_EDIT_RECORD_ID=row.recordId;MRI_EDIT_ORIGINAL_TEST_CODE=String(d.testCode||'').trim()||null;
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v==null?'':String(v);};
+ const testSelect=document.getElementById('mriTest');
+ if(testSelect&&testSelect.options.length){
+   const match=FORTUNE_PTS.findIndex(t=>String(t[0]).trim().toLowerCase()===String(d.testCode||'').trim().toLowerCase());
+   if(match>=0)testSelect.value=String(match);
+ }
  set('mriDate',d.date);set('mriName',d.testName);set('mriPaper',cs?'CSAT':'GS');set('mriAttempted',d.attempted);set('mriCorrect',d.correct);
  const sa=d.selfAssessment||{},gd=d.gsDiagnostics||{},cd=d.csatDiagnostics||{};
  set('mriCoverage',sa.contentCoverage);set('mriClarity',sa.conceptualClarity);set('mriPractice',sa.questionPractice);
