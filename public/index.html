@@ -508,7 +508,10 @@
     .subject-tracker-title{font-size:22px;font-weight:800;color:#183f37;letter-spacing:-.5px;margin:4px 0}
     .subject-tracker-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
     .tracker-chip{font-size:11px;padding:5px 9px;border-radius:20px;background:#e8f0eb;color:#345b4d;font-weight:700}
-    .tracker-table-wrap{overflow:auto;margin-top:14px;border:1px solid #e4e9e6;border-radius:10px}
+    .tracker-table-wrap{overflow:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-gutter:stable;margin-top:14px;border:1px solid #e4e9e6;border-radius:10px;max-width:100%;outline-offset:3px}
+    .tracker-table-wrap:focus-visible{outline:3px solid #2563eb}
+    .tracker-table-wrap::after{content:'On smaller screens, scroll horizontally to view all tracker columns.';display:none;padding:8px 10px;color:#334155;background:#eef4f1;font-size:11px;text-align:left}
+    @media(max-width:700px){.tracker-table-wrap::after{display:block}}
     .tracker-table{width:100%;min-width:920px;border-collapse:collapse;font-size:12px}
     .tracker-table th{background:#173e68;color:white;padding:10px 8px;text-align:center;white-space:nowrap}
     .tracker-table td{padding:8px;border-bottom:1px solid #e9eeeb;text-align:center;vertical-align:middle}
@@ -1331,6 +1334,52 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     .mri-insights-grid .dashdark-chart-card { min-width:0; }
     .mri-insights-grid .mri-chart { min-height:175px; }
     @media(max-width:700px) { .mri-insights-grid { grid-template-columns:1fr; } .session-lock-screen { min-height:calc(100dvh - 24px); } }
+
+    /* Subject tracker: restore helper text hidden by the compact authenticated-header rule,
+       and enforce readable contrast for every tracker surface in both themes. */
+    #signedIn #tab-subjectTracker .muted,
+    #signedIn #tab-subjectTracker .subject-tracker-head .muted {
+      display:block!important;color:#475569!important;font-size:12px!important;line-height:1.55!important;
+    }
+    #signedIn #tab-subjectTracker .section-kicker {color:#42665b!important;}
+    #signedIn #tab-subjectTracker h2,
+    #signedIn #tab-subjectTracker .subject-tracker-title {color:#173b35!important;}
+    #signedIn #tab-subjectTracker .subject-tracker-head {
+      background:#f4f8f5!important;border-color:#cbd8d0!important;
+    }
+    #signedIn #tab-subjectTracker label {color:#263b34!important;font-weight:750!important;}
+    #signedIn #tab-subjectTracker select.form-control {
+      color:#172b25!important;background:#fff!important;border:1px solid #aebfb5!important;
+    }
+    #signedIn #tab-subjectTracker select.form-control option {color:#172b25!important;background:#fff!important;}
+    #signedIn #tab-subjectTracker .tracker-chip {
+      color:#244b3c!important;background:#e2eee7!important;border:1px solid #c5d9cc!important;
+    }
+    #signedIn #tab-subjectTracker .tracker-kpi {
+      background:#fff!important;border-color:#d5dfd9!important;
+    }
+    #signedIn #tab-subjectTracker .tracker-kpi span {color:#475569!important;font-size:11px!important;}
+    #signedIn #tab-subjectTracker .tracker-kpi strong {color:#173e68!important;}
+    #signedIn #tab-subjectTracker .tracker-table-wrap {background:#fff!important;border-color:#cbd5d1!important;}
+    #signedIn #tab-subjectTracker .tracker-table {color:#263b34!important;background:#fff!important;}
+    #signedIn #tab-subjectTracker .tracker-table th {
+      color:#fff!important;background:#173e68!important;font-weight:750!important;
+    }
+    #signedIn #tab-subjectTracker .tracker-table td {color:#263b34!important;background:#fff!important;}
+    #signedIn #tab-subjectTracker .tracker-table tr:nth-child(even) td {background:#f5f8f6!important;}
+    #signedIn #tab-subjectTracker .tracker-table td:first-child {color:#173b35!important;}
+    #signedIn #tab-subjectTracker .tracker-table input[type=text] {
+      color:#172b25!important;background:#fff!important;border:1px solid #aebfb5!important;
+    }
+    #signedIn #tab-subjectTracker .tracker-table input[type=text]::placeholder {color:#64748b!important;opacity:1!important;}
+    #signedIn #tab-subjectTracker #subjectTrackerStatus {color:#245b43!important;}
+    @media(max-width:700px) {
+      #signedIn #tab-subjectTracker .subject-tracker-head > div:last-child {min-width:0;}
+      #signedIn #tab-subjectTracker .tracker-table {font-size:12px!important;}
+      #signedIn #tab-subjectTracker .tracker-table th,
+      #signedIn #tab-subjectTracker .tracker-table td {padding:9px 8px!important;}
+    }
+    #loginWelcomeName:not(:empty) {display:inline-block;margin-left:7px;color:#176b52;overflow-wrap:anywhere;}
 </style>
   <link rel="stylesheet" href="/dashdark/upsc-dashdark.css">
   <link rel="stylesheet" href="/dashdark/upsc-light-theme.css">
@@ -1380,7 +1429,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
       <div class="login-access-inner auth-card">
         <div class="login-access-icon" aria-hidden="true">↗</div>
         <div class="login-access-kicker">YOUR STUDY SPACE</div>
-        <h2>Welcome back.</h2>
+        <h2>Welcome back<span id="loginWelcomeName" aria-live="polite"></span>.</h2>
         <p class="login-access-copy sub">Sign in securely to continue your preparation.</p>
         <button id="passkeyLoginButton" class="login-telegram-button auth-submit btn btn-primary" onclick="startPasskeyLogin()"><span>Sign in and unlock with passkey</span><span class="login-button-arrow">→</span></button>
         <div class="login-secure-note"><span class="login-secure-dot"></span><span>Passkey sign-in identifies your account and unlocks its encrypted records.</span></div>
@@ -1559,7 +1608,7 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
             <div><div class="muted">Overall chapter completion</div><div class="subject-tracker-title" id="subjectTrackerPercent">0%</div><div class="tracker-progress" style="width:190px"><i id="subjectTrackerBar" style="width:0%"></i></div></div>
           </div>
           <div class="tracker-kpis"><div class="tracker-kpi"><span>Chapters listed</span><strong id="trackerTotal">0</strong></div><div class="tracker-kpi"><span>Completed chapters</span><strong id="trackerDone">0</strong></div><div class="tracker-kpi"><span>Tests completed</span><strong id="trackerTests">0</strong></div><div class="tracker-kpi"><span>Pending revision ticks</span><strong id="trackerPending">0</strong></div></div>
-          <div class="tracker-table-wrap"><table class="tracker-table"><thead><tr><th>#</th><th>Chapter / topic</th><th>Class</th><th>Sectional test</th><th>Revision 1</th><th>Revision 2</th><th>Revision 3</th><th>Revision 4</th><th>Short notes</th><th>Remarks</th><th>Save</th></tr></thead><tbody id="subjectTrackerRows"><tr><td colspan="11">Loading tracker…</td></tr></tbody></table></div>
+          <div class="tracker-table-wrap" role="region" aria-label="Subject progress tracker table; horizontally scrollable on small screens" tabindex="0"><table class="tracker-table"><thead><tr><th>#</th><th>Chapter / topic</th><th>Class</th><th>Sectional test</th><th>Revision 1</th><th>Revision 2</th><th>Revision 3</th><th>Revision 4</th><th>Short notes</th><th>Remarks</th><th>Save</th></tr></thead><tbody id="subjectTrackerRows"><tr><td colspan="11">Loading tracker…</td></tr></tbody></table></div>
           <p class="muted" style="margin-top:10px">Tick each item after completion. Progress is private to the signed-in student; shared subject and schedule details come from the admin-managed plan.</p>
           <div id="subjectTrackerStatus" class="muted" aria-live="polite"></div>
         </div>
@@ -2151,6 +2200,30 @@ const MOCK_DATES = ['2027-04-15','2027-04-18','2027-04-21','2027-04-24','2027-04
 const CSAT_MOCK_DATES = ['2027-04-19','2027-04-25','2027-05-01','2027-05-07','2027-05-13','2027-05-19'];
 const DEFAULT_SYLLABUS = { 'Polity':['Constitutional framework','Preamble','Fundamental Rights','Directive Principles','Fundamental Duties','Union Executive','Parliament','Judiciary','Federalism','Local Government','Constitutional and statutory bodies','Governance'], 'Modern History':['European arrival','British expansion','Revolt of 1857','Socio-religious reform','National movement 1885–1919','Gandhian phase','Constitutional developments','Post-independence basics'], 'Ancient History':['Prehistory','Indus Valley Civilisation','Vedic period','Mahajanapadas','Mauryan Empire','Post-Mauryan period','Gupta period','Early South India'], 'Medieval History':['Delhi Sultanate','Vijayanagara and Bahmani','Mughal Empire','Marathas','Bhakti and Sufi movements'], 'Art & Culture':['Architecture','Sculpture','Painting','Music and dance','Literature','Religion and philosophy'], 'Geography':['Physical geography','Indian physiography','Climate','Drainage','Soils','Agriculture','Minerals and industries','World mapping'], 'Economy':['National income','Inflation','Money and banking','Fiscal policy','External sector','Budget','Growth and development'], 'Environment & Ecology':['Ecology basics','Biodiversity','Protected areas','Climate change','Pollution','Environmental laws and conventions'], 'Science & Technology':['Space','Nuclear technology','Biotechnology','IT and AI','Defence technology','Health technology'], 'Current Affairs':['Government schemes','Reports and indices','Environment in news','Science in news','International relations','Places in news'], 'CSAT':['Comprehension','Logical reasoning','Analytical ability','Basic numeracy','Data interpretation']};
 let currentEmail='', studentLabel='', cryptoKey=null, allRecords=[], telegramChecklistDays=[], activeSessionId='', activeSessionExpiresAt=0, sessionExpiryTimer=null;
+// The login screen cannot query a private Telegram profile before identity verification.
+// Keep only the display label (never credentials or study data) on this browser for its greeting.
+const LOCAL_DISPLAY_NAME_MAP_KEY='upscStudioDisplayNamesByAccount';
+const LOCAL_DISPLAY_NAME_LAST_ACCOUNT_KEY='upscStudioLastDisplayNameAccount';
+function renderLoginWelcomeName(name) {
+  const target=document.getElementById('loginWelcomeName');
+  if(target) target.textContent=String(name||'').trim().slice(0,60) ? `, ${String(name).trim().slice(0,60)}` : '';
+}
+function readLocalDisplayNames() {
+  try { const parsed=JSON.parse(localStorage.getItem(LOCAL_DISPLAY_NAME_MAP_KEY)||'{}'); return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:{}; }
+  catch(_) { return {}; }
+}
+function loadLocalLoginWelcomeName() {
+  try { const account=String(localStorage.getItem(LOCAL_DISPLAY_NAME_LAST_ACCOUNT_KEY)||'').trim().toLowerCase(); const names=readLocalDisplayNames(); renderLoginWelcomeName(account?names[account]||'':''); }
+  catch(_) { renderLoginWelcomeName(''); }
+}
+function cacheLoginWelcomeName(name, account=currentEmail) {
+  const clean=String(name||'').trim().replace(/\s+/g,' ').slice(0,60);
+  const accountKey=String(account||'').trim().toLowerCase();
+  if(!clean||!accountKey) return;
+  try { const names=readLocalDisplayNames(); names[accountKey]=clean; localStorage.setItem(LOCAL_DISPLAY_NAME_MAP_KEY,JSON.stringify(names)); localStorage.setItem(LOCAL_DISPLAY_NAME_LAST_ACCOUNT_KEY,accountKey); } catch(_) {}
+  renderLoginWelcomeName(clean);
+}
+loadLocalLoginWelcomeName();
 window.isAdmin=false;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -2331,6 +2404,10 @@ function applyRoleVisibility(isAdmin) {
 }
 async function onTelegramSession(auth,options={}) {
   currentEmail=String(auth.id); studentLabel=auth.student;
+  // Bind the cached greeting to the authenticated account; never reuse another student's label.
+  const accountNames=readLocalDisplayNames();
+  try { localStorage.setItem(LOCAL_DISPLAY_NAME_LAST_ACCOUNT_KEY,currentEmail.toLowerCase()); } catch(_) {}
+  renderLoginWelcomeName(accountNames[currentEmail.toLowerCase()]||'');
   activeSessionId=String(auth.sessionId||activeSessionId||'');activeSessionExpiresAt=Number(auth.sessionExpiresAt||activeSessionExpiresAt||0);
   scheduleSessionExpiry(activeSessionExpiresAt);
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds;
@@ -4504,7 +4581,7 @@ async function loadDashboardDisplayName() {
   const input=document.getElementById('dashboardDisplayName'),status=document.getElementById('dashboardDisplayNameStatus');
   if(!input||!status)return;
   status.textContent='Loading your saved display name…';
-  try { const profile=await gas('getTelegramProfile'); input.value=String(profile.displayName||'').slice(0,60); status.textContent=profile.customized?'Your custom name is saved.':'Using your Telegram account name until you choose a custom name.'; }
+  try { const profile=await gas('getTelegramProfile'); input.value=String(profile.displayName||'').slice(0,60); if(profile.displayName)cacheLoginWelcomeName(profile.displayName,currentEmail); status.textContent=profile.customized?'Your custom name is saved.':'Using your Telegram account name until you choose a custom name.'; }
   catch(error){ status.textContent='Could not load your name: '+error.message; }
 }
 async function saveDashboardDisplayName() {
@@ -4512,7 +4589,7 @@ async function saveDashboardDisplayName() {
   const name=String(input?.value||'').trim().replace(/\s+/g,' ');
   if(name.length<2||name.length>60){status.textContent='Enter a name between 2 and 60 characters.';return;}
   button.disabled=true;status.textContent='Saving your display name…';
-  try { const profile=await gas('saveTelegramProfile',name); input.value=profile.displayName||name; status.textContent='Your display name has been saved and will appear in Telegram timers and partner progress.'; }
+  try { const profile=await gas('saveTelegramProfile',name); input.value=profile.displayName||name; cacheLoginWelcomeName(profile.displayName||name); status.textContent='Your display name has been saved for this student account on this browser. It will appear on the sign-in screen here, in Telegram timers and partner progress.'; }
   catch(error){status.textContent='Could not save your name: '+error.message;}
   finally{button.disabled=false;}
 }
