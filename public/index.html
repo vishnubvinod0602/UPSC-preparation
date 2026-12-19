@@ -1702,6 +1702,43 @@ body.is-authenticated #workspace input::placeholder,body.is-authenticated #works
 }
 
 </style>
+
+<style id="reference-dashboard-v75">
+:root{--ref-bg:#F2E9E2;--ref-plum:#70508F;--ref-lav:#E9E1F3;--ref-coral:#D97862;--ref-saff:#F7EBD4;--ref-olive:#E9EFDF;--ref-ink:#171b29;--ref-muted:#46566a}
+body.is-authenticated,body.is-authenticated #signedIn{background:var(--ref-bg)!important;color:var(--ref-ink)!important}
+body.is-authenticated #workspace:not(.hidden){grid-template-columns:276px minmax(0,1fr)!important;grid-template-rows:78px minmax(0,1fr)!important;column-gap:0!important;row-gap:0!important;padding:0 18px 24px 0!important;min-height:100vh!important;background:var(--ref-bg)!important}
+.reference-topbar{grid-column:1/3!important;grid-row:1!important;display:flex!important;align-items:center!important;gap:28px!important;width:calc(100% + 18px)!important;min-width:0!important;height:78px!important;margin:0 0 16px!important;padding:0 26px!important;box-sizing:border-box!important;background:linear-gradient(100deg,#062f3a,#07515a 60%,#07333d)!important;color:#fff!important;border-bottom:2px solid #d8b96d!important}
+.ref-brand{display:flex;align-items:center;gap:12px;min-width:310px}.ref-brand-mark{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:#f7ebd4;color:#70508f;font-size:27px}.ref-brand strong{font-size:19px;line-height:1.08;color:#fff!important;letter-spacing:-.4px}
+.ref-topnav{display:flex;align-items:center;gap:14px;flex:1;min-width:0}.ref-topnav button,.ref-profile button{border:0;background:transparent;color:#fff;font-weight:650;cursor:pointer}.ref-topnav button{font-size:15px}.ref-topnav span{opacity:.65}
+.ref-profile{display:flex;align-items:center;gap:11px;margin-left:auto}.ref-bell{font-size:23px}.ref-avatar{display:grid;place-items:center;width:43px;height:43px;border:2px solid #e9d7a6;border-radius:50%;background:#e9e1f3;color:#70508f;font-weight:850}.ref-profile strong,.ref-profile small{display:block;color:#fff}.ref-profile small{font-size:11px;color:#d7e4e5}
+body.is-authenticated #workspaceSidebar{grid-column:1!important;grid-row:2!important;position:sticky!important;top:94px!important;width:260px!important;height:calc(100vh - 112px)!important;max-height:calc(100vh - 112px)!important;margin:0!important;border:0!important;border-radius:0 14px 14px 0!important;background:#062f3a!important;padding:14px 12px!important;box-shadow:3px 5px 16px #062f3a20!important}
+body.is-authenticated #workspaceSidebar .sidebar-heading-label,body.is-authenticated #workspaceSidebar .nav-group-label{color:#f7ebd4!important}
+body.is-authenticated #workspaceSidebar .tab{color:#fff!important;min-height:38px!important;font-size:13px!important;border-radius:8px!important}
+body.is-authenticated #workspaceSidebar .tab .nav-icon{color:#f7ebd4!important}
+body.is-authenticated #workspaceSidebar .tab.active{background:#087f80!important;color:#fff!important}
+body.is-authenticated #workspace>.tabpane{grid-column:2!important;grid-row:2!important;padding:8px 0 24px 20px!important}
+.dashboard-reference{min-width:0!important;width:100%!important;color:var(--ref-ink)!important}
+.dashboard-reference .ref-welcome{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 14px;padding:7px 8px}
+.ref-welcome-title{display:flex;align-items:center;gap:13px}.ref-sprout{font-size:34px}.ref-welcome h1{margin:0;color:#151b2a;font-size:25px;font-weight:850;letter-spacing:-.6px}.ref-welcome p{margin:4px 0 0;color:#43566b;font-size:14px}.ref-date{padding:10px 13px;border:1px solid #e0d8d3;border-radius:10px;background:#fffdfb;color:#182231;font-weight:650;white-space:nowrap}
+.ref-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;margin-bottom:17px}
+.ref-kpi{display:flex;align-items:center;gap:12px;min-width:0;min-height:101px;padding:13px;border:1px solid #e4dcd7;border-radius:15px;background:#fffdfb;box-shadow:0 2px 5px #3026380b}
+.ref-kpi>div{min-width:0}.ref-kpi strong{display:block;color:#111827;font-size:25px;font-weight:850;line-height:1.15}.ref-kpi small{display:block;margin-top:4px;color:#1f2937;font-size:12px;font-weight:600;white-space:normal}
+.ref-icon{display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;border-radius:15px;font-size:27px;font-weight:800}.ref-icon.mint{background:#e0f4ed;color:#078c6d}.ref-icon.blue{background:#e4f1fc;color:#2689df}.ref-icon.lavender{background:#eee7fa;color:#8051cf}.ref-change{align-self:flex-start;margin-left:auto;padding:5px 7px;border-radius:8px;background:var(--ref-olive);color:#39713b;font-size:11px;font-weight:800}
+.ref-top-grid{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:16px;margin-bottom:17px}
+.ref-card{min-width:0;padding:17px;border:1px solid #e3d9d3;border-radius:16px;background:#fffdfb;box-shadow:0 2px 5px #3026380b;box-sizing:border-box}
+.ref-card h2{margin:0 0 15px;color:#111827;font-size:18px;font-weight:850;letter-spacing:-.3px}
+.ref-prep-body{display:flex;align-items:center;gap:24px;min-height:172px}.ref-ring{--progress:0%;display:grid;place-items:center;flex:0 0 168px;width:168px;height:168px;border-radius:50%;background:conic-gradient(#078d83 var(--progress),#bfe7df var(--progress),#bfe7df 100%);position:relative}.ref-ring:before{content:"";position:absolute;inset:13px;border-radius:50%;background:#fffdfb}.ref-ring>div{position:relative;text-align:center}.ref-ring strong{display:block;color:#111827;font-size:31px}.ref-ring span{display:block;color:#172033;font-size:13px;line-height:1.3}
+.ref-bars{display:grid;gap:20px;flex:1;min-width:0}.ref-bars label{display:flex;justify-content:space-between;gap:8px;color:#111827;font-size:12px;font-weight:650}.ref-bars label b{white-space:nowrap}.ref-bars i{display:block;height:10px;margin-top:7px;border-radius:20px;background:#e2e5e8;overflow:hidden}.ref-bars i span{display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#078d83,#16b69a)}
+.ref-chart{width:100%;min-height:190px}.ref-chart svg{display:block;width:100%;height:auto}.ref-chart-legend{font-size:12px;color:#70508f;text-align:right}
+.ref-bottom-grid{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.08fr) minmax(0,1.16fr);gap:15px}
+.ref-insights{display:grid;gap:13px}.ref-insight{display:flex;align-items:center;gap:12px}.ref-insight>span{display:grid;place-items:center;flex:0 0 44px;height:44px;border-radius:12px;background:var(--ref-lav);color:var(--ref-plum);font-size:22px;font-weight:850}.ref-insight b,.ref-insight small{display:block}.ref-insight b{font-size:12px;color:#171b29}.ref-insight small{margin-top:3px;color:#51475b;font-size:11px}
+.ref-subjects{display:grid;gap:13px}.ref-subject{display:grid;grid-template-columns:90px minmax(50px,1fr) 35px;gap:8px;align-items:center;font-size:12px;color:#172033}.ref-subject i{height:12px;border-radius:5px;background:#e3e6e8;overflow:hidden}.ref-subject i b{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#087f80,#0ca88d)}.ref-subject strong{text-align:right}
+.ref-subtitle{margin:-8px 0 12px;color:#43566b;font-size:12px}.ref-summary-table{border:1px solid #e2e4e8;border-radius:9px;overflow:hidden}.ref-summary-table>div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-bottom:1px solid #e2e4e8;color:#111827;font-size:12px}.ref-summary-table>div:last-child{border:0}.ref-summary-table>div span{font-weight:650}.ref-summary-table>div b{text-align:right}.ref-analysis-btn{display:block;width:80%;margin:13px auto 0;padding:11px;border:0;border-radius:9px;background:var(--ref-plum);color:#fff;font-weight:800;cursor:pointer}
+.ref-empty{color:#62566a;font-size:12px;line-height:1.6}.ref-lower-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:15px}.ref-text-btn{float:right;border:0;background:transparent;color:var(--ref-plum);font-weight:800;cursor:pointer}.ref-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.ref-links button{padding:11px;border:1px solid #dfd3cc;border-radius:9px;background:#fff;color:#403448;font-weight:700;text-align:left;cursor:pointer}.ref-compat{display:none!important}
+@media(max-width:1250px){.ref-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ref-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-mri{grid-column:1/-1}}
+@media(max-width:850px){body.is-authenticated #workspace:not(.hidden){grid-template-columns:1fr!important;grid-template-rows:auto auto 1fr!important;padding:0 10px 20px!important}.reference-topbar{grid-column:1!important;grid-row:1!important;width:100%!important;padding:0 12px!important;gap:10px!important}.ref-brand{min-width:0}.ref-brand strong{font-size:14px}.ref-topnav{display:none}.ref-profile{gap:6px}.body.is-authenticated #workspaceSidebar{grid-column:1!important;grid-row:2!important;position:relative!important;top:auto!important;width:100%!important;height:auto!important;max-height:none!important;border-radius:10px!important;margin:0 0 10px!important}.body.is-authenticated #workspace>.tabpane{grid-column:1!important;grid-row:3!important;padding:8px 0!important}body.is-authenticated #workspaceSidebar{grid-column:1!important;grid-row:2!important;position:relative!important;top:auto!important;width:100%!important;height:auto!important;max-height:none!important;border-radius:10px!important;margin:0 0 10px!important}body.is-authenticated #workspace>.tabpane{grid-column:1!important;grid-row:3!important;padding:8px 0!important}.ref-top-grid{grid-template-columns:1fr}.ref-bottom-grid{grid-template-columns:1fr}.ref-mri{grid-column:auto}}
+@media(max-width:560px){.ref-welcome{align-items:flex-start!important;flex-direction:column!important}.ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-kpi{min-height:86px;padding:9px;gap:8px}.ref-icon{flex-basis:40px;width:40px;height:40px;font-size:20px}.ref-kpi strong{font-size:20px}.ref-kpi small{font-size:10px}.ref-prep-body{flex-direction:column}.ref-ring{flex-basis:140px;width:140px;height:140px}.ref-bars{width:100%}.ref-lower-grid{grid-template-columns:1fr}.ref-profile>span:nth-of-type(1){display:none}}
+</style>
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -1792,6 +1829,11 @@ body.is-authenticated #workspace input::placeholder,body.is-authenticated #works
     </dialog>
 
     <div id="workspace" class="hidden">
+<div id="referenceTopbar" class="reference-topbar">
+  <div class="ref-brand"><span class="ref-brand-mark">♛</span><strong>UPSC Prelims<br>Preparation Studio</strong></div>
+  <nav class="ref-topnav" aria-label="Main navigation"><button onclick="showTab('plan108')">Plan</button><span>•</span><button onclick="showTab('syllabus')">Learn</button><span>•</span><button onclick="showTab('mocks')">Practise</button><span>•</span><button onclick="showTab('analytics')">Analyse</button><span>•</span><button onclick="showTab('weeklyReport')">Improve</button></nav>
+  <div class="ref-profile"><span class="ref-bell">♧</span><span class="ref-avatar" id="refAvatar">U</span><span><strong id="refHeaderName">Student</strong><small>Student</small></span><button onclick="signOut()" aria-label="Sign out">⌄</button></div>
+</div>
       <div class="workspace-intro">
         <div><span class="section-kicker">MONITORING COMMAND CENTRE</span><h2>Preparation monitoring overview</h2></div>
         <p>Coverage · Revision compliance · Performance intelligence · Shared comparison</p>
@@ -1828,97 +1870,64 @@ body.is-authenticated #workspace input::placeholder,body.is-authenticated #works
       </div>
       </nav>
 
-      <section id="tab-dashboard" class="tabpane dashboard-v2">
-        <div class="dash-welcome">
-          <div class="dash-welcome-copy">
-            <div class="dash-eyebrow"><span class="dash-live-dot"></span> YOUR PREPARATION WORKSPACE</div>
-            <h1>Good progress starts<br><em>with a clear picture.</em></h1>
-            <p>One shared plan. Two individual preparation journeys. Keep your learning consistent.</p>
-            <div class="dash-actions">
-              <button onclick="showTab('timer');loadTimerState()" class="dash-primary btn btn-primary"><span aria-hidden="true">◷</span> Start study timer</button>
-              <button class="dash-secondary btn btn-primary" onclick="showTab('weeklyReport')">View weekly report <span aria-hidden="true">↗</span></button>
-            </div>
-          </div>
-          <div class="dash-countdown-card" role="timer" aria-label="Countdown to UPSC Civil Services Preliminary Examination 2027">
-            <div class="dash-countdown-label">UPSC CSE · GS PAPER I · PRELIMS 2027</div>
-            <div class="dash-countdown-units" id="dashboardPrelimsCountdown" aria-live="off">
-              <div class="dash-countdown-unit"><strong id="dashboardPrelimsMonths">—</strong><span>MONTHS</span></div>
-              <div class="dash-countdown-unit"><strong id="dashboardPrelimsDays">—</strong><span>DAYS</span></div>
-              <div class="dash-countdown-unit"><strong id="dashboardPrelimsHours">—</strong><span>HOURS</span></div>
-              <div class="dash-countdown-unit"><strong id="dashboardPrelimsMinutes">—</strong><span>MINUTES</span></div>
-              <div class="dash-countdown-unit"><strong id="dashboardPrelimsSeconds">—</strong><span>SECONDS</span></div>
-            </div>
-            <div class="dash-countdown-date" id="dashboardPrelimsTarget">GS Paper I · 23 May 2027 · 9:30 AM IST</div>
-            <div class="dash-countdown-status" id="dashboardPrelimsLabel">TIME REMAINING</div>
-          </div>
+      <section id="tab-dashboard" class="tabpane dashboard-reference">
+  <div class="ref-welcome">
+    <div class="ref-welcome-title"><span class="ref-sprout">🌿</span><div><h1 id="refWelcomeName">Welcome back!</h1><p>Track your preparation, analyse your performance and improve consistently.</p></div></div>
+    <div class="ref-date" id="refToday">📅</div>
+  </div>
+  <div class="ref-kpis">
+    <article class="ref-kpi"><span class="ref-icon mint">▣</span><div><strong id="refTests">0</strong><small>Tests Analysed</small></div></article>
+    <article class="ref-kpi"><span class="ref-icon mint">◎</span><div><strong id="refOverall">—</strong><small>Overall Accuracy</small></div><span class="ref-change" id="refImprovement">—</span></article>
+    <article class="ref-kpi"><span class="ref-icon blue">▥</span><div><strong id="refGsAccuracy">—</strong><small>GS/ART Accuracy</small></div></article>
+    <article class="ref-kpi"><span class="ref-icon lavender">▦</span><div><strong id="refCsatAccuracy">—</strong><small>CSAT Accuracy</small></div></article>
+    <article class="ref-kpi"><span class="ref-icon mint">↗</span><div><strong id="refRecentChange">—</strong><small>Recent Improvement</small></div></article>
+  </div>
+  <div class="ref-top-grid">
+    <article class="ref-card ref-prep">
+      <h2>◎ &nbsp;Preparation Overview</h2>
+      <div class="ref-prep-body">
+        <div class="ref-ring" id="refProgressRing"><div><strong id="refProgress">—</strong><span>Overall<br>Progress</span></div></div>
+        <div class="ref-bars">
+          <div><label>Tests Completed <b id="refTestsCompleted">0 / 0</b></label><i><span id="refTestsBar"></span></i></div>
+          <div><label>Planned Study (This Week) <b id="refStudyHours">—</b></label><i><span id="refStudyBar"></span></i></div>
+          <div><label>Syllabus Coverage <b id="refSyllabus">—</b></label><i><span id="refSyllabusBar"></span></i></div>
         </div>
-
-        <div class="dash-section-heading"><div><span class="dash-section-kicker">AT A GLANCE</span><h2>Preparation overview</h2></div><span class="dash-secure"><i></i> Encrypted records connected</span></div>
-        <div class="dash-metrics">
-          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon indigo">▤</span><span class="dash-metric-caption">GROUP ACTIVITY</span></div><strong id="statTotal">0</strong><span class="dash-metric-name">Total study records</span><div class="dash-metric-foot">Shared group records</div></article>
-          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon teal">◉</span><span class="dash-metric-caption">MY PREPARATION</span></div><strong id="statMine">0</strong><span class="dash-metric-name">My study records</span><div class="dash-metric-foot">Your individual activity</div></article>
-          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon amber">▥</span><span class="dash-metric-caption">GS PERFORMANCE</span></div><strong id="statMocks">0/12</strong><span class="dash-metric-name">GS mocks logged</span><div class="dash-metric-foot">Recorded full-length tests</div></article>
-          <article class="dash-metric"><div class="dash-metric-top"><span class="dash-metric-icon rose">⚑</span><span class="dash-metric-caption">NEEDS ATTENTION</span></div><strong id="statErrors">0</strong><span class="dash-metric-name">Open errors</span><div class="dash-metric-foot">Pending error review</div></article>
-        </div>
-
-        <section class="dash-quick-actions" aria-label="Quick actions">
-          <div class="dash-quick-heading"><span class="dash-section-kicker">QUICK ACCESS</span><span>Pick up where you left off</span></div>
-          <div class="dash-quick-grid">
-            <button type="button" class="dash-quick-link" onclick="showTab('syllabus')"><span class="dash-quick-icon">▤</span><span><strong>Update syllabus</strong><small>Mark topic progress</small></span><span class="dash-quick-arrow">↗</span></button>
-            <button type="button" class="dash-quick-link" onclick="showTab('progress')"><span class="dash-quick-icon">↗</span><span><strong>Log today's study</strong><small>Record practice and time</small></span><span class="dash-quick-arrow">↗</span></button>
-            <button type="button" class="dash-quick-link" onclick="showTab('revision')"><span class="dash-quick-icon">⟳</span><span><strong>Review due topics</strong><small>Clear revision backlog</small></span><span class="dash-quick-arrow">↗</span></button>
-            <button type="button" class="dash-quick-link" onclick="showTab('mocks')"><span class="dash-quick-icon">◎</span><span><strong>Record a mock</strong><small>Update test performance</small></span><span class="dash-quick-arrow">↗</span></button>
-          </div>
-        </section>
-
-        <div class="dash-main-grid">
-          <div class="dash-column">
-            <article class="dash-panel dash-plan-panel">
-              <div class="dash-panel-head"><div><span class="dash-section-kicker">YOUR ROADMAP</span><h2>Preparation phases</h2><p>Follow the shared plan while tracking your own progress.</p></div><button class="dash-link-button btn btn-primary" onclick="showTab('plan108')">Open study plan ↗</button></div>
-              <div class="dash-phase-list">
-                <div class="dash-phase-item"><span class="dash-phase-index">01</span><div><div class="dash-phase-meta">28 DEC 2026 – 28 FEB 2027 <span class="dash-phase-tag current">FOUNDATION</span></div><h3>Complete syllabus coverage</h3><p>Build concepts and connect relevant current affairs with static topics.</p></div></div>
-                <div class="dash-phase-item"><span class="dash-phase-index">02</span><div><div class="dash-phase-meta">1 MAR – 21 MAR 2027 <span class="dash-phase-tag">REVISION 1</span></div><h3>First consolidation</h3><p>Recall, review previous-year questions and address weak areas.</p></div></div>
-                <div class="dash-phase-item"><span class="dash-phase-index">03</span><div><div class="dash-phase-meta">22 MAR – 4 APR 2027 <span class="dash-phase-tag">REVISION 2</span></div><h3>Strengthen retention</h3><p>Consolidate difficult topics and revisit recurring mistakes.</p></div></div>
-                <div class="dash-phase-item"><span class="dash-phase-index">04</span><div><div class="dash-phase-meta">5 APR – 14 APR 2027 <span class="dash-phase-tag">FINAL REVIEW</span></div><h3>Final consolidation</h3><p>Rapid revision, maps, current affairs and error-log review.</p></div></div>
-                <div class="dash-phase-item"><span class="dash-phase-index">05</span><div><div class="dash-phase-meta">15 APR – 20 MAY 2027 <span class="dash-phase-tag">MOCK PHASE</span></div><h3>Full-length test analysis</h3><p>Review scheduled GS and CSAT tests and use the results to guide revision.</p></div></div>
-              </div>
-            </article>
-            <article class="dash-panel">
-              <div class="dash-panel-head"><div><span class="dash-section-kicker">TEST SCHEDULE</span><h2>Upcoming GS full-length tests</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('mocks')">Open GS mocks ↗</button></div>
-              <div class="tablewrap dash-table"><table class="table"><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
-            </article>
-            <article class="dash-panel">
-              <div class="dash-panel-head"><div><span class="dash-section-kicker">CSAT SCHEDULE</span><h2>Upcoming CSAT full-length tests</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('csatmock')">Open CSAT mocks ↗</button></div>
-              <div class="tablewrap dash-table"><table class="table"><thead><tr><th>Date</th><th>Test</th><th>Status</th><th>Score</th></tr></thead><tbody id="csatScheduleRows"></tbody></table></div>
-              <div id="csatAdherence" class="dash-inline-note">Record at least 30 minutes of CSAT practice each day.</div>
-            </article>
-          </div>
-          <aside class="dash-column dash-side-column">
-            <article class="dash-panel dash-timer-panel"><div class="dash-timer-symbol">◷</div><span class="dash-section-kicker">FOCUS ON THE SESSION</span><h2>Track your study time</h2><p>Start the timer when you begin preparation. Your recorded sessions feed into your weekly study-hours report.</p><button class="dash-primary dash-full-button btn btn-primary" onclick="showTab('timer');loadTimerState()">Open study timer <span>→</span></button><div class="dash-timer-foot">Personal timer · Weekly hours analysis</div></article>
-            <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">STAY ON TRACK</span><h2>Revision reminders</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('revision')">View all ↗</button></div><div id="dashboardReminders" class="dash-reminders"></div></article>
-            <article class="dash-panel dash-group-panel"><span class="dash-section-kicker">TWO-PERSON STUDY GROUP</span><h2>Shared direction.<br>Individual progress.</h2><p>Both students work from the same syllabus and study plan. Personal learning records and detailed notes remain private.</p><button class="dash-outline-button btn btn-primary" onclick="showTab('analytics')">View group comparison →</button></article>
-          </aside>
-        </div>
-
-        <article class="dash-panel dash-mri-panel" id="dashboardMriAnalytics">
-          <div class="dash-panel-head"><div><span class="dash-section-kicker">MEASURE · REFLECT · IMPROVE</span><h2>My performance insights</h2><p>Personal MRI analysis based on your saved evaluations.</p></div><span class="dash-private-tag">PRIVATE TO YOU</span></div>
-          <div class="two mri-chart-grid">
-            <div class="mri-chart-card"><h3>Test score trend</h3><p class="muted">GS / ART and CSAT · score out of 200</p><div id="mriScoreTrendChart" class="mri-chart" role="img" aria-label="MRI test score trend"></div></div>
-            <div class="mri-chart-card"><h3>Self-assessment profile</h3><p class="muted">Average rating across saved GS / ART evaluations · 1 to 5</p><div id="mriSelfAssessmentChart" class="mri-chart" role="img" aria-label="MRI self-assessment ratings"></div></div>
-            <div class="mri-chart-card"><h3>Root-cause distribution</h3><p class="muted">Question counts recorded against each reason</p><div id="mriRootCauseChart" class="mri-chart" role="img" aria-label="MRI root cause distribution"></div></div>
-            <div class="mri-chart-card"><h3>CSAT diagnostic profile</h3><p class="muted">Average self-ratings and three-round accuracy</p><div class="muted" style="margin-top:8px">Self-ratings · 1 to 5</div><div id="mriCsatRatingsChart" class="mri-chart" role="img" aria-label="MRI CSAT self-ratings"></div><div class="muted" style="margin-top:8px">Three-round accuracy · percentage</div><div id="mriCsatRoundsChart" class="mri-chart" role="img" aria-label="MRI CSAT three-round accuracy"></div></div>
-          </div>
-          <div id="insightMriAdvancedInsights" class="mri-advanced-insights" aria-live="polite"></div>
-          <div id="mriDashboardSummary" class="notice" style="margin-top:14px">Save MRI evaluations to populate these graphs.</div>
-        </article>
-
-        <div class="dash-bottom-grid">
-          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">GROUP VIEW</span><h2>Student comparison</h2></div><button class="dash-link-button btn btn-primary" onclick="showTab('analytics')">Full insights ↗</button></div><div class="tablewrap dash-table"><table class="table"><thead><tr><th>Metric</th><th>Student 1</th><th>Student 2</th></tr></thead><tbody id="compareRows"></tbody></table></div><p class="muted">Only agreed progress and score metrics are compared. Personal notes and detailed error explanations remain private.</p></article>
-          <article class="dash-panel"><div class="dash-panel-head"><div><span class="dash-section-kicker">LATEST UPDATES</span><h2>Recent activity</h2></div><button class="dash-link-button btn btn-primary" onclick="refreshAll()">Refresh ↻</button></div><div id="recentActivity" class="dash-activity"></div></article>
-        </div>
-      </section>
-
-      <section id="tab-plan108" class="tabpane hidden">
+      </div>
+    </article>
+    <article class="ref-card ref-trend">
+      <h2>⌁ &nbsp;Performance Trend (Last 6 Tests)</h2>
+      <div id="refTrendChart" class="ref-chart"><p class="ref-empty">Save MRI evaluations to populate your performance trend.</p></div>
+    </article>
+  </div>
+  <div class="ref-bottom-grid">
+    <article class="ref-card">
+      <h2>▥ &nbsp;Key Insights</h2>
+      <div class="ref-insights" id="refInsights"><p class="ref-empty">Your preparation insights will appear here as you record tests and study sessions.</p></div>
+    </article>
+    <article class="ref-card">
+      <h2>◈ &nbsp;Subject-wise Accuracy (GS/ART)</h2>
+      <div id="refSubjects" class="ref-subjects"><p class="ref-empty">Subject-wise accuracy will appear when subject-level results are recorded.</p></div>
+    </article>
+    <article class="ref-card ref-mri">
+      <h2>▤ &nbsp;Recent MRI Summary</h2>
+      <p id="refLatestMri" class="ref-subtitle">No MRI evaluation saved yet.</p>
+      <div class="ref-summary-table" id="refMriTable"></div>
+      <button class="ref-analysis-btn" onclick="showTab('mri')">↗ &nbsp;View Full Analysis</button>
+    </article>
+  </div>
+  <div class="ref-lower-grid">
+    <article class="ref-card"><h2>Preparation roadmap</h2><button class="ref-text-btn" onclick="showTab('plan108')">Open study plan ↗</button><div class="ref-links"><button onclick="showTab('syllabus')">Syllabus tracker</button><button onclick="showTab('progress')">Daily study log</button><button onclick="showTab('revision')">Revision planner</button><button onclick="showTab('timer');loadTimerState()">Study timer</button></div></article>
+    <article class="ref-card"><h2>Upcoming tests</h2><div id="refUpcoming">See GS and CSAT mock schedules in their respective sections.</div><div class="ref-links"><button onclick="showTab('mocks')">GS mocks</button><button onclick="showTab('csatmock')">CSAT mocks</button></div></article>
+  </div>
+  <!-- Compatibility targets retained for existing dashboard renderers and integrations. -->
+  <div class="ref-compat" aria-hidden="true">
+    <span id="statTotal">0</span><span id="statMine">0</span><span id="statMocks">0</span><span id="statErrors">0</span>
+    <tbody id="scheduleRows"></tbody><tbody id="csatScheduleRows"></tbody><span id="csatAdherence"></span>
+    <div id="compareRows"></div><div id="dashboardReminders"></div><div id="recentActivity"></div>
+    <div id="mriScoreTrendChart"></div><div id="mriSelfAssessmentChart"></div><div id="mriRootCauseChart"></div><div id="mriCsatRatingsChart"></div><div id="mriCsatRoundsChart"></div>
+    <div id="mriAdvancedInsights"></div><div id="mriDashboardSummary"></div>
+  </div>
+</section><section id="tab-plan108" class="tabpane hidden">
         <div class="card">
           <div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green badge">28 Dec 2026 – 14 Apr 2027</span></div>
           <p class="muted">The 108-day plan uses a realistic coverage sequence, rolling recall and dedicated revision/consolidation days. Sectional checkpoints are aligned selectively to Fortune PTS; ART and comprehensive GS tests do not control this plan. The admin can edit every day; each student records progress independently. 15 April is the transition to the full-mock phase.</p>
@@ -4768,6 +4777,57 @@ function renderDashboardMRI(){
   ['mriDashboardSummary','insightMriSummary'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=summaryText;});
 }
 
+
+function renderReferenceDashboard(){
+ const el=id=>document.getElementById(id), put=(id,v)=>{if(el(id))el(id).textContent=v;};
+ const rows=myRows('mri').filter(r=>mine(r)&&hasValidExamScore(r)).sort((a,b)=>String(a.data.date||'').localeCompare(String(b.data.date||'')));
+ const gs=rows.filter(r=>r.data.paper!=='CSAT'), cs=rows.filter(r=>r.data.paper==='CSAT');
+ const weighted=list=>{let c=0,a=0;list.forEach(r=>{const x=Number(r.data.correct),y=Number(r.data.attempted);if(y>0&&x>=0&&x<=y){c+=x;a+=y;}});return a?100*c/a:null;};
+ const fmt=n=>Number.isFinite(n)?n.toFixed(1)+'%':'—';
+ const allAcc=weighted(rows),gsAcc=weighted(gs),csAcc=weighted(cs);
+ put('refTests',rows.length);put('refOverall',fmt(allAcc));put('refGsAccuracy',fmt(gsAcc));put('refCsatAccuracy',fmt(csAcc));
+ const recent=rows.slice(-6),delta=recent.length>1?weighted([recent[recent.length-1]])-weighted([recent[recent.length-2]]):null;
+ put('refImprovement',delta===null?'—':(delta>=0?'↑ ':'↓ ')+Math.abs(delta).toFixed(1)+'%');
+ put('refRecentChange',delta===null?'—':(delta>=0?'+':'')+delta.toFixed(1)+'%');
+ const identity=el('identity')?.textContent?.trim()||'Student';
+ put('refWelcomeName','Welcome back, '+identity+'! 👋');put('refHeaderName',identity); const avatar=el('refAvatar'),profileImg=el('headerProfilePhoto'); if(avatar&&profileImg&&profileImg.src&&profileImg.src!==''){avatar.style.backgroundImage=`url("${profileImg.src}")`;avatar.style.backgroundSize='cover';avatar.textContent='';}
+ put('refToday',new Date().toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}));
+ const totalTests=12,completed=myRows('mock').filter(mine).length;put('refTestsCompleted',completed+' / '+totalTests);
+ const progress=Math.round(Math.min(100,completed/totalTests*100));put('refProgress',progress+'%');
+ if(el('refProgressRing'))el('refProgressRing').style.setProperty('--progress',progress+'%');
+ if(el('refTestsBar'))el('refTestsBar').style.width=progress+'%';
+ const studyRows=myRows('progress').filter(mine),weekStart=new Date();weekStart.setDate(weekStart.getDate()-6);
+ const minutes=studyRows.filter(r=>r.data?.date&&new Date(r.data.date)>=weekStart).reduce((n,r)=>n+(Number(r.data.minutes)||0),0);
+ const hours=minutes/60;put('refStudyHours',hours.toFixed(1)+' / 42 hrs');if(el('refStudyBar'))el('refStudyBar').style.width=Math.min(100,hours/42*100)+'%';
+ const tracker=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='subjectTracker');
+ const done=tracker.filter(r=>r.data.classDone||r.data.testDone).length;
+ const coverage=tracker.length?Math.round(done/tracker.length*100):null;put('refSyllabus',coverage===null?'—':coverage+'%');if(el('refSyllabusBar'))el('refSyllabusBar').style.width=(coverage||0)+'%';
+ if(el('refTrendChart')){
+  const points=recent.map(r=>({label:String(r.data.date||'').slice(5),value:weighted([r])}));
+  const valid=points.filter(x=>x.value!==null);
+  if(valid.length){const W=560,H=190,L=38,R=14,T=14,B=30, x=i=>L+i*(W-L-R)/Math.max(1,valid.length-1),y=v=>T+(100-v)*(H-T-B)/100;
+   let grid=[50,60,70,80,90].map(v=>`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="#e7e0e9"/><text x="4" y="${y(v)+4}" fill="#62566a" font-size="11">${v}%</text>`).join('');
+   let poly=valid.map((p,i)=>x(i)+','+y(p.value)).join(' ');
+   let circles=valid.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.value)}" r="4.5" fill="#70508F" stroke="white" stroke-width="2"/><text x="${x(i)}" y="${H-8}" text-anchor="middle" fill="#403448" font-size="10">${p.label}</text>`).join('');
+   el('refTrendChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Accuracy trend over last six MRI tests">${grid}<polyline points="${poly}" fill="none" stroke="#70508F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}</svg><div class="ref-chart-legend"><span>● MRI accuracy</span></div>`;
+  }
+ }
+ const insight=[];
+ if(delta!==null)insight.push(['↗','Recent accuracy movement',`${delta>=0?'+':''}${delta.toFixed(1)} percentage points`]);
+ const causes={};rows.forEach(r=>(r.data.rootCauseAnalysis||[]).forEach(c=>{causes[c.reason||'Other']=(causes[c.reason||'Other']||0)+(Number(c.count)||0);}));
+ const cause=Object.entries(causes).sort((a,b)=>b[1]-a[1])[0];if(cause)insight.push(['◎','Most frequent RCA',`${cause[0]} (${cause[1]} questions)`]);
+ if(hours>0)insight.push(['◷','Study time this week',`${hours.toFixed(1)} hours recorded`]);
+ if(gs.length)insight.push(['★','GS/ART tests analysed',`${gs.length} saved evaluations`]);
+ if(el('refInsights'))el('refInsights').innerHTML=insight.length?insight.map(x=>`<div class="ref-insight"><span>${x[0]}</span><div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join(''):'<p class="ref-empty">Save MRI tests and study logs to generate personal insights.</p>';
+ const latest=rows[rows.length-1]?.data;
+ if(latest){put('refLatestMri','Latest: '+(latest.date||'Date not recorded')+' · '+(latest.paper||'GS/ART'));const acc=weighted([rows[rows.length-1]]);const pairs=[['Attempts / Total',(latest.attempted??'—')+' / '+(latest.totalQuestions??'—')],['Score',(latest.score??'—')+' / 200'],['Accuracy',fmt(acc)],['Major RCA',cause?.[0]||'Not recorded'],['Action Focus',latest.actionFocus||latest.actionPlan||'Review saved MRI action plan']];el('refMriTable').innerHTML=pairs.map(x=>`<div><span>${x[0]}</span><b>${String(x[1])}</b></div>`).join('');}
+ else{put('refLatestMri','No MRI evaluation saved yet.');el('refMriTable').innerHTML='<p class="ref-empty">Your latest saved MRI evaluation will appear here.</p>';}
+ // Subject accuracy is only shown when the source record contains subject-level accuracy; no sample values are fabricated.
+ const subjectMap={};rows.filter(r=>r.data.paper!=='CSAT').forEach(r=>(r.data.subjectBreakdown||r.data.subjects||[]).forEach(x=>{const name=x.subject||x.name;if(!name)return;const a=Number(x.attempted),c=Number(x.correct);if(a>0&&c>=0&&c<=a){subjectMap[name]??={c:0,a:0};subjectMap[name].c+=c;subjectMap[name].a+=a;}}));
+ const subs=Object.entries(subjectMap).map(([n,v])=>[n,100*v.c/v.a]).sort((a,b)=>b[1]-a[1]).slice(0,7);
+ if(el('refSubjects'))el('refSubjects').innerHTML=subs.length?subs.map(([n,v])=>`<div class="ref-subject"><span>${n.replace(/[&<>]/g,'')}</span><i><b style="width:${v}%"></b></i><strong>${v.toFixed(0)}%</strong></div>`).join(''):'<p class="ref-empty">Subject-wise accuracy requires subject-level question results in saved MRI records. No values are estimated.</p>';
+}
+
 function renderDashboard() {
   document.getElementById('statTotal').textContent=allRecords.filter(r=>r.recordType!=='groupstats').length;
   document.getElementById('statMine').textContent=allRecords.filter(r=>mine(r)&&r.recordType!=='groupstats').length;
@@ -4804,6 +4864,7 @@ function renderDashboard() {
   [...allRecords].filter(r=>mine(r)&&r.recordType!=='groupstats').sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,6).forEach(r=>{
     const d=document.createElement('div');d.className='entry';d.innerHTML=`<span class="pill badge">${esc(r.recordType)}</span> <span class="muted">${esc(ownerName(r.ownerEmail))}</span><div class="entry-title">${esc(r.data?(r.data.topic||r.data.name||r.data.subject||r.data.area||r.data.date):'Encrypted entry')}</div><div class="muted">${esc(r.data?.date||'')}</div>`;recent.appendChild(d);
   });  renderDashboardMRI();
+  renderReferenceDashboard();
 }
 function subjectTrackerTopics(subject){
  const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
