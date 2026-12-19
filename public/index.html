@@ -1824,6 +1824,73 @@ body.is-authenticated #workspace table{border-color:#e0e7ed!important}body.is-au
 @media(prefers-reduced-motion:reduce){#workspace *,#workspace *:before,#workspace *:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style>
 
+
+<style id="v80-reference-match-corrections">
+/* v80: correct the issues visible in the live-site capture; keep all feature panels and handlers. */
+:root{--v80-teal:#003b46;--v80-teal2:#07535d;--v80-active:#078f91;--v80-bg:#f4f7fa;--v80-paper:#fff;--v80-ink:#111827;--v80-muted:#40566b;--v80-line:#e2e8ee}
+html,body{min-width:320px!important;background:var(--v80-bg)!important}
+/* The signed-in identity strip duplicates the profile already present in the masthead. */
+body.is-authenticated #signedIn>.signed-in-topline{display:none!important}
+/* Keep the authenticated shell at the same proportions as the reference. */
+body.is-authenticated #workspace:not(.hidden){grid-template-columns:286px minmax(0,1fr)!important;grid-template-rows:90px minmax(0,1fr)!important;gap:0!important;padding:0 10px 0 0!important}
+#referenceTopbar{height:90px!important;min-height:90px!important;width:calc(100% + 10px)!important;padding:0 30px 0 42px!important;gap:26px!important}
+body.is-authenticated #workspaceSidebar{width:276px!important;min-width:0!important;padding:18px 12px 24px!important}
+body.is-authenticated #workspaceSidebar .tab{min-height:38px!important;font-size:13px!important;line-height:1.25!important;padding:6px 10px!important}
+body.is-authenticated #workspaceSidebar .nav-group-label{font-size:12px!important;margin:15px 10px 7px!important}
+body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 32px 22px!important}
+/* Dashboard hierarchy and sizing. */
+.dashboard-reference .ref-welcome{margin:0 0 16px!important;padding:2px 8px!important}
+.ref-welcome h1{font-size:25px!important;line-height:1.15!important}
+.ref-welcome p{font-size:14px!important}
+.ref-kpis{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:14px!important;margin:0 0 18px!important}
+.ref-kpi{min-height:104px!important;padding:14px!important;background:#fff!important;border:1px solid var(--v80-line)!important}
+.ref-kpi strong{font-size:25px!important;color:var(--v80-ink)!important}
+.ref-kpi small{font-size:12px!important;color:#1f2937!important}
+.ref-top-grid{display:grid!important;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)!important;align-items:stretch!important;gap:17px!important;margin:0 0 18px!important}
+.ref-top-grid>.ref-card{min-height:258px!important}
+.ref-card{min-width:0!important;padding:18px!important;background:#fff!important;border:1px solid var(--v80-line)!important;border-radius:16px!important;box-shadow:0 2px 5px #1b34420c!important}
+.ref-card h2{font-size:18px!important;color:var(--v80-ink)!important;margin:0 0 16px!important}
+.ref-prep-body{min-height:184px!important;gap:22px!important}
+.ref-ring{flex:0 0 166px!important;width:166px!important;height:166px!important}
+.ref-bars{gap:17px!important}
+.ref-chart{min-height:185px!important;max-height:205px!important;overflow:hidden!important}
+.ref-chart svg{width:100%!important;height:auto!important;max-height:205px!important}
+.ref-bottom-grid{display:grid!important;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.2fr)!important;align-items:stretch!important;gap:16px!important}
+.ref-bottom-grid>.ref-card{min-height:280px!important}
+.ref-insight b{font-size:13px!important}.ref-insight small{font-size:11px!important}
+.ref-subjects{gap:13px!important}.ref-subject{grid-template-columns:90px minmax(50px,1fr) 38px!important;font-size:13px!important}
+.ref-summary-table>div{font-size:12px!important;padding:8px 10px!important}
+.ref-analysis-btn{width:80%!important;background:#00666d!important;color:#fff!important}
+/* Remove inherited plum/purple button treatment from the dashboard action tiles. */
+.dashboard-reference .ref-links button,.dashboard-reference .ref-feature-grid button,.dashboard-reference .ref-welcome-actions button+button{background:#fff!important;border:1px solid #dfe7ec!important;color:#263747!important;box-shadow:none!important}
+.dashboard-reference .ref-links button:hover,.dashboard-reference .ref-feature-grid button:hover{background:#edf8f7!important;border-color:#078f91!important;color:#07535d!important}
+.dashboard-reference .ref-links button:first-child,.dashboard-reference .ref-feature-grid button{border-radius:9px!important}
+.dashboard-reference .ref-welcome-actions button:first-child{background:#00666d!important;color:#fff!important;border:1px solid #00666d!important}
+.dashboard-reference .ref-welcome-actions button+button{background:#fff!important;color:#00666d!important;border:1px solid #cddfe2!important}
+/* Preserve desktop two-column overview and three-column lower analytics until the content truly becomes narrow. */
+@media(max-width:1100px) and (min-width:701px){
+ body.is-authenticated #workspace:not(.hidden){grid-template-columns:220px minmax(0,1fr)!important;grid-template-rows:82px minmax(0,1fr)!important;padding-right:8px!important}
+ #referenceTopbar{height:82px!important;min-height:82px!important;padding:0 14px!important;gap:12px!important}
+ .ref-brand{min-width:205px!important}.ref-brand strong{font-size:16px!important}.ref-brand-mark{width:42px!important;height:42px!important;flex-basis:42px!important}
+ body.is-authenticated #workspaceSidebar{width:212px!important;height:calc(100vh - 82px)!important;max-height:calc(100vh - 82px)!important;top:82px!important}
+ body.is-authenticated #workspace>.tabpane{padding:15px 0 24px 14px!important}
+ .ref-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .ref-top-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+ .ref-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .ref-mri{grid-column:1/-1!important}
+}
+@media(max-width:700px){
+ body.is-authenticated #workspace:not(.hidden){display:flex!important;flex-direction:column!important;padding:0 10px 18px!important}
+ #referenceTopbar{width:100%!important;height:auto!important;min-height:66px!important;flex-wrap:wrap!important;padding:8px 10px!important;gap:8px!important}
+ body.is-authenticated #workspaceSidebar{position:relative!important;top:auto!important;width:100%!important;height:auto!important;max-height:none!important;margin:0 0 12px!important}
+ body.is-authenticated #workspace>.tabpane{padding:0!important}
+ .ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ .ref-top-grid,.ref-bottom-grid,.ref-lower-grid,.ref-feature-grid{grid-template-columns:1fr!important}
+ .ref-top-grid>.ref-card,.ref-bottom-grid>.ref-card{min-height:0!important}
+ .ref-mri{grid-column:auto!important}.ref-prep-body{flex-direction:column!important}.ref-ring{flex-basis:140px!important;width:140px!important;height:140px!important}.ref-bars{width:100%!important}
+}
+</style>
+
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
