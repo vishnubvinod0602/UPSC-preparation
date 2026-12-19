@@ -15,6 +15,7 @@
   <!-- Integrated UI template foundations: Adminator 4.5.1 + Hummingbird UI Kit 1.0.0 -->
   <link rel="stylesheet" href="/vendor/adminator/style.3af23b44.css">
   <link rel="stylesheet" href="/vendor/adminator/auth-forms.3d7da6fa.css">
+  <link rel="preload" href="/vendor/hummingbird/main-CsgFyUFh.css" as="style" fetchpriority="high">
   <link rel="stylesheet" href="/vendor/hummingbird/main-CsgFyUFh.css">
   
   <style>
@@ -477,8 +478,8 @@
     .exam-loader-motivation span:last-child{transition:opacity .25s ease}
     .exam-journey{position:relative;margin:58px 4px 22px;padding:0 0 2px}
     .exam-journey-track{position:relative;height:7px;overflow:visible;border-radius:20px;background:#eadfeb;box-shadow:inset 0 1px 2px rgba(57,40,63,.08)}
-    .exam-journey-track:after{content:"";display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#a98bb8 0%,#d98a7c 52%,#e8b96f 100%);opacity:.95;animation:exam-route-progress 7s cubic-bezier(.45,0,.55,1) infinite alternate}
-    .exam-walker{position:absolute;z-index:3;display:block;left:0;top:-41px;width:34px;height:48px;animation:exam-walk-route 7s ease-in-out infinite alternate;filter:drop-shadow(0 3px 2px rgba(65,39,72,.16));will-change:left}
+    .exam-journey-track:after{content:"";display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#a98bb8 0%,#d98a7c 52%,#e8b96f 100%);opacity:.95;animation:exam-route-progress 7s linear infinite}
+    .exam-walker{position:absolute;z-index:3;display:block;left:0;top:-41px;width:34px;height:48px;animation:exam-walk-route 7s linear infinite;filter:drop-shadow(0 3px 2px rgba(65,39,72,.16));will-change:left}
     .exam-walker svg{display:block;width:34px;height:48px;overflow:visible}
     .exam-walker svg circle,.exam-walker svg path{stroke:#76517f}
     .exam-walker svg circle{fill:#d98a7c;stroke:none}
@@ -501,7 +502,7 @@
     @keyframes exam-walk-limbs{from{transform:rotate(-23deg)}to{transform:rotate(23deg)}}
     @keyframes exam-stage-glow{0%,28%,100%{box-shadow:0 0 0 3px rgba(169,139,184,.14);transform:scale(1);background:#bba8c2}12%,20%{box-shadow:0 0 0 7px rgba(217,138,124,.2);transform:scale(1.22);background:#d98a7c}}
     @media(max-width:520px){.exam-loader{padding:14px}.exam-loader-panel{padding:24px 20px 20px;border-radius:20px}.exam-loader-top{margin-bottom:20px}.exam-loader-count{font-size:8px}.exam-journey{margin-top:56px}.exam-station strong{font-size:9px}.exam-station small{font-size:8px}}
-    @media(prefers-reduced-motion:reduce){.exam-loader-spinner,.exam-walker .walker-arm-a,.exam-walker .walker-arm-b,.exam-walker .walker-leg-a,.exam-walker .walker-leg-b,.exam-station-mark{animation:none!important}.exam-walker{animation:exam-walk-route 18s linear infinite alternate!important}.exam-journey-track:after{animation:exam-route-progress 18s linear infinite alternate!important}}
+    @media(prefers-reduced-motion:reduce){.exam-loader-spinner,.exam-walker,.exam-walker .walker-arm-a,.exam-walker .walker-arm-b,.exam-walker .walker-leg-a,.exam-walker .walker-leg-b,.exam-station-mark,.exam-journey-track:after{animation:none!important}.exam-walker{left:0!important}.exam-journey-track:after{width:0!important}}
   
     /* Subject-wise chapter tracker */
     .subject-tracker-head{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;padding:18px;border:1px solid #dfe8e2;border-radius:12px;background:#f7faf7}
@@ -1381,9 +1382,35 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     }
     #loginWelcomeName:not(:empty) {display:inline-block;margin-left:7px;color:#176b52;overflow-wrap:anywhere;}
 </style>
+  <link rel="preload" href="/dashdark/upsc-dashdark.css" as="style" fetchpriority="high">
   <link rel="stylesheet" href="/dashdark/upsc-dashdark.css">
   <link rel="stylesheet" href="/dashdark/upsc-light-theme.css">
   <link rel="stylesheet" href="/dashdark/upsc-login-theme.css">
+  <style id="subject-tracker-heading-visibility-fix">
+    /* Loaded after theme CSS: keep every Subject Tracker heading legible. */
+    #signedIn #tab-subjectTracker .section-kicker,
+    #signedIn #tab-subjectTracker h1,
+    #signedIn #tab-subjectTracker h2,
+    #signedIn #tab-subjectTracker h3,
+    #signedIn #tab-subjectTracker h4,
+    #signedIn #tab-subjectTracker .subject-tracker-title,
+    #signedIn #tab-subjectTracker .tracker-table thead th,
+    #signedIn #tab-subjectTracker .tracker-kpi strong,
+    #signedIn #tab-subjectTracker label {
+      visibility:visible!important;opacity:1!important;text-shadow:none!important;
+    }
+    #signedIn #tab-subjectTracker .section-kicker,
+    #signedIn #tab-subjectTracker h1,
+    #signedIn #tab-subjectTracker h2,
+    #signedIn #tab-subjectTracker h3,
+    #signedIn #tab-subjectTracker h4,
+    #signedIn #tab-subjectTracker .subject-tracker-title {color:#173b35!important;}
+    #signedIn #tab-subjectTracker .tracker-table thead th {
+      color:#fff!important;background-color:#173e68!important;-webkit-text-fill-color:#fff!important;
+      font-size:12px!important;font-weight:800!important;
+    }
+    #signedIn #tab-subjectTracker .tracker-table thead {visibility:visible!important;opacity:1!important;}
+  </style>
 </head>
 <body class="login-screen" data-auth-page>
 <header class="app-header">
@@ -2413,7 +2440,19 @@ async function onTelegramSession(auth,options={}) {
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds;
   applyRoleVisibility(auth.isAdmin === true);
   if(!options.deferView) setAuthenticationView(true);
-  document.getElementById('identity').textContent=(auth.name||('Telegram user '+auth.id))+' · '+studentLabel;
+  // The auth endpoint's name is a role placeholder (e.g. "Student 1"), not
+  // the user's chosen display name. Resolve the authenticated profile before
+  // rendering the signed-in identity to avoid the misleading "Student 1 · Student 1".
+  let verifiedDisplayName='';
+  try {
+    const profile=await gas('getTelegramProfile');
+    verifiedDisplayName=String(profile.displayName||'').trim().slice(0,60);
+    if(profile.customized && verifiedDisplayName) cacheLoginWelcomeName(verifiedDisplayName,currentEmail);
+  } catch(profileError) { console.warn('Could not load authenticated display name:',profileError); }
+  const identityLabel=verifiedDisplayName && verifiedDisplayName!==studentLabel && verifiedDisplayName!==auth.name
+    ? verifiedDisplayName+' · '+studentLabel
+    : studentLabel;
+  document.getElementById('identity').textContent=identityLabel||('Telegram user '+auth.id);
   initDates(); initMRI();
   if(window.isAdmin) loadAdminSettings();
   await loadMasterPlan();
@@ -4589,7 +4628,7 @@ async function saveDashboardDisplayName() {
   const name=String(input?.value||'').trim().replace(/\s+/g,' ');
   if(name.length<2||name.length>60){status.textContent='Enter a name between 2 and 60 characters.';return;}
   button.disabled=true;status.textContent='Saving your display name…';
-  try { const profile=await gas('saveTelegramProfile',name); input.value=profile.displayName||name; cacheLoginWelcomeName(profile.displayName||name); status.textContent='Your display name has been saved for this student account on this browser. It will appear on the sign-in screen here, in Telegram timers and partner progress.'; }
+  try { const profile=await gas('saveTelegramProfile',name); const savedName=String(profile.displayName||name).trim().slice(0,60); input.value=savedName; cacheLoginWelcomeName(savedName,currentEmail); const identity=document.getElementById('identity'); if(identity)identity.textContent=savedName!==studentLabel?savedName+' · '+studentLabel:studentLabel; status.textContent='Your display name has been saved for this student account. The signed-in identity and this browser’s next sign-in greeting have been updated.'; }
   catch(error){status.textContent='Could not save your name: '+error.message;}
   finally{button.disabled=false;}
 }

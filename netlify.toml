@@ -54,3 +54,27 @@
   [headers.values]
     Cache-Control = "no-store, max-age=0, must-revalidate"
     X-Frame-Options = "DENY"
+
+# Theme assets are not consistently fingerprinted, so always revalidate them.
+# The service worker still serves its cached copy immediately on repeat visits.
+[[headers]]
+  for = "/dashdark/*"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+# HTML is revalidated so deployments appear promptly; static UI assets are
+# cached and refreshed by the service worker on repeat visits.
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/*.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"

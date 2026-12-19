@@ -1,33 +1,25 @@
-/* UPSC Preparation Studio service worker.
-   Only the static application shell is cached. API, authentication,
-   user records, and Netlify functions are always network-only. */
-const CACHE_NAME = 'upsc-studio-shell-v41';
+/* UPSC Studio service worker: fast shell startup with safe cache refresh. */
+const CACHE_NAME = 'upsc-studio-shell-v57';
 const APP_SHELL = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/vendor/adminator/style.3af23b44.css',
-  '/vendor/adminator/auth-forms.3d7da6fa.css',
-  '/vendor/hummingbird/main-CsgFyUFh.css',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png',
-  '/dashdark/upsc-dashdark.css',
-  '/dashdark/upsc-light-theme.css',
-  '/dashdark/upsc-login-theme.css',
-  '/dashdark/logo.svg',
-  '/dashdark/world-dots.svg'
+  '/', '/index.html', '/manifest.webmanifest',
+  '/icons/icon.svg', '/icons/icon-192.png'
 ];
+const STATIC_PREFIXES = ['/vendor/', '/dashdark/', '/icons/'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+  );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key.startsWith('upsc-studio-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key)));
+    await Promise.all(
+      keys.filter((key) => key.startsWith('upsc-studio-shell-') && key !== CACHE_NAME)
+        .map((key) => caches.delete(key))
+    );
     await self.clients.claim();
   })());
 });
@@ -35,56 +27,63 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/.netlify/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
-  // Telegram Mini App must always load the live page and must never replace the
-  // offline dashboard's cached index.html navigation fallback.
-  if (url.pathname === '/telegram-mini-app.html') {
-    event.respondWith(fetch(request));
-    return;
-  }
+
+  // Authentication, APIs, private records and Telegram Mini App are network-only.
+  if (
+    url.pathname.startsWith('/.netlify/') ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/auth/') ||
+    url.pathname === '/telegram-mini-app.html'
+  ) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
-        if (response && response.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put('/index.html', response.clone());
-        }
+    const cachePromise = caches.open(CACHE_NAME);
+    // Start the refresh while the FetchEvent is still being dispatched.
+    // waitUntil is deliberately called synchronously, never inside a later callback.
+    const networkPromise = cachePromise.then((cache) =>
+      fetch(request, { cache: 'reload' }).then(async (response) => {
+        if (response && response.ok) await cache.put('/index.html', response.clone());
         return response;
-      } catch (error) {
-        const cached = await caches.match('/index.html') || await caches.match('/');
-        if (cached) return cached;
-        return new Response('You are offline. Connect to the internet to sign in and sync your study records.', {
-          status: 503,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-        });
+      })
+    );
+    event.waitUntil(networkPromise.then(() => undefined).catch(() => undefined));
+
+    event.respondWith(cachePromise.then(async (cache) => {
+      const cached = await cache.match('/index.html');
+      if (cached) return cached;
+      try {
+        return await networkPromise;
+      } catch (_) {
+        return new Response(
+          'You are offline. Connect to the internet to sign in and sync your study records.',
+          { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+        );
       }
-    })());
+    }));
     return;
   }
 
-  // Analytics charts are cached on first use, not downloaded during initial shell install.
-  if (url.pathname === '/dashdark/upsc-analytics.js') {
-    event.respondWith((async () => {
-      const cached = await caches.match(request);
-      if (cached) return cached;
-      const response = await fetch(request);
-      if (response && response.ok) (await caches.open(CACHE_NAME)).put(request, response.clone());
-      return response;
-    })());
-    return;
-  }
+  if (
+    STATIC_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) ||
+    url.pathname === '/manifest.webmanifest'
+  ) {
+    const cachePromise = caches.open(CACHE_NAME);
+    // reload bypasses the browser HTTP cache so SW revalidation can see deployments.
+    const refreshPromise = cachePromise.then((cache) =>
+      fetch(request, { cache: 'reload' }).then(async (response) => {
+        if (response && response.ok) await cache.put(request, response.clone());
+        return response;
+      })
+    );
+    event.waitUntil(refreshPromise.then(() => undefined).catch(() => undefined));
 
-  if (APP_SHELL.includes(url.pathname)) {
-    event.respondWith((async () => {
-      const cached = await caches.match(request);
+    event.respondWith(cachePromise.then(async (cache) => {
+      const cached = await cache.match(request);
       if (cached) return cached;
-      const response = await fetch(request);
-      if (response && response.ok) (await caches.open(CACHE_NAME)).put(request, response.clone());
-      return response;
-    })());
+      return refreshPromise;
+    }));
   }
 });
