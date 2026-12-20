@@ -2269,9 +2269,10 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 }
 </style>
 
-<!-- v106 UI accessibility and responsive safety patch. Kept last so legacy theme/layout remains authoritative. -->
-<style id="v106-ui-accessibility-patch">
+<!-- v107 UI accessibility, responsive layout and modal focus-management patch. Kept last so legacy theme/layout remains authoritative. -->
+<style id="v107-ui-accessibility-patch">
     :root { scroll-padding-top: 5.5rem; }
+    body.admin-modal-open { overflow: hidden; }
     html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     body { min-width: 320px; }
     :where(button, input, select, textarea, a, [tabindex]):focus-visible {
@@ -2285,13 +2286,17 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
       max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
     }
     :where(button, .btn, [role="button"]) { touch-action: manipulation; }
+    /* Preserve each component's authored responsive column count. This layer only
+       prevents intrinsic-width overflow; component-specific media queries decide stacking. */
+    :where(.grid, .two, .three, .four, .stats-grid, .dashboard-grid) { min-width: 0; }
+    :where(.grid, .two, .three, .four, .stats-grid, .dashboard-grid) > * { min-width: 0; }
     @media (max-width: 700px) {
-      :where(.grid, .two, .three, .four, .stats-grid, .dashboard-grid) {
-        grid-template-columns: minmax(0, 1fr) !important;
-      }
-      :where(.card, .panel, .modal-content) { min-width: 0; overflow-wrap: anywhere; }
+      :where(.card, .panel, .modal-content, .admin-editor-modal) { min-width: 0; overflow-wrap: anywhere; }
       :where(input, select, textarea) { min-width: 0; }
       :where(.topline) { align-items: stretch; }
+      /* Tables remain readable and scroll inside their own viewport on narrow screens. */
+      #workspace .tabpane table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      #workspace .tabpane table thead, #workspace .tabpane table tbody { max-width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important;
@@ -5071,7 +5076,7 @@ function openSyllabusEditor(kind,subjectIndex,topicIndex){
  document.getElementById('adminEditorModalSubtitle').textContent='Changes are staged and become shared after Save shared master plan.';
  if(isTopic){document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject</label><input class="form-control" id="admSyllabusSubject" value="${esc(currentSubject)}" disabled></div><div class="wide"><label>Topic</label><input class="form-control" id="admSyllabusTopic" value="${esc(oldTopic)}" placeholder="Enter topic name"></div><div class="wide"><label>Source (admin managed)</label><textarea id="admSyllabusSource" placeholder="Enter book, NCERT chapter, class notes, PDF page, website URL or other study source">${esc(adminSyllabusSources?.[currentSubject]?.[oldTopic]||'')}</textarea></div>`;}
  else {document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Subject name</label><input class="form-control" id="admSyllabusSubjectName" value="${esc(currentSubject)}" placeholder="e.g. Indian Polity"></div><div class="wide"><p class="admin-field-help">Renaming a subject also updates its topics' source mapping. Existing daily-plan entries are not automatically renamed.</p></div>`;}
- document.getElementById('adminEditorModalBackdrop').classList.add('open');
+ openAdminEditorModal();
 }
 function saveSyllabusEditor(){
  const names=Object.keys(adminSyllabusDraft);const kind=window.adminSyllabusKind;const si=adminModalIndex;
@@ -5102,13 +5107,40 @@ function openDailyPlanEditor(index){
  const phases=[...new Set([...adminPlanDraft.map(x=>x.phase), 'First coverage','CSAT preparation','Revision 1','Revision 2','Final consolidation','Sectional test'])].filter(Boolean);
  const subjects=[...new Set([...adminPlanDraft.map(x=>x.subject),...Object.keys(sharedMasterPlan.syllabus||{})])].filter(Boolean).sort();
  document.getElementById('adminEditorModalFields').innerHTML=`<div><label>Day</label><input id="admDay" value="${item.day}" disabled></div><div><label>Date (fixed)</label><input class="form-control" id="admDate" value="${item.date}" disabled></div><div><label>Preparation phase</label><input id="admPhase" list="admPhaseOptions" value="${esc(item.phase)}"><datalist id="admPhaseOptions">${phases.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div><label>Subject</label><input class="form-control" id="admSubject" list="admSubjectOptions" value="${esc(item.subject)}"><datalist id="admSubjectOptions">${subjects.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div><div class="wide"><label>Daily topic / focus</label><textarea id="admFocus">${esc(item.focus)}</textarea></div><div class="wide"><label>Checkpoint / test / task (optional)</label><input id="admCheckpoint" value="${esc(item.checkpoint||'')}" placeholder="e.g. Fortune PTS sectional test + analysis"></div>`;
- document.getElementById('adminEditorModalBackdrop').classList.add('open');
+ openAdminEditorModal();
 }
 function openPhaseNoteEditor(index){
  adminModalMode='phase';adminModalIndex=index;const existing=index>=0?adminPhaseDraft[index]:'';document.getElementById('adminEditorModalTitle').textContent=index>=0?'Edit preparation phase note':'Add preparation phase note';document.getElementById('adminEditorModalSubtitle').textContent='Keep the date range and the purpose of this preparation phase clear.';
- document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Phase note</label><textarea id="admPhaseNote" placeholder="e.g. 28 Dec 2026 – 21 Mar 2027: First coverage with selective sectional checkpoints">${esc(existing)}</textarea></div>`;document.getElementById('adminEditorModalBackdrop').classList.add('open');
+ document.getElementById('adminEditorModalFields').innerHTML=`<div class="wide"><label>Phase note</label><textarea id="admPhaseNote" placeholder="e.g. 28 Dec 2026 – 21 Mar 2027: First coverage with selective sectional checkpoints">${esc(existing)}</textarea></div>`;openAdminEditorModal();
 }
-function closeAdminEditorModal(){document.getElementById('adminEditorModalBackdrop')?.classList.remove('open');}
+let adminModalReturnFocus=null;
+function openAdminEditorModal(){
+ const backdrop=document.getElementById('adminEditorModalBackdrop');if(!backdrop)return;
+ adminModalReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+ backdrop.classList.add('open');document.body.classList.add('admin-modal-open');
+ const focusables=backdrop.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[href],[tabindex]:not([tabindex="-1"])');
+ const first=Array.from(focusables).find(el=>el.getClientRects().length>0);
+ requestAnimationFrame(()=>{(first||backdrop.querySelector('.admin-editor-modal'))?.focus({preventScroll:true});});
+}
+function closeAdminEditorModal(){
+ const backdrop=document.getElementById('adminEditorModalBackdrop');if(!backdrop)return;
+ backdrop.classList.remove('open');document.body.classList.remove('admin-modal-open');
+ const target=adminModalReturnFocus;adminModalReturnFocus=null;
+ if(target&&target.isConnected)requestAnimationFrame(()=>target.focus({preventScroll:true}));
+}
+(function installAdminModalKeyboardSupport(){
+ const backdrop=document.getElementById('adminEditorModalBackdrop');if(!backdrop)return;
+ backdrop.addEventListener('keydown',event=>{
+  if(!backdrop.classList.contains('open'))return;
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeAdminEditorModal();return;}
+  if(event.key!=='Tab')return;
+  const nodes=Array.from(backdrop.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')).filter(el=>el.getClientRects().length>0&&!el.closest('[inert]'));
+  if(!nodes.length){event.preventDefault();backdrop.querySelector('.admin-editor-modal')?.focus();return;}
+  const first=nodes[0],last=nodes[nodes.length-1],active=document.activeElement;
+  if(event.shiftKey&&(active===first||!backdrop.contains(active))){event.preventDefault();last.focus();}
+  else if(!event.shiftKey&&(active===last||!backdrop.contains(active))){event.preventDefault();first.focus();}
+ });
+})();
 function saveAdminEditorModal(){
  if(adminModalMode==='syllabus'){saveSyllabusEditor();return;}
  if(adminModalMode==='day'){const item=adminPlanDraft[adminModalIndex];if(!item)return;const phase=document.getElementById('admPhase').value.trim(),subject=document.getElementById('admSubject').value.trim(),focus=document.getElementById('admFocus').value.trim();if(!phase||!subject||!focus){alert('Phase, subject and daily topic are required.');return;}Object.assign(item,{phase,subject,focus,checkpoint:document.getElementById('admCheckpoint').value.trim()});refreshAdminSubjectFilter();renderAdminPlanEditor();}
@@ -6676,7 +6708,7 @@ function toggleWorkspaceSidebar(){
 })();
 </script>
 <div aria-labelledby="adminEditorModalTitle" aria-modal="true" class="admin-modal-backdrop" id="adminEditorModalBackdrop" onclick="if(event.target===this)closeAdminEditorModal()" role="dialog">
-<div class="admin-editor-modal">
+<div class="admin-editor-modal" tabindex="-1">
 <div class="admin-modal-head"><div><h3 id="adminEditorModalTitle">Edit plan entry</h3><p id="adminEditorModalSubtitle">Changes are staged until you save the shared master plan.</p></div><button aria-label="Close" class="secondary btn btn-subtle-neutral" onclick="closeAdminEditorModal()" type="button">✕</button></div>
 <div class="admin-modal-grid" id="adminEditorModalFields"></div>
 <div class="admin-modal-actions"><button class="secondary btn btn-subtle-neutral" onclick="closeAdminEditorModal()" type="button">Cancel</button><button class="btn btn-primary" onclick="saveAdminEditorModal()" type="button">Save changes</button></div>
@@ -6726,31 +6758,19 @@ function toggleWorkspaceSidebar(){
   window.addEventListener('appinstalled', () => installButton.classList.remove('visible'));
 })();
 </script>
-<script id="responsive-nav-state-v86">
+<script id="responsive-nav-state-v107">
 (function(){
-  var lastDesktop=window.matchMedia('(min-width: 981px)').matches;
-  function syncResponsiveNav(){
-    var desktop=window.matchMedia('(min-width: 981px)').matches;
-    var sidebar=document.getElementById('workspaceSidebar');
-    var items=document.getElementById('workspaceNavItems');
-    var button=document.getElementById('sidebarToggle');
-    if(!sidebar||!items||!button)return;
-    if(desktop){
-      sidebar.classList.add('menu-open');
-      items.inert=false;items.setAttribute('aria-hidden','false');
-      button.setAttribute('aria-expanded','true');
-    }else{
-      if(lastDesktop) sidebar.classList.remove('menu-open');
-      var expanded=sidebar.classList.contains('menu-open');
-      items.inert=!expanded;items.setAttribute('aria-hidden',String(!expanded));
-      button.setAttribute('aria-expanded',String(expanded));
-    }
-    lastDesktop=desktop;
+  function sync(){
+    const desktop=window.matchMedia('(min-width: 981px)').matches;
+    const sidebar=document.getElementById('workspaceSidebar');
+    const button=document.getElementById('sidebarToggle');
+    if(!sidebar||!button)return;
+    const currentlyOpen=button.getAttribute('aria-expanded')==='true';
+    setWorkspaceMenuOpen(desktop||currentlyOpen);
   }
-  window.addEventListener('resize',syncResponsiveNav,{passive:true});
-  window.addEventListener('orientationchange',syncResponsiveNav,{passive:true});
-  document.addEventListener('DOMContentLoaded',syncResponsiveNav);
-  syncResponsiveNav();
+  window.addEventListener('resize',sync,{passive:true});
+  window.addEventListener('orientationchange',sync,{passive:true});
+  sync();
 })();
 </script>
 </body>
