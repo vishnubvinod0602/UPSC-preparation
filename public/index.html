@@ -6437,7 +6437,7 @@ function showTab(name) {
   document.querySelectorAll('#workspace > .tabpane').forEach(x=>x.classList.add('hidden'));
   target.classList.remove('hidden');
   document.querySelectorAll('#workspaceSidebar .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
-  setWorkspaceMenuOpen(false);
+  window.setWorkspaceMenuOpen(false);
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
@@ -6846,26 +6846,10 @@ function downloadMRIRecord(id){
 </head><body>${body}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script>
 
 
-<script id="miniapp-mri-deeplink">
-/* Telegram Mini App MRI shortcut: wait for the authenticated workspace before opening MRI. */
-(function(){
-  if(location.hash!=='#mri') return;
-  let attempts=0;
-  const timer=setInterval(function(){
-    attempts++;
-    const workspace=document.getElementById('workspace');
-    if(workspace && !workspace.classList.contains('hidden') && typeof window.showTab==='function'){
-      clearInterval(timer);
-      window.showTab('mri');
-      document.getElementById('tab-mri')?.scrollIntoView({behavior:'smooth',block:'start'});
-    }else if(attempts>=80){clearInterval(timer);}
-  },250);
-})();
-</script>
 </body></html>`;
  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to download the MRI PDF.');
  w.document.open();w.document.write(html);w.document.close();
-}function setWorkspaceMenuOpen(open, returnFocus=false){
+}window.setWorkspaceMenuOpen = function setWorkspaceMenuOpen(open, returnFocus=false){
   const sidebar=document.getElementById('workspaceSidebar');
   const button=document.getElementById('sidebarToggle');
   const items=document.getElementById('workspaceNavItems');
@@ -6886,7 +6870,7 @@ function downloadMRIRecord(id){
 }
 function toggleWorkspaceSidebar(){
   const button=document.getElementById('sidebarToggle');
-  setWorkspaceMenuOpen(!(button && button.getAttribute('aria-expanded')==='true'));
+  window.setWorkspaceMenuOpen(!(button && button.getAttribute('aria-expanded')==='true'));
 }
 (function initWorkspaceSidebar(){
   const sidebar=document.getElementById('workspaceSidebar');
@@ -6894,19 +6878,19 @@ function toggleWorkspaceSidebar(){
   const items=document.getElementById('workspaceNavItems');
   if(!sidebar||!button||!items)return;
   const desktopQuery=window.matchMedia('(min-width: 981px)');
-  setWorkspaceMenuOpen(desktopQuery.matches);
-  const syncSidebarBreakpoint=event=>setWorkspaceMenuOpen(event.matches);
+  window.setWorkspaceMenuOpen(desktopQuery.matches);
+  const syncSidebarBreakpoint=event=>window.setWorkspaceMenuOpen(event.matches);
   if(typeof desktopQuery.addEventListener==='function') desktopQuery.addEventListener('change',syncSidebarBreakpoint);
   else if(typeof desktopQuery.addListener==='function') desktopQuery.addListener(syncSidebarBreakpoint);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && sidebar.classList.contains('menu-open')){
       event.preventDefault();
-      setWorkspaceMenuOpen(false,true);
+      window.setWorkspaceMenuOpen(false,true);
     }
   });
   document.addEventListener('pointerdown',event=>{
     if(sidebar.classList.contains('menu-open') && !sidebar.contains(event.target)){
-      setWorkspaceMenuOpen(false);
+      window.setWorkspaceMenuOpen(false);
     }
   });
 })();
@@ -6970,7 +6954,7 @@ function toggleWorkspaceSidebar(){
     const button=document.getElementById('sidebarToggle');
     if(!sidebar||!button)return;
     const currentlyOpen=button.getAttribute('aria-expanded')==='true';
-    setWorkspaceMenuOpen(desktop||currentlyOpen);
+    window.setWorkspaceMenuOpen(desktop||currentlyOpen);
   }
   window.addEventListener('resize',sync,{passive:true});
   window.addEventListener('orientationchange',sync,{passive:true});
