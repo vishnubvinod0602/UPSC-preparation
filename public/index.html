@@ -5558,6 +5558,12 @@ async function loadMasterPlan() {
     refreshAdminSubjectFilter();renderAdminPlanEditor();
     populateSyllabusSelectors();
     renderSyllabus();renderSubjectTracker();renderAdminImportantDates();
+    // renderEverything() can run before this async master-plan read completes.
+    // Repaint both calendar modes only after sharedMasterPlan has been replaced
+    // with the latest decrypted masterplan record, so students do not see the
+    // previous/default schedule left in the DOM after sign-in or refresh.
+    render108DayPlan();
+    renderCalendar();
   } catch(e) { console.warn('Master plan load:',e); }
 }
 async function saveMasterPlan() {
