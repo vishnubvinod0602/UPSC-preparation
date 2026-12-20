@@ -6657,9 +6657,9 @@ function mriCaptureRcaDraft(){
  const count=paper==='CSAT'?1:MRI_RCA.length;
  for(let i=0;i<count;i++){const q=document.getElementById('mriRcaQ'+i);if(q)MRI_RCA_DRAFTS[paper][i]=q.value;}
 }
-function mriBuildRca(){
+function mriBuildRca(preserveDraft=false){
  const paper=document.getElementById('mriPaper').value==='CSAT'?'CSAT':'GS';
- mriCaptureRcaDraft();
+ if(!preserveDraft)mriCaptureRcaDraft();
  const reasons=paper==='CSAT'?['Carelessness']:MRI_RCA;
  document.getElementById('mriRca').innerHTML='<table class="table" style="width:100%"><thead><tr><th>Reason</th><th>Q. Nos. (optional)</th><th>Count (auto)</th></tr></thead><tbody>'+reasons.map((r,i)=>`<tr><td>${r}</td><td><input id="mriRcaQ${i}" placeholder="e.g. 2, 5, 8-10" aria-describedby="mriRcaErr${i}" oninput="updateMriRcaCounts()"></td><td><output class="form-control" id="mriRcaC${i}" aria-live="polite">0</output><small class="field-error" id="mriRcaErr${i}" role="alert"></small></td></tr>`).join('')+'</tbody></table>';
  reasons.forEach((_,i)=>{const q=document.getElementById('mriRcaQ'+i);if(q)q.value=MRI_RCA_DRAFTS[paper][i]||'';});
@@ -6667,25 +6667,25 @@ function mriBuildRca(){
  updateMriRcaCounts();
 }
 function mriParseQuestionNumbers(raw){
- const text=String(raw||'').trim();if(!text)return {count:0,valid:true,error:''};
+ const text=String(raw||'').trim();if(!text)return {count:0,numbers:[],valid:true,error:''};
  const tokens=text.split(/[;,\s]+/).filter(Boolean),found=new Set();
  for(const original of tokens){
   const token=original.replace(/^q(?=\d)/i,'');
   const match=token.match(/^(\d+)(?:[-–](\d+))?$/);
-  if(!match)return {count:found.size,valid:false,error:`Invalid entry: ${original}`};
+  if(!match)return {count:found.size,numbers:[...found],valid:false,error:`Invalid entry: ${original}`};
   const first=Number(match[1]),last=match[2]===undefined?first:Number(match[2]);
-  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last-first>500)return {count:found.size,valid:false,error:`Invalid range: ${original}`};
+  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last-first>500)return {count:found.size,numbers:[...found],valid:false,error:`Invalid range: ${original}`};
   for(let n=first;n<=last;n++)found.add(n);
  }
- return {count:found.size,valid:true,error:''};
+ return {count:found.size,numbers:[...found].sort((a,b)=>a-b),valid:true,error:''};
 }
 function mriCountQuestionNumbers(raw){return mriParseQuestionNumbers(raw).count;}
 function updateMriRcaCounts(){
  const paper=document.getElementById('mriPaper').value==='CSAT'?'CSAT':'GS',n=paper==='CSAT'?1:MRI_RCA.length;
  for(let i=0;i<n;i++){const q=document.getElementById('mriRcaQ'+i),c=document.getElementById('mriRcaC'+i),err=document.getElementById('mriRcaErr'+i);if(q&&c){const parsed=mriParseQuestionNumbers(q.value);c.textContent=parsed.valid?parsed.count:'—';if(err)err.textContent=parsed.error;MRI_RCA_DRAFTS[paper][i]=q.value;}}
 }
-function mriPaperChanged(){
- mriCaptureRcaDraft();
+function mriPaperChanged(preserveDraft=false){
+ if(!preserveDraft)mriCaptureRcaDraft();
  const cs=document.getElementById('mriPaper').value==='CSAT';
  const gs=document.getElementById('mriGsFields'),csat=document.getElementById('mriCsatFields');
  gs.classList.toggle('hidden',cs);csat.classList.toggle('hidden',!cs);
@@ -6694,7 +6694,7 @@ function mriPaperChanged(){
  const max=cs?80:100;
  document.getElementById('mriAttempted').max=max;document.getElementById('mriCorrect').max=max;
  document.getElementById('mriAttempted').setAttribute('aria-label',`Attempted (maximum ${max})`);
- mriBuildRca();updateMRI();
+ mriBuildRca(preserveDraft);updateMRI();
 }
 function updateMRI(){const a=Number(document.getElementById('mriAttempted').value)||0,c=Number(document.getElementById('mriCorrect').value)||0,w=Math.max(0,a-c),cs=document.getElementById('mriPaper').value==='CSAT';document.getElementById('mriWrong').textContent=w;document.getElementById('mriScore').textContent=(cs?2.5*c-(5/6)*w:2*c-(2/3)*w).toFixed(2)+' / 200';updateMriRcaCounts();}
 function clearMRI(){
@@ -6715,9 +6715,22 @@ async function saveMRI(){
  if(correct>attempted)return setText('mriStatus','Correct cannot exceed attempted.');
  const paperIsCsat=document.getElementById('mriPaper').value==='CSAT',maxAttempted=paperIsCsat?80:100;
  if(attempted>maxAttempted||correct>maxAttempted||attempted<0||correct<0)return setText('mriStatus',`Attempted and correct must be between 0 and ${maxAttempted} for this paper.`);
- const rcaInputCount=paperIsCsat?1:MRI_RCA.length;for(let i=0;i<rcaInputCount;i++){const parsed=mriParseQuestionNumbers(document.getElementById('mriRcaQ'+i)?.value||'');if(!parsed.valid)return setText('mriStatus',`Please correct Root Cause Analysis (${paperIsCsat?'Carelessness':MRI_RCA[i]}): ${parsed.error}.`);}
+ const rcaInputCount=paperIsCsat?1:MRI_RCA.length;
+ const rcaReasons=paperIsCsat?['Carelessness']:MRI_RCA;
+ const mappedQuestions=new Map(),duplicateQuestions=new Set();let mappedTotal=0;
+ for(let i=0;i<rcaInputCount;i++){
+  const raw=document.getElementById('mriRcaQ'+i)?.value||'',parsed=mriParseQuestionNumbers(raw);
+  if(!parsed.valid)return setText('mriStatus',`Please correct Root Cause Analysis (${rcaReasons[i]}): ${parsed.error}.`);
+  const outOfRange=parsed.numbers.filter(question=>question>maxAttempted);
+  if(outOfRange.length)return setText('mriStatus',`Root Cause Analysis (${rcaReasons[i]}) contains question number(s) beyond this paper's ${maxAttempted} questions: ${outOfRange.slice(0,8).join(', ')}${outOfRange.length>8?'…':''}.`);
+  mappedTotal+=parsed.count;
+  for(const question of parsed.numbers){if(mappedQuestions.has(question))duplicateQuestions.add(question);else mappedQuestions.set(question,rcaReasons[i]);}
+ }
  const t=FORTUNE_PTS[Number(document.getElementById('mriTest').value)||0],cs=document.getElementById('mriPaper').value==='CSAT',v=id=>document.getElementById(id)?.value||'',wrong=attempted-correct;
- const rcaReasons=cs?['Carelessness']:MRI_RCA;
+ if(mappedTotal!==wrong||mappedQuestions.size!==wrong||duplicateQuestions.size){
+  const detail=mappedQuestions.size!==mappedTotal?` (${duplicateQuestions.size} question number(s) mapped under more than one reason)`:'';
+  return setText('mriStatus',`Questions were not properly mapped in Root Cause Analysis. Incorrect answers: ${wrong}; uniquely mapped questions: ${mappedQuestions.size}; total RCA entries: ${mappedTotal}${detail}. Please map each incorrect question exactly once before saving.`);
+ }
  const rca=rcaReasons.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:mriCountQuestionNumbers(v('mriRcaQ'+i))}));
  const csatRoundData={round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}},gsRoundData={round1:{time:v('mriGsR1Time'),accuracy:v('mriGsR1Acc')},round2:{time:v('mriGsR2Time'),accuracy:v('mriGsR2Acc')},round3:{time:v('mriGsR3Time'),accuracy:v('mriGsR3Acc')}};
  const data={testCode:(MRI_EDIT_RECORD_ID&&MRI_EDIT_ORIGINAL_TEST_CODE)?MRI_EDIT_ORIGINAL_TEST_CODE:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',totalQuestions:maxAttempted,attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:v('mriComp'),logicalReasoning:v('mriLogic'),quantitativeAptitude:v('mriQuant'),totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
@@ -6779,8 +6792,18 @@ function editMRIRecord(id){
  set('mriGsTotalTime',gd.totalTime);set('mriGsTimeManage',gd.timeManagement);set('mriGsStress',gd.stress);
  for(let n=1;n<=3;n++){set('mriR'+n+'Time',cd['round'+n]?.time);set('mriR'+n+'Acc',cd['round'+n]?.accuracy);set('mriGsR'+n+'Time',gd['round'+n]?.time);set('mriGsR'+n+'Acc',gd['round'+n]?.accuracy);}
  set('mriReflection',d.personalReflection);set('mriOther',d.otherReasons);set('mriMentor',d.mentorFeedback);set('mriAction',d.actionPlan);
- MRI_RCA_DRAFTS.GS={};MRI_RCA_DRAFTS.CSAT={};(d.rootCauseAnalysis||[]).forEach((x,i)=>{MRI_RCA_DRAFTS[cs?'CSAT':'GS'][i]=x.questions||'';});
- mriPaperChanged();updateMRI();document.getElementById('mriSaveButton').textContent='Update MRI evaluation';document.getElementById('mriCancelEdit').classList.remove('hidden');setText('mriStatus','Editing existing MRI evaluation. Save to update this record.');document.getElementById('tab-mri')?.scrollIntoView({behavior:'smooth',block:'start'});
+ MRI_RCA_DRAFTS.GS={};MRI_RCA_DRAFTS.CSAT={};
+ const editReasons=cs?['Carelessness']:MRI_RCA;
+ (Array.isArray(d.rootCauseAnalysis)?d.rootCauseAnalysis:[]).forEach(item=>{
+  const savedReason=String(item?.reason||'').trim().toLowerCase();
+  let target=editReasons.findIndex(reason=>reason.toLowerCase()===savedReason);
+  if(target<0&&!savedReason)target=editReasons.indexOf('Miscellaneous')>=0?editReasons.indexOf('Miscellaneous'):0;
+  if(target<0&&cs&&savedReason==='carelessness')target=0;
+  if(target<0&&!cs)target=editReasons.indexOf('Miscellaneous');
+  if(target>=0){const current=MRI_RCA_DRAFTS[cs?'CSAT':'GS'][target]||'';const incoming=String(item?.questions??'');MRI_RCA_DRAFTS[cs?'CSAT':'GS'][target]=current&&incoming?current+', '+incoming:(incoming||current);}
+ });
+ // Build the edit form from the record's reason-keyed draft, without capturing stale values from the previous form.
+ mriPaperChanged(true);updateMRI();document.getElementById('mriSaveButton').textContent='Update MRI evaluation';document.getElementById('mriCancelEdit').classList.remove('hidden');setText('mriStatus','Editing existing MRI evaluation. Save to update this record.');document.getElementById('tab-mri')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function downloadMRIRecord(id){
  const row=myRows('mri').find(x=>String(x.recordId)===String(id)&&mine(x));
