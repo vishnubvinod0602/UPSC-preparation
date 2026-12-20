@@ -3901,18 +3901,22 @@ function stopRecoveryQrScan(){
  if(recoveryScanFrame){cancelAnimationFrame(recoveryScanFrame);recoveryScanFrame=0;}
  if(recoveryScanStream){recoveryScanStream.getTracks().forEach(track=>{try{track.stop();}catch(e){}});recoveryScanStream=null;}
  const video=document.getElementById('recoveryQrVideo');
- if(video){try{video.pause();}catch(e){}video.srcObject=null;video.classList.add('hidden');}
+ if(video){try{video.pause();}catch(e){}if(video.srcObject)video.srcObject=null;if(!video.classList.contains('hidden'))video.classList.add('hidden');}
 }
 // Always release camera hardware when the page is backgrounded or unloaded.
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopRecoveryQrScan();});
 window.addEventListener('pagehide',stopRecoveryQrScan);
 window.addEventListener('beforeunload',stopRecoveryQrScan);
-// The dashboard hides the admin tab when the user navigates elsewhere.
-const recoveryCameraVisibilityObserver=new MutationObserver(()=>{
- const adminTab=document.getElementById('tab-admin');
- if(adminTab?.classList.contains('hidden'))stopRecoveryQrScan();
-});
-if(document.documentElement)recoveryCameraVisibilityObserver.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['class']});
+// Observe only the admin panel whose visibility controls the scanner.
+// A document-wide class observer caused unrelated dashboard class changes to
+// invoke camera cleanup repeatedly, adding avoidable main-thread work.
+const recoveryAdminTab=document.getElementById('tab-admin');
+if(recoveryAdminTab){
+ const recoveryCameraVisibilityObserver=new MutationObserver(()=>{
+  if(recoveryAdminTab.classList.contains('hidden')&&recoveryScanStream)stopRecoveryQrScan();
+ });
+ recoveryCameraVisibilityObserver.observe(recoveryAdminTab,{attributes:true,attributeFilter:['class']});
+}
 
 function bytesToB64(bytes) { let s=''; new Uint8Array(bytes).forEach(b=>s+=String.fromCharCode(b)); return btoa(s); }
 function b64ToBytes(s) { return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
