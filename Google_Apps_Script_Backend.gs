@@ -1495,7 +1495,8 @@ function googleCalendarAbortSync_(user,args) {
     if(current)props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
     const stateKey=googleCalendarSyncStateKey_(user.id,syncId),raw=props.getProperty(stateKey);
     if(raw){try{const state=JSON.parse(raw);if(String(state.userId)===String(user.id)&&String(state.syncId)===syncId)props.deleteProperty(stateKey);}catch(e){}}
-    return {ok:true,aborted:true,message:"Sync session cancelled. No stale-event cleanup was run; a later successful sync will reconcile the managed events."};
+    props.deleteProperty(googleCalendarFinalizeStateKey_(user.id,syncId));
+    return {ok:true,aborted:true,message:"Sync session cancelled. Any already-verified cleanup remains safe; a later successful sync will reconcile the managed events."};
   } finally { guard.releaseLock(); }
 }
 function googleCalendarStopAllSyncLocks_(user) {
@@ -1513,7 +1514,7 @@ function googleCalendarStopAllSyncLocks_(user) {
     props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
     let clearedSessions=0;
     const all=props.getProperties();
-    Object.keys(all).filter(k=>k.indexOf("GCAL_SYNC_")===0).forEach(k=>{
+    Object.keys(all).filter(k=>k.indexOf("GCAL_SYNC_")===0||k.indexOf("GCAL_FINALIZE_")===0).forEach(k=>{
       try {
         const state=JSON.parse(all[k]);
         if(String(state.userId)===String(user.id)){props.deleteProperty(k);clearedSessions++;}
@@ -1581,62 +1582,126 @@ function googleCalendarMarkSyncBatch_(userId, syncId, batchIndex, totalBatches, 
   state.completed.push(Number(batchIndex));
   props.setProperty(key,JSON.stringify(state));
 }
+function googleCalendarFinalizeStateKey_(userId,syncId) {
+  const token=Utilities.base64EncodeWebSafe(String(userId)+":"+String(syncId)).replace(/=+$/g,"").slice(0,120);
+  return "GCAL_FINALIZE_"+token;
+}
 function googleCalendarFinalizeSync_(user,args) {
   const payload=args[0]||{},syncId=String(payload.syncId||"").trim(),totalBatches=Number(payload.totalBatches);
   if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)||!Number.isInteger(totalBatches)||totalBatches<1||totalBatches>1000)throw new Error("Invalid calendar finalization request.");
-  // Resolve CalendarApp objects before taking the script lock; helpers may acquire it internally.
-  const record=googleCalendarStudentRow_(user.id),shared=googleCalendarGetOrCreateShared_(),personal=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
-  if(!personal)throw new Error("Personal calendar unavailable; stale events were not deleted.");
   const guard=LockService.getScriptLock();
   if(!guard.tryLock(5000))throw new Error("Calendar is busy. Retry finalization; no stale events were deleted.");
   try {
-    // Validate and renew ownership while holding the same lock used for cleanup.
     googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches);
-    const key=googleCalendarSyncStateKey_(user.id,syncId),props=PropertiesService.getScriptProperties(),raw=props.getProperty(key);
+    const props=PropertiesService.getScriptProperties(),stateKey=googleCalendarSyncStateKey_(user.id,syncId),raw=props.getProperty(stateKey);
     if(!raw)throw new Error("No completed sync batches were recorded. Nothing was deleted.");
     const state=JSON.parse(raw);
     if(state.userId!==String(user.id)||state.syncId!==syncId||Number(state.totalBatches)!==totalBatches||!Array.isArray(state.completed)||state.completed.length!==totalBatches||state.completed.some((v,i)=>v!==i))throw new Error("Not all batches are confirmed. Stale calendar events were not deleted.");
-    // Fail closed: verify every completed batch receipt and every event ID in the
-    // registry before any stale-event cleanup is allowed to run.
-    const registry=googleCalendarEventRegistry_(),registryRows=registry.getDataRange().getValues();let expectedCount=0;
+    let totalEvents=0;const seen={};
     for(let b=0;b<totalBatches;b++){
-      const rawReceipt=props.getProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b));let receipt=null;
-      try{receipt=JSON.parse(rawReceipt||"null");}catch(e){}
-      if(!receipt||!receipt.signature||!Number.isInteger(Number(receipt.eventCount))||Number(receipt.eventCount)<1||Number(receipt.eventCount)>3)throw new Error("A confirmed batch is missing its ID verification receipt. No calendar events were deleted.");
-      expectedCount+=Number(receipt.eventCount);
-    }
-    const expectedByKey={},registryByKey={};let actualCount=0;
-    for(let b=0;b<totalBatches;b++){
-      const receipt=JSON.parse(props.getProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b))||"null");
-      if(!Array.isArray(receipt.manifest)||receipt.manifest.length!==Number(receipt.eventCount))throw new Error("A batch is missing its exact event ID manifest. No calendar events were deleted.");
+      let receipt=null;try{receipt=JSON.parse(props.getProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b))||"null");}catch(e){}
+      if(!receipt||!receipt.signature||!Number.isInteger(Number(receipt.eventCount))||Number(receipt.eventCount)<1||Number(receipt.eventCount)>3||!Array.isArray(receipt.manifest)||receipt.manifest.length!==Number(receipt.eventCount))throw new Error("A confirmed batch is missing its exact event ID manifest. No calendar events were deleted.");
       for(const entry of receipt.manifest){
-        const expectedCalendarId=String(entry.identity)==="shared"?String(shared.getId()):(String(entry.identity)===String(user.id)?String(personal.getId()):"");
+        if(!entry||!entry.calendarId||!entry.identity||!entry.sourceKey||!entry.eventId||!entry.marker)throw new Error("A batch manifest is incomplete. No calendar events were deleted.");
         const unique=[entry.calendarId,entry.identity,entry.sourceKey].join("\u001f");
-        if(!expectedCalendarId||String(entry.calendarId)!==expectedCalendarId||!entry.sourceKey||!entry.eventId||!entry.marker||expectedByKey[unique])throw new Error("A batch manifest contains an invalid, missing or duplicate event identity. No calendar events were deleted.");
-        expectedByKey[unique]=entry;
+        if(seen[unique])throw new Error("Duplicate event identity found in the batch manifests. No calendar events were deleted.");
+        seen[unique]=true;totalEvents++;
       }
     }
-    for(let r=1;r<registryRows.length;r++){
-      if(String(registryRows[r][6])!==syncId)continue;
-      const row=registryRows[r],unique=[row[0],row[1],row[2]].join("\u001f");
-      if(registryByKey[unique])throw new Error("Duplicate managed event identity found in the registry. No stale events were deleted.");
-      registryByKey[unique]=row;
-      const expected=expectedByKey[unique];
-      if(!expected||String(row[3])!==expected.eventId||String(row[4])!==expected.marker)throw new Error("The calendar registry does not match the exact batch event ID manifest. No stale events were deleted.");
-      const identity=String(row[1]),cal=identity==="shared"?shared:personal;
-      let ev=null;try{ev=cal.getEventById(String(row[3]));}catch(e){}
-      if(!ev||!String(ev.getDescription()||"").split("\n").includes(String(row[4])))throw new Error("Calendar event ID verification failed for "+String(row[2])+". No stale events were deleted.");
-      actualCount++;
-    }
-    if(actualCount!==expectedCount||Object.keys(expectedByKey).length!==expectedCount||Object.keys(registryByKey).length!==expectedCount)throw new Error("The exact calendar event manifest and registry do not match. No stale events were deleted.");
-    const removedShared=googleCalendarRemoveStaleBySync_(shared,"shared",syncId);
-    const removedPersonal=googleCalendarRemoveStaleBySync_(personal,String(user.id),syncId);
-    props.deleteProperty(key);
-    for(let b=0;b<totalBatches;b++)props.deleteProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b));
-    props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
-    return {ok:true,finalized:true,removedShared:removedShared,removedPersonal:removedPersonal,removed:removedShared+removedPersonal,message:"Calendar now matches the website's managed events. Unrelated manually-created Google Calendar events were preserved."};
-  } finally { guard.releaseLock(); }
+    const finalKey=googleCalendarFinalizeStateKey_(user.id,syncId),existing=props.getProperty(finalKey);
+    if(existing){let saved=null;try{saved=JSON.parse(existing);}catch(e){}if(!saved||saved.userId!==String(user.id)||saved.syncId!==syncId||Number(saved.totalBatches)!==totalBatches||Number(saved.totalEvents)!==totalEvents)throw new Error("The saved finalization checkpoint does not match this sync. No calendar events were deleted.");return {ok:true,finalized:false,phase:saved.phase,verified:saved.verifiedCount||0,totalEvents:totalEvents,message:"Calendar finalization checkpoint resumed."};}
+    props.setProperty(finalKey,JSON.stringify({userId:String(user.id),syncId:syncId,totalBatches:totalBatches,totalEvents:totalEvents,phase:"verify",batchIndex:0,manifestOffset:0,verifiedCount:0,cleanupCursor:null}));
+    return {ok:true,finalized:false,phase:"verify",verified:0,totalEvents:totalEvents,message:"All batches are recorded. Event verification will run in short resumable steps."};
+  } finally {guard.releaseLock();}
 }
+function googleCalendarFinalizeSyncStep_(user,args) {
+  const payload=args[0]||{},syncId=String(payload.syncId||"").trim(),totalBatches=Number(payload.totalBatches);
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)||!Number.isInteger(totalBatches)||totalBatches<1||totalBatches>1000)throw new Error("Invalid calendar finalization step.");
+  const record=googleCalendarStudentRow_(user.id),shared=googleCalendarGetOrCreateShared_(),personal=record.calendarId?CalendarApp.getCalendarById(record.calendarId):null;
+  if(!personal)throw new Error("Personal calendar unavailable; stale events were not deleted.");
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(5000))throw new Error("Calendar is busy. Retry this finalization step; no unverified events were deleted.");
+  try {
+    googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches);
+    const props=PropertiesService.getScriptProperties(),finalKey=googleCalendarFinalizeStateKey_(user.id,syncId),raw=props.getProperty(finalKey);
+    if(!raw)throw new Error("No finalization checkpoint exists. Restart synchronization safely.");
+    const progress=JSON.parse(raw);
+    if(progress.userId!==String(user.id)||progress.syncId!==syncId||Number(progress.totalBatches)!==totalBatches)throw new Error("Finalization checkpoint ownership mismatch.");
+    const registry=googleCalendarEventRegistry_();
+    if(progress.phase==="verify"){
+      const rows=registry.getDataRange().getValues(),registryByKey={};let syncRows=0;
+      for(let r=1;r<rows.length;r++)if(String(rows[r][6])===syncId){
+        const row=rows[r],key=[row[0],row[1],row[2]].join("\u001f");
+        if(registryByKey[key])throw new Error("Duplicate managed event identity found in the registry. No stale events were deleted.");
+        registryByKey[key]=row;syncRows++;
+      }
+      let processed=0;
+      while(progress.batchIndex<totalBatches&&processed<2){
+        const receipt=JSON.parse(props.getProperty(googleCalendarBatchLedgerKey_(user.id,syncId,progress.batchIndex))||"null");
+        if(!receipt||!Array.isArray(receipt.manifest))throw new Error("A batch manifest is missing. No stale events were deleted.");
+        if(progress.manifestOffset>=receipt.manifest.length){progress.batchIndex++;progress.manifestOffset=0;continue;}
+        const entry=receipt.manifest[progress.manifestOffset],expectedCalendarId=String(entry.identity)==="shared"?String(shared.getId()):(String(entry.identity)===String(user.id)?String(personal.getId()):"");
+        const key=[entry.calendarId,entry.identity,entry.sourceKey].join("\u001f"),row=registryByKey[key];
+        if(!expectedCalendarId||String(entry.calendarId)!==expectedCalendarId||!row||String(row[3])!==String(entry.eventId)||String(row[4])!==String(entry.marker))throw new Error("The calendar registry does not match the exact batch event ID manifest. No stale events were deleted.");
+        const cal=String(entry.identity)==="shared"?shared:personal;let event=null;
+        try{event=cal.getEventById(String(entry.eventId));}catch(e){}
+        if(!event||!String(event.getDescription()||"").split("\n").includes(String(entry.marker)))throw new Error("Calendar event ID verification failed for "+String(entry.sourceKey)+". No stale events were deleted.");
+        progress.manifestOffset++;progress.verifiedCount++;processed++;
+      }
+      while(progress.batchIndex<totalBatches){
+        const receipt=JSON.parse(props.getProperty(googleCalendarBatchLedgerKey_(user.id,syncId,progress.batchIndex))||"null");
+        if(progress.manifestOffset<receipt.manifest.length)break;
+        progress.batchIndex++;progress.manifestOffset=0;
+      }
+      if(progress.batchIndex>=totalBatches){
+        if(syncRows!==Number(progress.totalEvents)||progress.verifiedCount!==Number(progress.totalEvents)||Object.keys(registryByKey).length!==Number(progress.totalEvents))throw new Error("The exact calendar event manifest and registry do not match. No stale events were deleted.");
+        progress.phase="cleanup";progress.cleanupCursor=registry.getLastRow();
+      }
+      props.setProperty(finalKey,JSON.stringify(progress));
+      return {ok:true,finalized:false,phase:progress.phase,verified:progress.verifiedCount,totalEvents:progress.totalEvents,cleanupCursor:progress.cleanupCursor,message:progress.phase==="cleanup"?"Every managed event passed exact ID verification. Safe cleanup is proceeding in small steps.":"Verifying managed calendar event IDs."};
+    }
+    if(progress.phase==="cleanup"){
+      const allRows=registry.getDataRange().getValues(),protectedIds={};
+      for(let i=1;i<allRows.length;i++)if(String(allRows[i][6])===syncId)protectedIds[String(allRows[i][0])+"\u001f"+String(allRows[i][3])]=true;
+      let cursor=Math.min(Number(progress.cleanupCursor)||registry.getLastRow(),registry.getLastRow()),scanned=0,cleaned=0,deleted=0;
+      while(cursor>=2&&scanned<40&&cleaned<2){
+        const start=Math.max(2,cursor-39),block=registry.getRange(start,1,cursor-start+1,7).getValues();
+        let stopped=false;
+        for(let i=block.length-1;i>=0;i--){
+          const rowNumber=start+i,row=block[i];cursor=rowNumber-1;scanned++;
+          if(!row[0]||!row[1]||!row[2]||String(row[6])===syncId)continue;
+          const calendarId=String(row[0]),identity=String(row[1]);
+          if(!((calendarId===String(shared.getId())&&identity==="shared")||(calendarId===String(personal.getId())&&identity===String(user.id))))continue;
+          const eventId=String(row[3]||""),marker=String(row[4]||"");
+          if(eventId&&!protectedIds[calendarId+"\u001f"+eventId]){
+            const cal=identity==="shared"?shared:personal;let event=null;
+            try{event=cal.getEventById(eventId);}catch(e){}
+            if(event&&marker&&String(event.getDescription()||"").split("\n").includes(marker)){event.deleteEvent();deleted++;}
+          }
+          // Clear only this verified user's stale registry row. If a request is
+          // retried after a timeout, the blank row makes the operation idempotent.
+          registry.getRange(rowNumber,1,1,7).clearContent();cleaned++;
+          if(cleaned>=2){stopped=true;break;}
+        }
+        if(stopped)break;
+      }
+      progress.cleanupCursor=cursor;progress.removed=Number(progress.removed||0)+deleted;
+      if(cursor<2){
+        progress.phase="complete";
+        props.setProperty(finalKey,JSON.stringify(progress));
+        const removed=Number(progress.removed||0);
+        props.deleteProperty(googleCalendarSyncStateKey_(user.id,syncId));
+        for(let b=0;b<totalBatches;b++)props.deleteProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b));
+        props.deleteProperty(finalKey);props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+        return {ok:true,finalized:true,verified:progress.verifiedCount,totalEvents:progress.totalEvents,removed:removed,removedShared:0,removedPersonal:removed,message:"Calendar events verified and stale managed entries reconciled. Unrelated manually-created events were preserved."};
+      }
+      props.setProperty(finalKey,JSON.stringify(progress));
+      return {ok:true,finalized:false,phase:"cleanup",verified:progress.verifiedCount,totalEvents:progress.totalEvents,cleanupCursor:cursor,removedSoFar:Number(progress.removed||0),message:"Verified events are safe. Removing stale managed entries in small steps."};
+    }
+    throw new Error("Unknown calendar finalization phase.");
+  } finally {guard.releaseLock();}
+}
+
 function googleCalendarRemoveStaleBySync_(calendar,identity,syncId) {
   const registry=googleCalendarEventRegistry_(),rows=registry.getDataRange().getValues(),calendarId=calendar.getId(),removeRows=[];let removed=0;
   const protectedEventIds={};
@@ -1858,6 +1923,7 @@ function handleAction(data) {
   if(["googleCalendarSetEmail","setGoogleCalendarEmail","googleCalendarRegister"].includes(action)) return googleCalendarSetEmail_(user,args);
   if(["googleCalendarSync","syncGoogleCalendar","calendarSync"].includes(action)) return googleCalendarSync_(user,args);
   if(action==="googleCalendarFinalizeSync") return googleCalendarFinalizeSync_(user,args);
+  if(action==="googleCalendarFinalizeSyncStep") return googleCalendarFinalizeSyncStep_(user,args);
   if(action==="googleCalendarAbortSync") return googleCalendarAbortSync_(user,args);
   if(action==="googleCalendarSyncLockStatus") return {ok:true,syncLock:googleCalendarSyncLockStatus_(user)};
   if(action==="googleCalendarStopAllSyncLocks")return googleCalendarStopAllSyncLocks_(user);

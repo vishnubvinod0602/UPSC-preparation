@@ -6,8 +6,9 @@ const required = [
   'manifest:manifest',
   'receipt.manifest.length!==Number(receipt.eventCount)',
   'String(entry.calendarId)!==expectedCalendarId',
-  'String(row[3])!==expected.eventId',
-  'Object.keys(expectedByKey).length!==expectedCount',
+  'String(row[3])!==String(entry.eventId)',
+  'syncRows!==Number(progress.totalEvents)',
+  'progress.verifiedCount!==Number(progress.totalEvents)',
   'No calendar events were deleted.'
 ];
 for (const token of required) {

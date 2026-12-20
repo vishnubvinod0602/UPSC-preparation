@@ -516,6 +516,14 @@ async function googleCalendarFinalizeSync_(user,args) {
   if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
   return await appsScript("googleCalendarFinalizeSync", [{syncId,totalBatches}], user);
 }
+async function googleCalendarFinalizeSyncStep_(user,args) {
+  const payload=args[0]||{};
+  const syncId=String(payload.syncId||"").trim();
+  const totalBatches=Number(payload.totalBatches);
+  if(!Number.isInteger(totalBatches)||totalBatches<1||totalBatches>1000) throw new Error("Invalid calendar finalization batch count.");
+  if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
+  return await appsScript("googleCalendarFinalizeSyncStep", [{syncId,totalBatches}], user);
+}
 async function googleCalendarAbortSync_(user,args) {
   const syncId=String(args[0]?.syncId||"").trim();
   if(!/^[A-Za-z0-9_-]{12,100}$/.test(syncId)) throw new Error("Invalid calendar sync session ID.");
@@ -671,6 +679,7 @@ async function handler(event) {
     if (action === "googleCalendarSetEmail") return json(200, await googleCalendarSetEmail_(user,args));
     if (action === "googleCalendarSync") return json(200, await googleCalendarSync_(user,args));
     if (action === "googleCalendarFinalizeSync") return json(200, await googleCalendarFinalizeSync_(user,args));
+    if (action === "googleCalendarFinalizeSyncStep") return json(200, await googleCalendarFinalizeSyncStep_(user,args));
     if (action === "googleCalendarAbortSync") return json(200, await googleCalendarAbortSync_(user,args));
     if (action === "googleCalendarSyncLockStatus") return json(200, await googleCalendarSyncLockStatus_(user));
     if (action === "googleCalendarStopAllSyncLocks") return json(200, await googleCalendarStopAllSyncLocks_(user));
