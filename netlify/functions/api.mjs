@@ -627,9 +627,12 @@ function indiaDateApi_() {
 }
 
 async function handler(event) {
+  // Keep the requested action available to the catch handler as well. A const
+  // declared inside the try block is block-scoped and cannot be read in catch.
+  let requestedAction = String(event?.queryStringParameters?.action || "").trim() || null;
   try {
     const requestUrl = new URL(event.rawUrl);
-    const requestedAction = requestUrl.searchParams.get("action");
+    requestedAction = requestUrl.searchParams.get("action");
     if (event.httpMethod === "GET" && requestedAction === "health") {
       const config = getAppsScriptConfig();
       const secret = String(process.env.NETLIFY_API_SECRET || "").trim();

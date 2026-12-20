@@ -3835,7 +3835,7 @@ async function unlockWithPasskey() {
   finally {button.disabled=false;hideExamLoader();}
 }
 
-let activeRecoveryToken="",recoveryScanStream=null;
+let activeRecoveryToken="",recoveryScanStream=null,recoveryScanFrame=0,recoveryScanGeneration=0;
 function randomRecoveryToken(){const b=crypto.getRandomValues(new Uint8Array(32));return bufferToBase64url(b);}
 async function startPasskeyRecovery(){
   const status=document.getElementById('passkeyRecoveryStatus');
@@ -3859,8 +3859,60 @@ async function revokePasskeyDevice(id,button){if(!cryptoKey)return alert('Unlock
 async function loadRecoveryRequests(){const host=document.getElementById('adminRecoveryRequests');if(!window.isAdmin){host.textContent='Administrator access only.';return;}try{const r=await gas('listPasskeyRecoveryRequests');host.textContent=(r.requests||[]).length?`${r.requests.length} pending request(s). Verify the student's identity out-of-band before approving.`:'No pending recovery requests.';}catch(e){host.textContent=e.message;}}
 async function inspectPasskeyRecovery(){const token=document.getElementById('recoveryApprovalToken').value.trim(),status=document.getElementById('adminRecoveryStatus');if(!window.isAdmin){status.textContent='Administrator access only.';return;}try{const r=await gas('inspectPasskeyRecoveryRequest',{token});status.textContent=`Valid pending request for authorised student ID ${r.studentId}. Created ${new Date(r.createdAt).toLocaleString()}; expires ${new Date(r.expiresAt).toLocaleString()}. Independently verify the student before approving.`;}catch(e){status.textContent=e.message||'Could not verify request.';}}
 async function approvePasskeyRecovery(){const token=document.getElementById('recoveryApprovalToken').value.trim(),status=document.getElementById('adminRecoveryStatus');if(!window.isAdmin){status.textContent='Administrator access only.';return;}try{const r=await gas('approvePasskeyRecoveryRequest',{token});status.textContent=`Approved recovery for authorised student ${r.studentId}. The student must register a replacement passkey with access to the encrypted study-key wrapper.`;document.getElementById('recoveryApprovalToken').value='';await loadRecoveryRequests();}catch(e){status.textContent=e.message||'Approval failed.';}}
-async function startRecoveryQrScan(){const video=document.getElementById('recoveryQrVideo'),status=document.getElementById('adminRecoveryStatus');if(!('BarcodeDetector'in window)){status.textContent='This browser does not support native QR scanning. Scan with your phone camera and paste the token instead.';return;}try{const detector=new BarcodeDetector({formats:['qr_code']});recoveryScanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});video.srcObject=recoveryScanStream;video.classList.remove('hidden');await video.play();const scan=async()=>{if(!recoveryScanStream)return;try{const codes=await detector.detect(video);if(codes.length){document.getElementById('recoveryApprovalToken').value=codes[0].rawValue;stopRecoveryQrScan();status.textContent='QR scanned. Verify the request details before approving.';inspectPasskeyRecovery();return;}}catch(e){}requestAnimationFrame(scan);};scan();}catch(e){status.textContent='Camera unavailable. Allow camera access or paste the QR token manually.';stopRecoveryQrScan();}}
-function stopRecoveryQrScan(){if(recoveryScanStream){recoveryScanStream.getTracks().forEach(t=>t.stop());recoveryScanStream=null;}const v=document.getElementById('recoveryQrVideo');if(v){v.pause();v.srcObject=null;v.classList.add('hidden');}}
+async function startRecoveryQrScan(){
+ const video=document.getElementById('recoveryQrVideo'),status=document.getElementById('adminRecoveryStatus');
+ if(!video||!status)return;
+ if(!('BarcodeDetector'in window)){status.textContent='This browser does not support native QR scanning. Scan with your phone camera and paste the token instead.';return;}
+ if(!navigator.mediaDevices?.getUserMedia){status.textContent='Camera access is unavailable in this browser or connection. Paste the token manually.';return;}
+ stopRecoveryQrScan();
+ const generation=++recoveryScanGeneration;
+ try{
+  const detector=new BarcodeDetector({formats:['qr_code']});
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+  // If the user left the recovery screen while the permission prompt was open,
+  // immediately release the newly granted camera instead of activating it.
+  if(generation!==recoveryScanGeneration||document.visibilityState==='hidden'||document.getElementById('tab-admin')?.classList.contains('hidden')){stream.getTracks().forEach(track=>track.stop());return;}
+  recoveryScanStream=stream;
+  video.srcObject=stream;
+  video.classList.remove('hidden');
+  await video.play();
+  const scan=async()=>{
+   if(generation!==recoveryScanGeneration||!recoveryScanStream)return;
+   try{
+    const codes=await detector.detect(video);
+    if(generation!==recoveryScanGeneration||!recoveryScanStream)return;
+    if(codes.length){
+     document.getElementById('recoveryApprovalToken').value=codes[0].rawValue;
+     stopRecoveryQrScan();
+     status.textContent='QR scanned. Verify the request details before approving.';
+     inspectPasskeyRecovery();
+     return;
+    }
+   }catch(e){/* Keep scanning; transient detector errors should not strand the camera. */}
+   if(generation===recoveryScanGeneration&&recoveryScanStream)recoveryScanFrame=requestAnimationFrame(scan);
+  };
+  scan();
+ }catch(e){
+  if(generation===recoveryScanGeneration){status.textContent='Camera unavailable. Allow camera access or paste the QR token manually.';stopRecoveryQrScan();}
+ }
+}
+function stopRecoveryQrScan(){
+ recoveryScanGeneration++;
+ if(recoveryScanFrame){cancelAnimationFrame(recoveryScanFrame);recoveryScanFrame=0;}
+ if(recoveryScanStream){recoveryScanStream.getTracks().forEach(track=>{try{track.stop();}catch(e){}});recoveryScanStream=null;}
+ const video=document.getElementById('recoveryQrVideo');
+ if(video){try{video.pause();}catch(e){}video.srcObject=null;video.classList.add('hidden');}
+}
+// Always release camera hardware when the page is backgrounded or unloaded.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopRecoveryQrScan();});
+window.addEventListener('pagehide',stopRecoveryQrScan);
+window.addEventListener('beforeunload',stopRecoveryQrScan);
+// The dashboard hides the admin tab when the user navigates elsewhere.
+const recoveryCameraVisibilityObserver=new MutationObserver(()=>{
+ const adminTab=document.getElementById('tab-admin');
+ if(adminTab?.classList.contains('hidden'))stopRecoveryQrScan();
+});
+if(document.documentElement)recoveryCameraVisibilityObserver.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['class']});
 
 function bytesToB64(bytes) { let s=''; new Uint8Array(bytes).forEach(b=>s+=String.fromCharCode(b)); return btoa(s); }
 function b64ToBytes(s) { return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
