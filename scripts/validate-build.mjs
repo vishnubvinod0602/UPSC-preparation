@@ -8,7 +8,7 @@ const failures = [];
 const checked = [];
 const requiredEnv = [
   "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
-  "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_NOTIFY_BOT_TOKEN",
+  "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_NOTIFY_BOT_TOKEN",
   "TELEGRAM_OIDC_CLIENT_ID", "TELEGRAM_OIDC_CLIENT_SECRET", "TELEGRAM_REDIRECT_URI",
   "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID"
 ];
@@ -91,7 +91,7 @@ for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
-if (envNames.length !== requiredEnv.length || requiredEnv.some(name => !envNames.includes(name))) failures.push(".env.example must contain exactly the 14 requested environment variable names.");
+if (envNames.length !== requiredEnv.length || requiredEnv.some(name => !envNames.includes(name))) failures.push(".env.example must contain exactly the 15 requested environment variable names.");
 
 const frontendActions = [...html.matchAll(/\bgas\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
 const apiActions = new Set([...api.matchAll(/action\s*===\s*"([^"]+)"/g)].map(match => match[1]));

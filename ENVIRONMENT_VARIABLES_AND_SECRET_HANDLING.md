@@ -14,6 +14,7 @@ Set all 14 names below in **Netlify → Site configuration → Environment varia
 | `NETLIFY_API_SECRET` | Random secret of at least 32 characters. Must exactly match the Apps Script Script Property of the same name. |
 | `SESSION_SECRET` | A different random secret of at least 32 characters. Replacing it invalidates existing website sessions. |
 | `TELEGRAM_GROUP_CHAT_ID` | Telegram group chat ID used by notifications and timer controls. |
+| `TELEGRAM_LOGIN_BOT_TOKEN` | Token for the Login Bot; sends website errors, login failures and Google Calendar sync alerts to the group. |
 | `TELEGRAM_NOTIFY_BOT_TOKEN` | Token for the notification/scheduling bot. |
 | `TELEGRAM_OIDC_CLIENT_ID` | Telegram OIDC application client ID. |
 | `TELEGRAM_OIDC_CLIENT_SECRET` | Matching Telegram OIDC client secret. |

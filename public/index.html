@@ -3152,7 +3152,7 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 </main>
 <div aria-label="Loading UPSC preparation workspace" aria-live="polite" class="exam-loader hidden" id="examLoader" role="status">
 <div class="exam-loader-panel">
-<div class="exam-loader-top"><span class="exam-loader-brand">LABASNA · UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">4 STAGES · ONE JOURNEY</span></div>
+<div class="exam-loader-top"><span class="exam-loader-brand">LBSNAA · UPSC CSE / PREPARATION STUDIO</span><span class="exam-loader-count">4 STAGES · ONE JOURNEY</span></div>
 <h2 class="exam-loader-title" id="examLoaderTitle">Preparing your study space</h2>
 <p class="exam-loader-copy" id="examLoaderCopy">One step at a time. Keep moving forward.</p>
 <div aria-live="polite" class="exam-loader-motivation"><span aria-hidden="true" class="exam-loader-motivation-mark">✦</span><span id="examLoaderMotivation">Every focused session is a step closer to your goal.</span></div>
@@ -3294,6 +3294,27 @@ window.isAdmin=false;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+let siteErrorReportLastAt=0;
+async function reportSiteOperationalEvent(kind,title,detail,stage=''){
+  try{
+    const now=Date.now();
+    if(kind==='error'&&now-siteErrorReportLastAt<15000)return;
+    if(kind==='error')siteErrorReportLastAt=now;
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+    try{await fetch('/.netlify/functions/api?action=reportSiteOperationalEvent',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',signal:controller.signal,body:JSON.stringify({args:[{kind,title:String(title||'Website error').slice(0,100),detail:String(detail||'').slice(0,900),stage:String(stage||'').slice(0,120)}]})});}
+    finally{clearTimeout(timeout);}
+  }catch(_){/* Reporting must never interrupt the website or create recursive errors. */}
+}
+window.addEventListener('error',event=>{
+  const target=event.target;
+  if(target&&target!==window){reportSiteOperationalEvent('error','Website resource error',`${target.tagName||'Resource'} failed to load: ${target.src||target.href||'unknown resource'}`,'Client runtime');return;}
+  reportSiteOperationalEvent('error','Website JavaScript error',`${event.message||'Unknown JavaScript error'} · ${event.filename||'unknown file'}:${event.lineno||0}:${event.colno||0}`,'Client runtime');
+});
+window.addEventListener('unhandledrejection',event=>{
+  const reason=event.reason;
+  reportSiteOperationalEvent('error','Unhandled website promise rejection',String(reason&&reason.message||reason||'Unknown rejection'),'Client runtime');
+});
+
 async function gas(fn,...args) {
   // Keep the shared loader active through the complete API lifecycle, including
   // response-body reading and JSON parsing (not only until fetch headers arrive).
@@ -3315,6 +3336,9 @@ async function gas(fn,...args) {
     if (!response.ok) throw new Error(fn+' failed (HTTP '+response.status+'): '+(payload.error || payload.message || raw.slice(0,240)));
     if (payload && payload.ok === false) throw new Error(fn+' failed: '+(payload.error || 'server returned ok=false'));
     return payload;
+  } catch(error) {
+    if(!String(fn||'').startsWith('googleCalendar'))reportSiteOperationalEvent('error','Website API request failed',`${fn}: ${String(error&&error.message||error).slice(0,650)}`,'Server/API request');
+    throw error;
   } finally {
     endTrackedRequest();
   }
@@ -3374,6 +3398,16 @@ function stopExamLoaderMotivation(){if(examLoaderMotivationTimer){clearInterval(
 function paintExamLoader(title,copy,status) {
   const overlay=document.getElementById('examLoader');if(!overlay)return;
   const titleEl=document.getElementById('examLoaderTitle'),copyEl=document.getElementById('examLoaderCopy'),statusEl=document.getElementById('examLoaderStatus');
+  // A generic API request must never replace the calendar-specific loader while
+  // the calendar sync state machine is active. Keep its tracker visible and live.
+  if(calendarSyncInProgress){
+    const tracker=document.getElementById('calendarSyncLoaderTracker');if(tracker)tracker.hidden=false;
+    if(titleEl)titleEl.textContent='Synchronizing Google Calendar';
+    if(copyEl)copyEl.textContent='Your UPSC calendar is being updated safely.';
+    overlay.classList.remove('hidden');
+    startExamLoaderMotivation();
+    return;
+  }
   if(titleEl)titleEl.textContent=title||'Preparing your study space';
   if(copyEl)copyEl.textContent=copy||'Preparing the next step in your study journey.';
   if(statusEl)statusEl.textContent=status||'Please wait…';
@@ -4566,6 +4600,7 @@ function setCalendarSyncLoaderProgress({percent=0,stage='Preparing calendar even
   const stageEl=document.getElementById('calendarSyncLoaderStage'),dayEl=document.getElementById('calendarSyncLoaderDay'),verifyEl=document.getElementById('calendarSyncLoaderVerification'),statusEl=document.getElementById('examLoaderStatus');
   if(pctEl)pctEl.textContent=pct+'%';if(fill)fill.style.width=pct+'%';if(track)track.setAttribute('aria-valuenow',String(pct));
   if(stageEl)stageEl.textContent=stage;if(dayEl)dayEl.textContent=day;if(verifyEl)verifyEl.textContent='Verification: '+verifiedPct+'%';if(statusEl)statusEl.textContent=status;
+  const tracker=document.getElementById('calendarSyncLoaderTracker');if(tracker){tracker.setAttribute('aria-label',`Google Calendar sync: ${pct}% complete. ${stage}. ${day}. Verification ${verifiedPct}%.`);}
 }
 function hideCalendarSyncLoaderTracker(){const panel=document.getElementById('calendarSyncLoaderTracker');if(panel)panel.hidden=true;}
 function calendarSyncCurrentDay(events,index){
@@ -4598,6 +4633,7 @@ async function syncGoogleCalendar(options={}){
   calendarSyncInProgress=true;
   showExamLoader('Synchronizing Google Calendar','Your UPSC calendar is being updated safely. This tracker appears only during an active calendar sync.','Preparing calendar sync…');
   setCalendarSyncLoaderProgress({percent:0,stage:'Preparing calendar events',day:'Preparing day details',verification:0,status:'Preparing calendar sync…'});
+  reportSiteOperationalEvent('sync_start','Google Calendar sync started','A calendar synchronization session has started.','Preparing sync');
   const button=document.getElementById('googleCalendarSync');
   if(button){button.disabled=true;button.textContent='Syncing…';}
   const syncId=(()=>{try{const saved=sessionStorage.getItem('gcalPendingSyncId');if(saved&&/^gcal_[A-Za-z0-9_-]{12,100}$/.test(saved))return saved;}catch(_){}return `gcal_${(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch(_){return `${Date.now()}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;}})()}`;})();
@@ -4629,6 +4665,7 @@ async function syncGoogleCalendar(options={}){
       const batchPct=Math.min(85,Math.floor((synced/events.length)*85));
       setCalendarSyncLoaderProgress({percent:batchPct,stage:`Saving calendar events · batch ${batchIndex+1} of ${totalBatches}`,day:calendarSyncCurrentDay(events,Math.min(synced,events.length-1)),verification:0,status:`Saved ${synced} of ${events.length} events`});
       googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Saved batch ${batchIndex+1} of ${totalBatches}`);
+      if((batchIndex+1)%5===0 || batchIndex+1===totalBatches)reportSiteOperationalEvent('sync_progress','Google Calendar sync progress',`${synced} of ${events.length} events saved · batch ${batchIndex+1} of ${totalBatches}.`,'Saving event batches');
       // Reconnect after five completed batches; do not reconcile stale events yet.
       if((batchIndex+1)%5===0&&(batchIndex+1)<totalBatches){
         googleCalendarProgress(synced,events.length,batchIndex+1,totalBatches,`Completed ${batchIndex+1} batches · reconnecting calendar`);
@@ -4641,6 +4678,7 @@ async function syncGoogleCalendar(options={}){
     failureVerification='0%';
     googleCalendarProgress(synced,events.length,totalBatches,totalBatches,'Verifying calendar event IDs','cleanup');
     setCalendarSyncLoaderProgress({percent:86,stage:'All batches saved · starting verification',day:'All scheduled calendar days submitted',verification:0,status:'Verifying calendar event IDs…'});
+    reportSiteOperationalEvent('sync_verification','Google Calendar verification started',`${events.length} saved events are entering ID and ownership verification.`,'Verification');
     finalizationStarted=true;
     let cleanup=await gas('googleCalendarFinalizeSync',{syncId,totalBatches});
     let finalizationSteps=0;
@@ -4655,6 +4693,7 @@ async function syncGoogleCalendar(options={}){
       const loaderPct=cleanup.phase==='cleanup'?Math.min(99,95+Math.floor((Number(cleanup.cleanupCursor)||0)/Math.max(1,events.length)*4)):86+Math.floor(verificationPct*0.09);
       setCalendarSyncLoaderProgress({percent:loaderPct,stage:phase,day:cleanup.phase==='cleanup'?'Verification passed · safe cleanup in progress':`${verified} of ${events.length} event IDs verified`,verification:verificationPct,status:`${phase} · ${verificationPct}% verified`});
       googleCalendarProgress(synced,events.length,totalBatches,totalBatches,`${phase} · ${verified} of ${events.length} verified`,'cleanup');
+      if(cleanup.phase==='verification' && (verified===events.length || verified%30===0))reportSiteOperationalEvent('sync_progress','Google Calendar verification progress',`${verified} of ${events.length} event IDs verified (${verificationPct}%).`,phase);
       cleanup=await gas('googleCalendarFinalizeSyncStep',{syncId,totalBatches});
     }
     if(!cleanup||cleanup.finalized!==true)throw new Error('Google Calendar did not confirm final cleanup. The resumable finalization checkpoint was preserved.');
@@ -4665,6 +4704,7 @@ async function syncGoogleCalendar(options={}){
     const detail=document.getElementById('googleCalendarProgressDetail');
     if(detail)detail.textContent=`Complete · ${synced} events synced · ${removed} obsolete managed events deleted. Unrelated manually-created events were preserved.`;
     googleCalendarMessage(`Google Calendar now matches the website's managed events. ${synced} events synced; ${removed} obsolete managed events deleted.`);
+    reportSiteOperationalEvent('sync_success','Google Calendar sync completed',`${synced} events synchronized; ${removed} obsolete managed events removed. All verification and cleanup steps completed.`,'Complete');
     await refreshGoogleCalendarStatus();
   }catch(error){
     if(!finalizationStarted){
@@ -4678,6 +4718,7 @@ async function syncGoogleCalendar(options={}){
     const recovery=finalizationStarted?'Finalization progress was preserved. Click Sync now to resume the same session safely.':'This sync session was cancelled when possible. No stale-event cleanup was started.';
     googleCalendarMessage(`${errorMessage}\n\n${failurePoint}\n${recovery}`,true,`${failurePoint}\n\nTechnical error: ${errorMessage}\n\n${recovery}`,'Google Calendar sync failed');
     console.error('[Google Calendar sync]',{phase:failurePhase,batch:failureBatch,day:failureDay,verification:failureVerification,error});
+    reportSiteOperationalEvent('sync_failure','Google Calendar sync failed',`${errorMessage} · ${failurePoint} · ${recovery}`,failurePhase);
     await refreshGoogleCalendarStatus();
   }finally{
     hideCalendarSyncLoaderTracker();

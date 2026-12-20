@@ -63,13 +63,27 @@ function redirect(location, status = 302) {
   return new Response(null, { status, headers });
 }
 
-function loginFailure(message, state = "") {
+async function sendLoginBotAlert(title, detail) {
+  try {
+    const token = process.env.TELEGRAM_LOGIN_BOT_TOKEN;
+    const chat = process.env.TELEGRAM_GROUP_CHAT_ID;
+    if (!token || !chat) return;
+    const safe = value => String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/(Bearer\s+)[A-Za-z0-9._~-]+/gi, "$1[redacted]").replace(/(token|secret|password|authorization)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]").replace(/\s+/g, " ").trim().slice(0, 900);
+    const stamp = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" }).format(new Date());
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text: `🚨 UPSC STUDY WEBSITE · ${safe(title)}\nStage: Telegram login\n${safe(detail)}\nTime: ${stamp} IST`, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(3500)
+    });
+    if (!response.ok) console.error("Login Bot alert delivery returned HTTP", response.status);
+    else { const result = await response.json().catch(() => ({})); if (!result.ok) console.error("Login Bot alert delivery failed:", result.description || "Telegram API error"); }
+  } catch (error) { console.error("Login Bot alert could not be delivered:", error?.message || "Unknown error"); }
+}
+
+async function loginFailure(message, state = "", reportToGroup = true) {
   console.error("Telegram login failure:", message);
-
-  const response = redirect(
-    `/?login_error=${encodeURIComponent(message)}`
-  );
-
+  if (reportToGroup) await sendLoginBotAlert("Telegram login failed", `Failure code: ${message}`);
+  const response = redirect(`/?login_error=${encodeURIComponent(message)}`);
   clearAuthCookies(response.headers, state);
   return response;
 }
@@ -82,7 +96,7 @@ export default async function handler(request) {
 
     // Check Telegram authorization response.
     if (query.has("error")) {
-      return loginFailure("telegram_authorization_denied");
+      return await loginFailure("telegram_authorization_denied");
     }
 
     const code = query.get("code");
@@ -92,7 +106,7 @@ export default async function handler(request) {
     const nonceCookie = returnedState ? cookies[`tg_nonce_${returnedState}`] : "";
 
     if (!code || !returnedState || !stateCookie || returnedState !== stateCookie || !verifierCookie || !nonceCookie) {
-      return loginFailure("invalid_state", returnedState || "");
+      return await loginFailure("invalid_state", returnedState || "", true);
     }
 
     // Read environment configuration.
@@ -112,7 +126,7 @@ export default async function handler(request) {
         "Telegram OIDC configuration is incomplete."
       );
 
-      return loginFailure("oidc_configuration_error");
+      return await loginFailure("oidc_configuration_error");
     }
 
     // Exchange authorization code for tokens.
@@ -160,7 +174,7 @@ export default async function handler(request) {
           tokens.error_description || "No description"
       });
 
-      return loginFailure("token_exchange_failed", returnedState);
+      return await loginFailure("token_exchange_failed", returnedState);
     }
 
     console.log("AUTH STEP 1: Token exchange successful.");
@@ -169,7 +183,7 @@ export default async function handler(request) {
     const tokenParts = tokens.id_token.split(".");
 
     if (tokenParts.length !== 3) {
-      return loginFailure("invalid_id_token");
+      return await loginFailure("invalid_id_token");
     }
 
     let tokenHeader;
@@ -182,7 +196,7 @@ export default async function handler(request) {
         ).toString("utf8")
       );
     } catch {
-      return loginFailure("invalid_id_token_header");
+      return await loginFailure("invalid_id_token_header");
     }
 
     const algorithm = tokenHeader.alg;
@@ -192,7 +206,7 @@ export default async function handler(request) {
       !keyId ||
       !ALLOWED_ALGORITHMS.includes(algorithm)
     ) {
-      return loginFailure("unsupported_signing_algorithm");
+      return await loginFailure("unsupported_signing_algorithm");
     }
 
     // Fetch Telegram public signing keys.
@@ -212,13 +226,13 @@ export default async function handler(request) {
         jwksResponse.status
       );
 
-      return loginFailure("jwks_fetch_failed");
+      return await loginFailure("jwks_fetch_failed");
     }
 
     const jwks = await jwksResponse.json();
 
     if (!Array.isArray(jwks.keys)) {
-      return loginFailure("invalid_jwks_format");
+      return await loginFailure("invalid_jwks_format");
     }
 
     // Diagnostic signing-key information.
@@ -242,7 +256,7 @@ export default async function handler(request) {
     );
 
     if (!signingKey) {
-      return loginFailure("signing_key_not_found");
+      return await loginFailure("signing_key_not_found");
     }
 
     console.log("AUTH STEP 2: Signing key matched.");
@@ -271,7 +285,7 @@ export default async function handler(request) {
 
     // Verify nonce.
     if (payload.nonce !== nonceCookie) {
-      return loginFailure("invalid_nonce", returnedState);
+      return await loginFailure("invalid_nonce", returnedState);
     }
 
     console.log("AUTH STEP 4: Nonce verified.");
@@ -282,7 +296,7 @@ export default async function handler(request) {
     );
 
     if (!telegramId) {
-      return loginFailure("telegram_user_id_missing");
+      return await loginFailure("telegram_user_id_missing");
     }
 
     console.log("AUTH STEP 5: Telegram ID extracted.", {
@@ -298,7 +312,7 @@ export default async function handler(request) {
       .filter(Boolean);
 
     if (!allowedIds.includes(telegramId)) {
-      return loginFailure("account_not_approved", returnedState);
+      return await loginFailure("account_not_approved", returnedState);
     }
 
     console.log("AUTH STEP 6: Account approved.");
@@ -315,7 +329,7 @@ export default async function handler(request) {
         "SESSION_SECRET must be at least 32 bytes."
       );
 
-      return loginFailure("session_configuration_error", returnedState);
+      return await loginFailure("session_configuration_error", returnedState);
     }
 
     // Create signed 12-hour session.
@@ -363,6 +377,7 @@ export default async function handler(request) {
       message: e?.message,
       stack: e?.stack
     });
+    await sendLoginBotAlert("Unexpected login callback error", `${e?.name || "Error"}: ${e?.message || "Unknown error"}`);
 
     return new Response(
       "Telegram login verification failed.",

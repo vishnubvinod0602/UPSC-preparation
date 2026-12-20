@@ -286,6 +286,20 @@ async function telegramTimerSend(text) {
   }
 }
 
+async function telegramLoginBotSend(text) {
+  const token = env("TELEGRAM_LOGIN_BOT_TOKEN");
+  const chat = env("TELEGRAM_GROUP_CHAT_ID");
+  if (!token || !chat) throw new Error("Login Bot alert configuration is missing.");
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true }),
+    signal: AbortSignal.timeout(5000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok) throw new Error(data.description || "Login Bot group alert failed.");
+}
+
 async function telegramSend(text) {
   const token = env("TELEGRAM_NOTIFY_BOT_TOKEN");
   const chat = env("TELEGRAM_GROUP_CHAT_ID");
@@ -308,6 +322,51 @@ async function telegramSend(text) {
   if (!response.ok || !data.ok) {
     throw new Error(data.description || "Telegram send failed.");
   }
+}
+
+function cleanAlertText(value, max = 700) {
+  return String(value || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/(Bearer\s+)[A-Za-z0-9._~-]+/gi, "$1[redacted]")
+    .replace(/(token|secret|password|authorization)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]")
+    .replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+const publicOperationalAlertWindow = new Map();
+function allowPublicOperationalAlert(ip) {
+  const now = Date.now();
+  const key = String(ip || "unknown").slice(0, 100);
+  const previous = publicOperationalAlertWindow.get(key) || [];
+  const recent = previous.filter(time => now - time < 60_000);
+  if (recent.length >= 4) return false;
+  recent.push(now);
+  publicOperationalAlertWindow.set(key, recent);
+  if (publicOperationalAlertWindow.size > 500) {
+    for (const [entry, times] of publicOperationalAlertWindow) {
+      if (!times.some(time => now - time < 60_000)) publicOperationalAlertWindow.delete(entry);
+    }
+  }
+  return true;
+}
+
+async function sendSiteOperationalAlert(user, payload) {
+  const kind = String(payload?.kind || "error");
+  const allowedKinds = new Set(["error", "sync_start", "sync_progress", "sync_verification", "sync_success", "sync_failure"]);
+  if (!allowedKinds.has(kind)) throw new Error("Invalid site alert type.");
+  const title = cleanAlertText(payload?.title || (kind.startsWith("sync_") ? "Google Calendar sync" : "Website error"), 100);
+  const detail = cleanAlertText(payload?.detail || "No additional details supplied.", 900);
+  const stage = cleanAlertText(payload?.stage || "", 120);
+  const timestamp = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" }).format(new Date());
+  const icon = kind === "sync_success" ? "✅" : kind === "sync_failure" || kind === "error" ? "🚨" : kind === "sync_start" ? "🔄" : "ℹ️";
+  const message = [
+    `${icon} UPSC STUDY WEBSITE · ${title}`,
+    `User: ${cleanAlertText(user?.name || "Approved student", 80)}`,
+    stage ? `Stage: ${stage}` : "",
+    detail,
+    `Time: ${timestamp} IST`
+  ].filter(Boolean).join("\n");
+  await telegramLoginBotSend(message);
+  return { ok: true };
 }
 
 
@@ -576,7 +635,7 @@ async function handler(event) {
       const secret = String(process.env.NETLIFY_API_SECRET || "").trim();
       const requiredVariables = [
         "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
-        "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_NOTIFY_BOT_TOKEN",
+        "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_NOTIFY_BOT_TOKEN",
         "TELEGRAM_OIDC_CLIENT_ID", "TELEGRAM_OIDC_CLIENT_SECRET", "TELEGRAM_REDIRECT_URI",
         "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID"
       ];
@@ -671,6 +730,23 @@ async function handler(event) {
       const token = await new SignJWT({ tgId: user.id, name: user.name, username: "", authMethod: "passkey" }).setProtectedHeader({ alg: "HS256" }).setIssuer("upsc-study-group").setAudience("upsc-study-group").setIssuedAt(issuedAt).setExpirationTime(expiresAt).sign(secret);
       const cookie = `study_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
       return json(200, { ok: true, verified: true, auth: { id: user.id, name: user.name, username: "", student: user.name, isAdmin: user.isAdmin, allowedIds: ids, kdfSalt: profile.kdfSalt, sessionExpiresAt: expiresAt * 1000, sessionId }, prfSalt: item.prfSalt, keyWrap: finalized.wrap || null }, { "Set-Cookie": cookie });
+    }
+
+    if (action === "reportSiteOperationalEvent") {
+      const item = args[0] || {};
+      const ip = String(event.headers["x-nf-client-connection-ip"] || "unknown").trim();
+      const kind = String(item.kind || "error");
+      // Unauthenticated pages can report only generic client errors. Calendar
+      // lifecycle messages remain authenticated so arbitrary callers cannot
+      // forge sync progress or completion notifications.
+      if (kind === "error") {
+        if (!allowPublicOperationalAlert(ip)) return json(429, { ok: false, error: "Operational alert rate limit reached." });
+        await sendSiteOperationalAlert({ name: "Unauthenticated visitor" }, item);
+        return json(200, { ok: true });
+      }
+      const user = await sessionUser(event);
+      await sendSiteOperationalAlert(user, item);
+      return json(200, { ok: true });
     }
 
     const user = await sessionUser(event);
@@ -983,6 +1059,13 @@ Ended: ${nowIST} IST`;
   } catch (error) {
     const requestId = randomBytes(8).toString("hex");
     console.error(`[api] request ${requestId} failed:`, String(error?.message || error));
+    if (requestedAction === "passkeyLoginOptions" || requestedAction === "passkeyLoginVerify") {
+      try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Passkey login failed\nStage: ${requestedAction}\n${cleanAlertText(error?.message || "Login request failed.", 900)}\nRequest: ${requestId}`); }
+      catch (alertError) { console.error("Login Bot passkey-failure alert failed:", alertError?.message || "Unknown error"); }
+    } else if (requestedAction && requestedAction !== "reportSiteOperationalEvent" && !/administrator access only|not authorized|session expired|unauthorized/i.test(String(error?.message || ""))) {
+      try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Server/API error\nAction: ${cleanAlertText(requestedAction, 100)}\n${cleanAlertText(error?.message || "Request failed.", 900)}\nRequest: ${requestId}`); }
+      catch (alertError) { console.error("Login Bot API-error alert failed:", alertError?.message || "Unknown error"); }
+    }
     return json(400, {
       ok: false,
       requestId,
