@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const gs=await readFile(join(root,'Google_Apps_Script_Backend.gs'),'utf8');
 const api=await readFile(join(root,'netlify/functions/api.mjs'),'utf8');
-const html=await readFile(join(root,'public/legacy/index.html'),'utf8');
+const html=await readFile(join(root,'public/index.html'),'utf8');
 const failures=[];
 const fn=(name)=>{const start=gs.indexOf(`function ${name}(`);if(start<0)return '';const next=gs.indexOf('\nfunction ',start+10);return gs.slice(start,next<0?gs.length:next);};
 const sync=fn('googleCalendarSync_');
@@ -25,7 +25,7 @@ if(!html.includes('const batchSize=3;')) failures.push('Frontend calendar batch 
 if(!sync.includes('events.length<1||events.length>maxBatchSize')) failures.push('Apps Script does not reject empty or oversized batches.');
 if(!api.includes('events.length<1||events.length>3')) failures.push('Netlify API does not reject empty batches.');
 if(!html.includes('events.length===0')) failures.push('Frontend does not prevent empty sync/finalization.');
-if(!sync.includes('googleCalendarAssertNextBatch_(user.id,syncId,batchIndex,totalBatches)')) failures.push('Apps Script does not enforce sequential batch order.');
+if(!sync.includes('googleCalendarAssertNextBatch_(user.id,syncId,batchIndex,totalBatches,batchSignature)')) failures.push('Apps Script does not enforce sequential, ID-verified batch order.');
 if(!sync.includes('googleCalendarCreateBatchContext_()')) failures.push('Apps Script does not reuse registry/calendar-day lookups within a batch.');
 if(!html.includes('window.setInterval(refreshCalendarLockIfNeeded,15000)')) failures.push('Calendar lock polling is not aligned to the documented 15-second interval.');
 if(!sync.includes('maxBatchSize=3')||!sync.includes('events.length>maxBatchSize')) failures.push('Apps Script does not enforce the 3-event batch limit.');

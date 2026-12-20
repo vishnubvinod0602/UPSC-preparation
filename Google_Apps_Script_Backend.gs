@@ -1489,10 +1489,13 @@ function googleCalendarAbortSync_(user,args) {
   if(!guard.tryLock(5000))throw new Error("Calendar sync is busy; cancellation could not be confirmed. The lock will expire automatically.");
   try {
     const props=PropertiesService.getScriptProperties(),current=googleCalendarSyncLockRead_();
-    if(!current||String(current.ownerId)!==String(user.id)||String(current.syncId)!==syncId) return {ok:true,aborted:false,message:"This session no longer owns the shared calendar sync lock."};
-    props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
-    props.deleteProperty(googleCalendarSyncStateKey_(user.id,syncId));
-    return {ok:true,aborted:true,message:"Sync session cancelled. No stale events were deleted; a later successful sync will reconcile the managed events."};
+    if(current&&(String(current.ownerId)!==String(user.id)||String(current.syncId)!==syncId)) return {ok:true,aborted:false,message:"This session no longer owns the shared calendar sync lock."};
+    // A lease is intentionally absent between five-batch windows. Clear only
+    // this user's matching progress record in that boundary case.
+    if(current)props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+    const stateKey=googleCalendarSyncStateKey_(user.id,syncId),raw=props.getProperty(stateKey);
+    if(raw){try{const state=JSON.parse(raw);if(String(state.userId)===String(user.id)&&String(state.syncId)===syncId)props.deleteProperty(stateKey);}catch(e){}}
+    return {ok:true,aborted:true,message:"Sync session cancelled. No stale-event cleanup was run; a later successful sync will reconcile the managed events."};
   } finally { guard.releaseLock(); }
 }
 function googleCalendarStopAllSyncLocks_(user) {
@@ -1529,22 +1532,53 @@ function googleCalendarSyncLockStatus_(user) {
 function googleCalendarSyncStateKey_(userId, syncId) {
   return "GCAL_SYNC_" + Utilities.base64EncodeWebSafe(String(userId) + ":" + String(syncId)).replace(/=+$/g, "").slice(0, 180);
 }
-function googleCalendarAssertNextBatch_(userId,syncId,batchIndex,totalBatches) {
+function googleCalendarBatchSignature_(events) {
+  const canonical=events.map(item=>[String(item.scope),String(item.sourceKey),String(item.date),String(item.summary||""),String(item.description||"")]);
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(canonical))).replace(/=+$/g,"");
+}
+function googleCalendarAssertNextBatch_(userId,syncId,batchIndex,totalBatches,batchSignature) {
   const props=PropertiesService.getScriptProperties(),key=googleCalendarSyncStateKey_(userId,syncId),raw=props.getProperty(key);
-  if(!raw){if(batchIndex!==0)throw new Error("Calendar batches must start at batch 1. Restart synchronization.");return;}
+  if(!raw){if(batchIndex!==0)throw new Error("Calendar batches must start at batch 1. Restart synchronization.");return {alreadyApplied:false};}
   let state;try{state=JSON.parse(raw);}catch(e){throw new Error("Calendar sync session is corrupted. Start a new sync.");}
   if(state.userId!==String(userId)||state.syncId!==String(syncId)||Number(state.totalBatches)!==Number(totalBatches)||!Array.isArray(state.completed))throw new Error("Calendar sync session metadata changed. Start a new sync.");
   const next=state.completed.length;
-  if(batchIndex>next||batchIndex<next&&state.completed[batchIndex]!==batchIndex)throw new Error("Calendar batches must be processed sequentially. Restart synchronization.");
+  if(batchIndex<next&&state.completed[batchIndex]===batchIndex){
+    const saved=props.getProperty(googleCalendarBatchLedgerKey_(userId,syncId,batchIndex));
+    let ledger=null;try{ledger=JSON.parse(saved||"null");}catch(e){}
+    if(!ledger||ledger.signature!==batchSignature)throw new Error("This batch ID was already saved with different event IDs or dates. No changes were made.");
+    return {alreadyApplied:true};
+  }
+  if(batchIndex!==next)throw new Error("Calendar batches must be processed sequentially. Restart synchronization.");
+  return {alreadyApplied:false};
 }
-function googleCalendarMarkSyncBatch_(userId, syncId, batchIndex, totalBatches) {
+function googleCalendarBatchLedgerKey_(userId,syncId,batchIndex) {
+  const token=Utilities.base64EncodeWebSafe(String(userId)+":"+String(syncId)).replace(/=+$/g,"").slice(0,120);
+  return "GCAL_BATCH_"+token+"_"+String(batchIndex);
+}
+function googleCalendarBatchManifest_(events,context) {
+  return events.map(item=>{
+    const identity=item.scope==="shared"?"shared":String(context.userId);
+    const calendar=item.scope==="shared"?context.sharedCalendar:context.personalCalendar;
+    const calendarId=String(calendar.getId()),registryKey=[calendarId,identity,String(item.sourceKey)].join("\u001f");
+    const row=Number(context.index[registryKey]||0);
+    if(!row)throw new Error("A batch event is missing its registry identity. No calendar cleanup is allowed.");
+    const saved=context.rows[row-1];
+    if(!saved||String(saved[0])!==calendarId||String(saved[1])!==identity||String(saved[2])!==String(item.sourceKey)||!String(saved[3]||"")||!String(saved[4]||""))throw new Error("A batch event registry identity could not be confirmed. No calendar cleanup is allowed.");
+    return {calendarId:calendarId,identity:identity,sourceKey:String(item.sourceKey),eventId:String(saved[3]),marker:String(saved[4])};
+  });
+}
+function googleCalendarMarkSyncBatch_(userId, syncId, batchIndex, totalBatches, batchSignature, eventCount, manifest) {
   const props=PropertiesService.getScriptProperties(),key=googleCalendarSyncStateKey_(userId,syncId);
   let state={userId:String(userId),syncId:String(syncId),totalBatches:Number(totalBatches),completed:[]};
   const raw=props.getProperty(key);
   if(raw){try{state=JSON.parse(raw);}catch(e){throw new Error("Calendar sync session is corrupted. Start a new sync.");}}
   if(state.userId!==String(userId)||state.syncId!==String(syncId)||Number(state.totalBatches)!==Number(totalBatches))throw new Error("Calendar sync session metadata changed. Start a new sync.");
-  if(!state.completed.includes(Number(batchIndex)))state.completed.push(Number(batchIndex));
-  state.completed.sort((a,b)=>a-b);
+  if(state.completed.includes(Number(batchIndex))){const saved=props.getProperty(googleCalendarBatchLedgerKey_(userId,syncId,batchIndex));let ledger=null;try{ledger=JSON.parse(saved||"null");}catch(e){}if(!ledger||ledger.signature!==batchSignature)throw new Error("A completed batch ID cannot be reused for different events.");return;}
+  if(state.completed.length!==Number(batchIndex))throw new Error("Calendar batches must be recorded sequentially.");
+  // Store each small batch receipt separately to stay below Script Properties' per-value limit.
+  if(!Array.isArray(manifest)||manifest.length!==Number(eventCount)||manifest.some(x=>!x||!x.calendarId||!x.identity||!x.sourceKey||!x.eventId||!x.marker))throw new Error("The exact event ID manifest is incomplete. No calendar cleanup is allowed.");
+  props.setProperty(googleCalendarBatchLedgerKey_(userId,syncId,batchIndex),JSON.stringify({signature:batchSignature,eventCount:Number(eventCount),manifest:manifest}));
+  state.completed.push(Number(batchIndex));
   props.setProperty(key,JSON.stringify(state));
 }
 function googleCalendarFinalizeSync_(user,args) {
@@ -1562,21 +1596,61 @@ function googleCalendarFinalizeSync_(user,args) {
     if(!raw)throw new Error("No completed sync batches were recorded. Nothing was deleted.");
     const state=JSON.parse(raw);
     if(state.userId!==String(user.id)||state.syncId!==syncId||Number(state.totalBatches)!==totalBatches||!Array.isArray(state.completed)||state.completed.length!==totalBatches||state.completed.some((v,i)=>v!==i))throw new Error("Not all batches are confirmed. Stale calendar events were not deleted.");
+    // Fail closed: verify every completed batch receipt and every event ID in the
+    // registry before any stale-event cleanup is allowed to run.
+    const registry=googleCalendarEventRegistry_(),registryRows=registry.getDataRange().getValues();let expectedCount=0;
+    for(let b=0;b<totalBatches;b++){
+      const rawReceipt=props.getProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b));let receipt=null;
+      try{receipt=JSON.parse(rawReceipt||"null");}catch(e){}
+      if(!receipt||!receipt.signature||!Number.isInteger(Number(receipt.eventCount))||Number(receipt.eventCount)<1||Number(receipt.eventCount)>3)throw new Error("A confirmed batch is missing its ID verification receipt. No calendar events were deleted.");
+      expectedCount+=Number(receipt.eventCount);
+    }
+    const expectedByKey={},registryByKey={};let actualCount=0;
+    for(let b=0;b<totalBatches;b++){
+      const receipt=JSON.parse(props.getProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b))||"null");
+      if(!Array.isArray(receipt.manifest)||receipt.manifest.length!==Number(receipt.eventCount))throw new Error("A batch is missing its exact event ID manifest. No calendar events were deleted.");
+      for(const entry of receipt.manifest){
+        const expectedCalendarId=String(entry.identity)==="shared"?String(shared.getId()):(String(entry.identity)===String(user.id)?String(personal.getId()):"");
+        const unique=[entry.calendarId,entry.identity,entry.sourceKey].join("\u001f");
+        if(!expectedCalendarId||String(entry.calendarId)!==expectedCalendarId||!entry.sourceKey||!entry.eventId||!entry.marker||expectedByKey[unique])throw new Error("A batch manifest contains an invalid, missing or duplicate event identity. No calendar events were deleted.");
+        expectedByKey[unique]=entry;
+      }
+    }
+    for(let r=1;r<registryRows.length;r++){
+      if(String(registryRows[r][6])!==syncId)continue;
+      const row=registryRows[r],unique=[row[0],row[1],row[2]].join("\u001f");
+      if(registryByKey[unique])throw new Error("Duplicate managed event identity found in the registry. No stale events were deleted.");
+      registryByKey[unique]=row;
+      const expected=expectedByKey[unique];
+      if(!expected||String(row[3])!==expected.eventId||String(row[4])!==expected.marker)throw new Error("The calendar registry does not match the exact batch event ID manifest. No stale events were deleted.");
+      const identity=String(row[1]),cal=identity==="shared"?shared:personal;
+      let ev=null;try{ev=cal.getEventById(String(row[3]));}catch(e){}
+      if(!ev||!String(ev.getDescription()||"").split("\n").includes(String(row[4])))throw new Error("Calendar event ID verification failed for "+String(row[2])+". No stale events were deleted.");
+      actualCount++;
+    }
+    if(actualCount!==expectedCount||Object.keys(expectedByKey).length!==expectedCount||Object.keys(registryByKey).length!==expectedCount)throw new Error("The exact calendar event manifest and registry do not match. No stale events were deleted.");
     const removedShared=googleCalendarRemoveStaleBySync_(shared,"shared",syncId);
     const removedPersonal=googleCalendarRemoveStaleBySync_(personal,String(user.id),syncId);
     props.deleteProperty(key);
+    for(let b=0;b<totalBatches;b++)props.deleteProperty(googleCalendarBatchLedgerKey_(user.id,syncId,b));
     props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
     return {ok:true,finalized:true,removedShared:removedShared,removedPersonal:removedPersonal,removed:removedShared+removedPersonal,message:"Calendar now matches the website's managed events. Unrelated manually-created Google Calendar events were preserved."};
   } finally { guard.releaseLock(); }
 }
 function googleCalendarRemoveStaleBySync_(calendar,identity,syncId) {
   const registry=googleCalendarEventRegistry_(),rows=registry.getDataRange().getValues(),calendarId=calendar.getId(),removeRows=[];let removed=0;
+  const protectedEventIds={};
+  // An event ID referenced by any current-sync registry row is never deleted
+  // while pruning an older duplicate/stale registry row.
+  for(let i=1;i<rows.length;i++)if(String(rows[i][0])===calendarId&&String(rows[i][1])===String(identity)&&String(rows[i][6]||"")===String(syncId))protectedEventIds[String(rows[i][3])]=true;
   for(let i=1;i<rows.length;i++){
     if(String(rows[i][0])!==calendarId||String(rows[i][1])!==String(identity))continue;
     if(String(rows[i][6]||"")===String(syncId))continue;
-    const marker=String(rows[i][4]||"");let event=null;
-    try{event=calendar.getEventById(String(rows[i][3]));}catch(e){}
-    if(event&&String(event.getDescription()||"").split("\n").includes(marker)){event.deleteEvent();removed++;}
+    const eventId=String(rows[i][3]||""),marker=String(rows[i][4]||"");let event=null;
+    if(!protectedEventIds[eventId]){
+      try{event=calendar.getEventById(eventId);}catch(e){}
+      if(event&&String(event.getDescription()||"").split("\n").includes(marker)){event.deleteEvent();removed++;}
+    }
     removeRows.push(i+1);
   }
   removeRows.sort((a,b)=>b-a).forEach(row=>registry.deleteRow(row));
@@ -1638,24 +1712,42 @@ function googleCalendarSync_(user,args) {
     const personalCreated=googleCalendarGetOrCreatePersonal_(user);record=googleCalendarStudentRow_(user.id);
     if(!personalCreated||!record.calendarId)throw new Error("Could not recreate your personal calendar after reset.");
   }
-  if(batchIndex===0)googleCalendarSyncLockClaim_(user,syncId,totalBatches);
+  // Claim or renew the lease for every request. This is important when the
+  // fifth batch was saved but its HTTP response was lost: a retry must reacquire
+  // the just-released lease before checking the saved batch receipt. The same
+  // syncId and completion ledger span all five-batch connection windows.
+  googleCalendarSyncLockClaim_(user,syncId,totalBatches);
   const shared=googleCalendarGetOrCreateShared_(),personal=CalendarApp.getCalendarById(record.calendarId);
   if(!personal)throw new Error("Your individual Google Calendar is unavailable. Contact the administrator.");
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(5000))throw new Error("Another calendar sync is running. Retry this batch; no stale-event cleanup was run.");
   try{
     googleCalendarSyncLockRequireOwnerLocked_(user,syncId,totalBatches);
-    googleCalendarAssertNextBatch_(user.id,syncId,batchIndex,totalBatches);
-    const context=googleCalendarCreateBatchContext_();
+    const batchSignature=googleCalendarBatchSignature_(normalizedEvents);
+    const batchCheck=googleCalendarAssertNextBatch_(user.id,syncId,batchIndex,totalBatches,batchSignature);
     let sharedCount=0,personalCount=0;
-    for(let i=0;i<normalizedEvents.length;i++){
-      const item=normalizedEvents[i];
-      if(item.scope==="shared"){googleCalendarUpsertAllDay_(shared,item,"shared",syncId,context);sharedCount++;}
-      else {googleCalendarUpsertAllDay_(personal,item,String(user.id),syncId,context);personalCount++;}
+    if(!batchCheck.alreadyApplied){
+      const context=googleCalendarCreateBatchContext_();
+      context.userId=String(user.id);context.sharedCalendar=shared;context.personalCalendar=personal;
+      for(let i=0;i<normalizedEvents.length;i++){
+        const item=normalizedEvents[i],identity=item.scope==="shared"?"shared":String(user.id),calendar=item.scope==="shared"?shared:personal;
+        googleCalendarUpsertAllDay_(calendar,item,identity,syncId,context);
+        if(item.scope==="shared")sharedCount++;else personalCount++;
+      }
+      googleCalendarFlushBatchContext_(context);
+      const manifest=googleCalendarBatchManifest_(normalizedEvents,context);
+      googleCalendarMarkSyncBatch_(user.id,syncId,batchIndex,totalBatches,batchSignature,normalizedEvents.length,manifest);
+    }else{
+      sharedCount=normalizedEvents.filter(item=>item.scope==="shared").length;
+      personalCount=normalizedEvents.filter(item=>item.scope==="personal").length;
     }
-    googleCalendarFlushBatchContext_(context);
-    googleCalendarMarkSyncBatch_(user.id,syncId,batchIndex,totalBatches);
-    return {ok:true,connected:true,batchIndex:batchIndex,totalBatches:totalBatches,batchComplete:true,sharedSynced:sharedCount,personalSynced:personalCount,synced:sharedCount+personalCount,removedShared:0,removedPersonal:0,message:"Calendar sync batch "+(batchIndex+1)+" of "+totalBatches+" completed."};
+    const windowComplete=(batchIndex+1)%5===0&&(batchIndex+1)<totalBatches;
+    if(windowComplete){
+      // Release only this sync's lease, retaining the full ordered batch ledger.
+      const props=PropertiesService.getScriptProperties(),active=googleCalendarSyncLockRead_();
+      if(active&&String(active.ownerId)===String(user.id)&&String(active.syncId)===syncId)props.deleteProperty(GOOGLE_CALENDAR_SYNC_LOCK_PROPERTY);
+    }
+    return {ok:true,connected:true,batchIndex:batchIndex,totalBatches:totalBatches,batchComplete:true,alreadyApplied:batchCheck.alreadyApplied,windowComplete:windowComplete,nextWindowStartsAt:windowComplete?batchIndex+1:null,sharedSynced:sharedCount,personalSynced:personalCount,synced:sharedCount+personalCount,removedShared:0,removedPersonal:0,message:"Calendar sync batch "+(batchIndex+1)+" of "+totalBatches+" completed."};
   } finally {lock.releaseLock();}
 }
 
