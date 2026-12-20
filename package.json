@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "netlify dev",
-    "build": "node scripts/validate-build.mjs && node scripts/test-mri-rca.mjs && node scripts/test-mri-edit-save.mjs && node scripts/test-csat-mri.mjs && node scripts/verify-calendar-sync-lock.mjs && node scripts/verify-calendar-event-manifest.mjs"
+    "build": "node scripts/validate-build.mjs && node scripts/test-mri-rca.mjs && node scripts/test-mri-edit-save.mjs && node scripts/test-mri-success-popup.mjs && node scripts/test-csat-mri.mjs && node scripts/verify-calendar-sync-lock.mjs && node scripts/verify-calendar-event-manifest.mjs"
   },
   "dependencies": {
     "googleapis": "^144.0.0",

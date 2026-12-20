@@ -6757,7 +6757,24 @@ function clearMRI(){
 document.addEventListener('input',event=>{if(event.target?.matches('.csat-section-attempted,.csat-section-correct'))updateCsatSectionAccuracy();});
 let MRI_EDIT_RECORD_ID=null;
 let MRI_EDIT_ORIGINAL_TEST_CODE=null;
+let MRI_SAVE_IN_PROGRESS=false;
 async function saveMRI(){
+ if(MRI_SAVE_IN_PROGRESS)return;
+ MRI_SAVE_IN_PROGRESS=true;
+ const button=document.getElementById('mriSaveButton');
+ if(button){button.disabled=true;button.dataset.saving='true';button.textContent=MRI_EDIT_RECORD_ID?'Updating…':'Saving…';}
+ try{
+  await saveMRIInternal();
+ }catch(error){
+  const message=String(error&&error.message||error||'Unknown error');
+  setText('mriStatus',`MRI evaluation was not saved: ${message}. Your entered values have been retained; please try again.`);
+  if(typeof window.siteMessagePopup==='function')window.siteMessagePopup(`MRI evaluation was not saved: ${message}. Your entered values have been retained; please try again.`,'MRI save failed');
+ }finally{
+  MRI_SAVE_IN_PROGRESS=false;
+  if(button){button.disabled=false;button.textContent=MRI_EDIT_RECORD_ID?'Update MRI evaluation':'Save MRI evaluation';delete button.dataset.saving;}
+ }
+}
+async function saveMRIInternal(){
  const attempted=Number(document.getElementById('mriAttempted').value)||0,correct=Number(document.getElementById('mriCorrect').value)||0;
  if(correct>attempted)return setText('mriStatus','Correct cannot exceed attempted.');
  const paperIsCsat=document.getElementById('mriPaper').value==='CSAT',maxAttempted=paperIsCsat?80:100;
@@ -6816,9 +6833,11 @@ async function saveMRI(){
     const refreshed=await refreshAll({throwOnError:true});
     if(!refreshed||refreshed.ok!==true)throw new Error('The records refresh did not complete.');
     setText('mriStatus','MRI evaluation updated and saved successfully.',true);
+    if(typeof window.siteMessagePopup==='function')window.siteMessagePopup('Your MRI evaluation has been updated and saved successfully.','MRI updated');
    }catch(refreshError){
     renderMRIHistory();renderDashboardMRI();
     setText('mriStatus',`MRI evaluation was saved successfully, but the latest records could not be reloaded: ${refreshError.message||refreshError}. The updated values are shown locally; use Refresh to retry.`,true);
+    if(typeof window.siteMessagePopup==='function')window.siteMessagePopup('Your MRI evaluation was saved successfully. The latest record list could not be refreshed, but the updated values are retained locally.','MRI updated');
    }
   }catch(saveError){
    if(saveButton){saveButton.disabled=false;saveButton.textContent='Update MRI evaluation';}
@@ -6826,8 +6845,20 @@ async function saveMRI(){
    return;
   }
  }else{
-  const created=await createRecord('mri',data,'mriStatus');
-  if(!created)return;
+  // Treat the server's saved record ID as the commit acknowledgement. Do not
+  // report success merely because the button was clicked or the request started.
+  const encrypted=await encryptPayload(data);
+  const created=await gas('saveRecord',{recordType:'mri',...encrypted});
+  if(!created||created.ok!==true||!created.recordId)throw new Error('The server did not confirm that this MRI evaluation was saved.');
+  try{
+   const refreshed=await refreshAll({throwOnError:true});
+   if(!refreshed||refreshed.ok!==true)throw new Error('The records refresh did not complete.');
+   setText('mriStatus','MRI evaluation submitted and saved successfully.',true);
+   if(typeof window.siteMessagePopup==='function')window.siteMessagePopup('Your MRI evaluation has been submitted and saved successfully.','MRI saved');
+  }catch(refreshError){
+   setText('mriStatus',`MRI evaluation was saved successfully, but the latest records could not be reloaded: ${refreshError.message||refreshError}. Your saved record is safe; use Refresh to retry.`,true);
+   if(typeof window.siteMessagePopup==='function')window.siteMessagePopup('Your MRI evaluation was submitted and saved successfully. The latest record list could not be refreshed; use Refresh to retry.','MRI saved');
+  }
  }
  renderMRIHistory();renderDashboardMRI();
 }
