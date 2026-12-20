@@ -6429,6 +6429,8 @@ async function timerAction(mode,action) {
 }
 
 function showTab(name) {
+  const requestedTab = new URLSearchParams(window.location.search).get('openTab');
+  if (requestedTab === 'mri') { name = 'mri'; history.replaceState(null, '', window.location.pathname); }
   if(name==='admin' && window.isAdmin!==true) { alert('Administrator access only.'); return; }
   const target=document.getElementById('tab-'+name);
   if(!target){ console.warn('Workspace section not found:',name); return; }
@@ -6844,6 +6846,22 @@ function downloadMRIRecord(id){
 </head><body>${body}<script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script>
 
 
+<script id="miniapp-mri-deeplink">
+/* Telegram Mini App MRI shortcut: wait for the authenticated workspace before opening MRI. */
+(function(){
+  if(location.hash!=='#mri') return;
+  let attempts=0;
+  const timer=setInterval(function(){
+    attempts++;
+    const workspace=document.getElementById('workspace');
+    if(workspace && !workspace.classList.contains('hidden') && typeof window.showTab==='function'){
+      clearInterval(timer);
+      window.showTab('mri');
+      document.getElementById('tab-mri')?.scrollIntoView({behavior:'smooth',block:'start'});
+    }else if(attempts>=80){clearInterval(timer);}
+  },250);
+})();
+</script>
 </body></html>`;
  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to download the MRI PDF.');
  w.document.open();w.document.write(html);w.document.close();
