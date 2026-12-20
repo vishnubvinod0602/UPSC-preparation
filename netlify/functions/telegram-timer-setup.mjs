@@ -50,58 +50,74 @@ async function handler(event) {
     const id = String(payload.tgId || "");
     if (!ids.includes(id) || id !== String(env("ADMIN_TELEGRAM_ID"))) return json(403, { ok: false, error: "Administrator access only." });
 
-    const webhookSecret = env("TELEGRAM_WEBHOOK_SECRET");
-    if (!/^[A-Za-z0-9_-]{32,256}$/.test(webhookSecret)) {
-      return json(500, { ok: false, error: "TELEGRAM_WEBHOOK_SECRET must be 32–256 characters using letters, numbers, underscore or hyphen." });
-    }
     const base = new URL(event.rawUrl).origin;
-    const webhookUrl = `${base}/.netlify/functions/telegram-timer`;
     const tokenBot = env("TELEGRAM_TIMER_BOT_TOKEN");
     const chatId = String(env("TELEGRAM_GROUP_CHAT_ID"));
     const adminUser = { id, name: String(payload.name || "Telegram Admin"), username: "", isAdmin: true };
-
     const miniAppUrl = `${base}/telegram-mini-app.html`;
-    const webhook = await telegram(tokenBot, "setWebhook", {
-      url: webhookUrl, secret_token: webhookSecret,
-      allowed_updates: ["callback_query"], drop_pending_updates: false
-    });
-    const me = await telegram(tokenBot, "getMe", {});
-    const miniAppDeepLink = `https://t.me/${me.username}?startapp=study`;
-    await telegram(tokenBot, "setChatMenuButton", { menu_button: { type: "web_app", text: "UPSC Study", web_app: { url: miniAppUrl } } });
+    const setupWarnings = [];
+    let botUsername = "";
+    let miniAppDeepLink = "";
+    let webhookRegistered = false;
+    let menuButtonConfigured = false;
 
-    // Retrieve the previously posted panel reference from Apps Script.
-    const saved = await appsScript("getTelegramTimerPanel", [{ chatId }], adminUser);
-    let messageId = Number(saved.messageId || 0);
-    let panelUpdated = false;
-    let panelCreated = false;
+    // These setup steps improve the Mini App experience, but none should
+    // prevent the explicit group-post action from being attempted.
+    try {
+      const me = await telegram(tokenBot, "getMe", {});
+      botUsername = String(me.username || "");
+      if (botUsername) miniAppDeepLink = `https://t.me/${botUsername}?startapp=study`;
+      else setupWarnings.push("Telegram did not return a bot username; the group post will not include a Mini App launch link.");
+    } catch (error) {
+      setupWarnings.push(`Bot lookup failed; posting without a Mini App launch link: ${error.message}`);
+    }
 
-    if (messageId > 0) {
+    const webhookSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || "");
+    if (!/^[A-Za-z0-9_-]{32,256}$/.test(webhookSecret)) {
+      setupWarnings.push("Webhook was not updated: TELEGRAM_WEBHOOK_SECRET must be 32–256 characters using letters, numbers, underscore or hyphen.");
+    } else {
       try {
-        await telegram(tokenBot, "editMessageText", {
-          chat_id: chatId, message_id: messageId,
-          text: timerPanelText(), reply_markup: timerKeyboard(miniAppDeepLink)
+        await telegram(tokenBot, "setWebhook", {
+          url: `${base}/.netlify/functions/telegram-timer`, secret_token: webhookSecret,
+          allowed_updates: ["callback_query"], drop_pending_updates: false
         });
-        panelUpdated = true;
+        webhookRegistered = true;
       } catch (error) {
-        // Telegram reports this when the existing panel already has the desired text/keyboard.
-        if (/message is not modified/i.test(String(error.telegramDescription || error.message))) {
-          panelUpdated = true;
-        } else {
-          messageId = 0;
-        }
+        setupWarnings.push(`Webhook setup failed; the group post will still be sent: ${error.message}`);
       }
     }
 
-    if (!panelUpdated) {
-      const panel = await telegram(tokenBot, "sendMessage", {
-        chat_id: chatId, text: timerPanelText(), reply_markup: timerKeyboard(miniAppDeepLink)
+    try {
+      await telegram(tokenBot, "setChatMenuButton", {
+        menu_button: { type: "web_app", text: "UPSC Study", web_app: { url: miniAppUrl } }
       });
-      messageId = Number(panel.message_id || 0);
-      if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error("Telegram created the timer panel but did not return a valid message ID.");
-      panelCreated = true;
+      menuButtonConfigured = true;
+    } catch (error) {
+      setupWarnings.push(`Mini App menu button could not be updated: ${error.message}`);
     }
 
-    await appsScript("saveTelegramTimerPanel", [{ chatId, messageId }], adminUser);
+    // Every explicit button press posts a fresh group message. Optional bot
+    // setup above must never short-circuit this primary action.
+    const panel = await telegram(tokenBot, "sendMessage", {
+      chat_id: chatId, text: timerPanelText(), reply_markup: timerKeyboard(miniAppDeepLink),
+      disable_web_page_preview: true
+    });
+    const messageId = Number(panel.message_id || 0);
+    if (!Number.isSafeInteger(messageId) || messageId <= 0) {
+      throw new Error("Telegram did not return a valid message ID for the new timer panel.");
+    }
+
+    let panelReferenceSaved = false;
+    let panelReferenceWarning = "";
+    try {
+      await appsScript("saveTelegramTimerPanel", [{ chatId, messageId }], adminUser);
+      panelReferenceSaved = true;
+    } catch (error) {
+      // Posting succeeded. Do not report the whole operation as failed just
+      // because the optional convenience reference could not be persisted.
+      panelReferenceWarning = `The group post was sent, but its reference could not be saved: ${error.message}`;
+      console.warn("[telegram-timer-setup] panel reference save failed:", error.message);
+    }
 
     // Keep the group entry point easy to find. Pinning is best-effort because
     // Telegram requires the bot to have pin-message permission in the group.
@@ -118,14 +134,14 @@ async function handler(event) {
     }
 
     return json(200, {
-      ok: true, webhookRegistered: true, buttonPanelPosted: true,
-      buttonPanelUpdated: panelUpdated, buttonPanelCreated: panelCreated,
+      ok: true, webhookRegistered, menuButtonConfigured, setupWarnings, buttonPanelPosted: true,
+      buttonPanelUpdated: false, buttonPanelCreated: true, panelReferenceSaved, panelReferenceWarning,
       buttonPanelPinned: panelPinned, pinWarning,
-      botUsername: me.username, webhookPath: "/.netlify/functions/telegram-timer",
+      botUsername, webhookPath: "/.netlify/functions/telegram-timer",
       groupChatConfigured: true, panelMessageId: messageId,
       instructions: panelPinned
-        ? "The reusable Mini App launch panel is posted, updated and pinned in the Telegram group."
-        : "The reusable Mini App launch panel is posted and saved. Grant the bot pin-message permission in the group, then run setup again to pin it."
+        ? "A new Mini App launch panel was posted and pinned in the Telegram group."
+        : "A new group panel was posted. Grant the bot pin-message permission in the group if you want it pinned."
     });
   } catch (error) {
     console.error("[telegram-timer-setup] setup failed", error && error.message ? error.message : "Unknown error");

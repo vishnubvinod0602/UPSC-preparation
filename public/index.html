@@ -6413,7 +6413,7 @@ async function setupTelegramTimerBot() {
     const response=await fetch('/.netlify/functions/telegram-timer-setup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     const result=await response.json();
     if(!response.ok||result.ok!==true)throw new Error(result.error||'Telegram setup failed.');
-    if(status)status.textContent=`Connected to @${result.botUsername}. Timer button panel posted in the Telegram group.`;
+    if(status)status.textContent=`Posted a new timer panel to the Telegram group (message ${result.panelMessageId}).`+(result.buttonPanelPinned?' It is pinned.':(result.pinWarning?' Pinning unavailable: '+result.pinWarning:''))+(result.panelReferenceWarning?' '+result.panelReferenceWarning:'')+((result.setupWarnings||[]).length?' Setup warnings: '+result.setupWarnings.join(' | '):'');
   } catch(e) { if(status)status.textContent='Telegram setup failed: '+e.message; }
   finally { if(button)button.disabled=false; }
 }
@@ -6429,15 +6429,13 @@ async function timerAction(mode,action) {
 }
 
 function showTab(name) {
-  const requestedTab = new URLSearchParams(window.location.search).get('openTab');
-  if (requestedTab === 'mri') { name = 'mri'; history.replaceState(null, '', window.location.pathname); }
   if(name==='admin' && window.isAdmin!==true) { alert('Administrator access only.'); return; }
   const target=document.getElementById('tab-'+name);
   if(!target){ console.warn('Workspace section not found:',name); return; }
   document.querySelectorAll('#workspace > .tabpane').forEach(x=>x.classList.add('hidden'));
   target.classList.remove('hidden');
   document.querySelectorAll('#workspaceSidebar .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
-  window.setWorkspaceMenuOpen(false);
+  setWorkspaceMenuOpen(false);
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
@@ -6849,7 +6847,7 @@ function downloadMRIRecord(id){
 </body></html>`;
  const w=window.open('','_blank');if(!w)return alert('Allow pop-ups to download the MRI PDF.');
  w.document.open();w.document.write(html);w.document.close();
-}window.setWorkspaceMenuOpen = function setWorkspaceMenuOpen(open, returnFocus=false){
+}function setWorkspaceMenuOpen(open, returnFocus=false){
   const sidebar=document.getElementById('workspaceSidebar');
   const button=document.getElementById('sidebarToggle');
   const items=document.getElementById('workspaceNavItems');
@@ -6870,7 +6868,7 @@ function downloadMRIRecord(id){
 }
 function toggleWorkspaceSidebar(){
   const button=document.getElementById('sidebarToggle');
-  window.setWorkspaceMenuOpen(!(button && button.getAttribute('aria-expanded')==='true'));
+  setWorkspaceMenuOpen(!(button && button.getAttribute('aria-expanded')==='true'));
 }
 (function initWorkspaceSidebar(){
   const sidebar=document.getElementById('workspaceSidebar');
@@ -6878,19 +6876,19 @@ function toggleWorkspaceSidebar(){
   const items=document.getElementById('workspaceNavItems');
   if(!sidebar||!button||!items)return;
   const desktopQuery=window.matchMedia('(min-width: 981px)');
-  window.setWorkspaceMenuOpen(desktopQuery.matches);
-  const syncSidebarBreakpoint=event=>window.setWorkspaceMenuOpen(event.matches);
+  setWorkspaceMenuOpen(desktopQuery.matches);
+  const syncSidebarBreakpoint=event=>setWorkspaceMenuOpen(event.matches);
   if(typeof desktopQuery.addEventListener==='function') desktopQuery.addEventListener('change',syncSidebarBreakpoint);
   else if(typeof desktopQuery.addListener==='function') desktopQuery.addListener(syncSidebarBreakpoint);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && sidebar.classList.contains('menu-open')){
       event.preventDefault();
-      window.setWorkspaceMenuOpen(false,true);
+      setWorkspaceMenuOpen(false,true);
     }
   });
   document.addEventListener('pointerdown',event=>{
     if(sidebar.classList.contains('menu-open') && !sidebar.contains(event.target)){
-      window.setWorkspaceMenuOpen(false);
+      setWorkspaceMenuOpen(false);
     }
   });
 })();
@@ -6954,7 +6952,7 @@ function toggleWorkspaceSidebar(){
     const button=document.getElementById('sidebarToggle');
     if(!sidebar||!button)return;
     const currentlyOpen=button.getAttribute('aria-expanded')==='true';
-    window.setWorkspaceMenuOpen(desktop||currentlyOpen);
+    setWorkspaceMenuOpen(desktop||currentlyOpen);
   }
   window.addEventListener('resize',sync,{passive:true});
   window.addEventListener('orientationchange',sync,{passive:true});
