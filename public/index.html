@@ -3500,7 +3500,7 @@ function applyRoleVisibility(isAdmin) {
   if(adminButton) adminButton.classList.toggle('hidden',!window.isAdmin);
   if(adminPanel) adminPanel.classList.toggle('hidden',!window.isAdmin);
   const syncLockCard=document.getElementById('calendarSyncLockAdminCard');
-  if(syncLockCard) syncLockCard.classList.remove('hidden');
+  if(syncLockCard) syncLockCard.classList.toggle('hidden', !(window.isAdmin && !!currentEmail));
   if(timerSetupButton) timerSetupButton.style.display=window.isAdmin?'inline-flex':'none';
   if(!window.isAdmin && document.getElementById('tab-admin') && !document.getElementById('tab-admin').classList.contains('hidden')) showTab('dashboard');
 }
@@ -3518,7 +3518,7 @@ async function onTelegramSession(auth,options={}) {
   scheduleSessionExpiry(activeSessionExpiresAt);
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds;
   applyRoleVisibility(auth.isAdmin === true);
-  refreshCalendarSyncLockStatus();
+  if(window.isAdmin) refreshCalendarSyncLockStatus();
   if(!options.deferView) setAuthenticationView(true);
   // The auth endpoint's name is a role placeholder (e.g. "Student 1"), not
   // the user's chosen display name. Resolve the authenticated profile before
@@ -6429,7 +6429,7 @@ function showTab(name) {
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
-  if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); loadProfilePhoto(); refreshCalendarSyncLockStatus(); }
+  if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); loadProfilePhoto(); if(window.isAdmin && currentEmail) refreshCalendarSyncLockStatus(); }
 }
 function openAnalyticsSection(targetId,navButton){
   showTab('analytics');
@@ -6514,6 +6514,9 @@ async function signOut() {
 }
 
 async function refreshCalendarSyncLockStatus() {
+  // This is an admin-only operation. Do not issue authenticated API calls
+  // while the login screen is active or for ordinary student sessions.
+  if(!currentEmail || !window.isAdmin) return null;
   const el=document.getElementById('calendarSyncLockAdminStatus');
   const button=document.getElementById('stopAllCalendarSyncLocksButton');
   if(button)button.disabled=true;
