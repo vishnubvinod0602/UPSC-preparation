@@ -1,6 +1,5 @@
 
 import { adapt } from "./_compat.mjs";
-import { generateDailyConceptMcqs } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
 import { jwtVerify, SignJWT } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
@@ -756,24 +755,24 @@ async function handler(event) {
 
     const user = await sessionUser(event);
 
+    if (action === "getGeminiMcqLogs") {
+      return json(200, await appsScript("getGeminiMcqLogs", [Math.min(200, Math.max(1, Number(args[0]) || 100))], user));
+    }
+
     if (action === "getDailyConceptMcqQuota") {
       return json(200, await appsScript("getGeminiMcqQuota", [], user));
     }
 
     if (action === "generateDailyConceptMcqs") {
       const request = args[0] || {};
-      const reservation = await appsScript("reserveGeminiMcqQuota", [], user);
-      if (!reservation || reservation.ok !== true) throw new Error("Could not reserve your daily Gemini MCQ allowance. Please retry.");
-      try {
-        const fallbackModels = String(process.env.GEMINI_FALLBACK_MODELS || "").split(",").map(x => x.trim()).filter(Boolean);
-        const generated = await generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-4-hydrogen", fallbackModels);
-        const quota = await appsScript("commitGeminiMcqQuota", [reservation.reservationId, reservation.date], user);
-        return json(200, { ok: true, date: request.date, day: request.day, subject: request.subject, focus: request.focus, questions: generated.questions, quota });
-      } catch (generationError) {
-        try { await appsScript("releaseGeminiMcqQuota", [reservation.reservationId, reservation.date], user); }
-        catch (releaseError) { console.error("[gemini-mcq] quota reservation release failed:", releaseError.message || "unknown error"); }
-        throw generationError;
+      const context = { day:request.day, date:request.date, phase:request.phase, subject:request.subject, focus:request.focus, count:10 };
+      const batch = await appsScript("claimGeminiMcqBatch", [context], user);
+      if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
+      await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:batch.ready===true?"served":"not_ready",questionsSaved:Number(batch.bankCount)||0,detail:`A verified student requested set ${Number(batch.setNumber)||1}; delivered mix: ${Number(batch.setDifficultyCounts?.["UPSC-level"])||0} UPSC-level, ${Number(batch.setDifficultyCounts?.Easy)||0} Easy, ${Number(batch.setDifficultyCounts?.Hard)||0} Hard. No Gemini generation was triggered.`}], user);
+      if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) {
+        return json(200, { ok:true, ready:false, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, required:40, message:"The daily question bank is still being prepared. Please check again shortly." });
       }
+      return json(200, { ok:true, ready:true, date:request.date, day:request.day, subject:request.subject, focus:request.focus, questions:batch.questions, remaining:batch.remaining||0, completed:batch.completed||0, total:40, bankCount:batch.bankCount||40, setDifficultyCounts:batch.setDifficultyCounts||{}, setNumber:batch.setNumber||1 });
     }
 
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
@@ -1087,7 +1086,7 @@ Ended: ${nowIST} IST`;
     if (requestedAction === "passkeyLoginOptions" || requestedAction === "passkeyLoginVerify") {
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Passkey login failed\nStage: ${requestedAction}\n${cleanAlertText(error?.message || "Login request failed.", 900)}\nRequest: ${requestId}`); }
       catch (alertError) { console.error("Login Bot passkey-failure alert failed:", alertError?.message || "Unknown error"); }
-    } else if (requestedAction && requestedAction !== "reportSiteOperationalEvent" && !/administrator access only|not authorized|session expired|unauthorized/i.test(String(error?.message || ""))) {
+    } else if (requestedAction && !["reportSiteOperationalEvent","generateDailyConceptMcqs","getDailyConceptMcqQuota"].includes(requestedAction) && !/administrator access only|not authorized|session expired|unauthorized/i.test(String(error?.message || ""))) {
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Server/API error\nAction: ${cleanAlertText(requestedAction, 100)}\n${cleanAlertText(error?.message || "Request failed.", 900)}\nRequest: ${requestId}`); }
       catch (alertError) { console.error("Login Bot API-error alert failed:", alertError?.message || "Unknown error"); }
     }

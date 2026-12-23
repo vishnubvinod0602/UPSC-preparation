@@ -1897,6 +1897,127 @@ function toggleTelegramChecklist_(user,args) {
 }
 
 
+
+// Shared server-side daily concept MCQ bank. Forty questions are stored once per
+// plan date/day/topic; each student receives randomized, non-repeating batches.
+const GEMINI_MCQ_POOL_SHEET_="GEMINI_MCQ_POOL";
+const GEMINI_MCQ_CLAIMS_SHEET_="GEMINI_MCQ_CLAIMS";
+function geminiMcqPoolKey_(ctx){
+  const c=ctx||{},raw=["difficulty-bank-v2",String(c.date||""),String(c.day||""),String(c.subject||""),String(c.focus||"")].join("|");
+  if(!isRealIsoDate_(String(c.date||""))||!/^\d+$/.test(String(c.day||""))||!String(c.subject||"").trim()||!String(c.focus||"").trim())throw new Error("Valid study-plan context is required for the shared MCQ bank.");
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
+  return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
+}
+function geminiMcqPoolSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_POOL_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_MCQ_POOL_SHEET_);sh.appendRow(["PoolKey","QuestionIndex","QuestionJson","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
+function geminiMcqClaimsSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_CLAIMS_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_MCQ_CLAIMS_SHEET_);sh.appendRow(["UserId","PoolKey","QuestionIndexesJson","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
+function getGeminiMcqPool_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const key=geminiMcqPoolKey_(args[0]),sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
+  if(last<2)return {ok:true,exists:false,count:0};
+  const rows=sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key);
+  const difficultyCounts={Hard:0,Easy:0,"UPSC-level":0};
+  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;}catch(_){}});
+  return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts};
+}
+function saveGeminiMcqPool_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const ctx=args[0]||{},questions=args[1],key=geminiMcqPoolKey_(ctx);
+  if(!Array.isArray(questions)||questions.length!==10)throw new Error("Each shared question-bank append must contain exactly 10 questions.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const sh=geminiMcqPoolSheet_(),last=sh.getLastRow(),existingRows=last>1?sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[],existing=existingRows.length;
+    if(existing>=40)return {ok:true,created:false,count:existing};
+    if(![0,10,20,30].includes(existing))throw new Error("The shared question bank has an incomplete batch checkpoint; refusing to append out of sequence.");
+    const expected=geminiExpectedBatchMix_(existing),actual={Hard:0,Easy:0,"UPSC-level":0};
+    questions.forEach(q=>{if(!q||typeof q!=="object"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Object.prototype.hasOwnProperty.call(actual,q.difficulty))throw new Error("Invalid or unclassified question in shared bank.");actual[q.difficulty]++;});
+    Object.keys(expected).forEach(k=>{if(actual[k]!==expected[k])throw new Error("Question difficulty mix is invalid for this bank batch ("+k+").");});
+    const rows=questions.map((q,i)=>[key,existing+i,JSON.stringify(q),new Date()]);
+    sh.getRange(sh.getLastRow()+1,1,rows.length,4).setValues(rows);SpreadsheetApp.flush();
+    const total={Hard:0,Easy:0,"UPSC-level":0};existingRows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(total,q.difficulty))total[q.difficulty]++;}catch(_){}});Object.keys(actual).forEach(k=>total[k]+=actual[k]);
+    return {ok:true,created:true,count:existing+rows.length,difficultyCounts:total};
+  }finally{lock.releaseLock();}
+}
+function geminiExpectedBatchMix_(existingCount){
+  if(existingCount===0||existingCount===10||existingCount===20)return {Hard:3,Easy:2,"UPSC-level":5};
+  if(existingCount===30)return {Hard:1,Easy:4,"UPSC-level":5};
+  throw new Error("Invalid daily MCQ batch position.");
+}
+function claimGeminiMcqBatch_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const key=geminiMcqPoolKey_(args[0]),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[];
+    const bankMix={Hard:0,Easy:0,"UPSC-level":0};
+    rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(bankMix,q.difficulty))bankMix[q.difficulty]++;}catch(_){}});
+    // Students can practise at any time, but only after all 40 validated questions exist.
+    if(rows.length!==40||bankMix.Hard!==10||bankMix.Easy!==10||bankMix["UPSC-level"]!==20)return {ok:true,ready:false,needsGeneration:false,bankCount:rows.length,difficultyCounts:bankMix,remaining:0};
+    const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow(),allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,4).getValues().filter(r=>String(r[1])===key):[];
+    const used=new Set(),globalUse=new Map();
+    allClaims.forEach(r=>{try{JSON.parse(String(r[2]||"[]")).forEach(value=>{const index=Number(value);if(!Number.isInteger(index))return;globalUse.set(index,(globalUse.get(index)||0)+1);if(String(r[0])===String(user.id))used.add(index);});}catch(_){}});
+    const batchNumber=Math.floor(used.size/10),target=geminiExpectedBatchMix_(batchNumber*10);
+    if(used.size>=40)return {ok:true,ready:true,questions:[],bankCount:40,remaining:0,completed:40,difficultyCounts:bankMix};
+    const selected=[];
+    Object.keys(target).forEach(difficulty=>{
+      const candidates=rows.filter(r=>!used.has(Number(r[1]))&&!selected.some(x=>Number(x[1])===Number(r[1]))&&(()=>{try{return JSON.parse(String(r[2]||"{}")).difficulty===difficulty;}catch(_){return false;}})());
+      const groups=new Map();candidates.forEach(row=>{const n=globalUse.get(Number(row[1]))||0;if(!groups.has(n))groups.set(n,[]);groups.get(n).push(row);});
+      const ordered=[];Array.from(groups.keys()).sort((a,b)=>a-b).forEach(n=>{const group=groups.get(n);for(let i=group.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[group[i],group[j]]=[group[j],group[i]];}ordered.push(...group);});
+      if(ordered.length<target[difficulty])throw new Error("The daily question bank cannot fill this student's balanced set without repeats.");
+      selected.push(...ordered.slice(0,target[difficulty]));
+    });
+    for(let i=selected.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[selected[i],selected[j]]=[selected[j],selected[i]];}
+    claims.appendRow([String(user.id),key,JSON.stringify(selected.map(r=>Number(r[1]))),new Date()]);
+    const deliveredMix={Hard:0,Easy:0,"UPSC-level":0};selected.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));deliveredMix[q.difficulty]++;}catch(_){}});
+    return {ok:true,ready:true,questions:selected.map(r=>JSON.parse(String(r[2]))),remaining:Math.max(0,40-used.size-selected.length),bankCount:40,needsGeneration:false,completed:used.size+selected.length,difficultyCounts:bankMix,setDifficultyCounts:deliveredMix,setNumber:batchNumber+1};
+  }finally{lock.releaseLock();}
+}
+
+// Durable scheduler checkpoint: retries continue after transient Gemini failures without
+// flooding the provider. The Netlify scheduled function is the only caller.
+const GEMINI_MCQ_LOG_SHEET_ = "GEMINI_MCQ_LOGS";
+function geminiMcqLogSheet_(){
+  const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_LOG_SHEET_);
+  if(!sh){sh=ss.insertSheet(GEMINI_MCQ_LOG_SHEET_);sh.appendRow(["Timestamp","PlanDate","Event","Status","QuestionsSaved","HttpStatus","DurationMs","Detail"]);sh.setFrozenRows(1);}
+  return sh;
+}
+function appendGeminiMcqLog_(args){
+  const x=args&&args[0]||{},sh=geminiMcqLogSheet_();
+  const clean=(v,n)=>String(v==null?"":v).replace(/[\\r\\n\\t]/g," ").slice(0,n);
+  sh.appendRow([new Date(),clean(x.date,10),clean(x.event,60),clean(x.status,30),Math.max(0,Number(x.questionsSaved)||0),clean(x.httpStatus,12),Math.max(0,Number(x.durationMs)||0),clean(x.detail,500)]);
+  const last=sh.getLastRow();if(last>2001)sh.deleteRows(2,last-2000);
+  return {ok:true};
+}
+function getGeminiMcqLogs_(user,args){
+  requireAdmin_(user);
+  const sh=geminiMcqLogSheet_(),last=sh.getLastRow();if(last<2)return {ok:true,logs:[]};
+  const limit=Math.min(200,Math.max(1,Number(args&&args[0])||100));
+  const start=Math.max(2,last-limit+1),values=sh.getRange(start,1,last-start+1,8).getValues();
+  return {ok:true,logs:values.reverse().map(r=>({timestamp:r[0] instanceof Date?r[0].toISOString():String(r[0]),date:String(r[1]||""),event:String(r[2]||""),status:String(r[3]||""),questionsSaved:Number(r[4])||0,httpStatus:String(r[5]||""),durationMs:Number(r[6])||0,detail:String(r[7]||"")}))};
+}
+
+function geminiMcqSchedulerState_(args){
+  const date=String(args&&args[0]||"");
+  if(!isRealIsoDate_(date))throw new Error("Invalid Gemini MCQ scheduler date.");
+  const props=PropertiesService.getScriptProperties(),key="GEMINI_MCQ_SCHEDULER_"+date;
+  let state={date,startedAt:0,nextAttemptAt:0,notified:false,attempts:0};
+  try{const saved=JSON.parse(props.getProperty(key)||"{}");if(saved&&saved.date===date)state={...state,...saved};}catch(_){}
+  return state;
+}
+function getGeminiMcqSchedulerState_(args){return {ok:true,state:geminiMcqSchedulerState_(args)};}
+function saveGeminiMcqSchedulerState_(args){
+  const date=String(args&&args[0]||""),patch=args&&args[1]||{};
+  if(!isRealIsoDate_(date)||!patch||typeof patch!=="object")throw new Error("Invalid Gemini MCQ scheduler checkpoint.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const state={...geminiMcqSchedulerState_([date]),...patch,date};
+    state.startedAt=Math.max(0,Number(state.startedAt)||0);
+    state.nextAttemptAt=Math.max(0,Number(state.nextAttemptAt)||0);
+    state.attempts=Math.max(0,Math.floor(Number(state.attempts)||0));
+    state.notified=state.notified===true;
+    PropertiesService.getScriptProperties().setProperty("GEMINI_MCQ_SCHEDULER_"+date,JSON.stringify(state));
+    return {ok:true,state};
+  }finally{lock.releaseLock();}
+}
+
 // Gemini MCQ quota: shared across Netlify instances, per verified student, IST day.
 // Reservations count against the limit while in flight; only successful generations
 // are committed to used. Failed model attempts release their own reservation token.
@@ -1945,6 +2066,9 @@ function handleAction(data) {
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="claimNotification")return claimNotification(args);
   if(action==="markNotificationSent")return markNotificationSent(args);
+  if(action==="getGeminiMcqSchedulerState")return getGeminiMcqSchedulerState_(args);
+  if(action==="saveGeminiMcqSchedulerState")return saveGeminiMcqSchedulerState_(args);
+  if(action==="appendGeminiMcqLog")return appendGeminiMcqLog_(args);
   if(action==="getWeeklyReportsForDelivery")return {ok:true,reports:getWeeklyReports_(),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="markWeeklyReportSent")return markWeeklyReportSent_(args[0]&&args[0].weekStart);
   // These narrowly scoped actions are authenticated by the Netlify-to-Apps-Script secret.
@@ -1972,6 +2096,10 @@ function handleAction(data) {
   if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
+  if(action==="getGeminiMcqLogs")return getGeminiMcqLogs_(user,args);
+  if(action==="getGeminiMcqPool")return getGeminiMcqPool_(user,args);
+  if(action==="saveGeminiMcqPool")return saveGeminiMcqPool_(user,args);
+  if(action==="claimGeminiMcqBatch")return claimGeminiMcqBatch_(user,args);
   if(action==="getGeminiMcqQuota")return getGeminiMcqQuota_(user);
   if(action==="reserveGeminiMcqQuota")return reserveGeminiMcqQuota_(user);
   if(action==="commitGeminiMcqQuota")return commitGeminiMcqQuota_(user,args[0],args[1]);

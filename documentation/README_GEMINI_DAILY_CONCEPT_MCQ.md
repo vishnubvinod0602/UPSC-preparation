@@ -1,44 +1,85 @@
-# Gemini daily concept-identification MCQ generator (v139)
+# Daily concept MCQ question bank
 
-## What it does
-- Appears as a separate **Daily Concept MCQ** item in the workspace menu; its question context is still drawn from the selected 108-day plan date.
-- Select a date from the 108-day plan and generate 5 or 10 questions based on that day's phase, subject and focus.
-- Questions are designed to diagnose conceptual understanding: application, distinctions, statement logic, mechanisms and common misconceptions, not just isolated fact recall.
-- Questions are shown one at a time. The answer and explanation are hidden until the student selects an option.
-- On an incorrect answer, the app encrypts and saves a private `error` record through the existing authenticated API / Apps Script storage flow. The record contains the plan date, subject, concept tag, question, selected and correct answers, identified misconception, explanation, and unresolved status.
-- Correct answers do not create error records. The student can retry an unconfirmed error save without duplicating an acknowledged record.
-- Existing Error Lab filters, edit, resolve and delete operations continue to work.
+The daily concept generator builds a shared server-side bank of up to 40 validated questions for each selected 108-day plan date/day/topic. To avoid oversized Gemini responses and reduce timeout risk, the bank is built incrementally in batches of 10 as students request the next batch. The questions are stored in the existing Google Sheets database. Students receive randomized batches of 10, with question indices tracked per verified student so the same student does not receive a question twice from that day's bank. Other students draw their own randomized sequence from the shared bank.
 
-## Configure Gemini
-1. Create or copy a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
-2. In Netlify, open **Site configuration → Environment variables**.
-3. Add `GEMINI_API_KEY` with the key value. Do not put the key in HTML, JavaScript, Apps Script source, or a committed `.env` file.
-4. Set `GEMINI_MODEL` and `GEMINI_FALLBACK_MODELS` in Netlify private environment-variable settings. Keep the fallback value out of source files, documentation, frontend assets, logs and API responses. Use only model IDs enabled for your API project with usable quota.
-5. Trigger a new Netlify deploy so the function receives the private environment variables.
+Incorrect answers are still written to the student's private Error Lab. The bank itself is shared study content; answer history and error records remain student-specific.
 
-The key is read only by `netlify/functions/api.mjs`; Gemini requests are server-side and use the `x-goog-api-key` header. The website never calls Gemini directly. The health endpoint reports `GEMINI_API_KEY` as missing until configured.
+Gemini credentials and model/fallback configuration remain in Netlify server environment variables only. Deploy the frontend/functions ZIP to Netlify and update the canonical Apps Script backend source at `backend/apps-script/Google_Apps_Script_Backend.gs` in the existing Apps Script project. The backend creates `GEMINI_MCQ_POOL` and `GEMINI_MCQ_CLAIMS` sheets automatically when first used. Preserve all existing Script Properties, database sheets, student records, passkeys, and calendar data; do not run setup/reset functions.
 
-## Per-student daily generation counter
-- Each authenticated student account has 10 successful MCQ-generation requests per India calendar day.
-- The MCQ menu page shows `used / 10` and the remaining allowance; the counter refreshes after generation and when the card is initialised.
-- The authoritative count is stored in Apps Script Script Properties, keyed by a SHA-256 hash of the verified student ID. Apps Script Script Lock serializes reservations across concurrent requests and Netlify instances.
-- One generated set counts as one request whether it contains 5 or 10 questions. A generation is counted only after a complete, validated question set is returned and its reservation is committed. Failed requests release only their own reservation token; overload retries and fallback-model attempts are part of the same single generation and do not create extra charges. Concurrent in-flight requests reserve a slot but do not appear as successful usage. If every configured model is unavailable, a popup explains the failure and confirms that the daily quota was not used.
-- The quota resets at midnight `Asia/Kolkata` time. This application cap is separate from Google's model/project RPM, TPM and RPD limits.
-
-## Limits and safeguards
-- Authenticated Telegram website session required.
-- Request accepts only a plan day 1–108, a real ISO date, bounded subject/focus strings and either 5 or 10 questions.
-- Application limit: 10 successful generation requests per student per India calendar day. Google AI Studio model quotas still apply independently and may be lower.
-- Model output is requested as structured JSON and validated server-side before it reaches the browser.
-- Every question must have four unique options, one correct index, a concept, concept tag, explanation and four corresponding misconception labels.
-- The generated question set is not a substitute for source-book verification. Review explanations against your prescribed sources, especially for changing laws, current affairs and contested interpretations.
-- No changes to the existing student record schema, encryption, database tables, Telegram bots, timer, or calendar integrations. The quota uses separate Script Properties only.
-
-## API reference
-Uses Gemini `generateContent` with JSON structured output and server-side API-key authentication. See [Gemini API generateContent](https://ai.google.dev/api/generate-content) and [structured output guidance](https://ai.google.dev/gemini-api/docs/structured-output).
-
-## Deploying the daily counter
-The quota counter requires the updated canonical Apps Script backend as well as the Netlify package. Deploy the ZIP to Netlify, then copy `backend/apps-script/Google_Apps_Script_Backend.gs` into the existing Apps Script project and deploy a new version of the existing Web App. Keep its existing deployment URL, execution identity, access settings and all existing Script Properties. Do not run database setup/reset functions, delete properties, or clear student records. The quota entries are added automatically as hashed per-student Script Properties.
+Static tests do not prove live Gemini throughput, Netlify execution-time compatibility, or live Apps Script sheet operations.
 
 
-**Generation reliability (v142):** The MCQ endpoint uses one 22-second overall generation budget, a 4.5-second per-model request timeout, and up to four models total (one primary plus up to three fallbacks). Each model is tried once in sequence so all configured models get an opportunity within the shared time budget. All models share one quota reservation; failed generation releases it.
+## Midnight IST preparation and Telegram notification (v147)
+
+The daily topic bank is prepared by the Netlify scheduled function
+`gemini-daily-mcq-scheduler` on a five-minute schedule. It starts on the first
+scheduled run after 00:00 Asia/Kolkata, reads that date's published 108-day
+plan topic, and generates one validated batch of 10 questions per run until
+exactly 40 questions are stored in the shared Apps Script question bank.
+
+Transient Gemini/provider failures are logged only in Netlify function logs.
+The scheduler backs off and retries automatically; Gemini errors are not sent
+to the Telegram group or Login Bot. After all 40 questions are present, the
+scheduler sends one "Daily topic MCQs are available" message through the
+existing `TELEGRAM_NOTIFY_BOT_TOKEN` to `TELEGRAM_GROUP_CHAT_ID`. The Apps
+Script notification ledger and per-date scheduler checkpoint prevent routine
+duplicate announcements.
+
+Students can request randomized batches of 10 only after the full 40-question
+bank is ready. The server never generates questions in response to a student's
+button press. Students' claims remain independent and non-repeating.
+
+Required existing Netlify variables: `GEMINI_API_KEY`, `GEMINI_MODEL`,
+`GEMINI_FALLBACK_MODELS`, `APPS_SCRIPT_URL`, `NETLIFY_API_SECRET`,
+`TELEGRAM_NOTIFY_BOT_TOKEN`, and `TELEGRAM_GROUP_CHAT_ID`. Keep Gemini
+configuration private in Netlify environment settings; do not add values to
+source files. The Apps Script backend adds/uses the existing
+`GEMINI_MCQ_POOL`, `GEMINI_MCQ_CLAIMS` sheets plus Script Properties beginning
+`GEMINI_MCQ_SCHEDULER_`. Do not reset the database or run setup/reset functions.
+
+
+## Student anytime access and admin Gemini logs (v148)
+
+Once the daily bank is complete, students may open Daily Topic MCQs at any
+time; midnight is only the server-side preparation start, not a student access
+or solving window. Students receive 10 questions per batch and see a
+"Want more questions?" action after completing the current batch. Claims are
+tracked per student so a student does not receive questions already claimed
+from that day's bank.
+
+Gemini operational events are persisted in the existing Apps Script database
+in the `GEMINI_MCQ_LOGS` sheet. The Admin Command Centre displays the latest
+100 events and can refresh up to 200. Entries include IST plan date, event,
+status, saved-question count, HTTP status, duration and a sanitized detail.
+They do not include API keys, fallback model values, raw prompts or student
+identifiers. Only verified administrators can read the log list. Gemini
+provider failures remain excluded from Telegram operational alerts.
+
+The log sheet is created automatically on first write; no database reset,
+migration or setup function is needed.
+
+## Difficulty-controlled bank and student sets (v149)
+
+Every daily bank is a new versioned pool (difficulty-bank-v2) and is built in
+four validated Gemini batches. The final bank must contain exactly 10 Hard,
+10 Easy and 20 UPSC-level questions before the readiness notification is sent.
+Every generated question must include a validated `difficulty` field. Easy
+questions test essential foundations; Hard questions test layered reasoning
+and close distinctions; UPSC-level questions follow the style/difficulty
+benchmark of the UPSC CSE Prelims 2026 paper without copying its questions.
+
+Student sets are selected server-side, randomized, and non-repeating for each
+student. The first three sets contain 5 UPSC-level, 2 Easy and 3 Hard questions.
+There is a mathematical constraint in the requested totals: four sets of
+3 Hard + 2 Easy + 5 UPSC-level would require 12 Hard, 8 Easy and 20 UPSC-level,
+which conflicts with the 40-question bank's 10 Hard, 10 Easy and 20 UPSC-level.
+To preserve both the exact bank totals and no-repeat delivery, the fourth set
+uses the remaining 5 UPSC-level, 4 Easy and 1 Hard questions. The website shows
+the difficulty label on each question and the set mix in its status.
+
+The Telegram availability notification is sent only after the stored bank is
+verified to contain exactly 40 questions with the required 10/10/20 difficulty
+mix. A failed generation batch is not appended; the scheduled worker retries
+and keeps the bank unavailable to students until the full validated bank is
+ready. Wrong answers continue to be automatically saved as private unresolved
+concept errors in the student's Error Lab.

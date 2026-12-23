@@ -8,6 +8,12 @@
 [functions."telegram-schedule"]
   schedule = "*/5 * * * *"
 
+# Prepare the full daily 40-question Gemini bank from midnight India time.
+# The function checks the IST clock, generates one batch per run, and retries
+# transient failures until all 40 questions are saved.
+[functions."gemini-daily-mcq-scheduler"]
+  schedule = "*/5 * * * *"
+
 
 
 [[headers]]

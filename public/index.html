@@ -1801,6 +1801,16 @@ body.is-authenticated #workspace:not(.hidden){display:grid!important;grid-templa
 .ref-brand{display:flex!important;align-items:center!important;gap:16px!important;min-width:365px!important;padding-right:24px!important;border-right:1px solid #ffffff45!important}.ref-brand-mark{display:grid!important;place-items:center!important;flex:0 0 58px!important;width:58px!important;height:58px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#e4c879!important;font-size:43px!important;line-height:1!important}.ref-brand strong{display:block!important;color:#fff!important;font-size:23px!important;line-height:1.05!important;font-weight:850!important;letter-spacing:-.55px!important}.ref-brand strong b{display:block!important;color:#fff!important;font-weight:850!important}
 .ref-topnav{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;flex:1 1 auto!important;min-width:0!important}.ref-topnav button{padding:8px 0!important;border:0!important;background:transparent!important;color:#f4f8fa!important;font-size:16px!important;font-weight:650!important;white-space:nowrap!important;cursor:pointer!important}.ref-topnav button:hover{color:#d9c47e!important}.ref-topnav span{color:#c8d7d9!important;font-size:15px!important}
 .ref-profile{display:flex!important;align-items:center!important;gap:11px!important;margin-left:auto!important;padding:0!important}.ref-bell{position:relative!important;display:grid!important;place-items:center!important;width:42px!important;height:42px!important;margin-right:20px!important;border:0!important;background:transparent!important;color:#fff!important;font-size:28px!important;cursor:pointer!important}.ref-bell i{position:absolute!important;top:5px!important;right:5px!important;width:9px!important;height:9px!important;border-radius:50%!important;background:#ff6d76!important;border:1px solid #fff!important}.ref-avatar{display:grid!important;place-items:center!important;flex:0 0 52px!important;width:52px!important;height:52px!important;border:2px solid #e5d9b8!important;border-radius:50%!important;background:linear-gradient(145deg,#e9f4ef,#d9e8ed)!important;color:#07515b!important;font-size:19px!important;font-weight:850!important}.ref-profile-copy small{display:block!important;margin-bottom:3px!important;color:#c6d8dc!important;font-size:9px!important;letter-spacing:.04em!important}.ref-profile-copy strong{display:block!important;max-width:150px!important;color:#fff!important;font-size:16px!important;font-weight:800!important;white-space:nowrap!important}.ref-chevron{border:0!important;background:transparent!important;color:#fff!important;font-size:25px!important;cursor:pointer!important}
+/* Profile dropdown: anchor it to the header instead of shifting the flex row. */
+.ref-profile{position:relative!important}
+.ref-chevron{display:grid!important;place-items:center!important;min-width:36px!important;min-height:36px!important;border-radius:8px!important;line-height:1!important;transition:transform .16s ease,background .16s ease!important}
+.ref-chevron:hover,.ref-chevron:focus-visible{background:#ffffff18!important;outline:2px solid #e5d9b8!important;outline-offset:2px!important}
+.ref-chevron[aria-expanded="true"]{transform:rotate(180deg)!important}
+.ref-profile-menu{position:absolute!important;z-index:5000!important;top:calc(100% + 9px)!important;right:0!important;display:grid!important;grid-template-columns:minmax(170px,1fr)!important;min-width:190px!important;padding:7px!important;border:1px solid #dce5e8!important;border-radius:12px!important;background:#fff!important;box-shadow:0 14px 36px #001f2c30!important}
+.ref-profile-menu[hidden]{display:none!important}
+.ref-profile-menu button{width:100%!important;min-height:40px!important;padding:9px 12px!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#173f45!important;text-align:left!important;font-size:13px!important;font-weight:700!important;cursor:pointer!important}
+.ref-profile-menu button:hover,.ref-profile-menu button:focus-visible{background:#edf5f3!important;outline:2px solid #6b9b91!important;outline-offset:-2px!important}
+@media(max-width:760px){.ref-profile-menu{top:calc(100% + 7px)!important;right:0!important;min-width:180px!important}}
 body.is-authenticated #workspace .workspace-intro{display:none!important}
 body.is-authenticated #workspaceSidebar{grid-column:1!important;grid-row:2!important;position:sticky!important;top:90px!important;align-self:start!important;width:276px!important;height:calc(100vh - 90px)!important;max-height:calc(100vh - 90px)!important;overflow-y:auto!important;margin:0!important;padding:18px 12px 24px!important;border:0!important;border-right:1px solid #0b5660!important;border-radius:0 15px 0 0!important;background:linear-gradient(180deg,#002f3a 0%,#003d48 55%,#002b36 100%)!important;box-shadow:3px 4px 14px #002f3a20!important;color:#fff!important;scrollbar-width:thin!important;scrollbar-color:#36717a transparent!important}
 body.is-authenticated #workspaceSidebar .sidebar-heading{padding:0 8px 12px!important;margin:0 0 8px!important;border:0!important}.sidebar-heading-label{color:#9fc2c8!important;font-size:9px!important;letter-spacing:.16em!important;font-weight:850!important}.sidebar-toggle{display:none!important}
@@ -2644,14 +2654,14 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 <section class="tabpane hidden" id="tab-mcq">
 <div class="card" id="dailyConceptMcqCard">
 <div class="topline"><div><span class="section-kicker">AI CONCEPT DIAGNOSTIC</span><h2>Daily topic MCQ generator</h2></div><span class="pill badge">Google Gemini</span></div>
-<p class="muted">Generate UPSC-style concept-identification questions from the selected day's 108-day plan subject and focus. Wrong answers are automatically saved as private, unresolved Error Lab entries after your answer is checked.</p>
+<p class="muted">Use a shared 40-question server bank for the selected day's 108-day plan topic. Each student receives randomized, non-repeating batches of 10. Wrong answers are automatically saved as private, unresolved Error Lab entries after your answer is checked.</p>
 <div class="grid">
   <label class="field"><span>Study-plan date</span><input id="dailyMcqDate" type="date" onchange="updateDailyMcqPlanContext()"></label>
-  <label class="field"><span>Question count</span><select id="dailyMcqCount"><option value="5">5 questions</option><option value="10">10 questions</option></select></label>
+  <div class="notice"><b>40-question shared bank</b><br>The server prepares 10 Hard, 10 Easy and 20 UPSC-level questions from 12:00 AM IST. Practise whenever you like after the bank is ready. Each set has 5 UPSC-level, 2 Easy and 3 Hard questions for the first three sets; the final set uses the remaining mix so all 40 questions are used without repeats.</div>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
-<div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Daily Gemini allowance: checking…</div>
-<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button" onclick="generateDailyConceptMcqs()">Generate concept MCQs with Gemini</button></div>
+<div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
+<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button" onclick="generateDailyConceptMcqs()">Get 10 concept questions</button></div>
 <div class="muted" id="dailyMcqStatus" role="status" aria-live="polite"></div>
 <div id="dailyMcqQuiz" aria-live="polite"></div>
 </div>
@@ -3067,6 +3077,15 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 </div>
 <div aria-hidden="true" class="admin-hero-mark">✦</div>
 </div>
+<div class="admin-section-heading">
+<div><div class="admin-eyebrow dark">01 / AI QUESTION GENERATION</div><h2>Gemini activity logs</h2><p>Private operational history for daily MCQ generation, retries, question-bank readiness and student batch requests.</p></div>
+<span class="admin-section-tag">ADMIN ONLY</span>
+</div>
+<section class="card" id="geminiAdminLogsCard" style="margin:16px 0">
+<div class="topline"><div><h3 style="margin:0">Gemini generation &amp; delivery history</h3><p class="muted" style="margin:5px 0 0">Logs are stored in the website database and visible only to administrators.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="loadGeminiAdminLogs()">Refresh logs</button></div>
+<div class="notice" id="geminiAdminLogsStatus" role="status" aria-live="polite" style="margin-top:12px">Open this section or refresh to load recent logs.</div>
+<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Plan date</th><th>Event</th><th>Status</th><th>Questions</th><th>HTTP</th><th>Duration</th><th>Details</th></tr></thead><tbody id="geminiAdminLogsRows"><tr><td colspan="8">No logs loaded.</td></tr></tbody></table></div>
+</section>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">03 / SECURITY &amp; ACCESS</div><h2>Passkey administration</h2><p>Review and approve one-time student recovery requests, and manage passkey access.</p></div>
 <span class="admin-section-tag">STUDENT 1 · ADMIN ONLY</span>
@@ -5799,16 +5818,10 @@ function initialiseDailyMcqDate() {
   refreshDailyMcqQuota();
 }
 async function refreshDailyMcqQuota(){
-  const host=document.getElementById('dailyMcqQuota');if(!host||!currentEmail)return;
-  host.textContent='Daily Gemini allowance: checking…';
-  try{
-    const q=await gas('getDailyConceptMcqQuota');
-    const used=Math.max(0,Number(q.used)||0),limit=Math.max(1,Number(q.limit)||10),remaining=Math.max(0,Number(q.remaining)||0);
-    host.className='notice'+(remaining===0?' warn':'');
-    host.innerHTML=`<b>Gemini generations today: ${used} / ${limit}</b> · ${remaining} remaining <span class="muted">(resets at midnight IST)</span>`;
-    const button=document.getElementById('generateDailyMcqButton');if(button&&!dailyMcqSession)button.disabled=remaining===0;
-  }catch(e){host.className='notice warn';host.textContent='Daily Gemini allowance could not be checked: '+(e.message||'Please retry.');}
+  const host=document.getElementById('dailyMcqQuota');if(!host)return;
+  host.className='notice';host.textContent='40 questions are prepared in advance each day. Start or resume whenever you like; attempt 10 at a time and request more after finishing a batch.';
 }
+
 function getDailyMcqPlanDay() {
   const date=document.getElementById('dailyMcqDate')?.value||'';
   return build108DayPlan().find(item=>item.date===date)||null;
@@ -5824,33 +5837,48 @@ async function generateDailyConceptMcqs() {
   const button=document.getElementById('generateDailyMcqButton'),status=document.getElementById('dailyMcqStatus'),host=document.getElementById('dailyMcqQuiz');
   const day=getDailyMcqPlanDay();
   if(!day){status.textContent='Choose a valid date in the 108-day plan first.';return;}
-  const count=Number(document.getElementById('dailyMcqCount').value||5);
-  if(![5,10].includes(count)){status.textContent='Choose 5 or 10 questions.';return;}
-  button.disabled=true;button.textContent='Generating with Gemini…';status.textContent='Building concept-diagnostic questions for this day’s subject and focus…';host.innerHTML='';
-  dailyMcqSession=null;
+  button.disabled=true;button.textContent='Loading your questions…';status.textContent='Checking whether today’s 40-question bank is ready.';host.innerHTML='';dailyMcqSession=null;
   try {
-    const result=await gas('generateDailyConceptMcqs',{day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||''),count});
-    if(!result?.ok||!Array.isArray(result.questions)||result.questions.length!==count)throw new Error('The question generator returned an incomplete set. Please try again.');
-    dailyMcqSession={day,questions:result.questions,index:0,score:0,answered:0,answer:null,errorSaved:false,pendingError:null};
-    status.textContent=`${result.questions.length} questions generated for Day ${day.day}. Answer each question before viewing its explanation.`;
-    if(result.quota){const q=result.quota,quotaHost=document.getElementById('dailyMcqQuota');if(quotaHost){quotaHost.className='notice';quotaHost.innerHTML=`<b>Gemini generations today: ${Number(q.used)||0} / ${Number(q.limit)||10}</b> · ${Number(q.remaining)||0} remaining <span class="muted">(resets at midnight IST)</span>`;}}
-
+    const result=await gas('generateDailyConceptMcqs',{day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')});
+    if(!result?.ok)throw new Error('The server could not check the daily question bank.');
+    if(result.ready!==true){
+      status.textContent=`Today's question bank is being prepared on the server (${Number(result.bankCount)||0}/40 questions saved). You will be able to start when all 40 are ready. Please check again shortly.`;
+      document.getElementById('dailyMcqQuota').textContent='Daily question bank: preparation in progress.';
+      return;
+    }
+    if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
+    dailyMcqSession={day,questions:result.questions,index:0,score:0,answered:0,answer:null,errorSaved:false,pendingError:null,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,loadingMore:false,errorSaving:false};
+    const mix=result.setDifficultyCounts||{};
+    status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. ${dailyMcqSession.remaining} questions remain.`;
     renderDailyMcqQuestion();
   } catch(e) {
-    const message=e.message||'Unknown error';
-    status.textContent='Could not generate questions: '+message+'. Your daily allowance has not been used.';
-    await refreshDailyMcqQuota();
-    if(/no gemini model is available|currently experiencing high demand|temporarily unavailable|model.*unavailable/i.test(message)) {
-      alert('Gemini is temporarily unavailable. The primary model and configured fail-safe model could not generate this MCQ set. Please try again later. Your daily quota has NOT been used.');
-    }
-  } finally {button.disabled=false;button.textContent='Generate concept MCQs with Gemini';await refreshDailyMcqQuota();}
+    const message=e.message||'Unknown error';status.textContent='Could not load the question batch: '+message+'. Your existing question history is unchanged.';
+    if(/no configured gemini model|temporarily unavailable|still being prepared/i.test(message))alert('The shared UPSC question bank is not ready yet. Please retry shortly. No student answers or question history have been changed.');
+  } finally {button.disabled=false;button.textContent='Start 10 questions';await refreshDailyMcqQuota();}
 }
+async function loadMoreDailyMcqBatch(){
+  const s=dailyMcqSession;if(!s||s.loadingMore||s.answer!==null||s.index<s.questions.length||s.remaining<=0)return;
+  s.loadingMore=true;
+  const moreButton=document.getElementById('dailyMcqWantMoreButton');if(moreButton)moreButton.disabled=true;
+  const status=document.getElementById('dailyMcqStatus');status.textContent='Loading your next randomized batch…';
+  try{
+    const result=await gas('generateDailyConceptMcqs',{day:Number(s.day.day),date:s.day.date,phase:String(s.day.phase||''),subject:String(s.day.subject||''),focus:String(s.day.focus||'')});
+    if(!result?.ok)throw new Error('The server could not check the daily question bank.');
+    if(result.ready!==true){status.textContent=`Today's complete 40-question bank is still being prepared (${Number(result.bankCount)||0}/40). Please retry shortly.`;return;}
+    if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
+    s.questions.push(...result.questions);s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;
+    const mix=result.setDifficultyCounts||{};
+    status.textContent=`Set ${Number(result.setNumber)||Math.floor(s.completed/10)} loaded: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. ${s.remaining} remain.`;renderDailyMcqQuestion();
+  }catch(e){status.textContent='Could not load the next batch: '+(e.message||'Please retry.');}
+  finally{s.loadingMore=false;if(moreButton&&moreButton.isConnected)moreButton.disabled=false;}
+}
+
 function renderDailyMcqQuestion() {
   const host=document.getElementById('dailyMcqQuiz');if(!host||!dailyMcqSession)return;
   const s=dailyMcqSession,q=s.questions[s.index];
   if(!q){
     const pct=s.answered?Math.round(s.score/s.answered*100):0;
-    host.innerHTML=`<div class="entry"><h3>Daily concept diagnostic complete</h3><div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div><p class="muted">Review the unresolved concept errors in Error Lab and complete the recommended revisit before marking them resolved.</p><button class="btn btn-primary" type="button" onclick="showTab('errors')">Open Error Lab</button></div>`;
+    host.innerHTML=`<div class="entry"><h3>Daily concept diagnostic complete</h3><div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div><p class="muted">Review the unresolved concept errors in Error Lab and complete the recommended revisit before marking them resolved.</p>${s.remaining>0?`<button id="dailyMcqWantMoreButton" class="btn btn-primary" type="button" onclick="loadMoreDailyMcqBatch()">Want more questions? · Load next 10 (${s.remaining} remaining)</button>`:`<p class="muted">You have completed all 40 questions for this topic. New questions will be available with the next daily bank.</p>`}<button class="btn btn-subtle-neutral" type="button" onclick="showTab('errors')">Open Error Lab</button></div>`;
     return;
   }
   const options=q.options.map((option,i)=>`<button type="button" class="secondary btn btn-subtle-neutral" ${s.answer!==null?'disabled':''} onclick="answerDailyMcq(${i})" style="display:block;width:100%;text-align:left;margin:8px 0;white-space:normal">${String.fromCharCode(65+i)}. ${esc(option)}</button>`).join('');
@@ -5859,10 +5887,10 @@ function renderDailyMcqQuestion() {
     const correct=s.answer===Number(q.correctIndex);
     const selectedInsight=Array.isArray(q.distractorMisconceptions)?q.distractorMisconceptions[s.answer]:'';
     feedback=`<div class="notice ${correct?'ok':'warn'}"><b>${correct?'Correct — concept understood':'Concept gap identified'}</b><p><b>Correct answer:</b> ${String.fromCharCode(65+Number(q.correctIndex))}. ${esc(q.options[Number(q.correctIndex)])}</p><p><b>Concept:</b> ${esc(q.concept)}</p><p>${esc(q.explanation)}</p>${!correct?`<p><b>Misconception indicated by your choice:</b> ${esc(selectedInsight||'Review the distinction between the selected and correct concepts.')}</p><p id="dailyMcqErrorSaveStatus" class="muted">${s.errorSaved?'Saved to your private Error Lab.':s.pendingError?'Saving concept error to Error Lab…':'Preparing error log…'}</p>`:''}</div>`;
-    if(!correct&&!s.errorSaved)feedback+=`<button type="button" class="secondary btn btn-subtle-neutral" onclick="retryDailyMcqErrorLog()">Retry saving error</button>`;
+    if(!correct&&!s.errorSaved)feedback+=`<button id="dailyMcqRetryErrorButton" type="button" class="secondary btn btn-subtle-neutral" onclick="retryDailyMcqErrorLog()">Retry saving error</button>`;
     else feedback+=`<button type="button" class="btn btn-primary" onclick="nextDailyMcqQuestion()">${s.index+1===s.questions.length?'Finish diagnostic':'Next question'}</button>`;
   }
-  host.innerHTML=`<div class="entry"><div class="topline"><b>Question ${s.index+1} of ${s.questions.length}</b><span class="muted">Score ${s.score}/${s.answered}</span></div><div class="progressbar"><i style="width:${(s.index/s.questions.length)*100}%"></i></div><p><b>${esc(q.stem)}</b></p>${options}${feedback}</div>`;
+  host.innerHTML=`<div class="entry"><div class="topline"><b>Question ${s.index+1} of ${s.questions.length}</b><span class="muted">${esc(q.difficulty||'UPSC-level')} · Score ${s.score}/${s.answered}</span></div><div class="progressbar"><i style="width:${(s.index/s.questions.length)*100}%"></i></div><p><b>${esc(q.stem)}</b></p>${options}${feedback}</div>`;
 }
 async function answerDailyMcq(optionIndex) {
   const s=dailyMcqSession;if(!s||s.answer!==null)return;
@@ -5884,7 +5912,9 @@ async function answerDailyMcq(optionIndex) {
   else renderDailyMcqQuestion();
 }
 async function retryDailyMcqErrorLog() {
-  const s=dailyMcqSession;if(!s||!s.pendingError||s.errorSaved)return;
+  const s=dailyMcqSession;if(!s||!s.pendingError||s.errorSaved||s.errorSaving)return;
+  s.errorSaving=true;
+  const retryButton=document.getElementById('dailyMcqRetryErrorButton');if(retryButton)retryButton.disabled=true;
   const status=document.getElementById('dailyMcqErrorSaveStatus');if(status)status.textContent='Saving encrypted error to your private Error Lab…';
   try {
     const encrypted=await encryptPayload(s.pendingError);
@@ -5898,6 +5928,9 @@ async function retryDailyMcqErrorLog() {
     renderDailyMcqQuestion();
   } catch(e) {
     const st=document.getElementById('dailyMcqErrorSaveStatus');if(st)st.textContent='Could not confirm the save: '+(e.message||'Unknown error')+'. Your answer is retained; retry safely.';
+  } finally {
+    s.errorSaving=false;
+    const retry=document.getElementById('dailyMcqRetryErrorButton');if(retry)retry.disabled=false;
   }
 }
 function nextDailyMcqQuestion() {
@@ -6021,6 +6054,36 @@ function closeProfileMenu(){
  if(menu)menu.hidden=true;
  if(trigger)trigger.setAttribute('aria-expanded','false');
 }
+(function initProfileMenuAccessibility(){
+ const menu=document.getElementById('refProfileMenu');
+ const trigger=document.querySelector('#referenceTopbar .ref-chevron');
+ if(!menu||!trigger)return;
+ trigger.addEventListener('keydown',event=>{
+   if(event.key==='ArrowDown'){
+     event.preventDefault();
+     if(menu.hidden)toggleProfileMenu();
+     menu.querySelector('button:not([disabled])')?.focus();
+   }else if(event.key==='Escape'&&!menu.hidden){
+     event.preventDefault();closeProfileMenu();trigger.focus({preventScroll:true});
+   }
+ });
+ menu.addEventListener('keydown',event=>{
+   const items=Array.from(menu.querySelectorAll('button:not([disabled])'));
+   const index=items.indexOf(document.activeElement);
+   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+     event.preventDefault();const step=event.key==='ArrowDown'?1:-1;
+     items[(index+step+items.length)%items.length]?.focus();
+   }else if(event.key==='Escape'){
+     event.preventDefault();closeProfileMenu();trigger.focus({preventScroll:true});
+   }else if(event.key==='Tab'){closeProfileMenu();}
+ });
+ document.addEventListener('pointerdown',event=>{
+   if(!menu.hidden&&!menu.contains(event.target)&&!trigger.contains(event.target))closeProfileMenu();
+ });
+ document.addEventListener('focusin',event=>{
+   if(!menu.hidden&&!menu.contains(event.target)&&!trigger.contains(event.target))closeProfileMenu();
+ });
+})();
 function renderReferenceDashboard(){
  const el=id=>document.getElementById(id);
  const put=(id,value)=>{const node=el(id);if(node)node.textContent=String(value??'');};
@@ -6434,6 +6497,19 @@ async function timerAction(mode,action) {
   } catch(e) { if(msg)msg.textContent='Timer action failed: '+e.message; }
 }
 
+async function loadGeminiAdminLogs(){
+  if(window.isAdmin!==true)return;
+  const status=document.getElementById('geminiAdminLogsStatus'),body=document.getElementById('geminiAdminLogsRows');
+  if(!status||!body)return;
+  status.textContent='Loading private Gemini activity logs…';
+  try{
+    const result=await gas('getGeminiMcqLogs',100);
+    if(!result?.ok||!Array.isArray(result.logs))throw new Error('The server did not return the Gemini log list.');
+    if(!result.logs.length){body.innerHTML='<tr><td colspan="8">No Gemini activity has been recorded yet.</td></tr>';status.textContent='No log entries yet.';return;}
+    body.innerHTML=result.logs.map(x=>`<tr><td>${esc(x.timestamp||'')}</td><td>${esc(x.date||'')}</td><td>${esc(x.event||'')}</td><td>${esc(x.status||'')}</td><td>${Number(x.questionsSaved)||0}/40</td><td>${esc(x.httpStatus||'—')}</td><td>${Number(x.durationMs)||0} ms</td><td style="white-space:normal;min-width:220px">${esc(x.detail||'')}</td></tr>`).join('');
+    status.textContent=`Showing ${result.logs.length} most recent Gemini activity entries.`;
+  }catch(error){status.textContent='Could not load Gemini logs: '+(error.message||'Unknown error');}
+}
 function showTab(name) {
   if(name==='admin' && window.isAdmin!==true) { alert('Administrator access only.'); return; }
   const target=document.getElementById('tab-'+name);
@@ -6444,6 +6520,7 @@ function showTab(name) {
   setWorkspaceMenuOpen(false);
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
+  if (name === 'admin') loadGeminiAdminLogs();
   if (name === 'calendar') refreshGoogleCalendarStatus();
   if (name === 'mcq') { if(!document.getElementById('dailyMcqDate')?.value) initialiseDailyMcqDate(); refreshDailyMcqQuota(); }
   if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); loadProfilePhoto(); if(window.isAdmin && currentEmail) refreshCalendarSyncLockStatus(); }

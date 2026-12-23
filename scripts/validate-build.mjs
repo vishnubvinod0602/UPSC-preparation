@@ -58,7 +58,7 @@ for (const asset of new Set(localAssetRefs)) {
   catch { failures.push(`Referenced public asset is missing: ${asset}`); }
 }
 if (!html.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Dashboard runtime visibility stylesheet is not linked.");
-if (!serviceWorker.includes("upsc-studio-shell-v144")) failures.push("Service worker cache version was not advanced for the private Gemini configuration release.");
+if (!serviceWorker.includes("upsc-studio-shell-v150")) failures.push("Service worker cache version was not advanced for the scheduled daily MCQ preparation release.");
 if (!serviceWorker.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Service worker app shell does not precache the dashboard visibility repair.");
 
 
@@ -70,10 +70,11 @@ if (!api.includes("assertWebAuthnConfig")) failures.push("Explicit WebAuthn envi
 if (!gs.includes('if(action==="health")')) failures.push("Apps Script authenticated health action is missing.");
 if (!toml.includes('functions = "netlify/functions"')) failures.push("Netlify functions directory is not configured.");
 if (!html.includes("function gas(")) failures.push("Frontend API request helper is missing.");
+if (!html.includes("function toggleProfileMenu()") || !html.includes("initProfileMenuAccessibility") || !html.includes("event.key==='ArrowDown'") || !html.includes("ref-profile-menu[hidden]")) failures.push("Profile dropdown arrow and keyboard navigation implementation is missing.");
 const geminiModule = await readFile(join(root, "netlify/functions/_gemini-mcq.mjs"), "utf8");
-if (!api.includes('action === "generateDailyConceptMcqs"') || !api.includes("generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY")) failures.push("Authenticated Gemini daily MCQ API action is missing.");
+if (!api.includes('action === "generateDailyConceptMcqs"') || !api.includes('appsScript("claimGeminiMcqBatch"')) failures.push("Authenticated Gemini daily MCQ bank-claim API action is missing.");
 if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distractorMisconceptions")) failures.push("Gemini MCQ structured concept-diagnostic output schema is missing.");
-if (!html.includes("generateDailyConceptMcqs()") || !html.includes("retryDailyMcqErrorLog()") || !html.includes("recordType:'error'")) failures.push("Daily MCQ UI or automatic private error logging is missing.");
+if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDailyMcqBatch()") || !html.includes("retryDailyMcqErrorLog()") || !html.includes("recordType:'error'")) failures.push("Daily MCQ UI or automatic private error logging is missing.");
 if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
 if (!envExample.includes("GEMINI_API_KEY=")) failures.push("Gemini API key must be documented as a server-side environment variable.");
 
@@ -114,7 +115,8 @@ for (const name of requiredEnv) {
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
 if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && name !== "GEMINI_MODEL")) failures.push(".env.example must contain required variables and only the optional primary GEMINI_MODEL.");
 if (envExample.includes("GEMINI_FALLBACK_MODELS")) failures.push("Fallback configuration must not appear in the public .env.example template.");
-if (!api.includes('process.env.GEMINI_FALLBACK_MODELS')) failures.push("Fallback configuration must be read from the server-side environment only.");
+const mcqScheduler = await readFile(join(root, "netlify/functions/gemini-daily-mcq-scheduler.mjs"), "utf8");
+if (!mcqScheduler.includes('process.env.GEMINI_FALLBACK_MODELS') || !mcqScheduler.includes('generateDailyConceptMcqs(context')) failures.push("Fallback configuration and generation must remain server-side in the scheduled MCQ worker.");
 if (api.includes("model: generated.model")) failures.push("API responses must not disclose the selected Gemini fallback model.");
 if (geminiModule.includes("failures.map(x=>`${x.model}")) failures.push("Aggregated Gemini errors must not disclose configured fallback model identifiers.");
 const publicAndDocs = checked.filter(path => path.startsWith(publicRoot) || path.startsWith(join(root, "documentation")));
@@ -138,3 +140,6 @@ if (failures.length) {
 console.log("Static implementation validation passed.");
 console.log(`Checked ${checked.length} project files; JS/Apps Script syntax, environment template and frontend API mappings are valid.`);
 console.log("No live service requests were made.");
+
+if (!api.includes('appsScript("saveGeminiMcqPool"') || !api.includes('appsScript("claimGeminiMcqBatch"')) failures.push("Shared 40-question server pool and per-student batch claim API are missing.");
+if (!gs.includes("function claimGeminiMcqBatch_" ) || !gs.includes("GEMINI_MCQ_POOL") || !gs.includes("GEMINI_MCQ_CLAIMS")) failures.push("Persistent shared question bank or per-student non-repeat ledger is missing.");

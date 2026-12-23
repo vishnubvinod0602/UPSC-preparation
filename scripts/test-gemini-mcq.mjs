@@ -1,39 +1,47 @@
 import assert from "node:assert/strict";
-import { buildGeminiModelCandidates, isModelUnavailable, validateDailyPlanContext, validateGeneratedQuestions } from "../netlify/functions/_gemini-mcq.mjs";
+import { buildGeminiModelCandidates, getGeminiBankBatchDifficultyCounts, isModelUnavailable, validateDailyPlanContext, validateGeneratedQuestions } from "../netlify/functions/_gemini-mcq.mjs";
 
 assert.deepEqual(buildGeminiModelCandidates("primary", ["fallback-a", "fallback-b", "fallback-c", "fallback-d"]), ["primary", "fallback-a", "fallback-b", "fallback-c"]);
 assert.deepEqual(buildGeminiModelCandidates("primary", ["fallback-a", "primary", "fallback-b"]), ["primary", "fallback-a", "fallback-b"]);
 assert.equal(isModelUnavailable(403, "This model is not enabled for this project"), true);
 assert.equal(isModelUnavailable(403, "API key is invalid"), false);
 
-const context = { day: 12, date: "2027-01-08", phase: "First coverage", subject: "Polity", focus: "Parliamentary system and executive accountability", count: 5 };
+const context = { day: 12, date: "2027-01-08", phase: "First coverage", subject: "Polity", focus: "Parliamentary system and executive accountability", count: 10 };
 assert.deepEqual(validateDailyPlanContext(context), context);
 assert.throws(() => validateDailyPlanContext({ ...context, day: 109 }), /valid day/);
 assert.throws(() => validateDailyPlanContext({ ...context, date: "not-a-date" }), /valid plan date/);
-assert.throws(() => validateDailyPlanContext({ ...context, count: 7 }), /5 or 10/);
+assert.throws(() => validateDailyPlanContext({ ...context, count: 7 }), /batches of 10/);
 const q = {
   stem: "Which statement best explains the relationship between collective responsibility and the survival of the Council of Ministers?",
   options: ["A", "B", "C", "D"],
   correctIndex: 1,
   concept: "Collective responsibility",
   conceptTag: "Parliamentary accountability",
+  difficulty: "UPSC-level",
   explanation: "The Council of Ministers is collectively responsible to the Lok Sabha.",
   distractorMisconceptions: ["Misconception A", "Correct concept.", "Misconception C", "Misconception D"]
 };
-assert.equal(validateGeneratedQuestions({ questions: [q, q, q, q, q] }, 5).length, 5);
-assert.throws(() => validateGeneratedQuestions({ questions: [q] }, 5), /requested number/);
+assert.equal(validateGeneratedQuestions({ questions: Array.from({length:10},()=>q) }, 10).length, 10);
+assert.deepEqual(getGeminiBankBatchDifficultyCounts(0), {Hard:3,Easy:2,"UPSC-level":5});
+assert.deepEqual(getGeminiBankBatchDifficultyCounts(10), {Hard:3,Easy:2,"UPSC-level":5});
+assert.deepEqual(getGeminiBankBatchDifficultyCounts(20), {Hard:3,Easy:2,"UPSC-level":5});
+assert.deepEqual(getGeminiBankBatchDifficultyCounts(30), {Hard:1,Easy:4,"UPSC-level":5});
+const totalMix=[0,10,20,30].map(getGeminiBankBatchDifficultyCounts).reduce((a,b)=>{Object.keys(a).forEach(k=>a[k]+=b[k]);return a;},{Hard:0,Easy:0,"UPSC-level":0});
+assert.deepEqual(totalMix,{Hard:10,Easy:10,"UPSC-level":20});
+const mixedQuestions=[...Array.from({length:3},()=>({...q,difficulty:"Hard"})),...Array.from({length:2},()=>({...q,difficulty:"Easy"})),...Array.from({length:5},()=>({...q,difficulty:"UPSC-level"}))];
+assert.equal(validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:3,Easy:2,"UPSC-level":5}).length,10);
+assert.throws(()=>validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:2,Easy:3,"UPSC-level":5}),/difficulty distribution mismatch/);
+assert.throws(()=>getGeminiBankBatchDifficultyCounts(5),/four validated batches/);
+assert.throws(() => validateGeneratedQuestions({ questions: [q] }, 10), /requested number/);
 assert.throws(() => validateGeneratedQuestions({ questions: [{ ...q, options: ["A", "A", "C", "D"] }] }, 1), /malformed/);
 console.log("Gemini daily concept MCQ validation tests passed.");
 
-// Per-student quota implementation is authoritative in Apps Script, not browser storage.
+// Shared pool and per-student non-repeat claims are authoritative in Apps Script, not browser storage.
 import { readFile } from "node:fs/promises";
 const apiSource = await readFile(new URL("../netlify/functions/api.mjs", import.meta.url), "utf8");
 const appsScriptSource = await readFile(new URL("../backend/apps-script/Google_Apps_Script_Backend.gs", import.meta.url), "utf8");
 const htmlSource = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-assert.match(apiSource, /appsScript\("reserveGeminiMcqQuota"/);
-assert.match(apiSource, /appsScript\("releaseGeminiMcqQuota"/);
-assert.match(apiSource, /appsScript\("commitGeminiMcqQuota"/);
-assert.match(apiSource, /GEMINI_FALLBACK_MODELS/);
+assert.match(apiSource, /appsScript\("claimGeminiMcqBatch"/);
 assert.doesNotMatch(apiSource, /model:\s*generated\.model/, 'API response must not disclose the selected fallback model.');
 const geminiSource = await readFile(new URL("../netlify/functions/_gemini-mcq.mjs", import.meta.url), "utf8");
 assert.match(geminiSource, /candidate\(s\) were attempted/);
@@ -47,22 +55,65 @@ assert.match(geminiSource, /up to three independently configured fallbacks/);
 assert.doesNotMatch(geminiSource, /AbortSignal\.timeout\(35000\)/);
 assert.match(geminiSource, /No configured Gemini model candidate was available within/);
 assert.match(apiSource, /action === "getDailyConceptMcqQuota"/);
-assert.match(appsScriptSource, /function reserveGeminiMcqQuota_\(user\)/);
-assert.match(appsScriptSource, /function commitGeminiMcqQuota_\(user,reservationId,date\)/);
-assert.match(appsScriptSource, /state\.pending\[id\]/);
-assert.match(appsScriptSource, /now-Number\(state\.pending\[id\]\)>90000/);
-assert.match(apiSource, /reservation\.reservationId/);
+assert.match(appsScriptSource, /function claimGeminiMcqBatch_\(user,args\)/);
+assert.match(appsScriptSource, /geminiExpectedBatchMix_/);
+assert.match(appsScriptSource, /Hard:3,Easy:2,"UPSC-level":5/);
+assert.match(appsScriptSource, /Hard:1,Easy:4,"UPSC-level":5/);
+assert.match(appsScriptSource, /bankMix.Hard!==10\|\|bankMix.Easy!==10\|\|bankMix\["UPSC-level"\]!==20/);
+assert.match(appsScriptSource, /globalUse.set\(index,\(globalUse.get\(index\)\|\|0\)\+1\)/);
+assert.match(appsScriptSource, /groups.keys\(\)\)\.sort\(\(a,b\)=>a-b\)/);
+assert.match(appsScriptSource, /globalUse\.set\(index,\(globalUse\.get\(index\)\|\|0\)\+1\)/);
+assert.match(appsScriptSource, /groups.keys\(\)\)\.sort\(\(a,b\)=>a-b\)/);
+assert.match(appsScriptSource, /rows.length!==40\|\|bankMix.Hard!==10/);
+assert.match(appsScriptSource, /GEMINI_MCQ_CLAIMS/);
+assert.match(appsScriptSource, /difficulty-bank-v2/);
+assert.match(appsScriptSource, /setDifficultyCounts/);
+assert.match(appsScriptSource, /questions.length!==10/);
+assert.match(appsScriptSource, /used.has\(Number\(r\[1\]\)\)/);
 assert.match(appsScriptSource, /PropertiesService\.getScriptProperties\(\)/);
 assert.match(appsScriptSource, /LockService\.getScriptLock\(\)/);
 assert.match(appsScriptSource, /"Asia\/Kolkata","yyyy-MM-dd"/);
 assert.match(htmlSource, /id="dailyMcqQuota"/);
 assert.match(htmlSource, /data-tab="mcq"/);
 assert.match(htmlSource, /id="tab-mcq"/);
-assert.match(htmlSource, /daily quota has NOT been used/);
+assert.match(htmlSource, /40-question shared bank/i);
 const planStart = htmlSource.indexOf('id="tab-plan108"');
 const planEnd = htmlSource.indexOf('</section>', planStart);
 const mcqStart = htmlSource.indexOf('id="tab-mcq"');
 assert.ok(mcqStart > planEnd, 'MCQ must be a separate tab after the study plan.');
 assert.ok(htmlSource.indexOf('id="dailyConceptMcqCard"') > mcqStart);
-assert.match(htmlSource, /Gemini generations today:/);
-console.log("Gemini per-student daily quota regression checks passed.");
+assert.match(htmlSource, /Want more questions/);
+const schedulerSource = await readFile(new URL("../netlify/functions/gemini-daily-mcq-scheduler.mjs", import.meta.url), "utf8");
+const netlifyConfig = await readFile(new URL("../netlify.toml", import.meta.url), "utf8");
+assert.match(schedulerSource, /Asia\/Kolkata/);
+assert.match(schedulerSource, /TARGET_COUNT = 40/);
+assert.match(schedulerSource, /BATCH_SIZE = 10/);
+assert.match(schedulerSource, /generateDailyConceptMcqs\(/);
+assert.match(schedulerSource, /getGeminiBankBatchDifficultyCounts/);
+assert.match(schedulerSource, /10 Hard · 10 Easy · 20 UPSC-level/);
+assert.match(schedulerSource, /mixValid/);
+assert.match(schedulerSource, /10 Hard · 10 Easy · 20 UPSC-level/);
+assert.match(geminiSource, /UPSC CSE Prelims 2026 paper/);
+assert.match(geminiSource, /difficulty: \{ type: "STRING", enum: \["Hard", "Easy", "UPSC-level"\] \}/);
+assert.match(schedulerSource, /saveGeminiMcqPool/);
+assert.match(schedulerSource, /sendReadyNotification/);
+assert.match(schedulerSource, /TELEGRAM_NOTIFY_BOT_TOKEN/);
+assert.doesNotMatch(schedulerSource, /TELEGRAM_LOGIN_BOT_TOKEN/);
+assert.match(schedulerSource, /will retry/);
+assert.match(netlifyConfig, /\[functions\."gemini-daily-mcq-scheduler"\]/);
+assert.match(apiSource, /action === "generateDailyConceptMcqs"/);
+assert.doesNotMatch(apiSource.slice(apiSource.indexOf('if (action === "generateDailyConceptMcqs")'), apiSource.indexOf('if (action === "googleCalendarStatus")')), /generateDailyConceptMcqs\(/);
+assert.match(apiSource, /"generateDailyConceptMcqs","getDailyConceptMcqQuota"/);
+assert.match(htmlSource, /complete 40-question bank/i);
+assert.match(htmlSource, /Want more questions\\?/);
+assert.match(htmlSource, /s\.loadingMore\|\|/);
+assert.match(htmlSource, /s\.errorSaving\)return/);
+assert.match(htmlSource, /dailyMcqWantMoreButton/);
+assert.match(htmlSource, /dailyMcqRetryErrorButton/);
+assert.match(htmlSource, /function loadGeminiAdminLogs/);
+assert.match(htmlSource, /getGeminiMcqLogs/);
+assert.ok(appsScriptSource.includes("function getGeminiMcqLogs_(user,args)") && appsScriptSource.includes("requireAdmin_(user);"));
+assert.match(appsScriptSource, /GEMINI_MCQ_LOGS/);
+assert.match(schedulerSource, /appendGeminiMcqLog/);
+assert.match(apiSource, /appendGeminiMcqLog/);
+console.log("Gemini shared question bank, anytime student batches, admin logs, midnight scheduler, retry and Telegram isolation checks passed.");
