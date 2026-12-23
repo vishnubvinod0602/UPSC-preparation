@@ -1,0 +1,1383 @@
+{
+  "title": "UPSC CSE 2027 Prelims 108-Day Study Schedule",
+  "period": {
+    "start": "2026-12-28",
+    "end": "2027-04-14",
+    "total_days": 108
+  },
+  "exam_scope": [
+    "GS Paper I",
+    "CSAT / GS Paper II"
+  ],
+  "daily_execution_framework": {
+    "primary_gs_topic": "3–4 hours",
+    "second_gs_or_consolidation": "1.5–2 hours",
+    "pyqs_and_mcqs": "1.5 hours",
+    "csat": "45–60 minutes",
+    "current_affairs": "45 minutes",
+    "revision_and_error_log": "30–45 minutes"
+  },
+  "revision_cycle": [
+    "approximately 1 day",
+    "7 days",
+    "15 days",
+    "30 days"
+  ],
+  "fortune_ias_pts": [
+    {
+      "date": "2027-01-03",
+      "tests": [
+        "PTS 10 – ART 02"
+      ]
+    },
+    {
+      "date": "2027-01-10",
+      "tests": [
+        "PTS 11 – Polity 02"
+      ]
+    },
+    {
+      "date": "2027-01-17",
+      "tests": [
+        "PTS 12 – Physical Geography"
+      ]
+    },
+    {
+      "date": "2027-01-24",
+      "tests": [
+        "PTS 13 – Medieval History & Culture"
+      ]
+    },
+    {
+      "date": "2027-01-31",
+      "tests": [
+        "PTS 14 – CSAT 03"
+      ]
+    },
+    {
+      "date": "2027-02-07",
+      "tests": [
+        "PTS 15 – ART 03"
+      ]
+    },
+    {
+      "date": "2027-02-14",
+      "tests": [
+        "PTS 16 – Economy 02"
+      ]
+    },
+    {
+      "date": "2027-02-21",
+      "tests": [
+        "PTS 17 – Indian Geography"
+      ]
+    },
+    {
+      "date": "2027-02-28",
+      "tests": [
+        "PTS 18 – Modern India 02"
+      ]
+    },
+    {
+      "date": "2027-03-07",
+      "tests": [
+        "PTS 19 – CSAT 04"
+      ]
+    },
+    {
+      "date": "2027-03-14",
+      "tests": [
+        "PTS 20 – ART 04"
+      ]
+    },
+    {
+      "date": "2027-03-21",
+      "tests": [
+        "PTS 21 – Budget & Economic Survey"
+      ]
+    },
+    {
+      "date": "2027-04-04",
+      "tests": [
+        "PTS 22 – Comprehensive GS 01",
+        "PTS 23 – CSAT 05"
+      ]
+    },
+    {
+      "date": "2027-04-11",
+      "tests": [
+        "PTS 24 – Comprehensive GS 02",
+        "PTS 25 – CSAT 06"
+      ]
+    }
+  ],
+  "daily_schedule": [
+    {
+      "day": 1,
+      "date": "2026-12-28",
+      "main_topic": "Economy – Foundations",
+      "subtopics_and_tasks": [
+        "GDP, GVA, NDP, NNP",
+        "Nominal vs real GDP",
+        "Base year and GDP deflator",
+        "Per-capita income",
+        "Limitations of GDP"
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2026-12-29",
+      "main_topic": "Economy – Money and Banking",
+      "subtopics_and_tasks": [
+        "Functions of money",
+        "Money supply",
+        "RBI and MPC",
+        "Repo, SDF, MSF, CRR and SLR",
+        "Monetary transmission"
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2026-12-30",
+      "main_topic": "Economy – Inflation and Financial System",
+      "subtopics_and_tasks": [
+        "CPI, WPI and core inflation",
+        "Inflation targeting",
+        "Commercial banks and NBFCs",
+        "Payment banks and small finance banks",
+        "NPAs and financial inclusion"
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2026-12-31",
+      "main_topic": "Economy – External Sector",
+      "subtopics_and_tasks": [
+        "Balance of Payments",
+        "Current and capital accounts",
+        "Exchange rates and forex reserves",
+        "FDI and FPI",
+        "External debt and WTO basics"
+      ]
+    },
+    {
+      "day": 5,
+      "date": "2027-01-01",
+      "main_topic": "Ancient History – Prehistory to Vedic Age",
+      "subtopics_and_tasks": [
+        "Palaeolithic, Mesolithic, Neolithic and Chalcolithic",
+        "Harappan civilisation: town planning, economy, seals and script",
+        "Vedic society, polity and religion"
+      ]
+    },
+    {
+      "day": 6,
+      "date": "2027-01-02",
+      "main_topic": "Ancient History – 6th Century BCE to Mauryas",
+      "subtopics_and_tasks": [
+        "Mahajanapadas and Magadha",
+        "Buddhism, Jainism and Ajivikas",
+        "Mauryan administration and Ashoka",
+        "Dhamma and inscriptions",
+        "Post-Mauryan schools and trade"
+      ]
+    },
+    {
+      "day": 7,
+      "date": "2027-01-03",
+      "main_topic": "Fortune IAS PTS 10 – ART 02",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Revise prescribed ART material, including PTS 06–08 coverage",
+        "Analyse mistakes"
+      ]
+    },
+    {
+      "day": 8,
+      "date": "2027-01-04",
+      "main_topic": "Polity – Constitutional Framework",
+      "subtopics_and_tasks": [
+        "Making of the Constitution and Constituent Assembly",
+        "Historical background and salient features",
+        "Preamble, Union and territory, citizenship",
+        "Fundamental Rights and writs",
+        "Basic structure"
+      ]
+    },
+    {
+      "day": 9,
+      "date": "2027-01-05",
+      "main_topic": "Polity – DPSP, Duties and Amendments",
+      "subtopics_and_tasks": [
+        "Directive Principles of State Policy",
+        "Fundamental Duties",
+        "FR–DPSP relationship",
+        "Constitutional amendments",
+        "Schedules and constitutional doctrines"
+      ]
+    },
+    {
+      "day": 10,
+      "date": "2027-01-06",
+      "main_topic": "Polity – Union Executive",
+      "subtopics_and_tasks": [
+        "President and Vice-President",
+        "Prime Minister and Council of Ministers",
+        "Cabinet committees and Attorney General",
+        "Ordinances",
+        "Pardoning power and emergencies"
+      ]
+    },
+    {
+      "day": 11,
+      "date": "2027-01-07",
+      "main_topic": "Polity – Parliament",
+      "subtopics_and_tasks": [
+        "Lok Sabha and Rajya Sabha",
+        "Sessions, quorum and presiding officers",
+        "Legislative procedure",
+        "Money Bills and Finance Bills",
+        "Budgetary control, committees, privileges and anti-defection"
+      ]
+    },
+    {
+      "day": 12,
+      "date": "2027-01-08",
+      "main_topic": "Polity – Judiciary and Federalism",
+      "subtopics_and_tasks": [
+        "Supreme Court and High Courts",
+        "Jurisdiction, judicial review and PIL",
+        "Tribunals",
+        "Governor, Chief Minister and State Legislature",
+        "Centre–State relations and Inter-State Council"
+      ]
+    },
+    {
+      "day": 13,
+      "date": "2027-01-09",
+      "main_topic": "Polity – Local Government and Bodies",
+      "subtopics_and_tasks": [
+        "Panchayati Raj and municipalities",
+        "73rd and 74th Amendments",
+        "ECI, CAG and UPSC/SPSC",
+        "Finance Commission and GST Council",
+        "Constitutional and statutory bodies"
+      ]
+    },
+    {
+      "day": 14,
+      "date": "2027-01-10",
+      "main_topic": "Fortune IAS PTS 11 – Polity 02",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Analyse wrong, guessed and unattempted questions",
+        "Revise constitutional provisions and institutions"
+      ]
+    },
+    {
+      "day": 15,
+      "date": "2027-01-11",
+      "main_topic": "Physical Geography – Earth and Geomorphology",
+      "subtopics_and_tasks": [
+        "Origin of Earth and universe",
+        "Latitude, longitude and time zones",
+        "Earth's interior and seismic waves",
+        "Continental drift and plate tectonics",
+        "Earthquakes and volcanoes"
+      ]
+    },
+    {
+      "day": 16,
+      "date": "2027-01-12",
+      "main_topic": "Physical Geography – Rocks and Landforms",
+      "subtopics_and_tasks": [
+        "Rock cycle",
+        "Weathering and mass wasting",
+        "Erosion and deposition",
+        "Fluvial, aeolian and glacial landforms",
+        "Coastal and karst landforms"
+      ]
+    },
+    {
+      "day": 17,
+      "date": "2027-01-13",
+      "main_topic": "Physical Geography – Atmosphere",
+      "subtopics_and_tasks": [
+        "Atmospheric structure and composition",
+        "Insolation and heat budget",
+        "Temperature inversion",
+        "Pressure belts and winds",
+        "Coriolis force and jet streams"
+      ]
+    },
+    {
+      "day": 18,
+      "date": "2027-01-14",
+      "main_topic": "Physical Geography – Climatology",
+      "subtopics_and_tasks": [
+        "Humidity, clouds and precipitation",
+        "Air masses and fronts",
+        "Cyclones and anticyclones",
+        "Monsoon",
+        "ENSO, IOD and MJO",
+        "Climate classification"
+      ]
+    },
+    {
+      "day": 19,
+      "date": "2027-01-15",
+      "main_topic": "Physical Geography – Oceanography",
+      "subtopics_and_tasks": [
+        "Ocean-floor relief",
+        "Ocean temperature and salinity",
+        "Waves, tides and currents",
+        "Upwelling",
+        "Coral reefs and marine resources"
+      ]
+    },
+    {
+      "day": 20,
+      "date": "2027-01-16",
+      "main_topic": "Physical Geography – Consolidation",
+      "subtopics_and_tasks": [
+        "World climatic regions and biomes",
+        "Landforms",
+        "Straits, seas and gulfs",
+        "Ocean currents and mountain ranges",
+        "Map-based revision"
+      ]
+    },
+    {
+      "day": 21,
+      "date": "2027-01-17",
+      "main_topic": "Fortune IAS PTS 12 – Physical Geography",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Analyse map errors and conceptual errors",
+        "Review statement traps"
+      ]
+    },
+    {
+      "day": 22,
+      "date": "2027-01-18",
+      "main_topic": "Medieval History – Early Medieval India",
+      "subtopics_and_tasks": [
+        "Regional kingdoms and tripartite struggle",
+        "Cholas and administration",
+        "Local self-government",
+        "Economy and temple architecture",
+        "Rajput states"
+      ]
+    },
+    {
+      "day": 23,
+      "date": "2027-01-19",
+      "main_topic": "Medieval History – Delhi Sultanate",
+      "subtopics_and_tasks": [
+        "Slave, Khalji, Tughlaq, Sayyid and Lodi dynasties",
+        "Administration and market reforms",
+        "Revenue and military systems",
+        "Architecture and literature"
+      ]
+    },
+    {
+      "day": 24,
+      "date": "2027-01-20",
+      "main_topic": "Medieval History – Regional Powers",
+      "subtopics_and_tasks": [
+        "Vijayanagara and Bahmani",
+        "Deccan successor states",
+        "Bengal and Kashmir",
+        "Regional kingdoms, trade, society and art"
+      ]
+    },
+    {
+      "day": 25,
+      "date": "2027-01-21",
+      "main_topic": "Medieval History – Mughal Empire I",
+      "subtopics_and_tasks": [
+        "Babur to Akbar",
+        "Expansion and mansabdari",
+        "Jagirdari and zabt",
+        "Administration and religious policies",
+        "Rajput relations, art and architecture"
+      ]
+    },
+    {
+      "day": 26,
+      "date": "2027-01-22",
+      "main_topic": "Medieval History – Mughal Empire II and Marathas",
+      "subtopics_and_tasks": [
+        "Jahangir to Aurangzeb",
+        "Succession and decline",
+        "Maratha rise and Shivaji's administration",
+        "Peshwas and regional states",
+        "European trading companies"
+      ]
+    },
+    {
+      "day": 27,
+      "date": "2027-01-23",
+      "main_topic": "Medieval Culture – Bhakti, Sufi and Society",
+      "subtopics_and_tasks": [
+        "Bhakti traditions, Alvars and Nayanars",
+        "Sufi silsilas",
+        "Sikh tradition",
+        "Literature and painting schools",
+        "Indo-Islamic architecture"
+      ]
+    },
+    {
+      "day": 28,
+      "date": "2027-01-24",
+      "main_topic": "Fortune IAS PTS 13 – Medieval History & Culture",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Analyse chronology, architecture and literature",
+        "Review religious movements and administration"
+      ]
+    },
+    {
+      "day": 29,
+      "date": "2027-01-25",
+      "main_topic": "CSAT – Diagnostic and Numeracy",
+      "subtopics_and_tasks": [
+        "Diagnostic test",
+        "Number system and divisibility",
+        "Factors, HCF and LCM",
+        "Remainders",
+        "Fractions and decimals"
+      ]
+    },
+    {
+      "day": 30,
+      "date": "2027-01-26",
+      "main_topic": "CSAT – Arithmetic I",
+      "subtopics_and_tasks": [
+        "Ratio and proportion",
+        "Percentages and averages",
+        "Simple and compound interest",
+        "Profit, loss and discount"
+      ]
+    },
+    {
+      "day": 31,
+      "date": "2027-01-27",
+      "main_topic": "CSAT – Arithmetic II",
+      "subtopics_and_tasks": [
+        "Time and work",
+        "Pipes and cisterns",
+        "Speed, time and distance",
+        "Trains, boats and streams",
+        "Mixtures and alligation"
+      ]
+    },
+    {
+      "day": 32,
+      "date": "2027-01-28",
+      "main_topic": "CSAT – Algebra and Sequences",
+      "subtopics_and_tasks": [
+        "Linear equations and quadratic basics",
+        "Inequalities, surds and indices",
+        "Number series and sequences",
+        "Geometry and mensuration"
+      ]
+    },
+    {
+      "day": 33,
+      "date": "2027-01-29",
+      "main_topic": "CSAT – Reasoning I",
+      "subtopics_and_tasks": [
+        "Coding-decoding and directions",
+        "Blood relations and ranking",
+        "Syllogisms",
+        "Statements, conclusions and assumptions",
+        "Arguments"
+      ]
+    },
+    {
+      "day": 34,
+      "date": "2027-01-30",
+      "main_topic": "CSAT – Comprehension and DI",
+      "subtopics_and_tasks": [
+        "Passage comprehension, inference and central idea",
+        "Tone and strengthen/weaken questions",
+        "Tables and bar, line and pie charts",
+        "Data sufficiency"
+      ]
+    },
+    {
+      "day": 35,
+      "date": "2027-01-31",
+      "main_topic": "Fortune IAS PTS 14 – CSAT 03",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Analyse score and accuracy",
+        "Review section-wise time and avoidable errors"
+      ]
+    },
+    {
+      "day": 36,
+      "date": "2027-02-01",
+      "main_topic": "Environment – Ecology Foundations",
+      "subtopics_and_tasks": [
+        "Levels of organisation, habitat and niche",
+        "Food chains and food webs",
+        "Trophic levels and ecological pyramids",
+        "Productivity and energy flow",
+        "Biogeochemical cycles"
+      ]
+    },
+    {
+      "day": 37,
+      "date": "2027-02-02",
+      "main_topic": "Environment – Populations and Communities",
+      "subtopics_and_tasks": [
+        "Population interactions",
+        "Ecological succession and adaptations",
+        "Biomes",
+        "Wetlands and mangroves",
+        "Coral reefs and grasslands"
+      ]
+    },
+    {
+      "day": 38,
+      "date": "2027-02-03",
+      "main_topic": "Environment – Biodiversity",
+      "subtopics_and_tasks": [
+        "Genetic, species and ecosystem diversity",
+        "Endemism and biodiversity hotspots",
+        "IUCN categories and threatened species",
+        "Invasive species",
+        "Keystone, flagship and umbrella species"
+      ]
+    },
+    {
+      "day": 39,
+      "date": "2027-02-04",
+      "main_topic": "Environment – Conservation and Protected Areas",
+      "subtopics_and_tasks": [
+        "National parks and sanctuaries",
+        "Biosphere reserves and tiger/elephant reserves",
+        "Community reserves and wildlife corridors",
+        "Conservation programmes",
+        "Forest types"
+      ]
+    },
+    {
+      "day": 40,
+      "date": "2027-02-05",
+      "main_topic": "Environment – Pollution and Laws",
+      "subtopics_and_tasks": [
+        "Air, water, soil and noise pollution",
+        "Eutrophication and biomagnification",
+        "Waste management and EIA",
+        "Environmental institutions",
+        "Indian environmental laws"
+      ]
+    },
+    {
+      "day": 41,
+      "date": "2027-02-06",
+      "main_topic": "Art & Culture – Architecture and Sculpture",
+      "subtopics_and_tasks": [
+        "Temple styles",
+        "Buddhist and Jain architecture",
+        "Stupas, chaityas and viharas",
+        "Rock-cut caves and Indo-Islamic architecture",
+        "Sculpture schools and iconography"
+      ]
+    },
+    {
+      "day": 42,
+      "date": "2027-02-07",
+      "main_topic": "Fortune IAS PTS 15 – ART 03",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Analyse culture questions",
+        "Update flashcards"
+      ]
+    },
+    {
+      "day": 43,
+      "date": "2027-02-08",
+      "main_topic": "Economy – Public Finance",
+      "subtopics_and_tasks": [
+        "Budget concepts",
+        "Revenue and capital receipts/expenditure",
+        "Fiscal, revenue and primary deficits",
+        "Public debt and FRBM",
+        "Off-budget borrowings and Finance Commission"
+      ]
+    },
+    {
+      "day": 44,
+      "date": "2027-02-09",
+      "main_topic": "Economy – Taxation and Fiscal Federalism",
+      "subtopics_and_tasks": [
+        "Direct and indirect taxes",
+        "GST, customs and excise",
+        "Tax buoyancy",
+        "Subsidies, cess and surcharge",
+        "Devolution, grants and GST Council"
+      ]
+    },
+    {
+      "day": 45,
+      "date": "2027-02-10",
+      "main_topic": "Economy – Markets and Institutions",
+      "subtopics_and_tasks": [
+        "Money and capital markets",
+        "Bonds, T-bills and G-secs",
+        "Equity, derivatives, mutual funds and AIFs",
+        "SEBI, IRDAI and PFRDA",
+        "IFSCA"
+      ]
+    },
+    {
+      "day": 46,
+      "date": "2027-02-11",
+      "main_topic": "Economy – Growth, Inclusion and Social Sector",
+      "subtopics_and_tasks": [
+        "Poverty and unemployment",
+        "Labour force and demographic dividend",
+        "Inequality and inclusive growth",
+        "Health, education and DBT",
+        "Financial inclusion and social protection"
+      ]
+    },
+    {
+      "day": 47,
+      "date": "2027-02-12",
+      "main_topic": "Agriculture – Production Systems",
+      "subtopics_and_tasks": [
+        "Cropping seasons and major crops",
+        "Cropping patterns and irrigation",
+        "Soil health and fertilisers",
+        "Seeds and mechanisation",
+        "Agro-climatic zones"
+      ]
+    },
+    {
+      "day": 48,
+      "date": "2027-02-13",
+      "main_topic": "Agriculture – Markets, Food and Allied Sectors",
+      "subtopics_and_tasks": [
+        "MSP, procurement and PDS",
+        "Buffer stocks, FCI and food security",
+        "e-NAM and APMC",
+        "Agricultural credit and insurance",
+        "Animal husbandry, fisheries and food processing"
+      ]
+    },
+    {
+      "day": 49,
+      "date": "2027-02-14",
+      "main_topic": "Fortune IAS PTS 16 – Economy 02",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Review monetary and fiscal policy",
+        "Review financial markets, external sector and agriculture-linked economy"
+      ]
+    },
+    {
+      "day": 50,
+      "date": "2027-02-15",
+      "main_topic": "Indian Geography – Physiography",
+      "subtopics_and_tasks": [
+        "Location, extent and neighbouring countries",
+        "Himalayas and Northern Plains",
+        "Peninsular Plateau",
+        "Coasts and islands",
+        "Passes and peaks"
+      ]
+    },
+    {
+      "day": 51,
+      "date": "2027-02-16",
+      "main_topic": "Indian Geography – Drainage",
+      "subtopics_and_tasks": [
+        "Himalayan and Peninsular rivers",
+        "Tributaries and drainage patterns",
+        "Lakes and wetlands",
+        "Dams and interlinking",
+        "River disputes and watersheds"
+      ]
+    },
+    {
+      "day": 52,
+      "date": "2027-02-17",
+      "main_topic": "Indian Geography – Climate and Soils",
+      "subtopics_and_tasks": [
+        "Monsoon branches and western disturbances",
+        "Cyclones, rainfall and seasons",
+        "Soil types and erosion",
+        "Soil conservation and desertification"
+      ]
+    },
+    {
+      "day": 53,
+      "date": "2027-02-18",
+      "main_topic": "Indian Geography – Resources and Agriculture",
+      "subtopics_and_tasks": [
+        "Minerals and energy resources",
+        "Coal, oil, gas and renewables",
+        "Crops and irrigation",
+        "Livestock and fisheries",
+        "Agro-based industries"
+      ]
+    },
+    {
+      "day": 54,
+      "date": "2027-02-19",
+      "main_topic": "Indian Geography – Industries and Human Geography",
+      "subtopics_and_tasks": [
+        "Industrial regions and transport corridors",
+        "Ports and population",
+        "Migration and urbanisation",
+        "Settlements and tribes",
+        "Regional development and census concepts"
+      ]
+    },
+    {
+      "day": 55,
+      "date": "2027-02-20",
+      "main_topic": "Indian Geography – Hazards and Mapping",
+      "subtopics_and_tasks": [
+        "Floods, droughts and landslides",
+        "Earthquakes and cyclones",
+        "Coastal vulnerability",
+        "Disaster-prone regions",
+        "Places in news"
+      ]
+    },
+    {
+      "day": 56,
+      "date": "2027-02-21",
+      "main_topic": "Fortune IAS PTS 17 – Indian Geography",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Analyse map errors and physical processes",
+        "Review resource distribution"
+      ]
+    },
+    {
+      "day": 57,
+      "date": "2027-02-22",
+      "main_topic": "Modern History – 1757 to 1857",
+      "subtopics_and_tasks": [
+        "European trading companies and Carnatic wars",
+        "Plassey and Buxar",
+        "Expansion policies and Governor-Generals",
+        "Land revenue systems",
+        "Tribal and peasant resistance and 1857"
+      ]
+    },
+    {
+      "day": 58,
+      "date": "2027-02-23",
+      "main_topic": "Modern History – Reform and Early Nationalism",
+      "subtopics_and_tasks": [
+        "Socio-religious reform movements",
+        "Organisations, education and press",
+        "Early political associations and INC",
+        "Moderates and Extremists",
+        "Bengal partition"
+      ]
+    },
+    {
+      "day": 59,
+      "date": "2027-02-24",
+      "main_topic": "Modern History – Swadeshi to Non-Cooperation",
+      "subtopics_and_tasks": [
+        "Swadeshi and revolutionary nationalism",
+        "Home Rule and Lucknow Pact",
+        "Champaran, Kheda and Ahmedabad",
+        "Rowlatt Act and Jallianwala Bagh",
+        "Non-Cooperation and Khilafat"
+      ]
+    },
+    {
+      "day": 60,
+      "date": "2027-02-25",
+      "main_topic": "Modern History – Civil Disobedience to Quit India",
+      "subtopics_and_tasks": [
+        "Simon Commission and Nehru Report",
+        "Lahore session and Dandi March",
+        "Round Table Conferences",
+        "Government of India Act 1935",
+        "Individual Satyagraha and Quit India"
+      ]
+    },
+    {
+      "day": 61,
+      "date": "2027-02-26",
+      "main_topic": "Modern History – Final Phase and Independence",
+      "subtopics_and_tasks": [
+        "INA and naval revolt",
+        "Cabinet Mission and interim government",
+        "Constituent Assembly",
+        "Mountbatten Plan and partition",
+        "Integration and social groups' contributions"
+      ]
+    },
+    {
+      "day": 62,
+      "date": "2027-02-27",
+      "main_topic": "Modern History – Consolidation",
+      "subtopics_and_tasks": [
+        "Constitutional Acts 1773–1935",
+        "Governor-Generals and Viceroys",
+        "Newspapers, books and organisations",
+        "Sessions, personalities and movements",
+        "Regional contributions"
+      ]
+    },
+    {
+      "day": 63,
+      "date": "2027-02-28",
+      "main_topic": "Fortune IAS PTS 18 – Modern India 02",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Review chronology and personalities",
+        "Review Acts, organisations and regional movements"
+      ]
+    },
+    {
+      "day": 64,
+      "date": "2027-03-01",
+      "main_topic": "Governance and Constitutional Institutions",
+      "subtopics_and_tasks": [
+        "Public policy and e-governance",
+        "Transparency and accountability",
+        "RTI and citizen charters",
+        "Social audit and Lokpal",
+        "CVC, CIC and regulatory bodies",
+        "Rights issues"
+      ]
+    },
+    {
+      "day": 65,
+      "date": "2027-03-02",
+      "main_topic": "World Geography – Human and Economic Geography",
+      "subtopics_and_tasks": [
+        "Population distribution and demographic transition",
+        "Migration and settlements",
+        "Urbanisation",
+        "Agriculture and resources",
+        "Industrial location, transport and trade routes"
+      ]
+    },
+    {
+      "day": 66,
+      "date": "2027-03-03",
+      "main_topic": "World Geography – Regional Mapping",
+      "subtopics_and_tasks": [
+        "Continents and mountain systems",
+        "Plateaus, rivers, lakes and deserts",
+        "Seas, straits, canals and gulfs",
+        "Countries and regions in current affairs"
+      ]
+    },
+    {
+      "day": 67,
+      "date": "2027-03-04",
+      "main_topic": "CSAT – Advanced Reasoning",
+      "subtopics_and_tasks": [
+        "Logical sequences and puzzles",
+        "Arrangements",
+        "Syllogisms",
+        "Statements and assumptions",
+        "Cause-effect and course of action",
+        "Analytical reasoning"
+      ]
+    },
+    {
+      "day": 68,
+      "date": "2027-03-05",
+      "main_topic": "CSAT – Numeracy and Data Interpretation",
+      "subtopics_and_tasks": [
+        "Percentages and ratios",
+        "Tables, charts and graphs",
+        "Data sufficiency",
+        "Probability basics, permutations and combinations",
+        "Geometry and mensuration"
+      ]
+    },
+    {
+      "day": 69,
+      "date": "2027-03-06",
+      "main_topic": "CSAT – Comprehension and Mixed Paper",
+      "subtopics_and_tasks": [
+        "Long passages and inference",
+        "Implied meaning and argument structure",
+        "Mixed numeracy and reasoning",
+        "Time allocation"
+      ]
+    },
+    {
+      "day": 70,
+      "date": "2027-03-07",
+      "main_topic": "Fortune IAS PTS 19 – CSAT 04",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Review passages, quantitative and reasoning questions",
+        "Identify time-management issues"
+      ]
+    },
+    {
+      "day": 71,
+      "date": "2027-03-08",
+      "main_topic": "Art & Culture – Performing Arts",
+      "subtopics_and_tasks": [
+        "Classical and folk dances",
+        "Hindustani and Carnatic music",
+        "Instruments and gharanas",
+        "Major exponents and folk music"
+      ]
+    },
+    {
+      "day": 72,
+      "date": "2027-03-09",
+      "main_topic": "Art & Culture – Theatre and Visual Arts",
+      "subtopics_and_tasks": [
+        "Theatre traditions and puppetry",
+        "Mural, miniature and folk paintings",
+        "Regional styles",
+        "Handicrafts, textiles and metal crafts"
+      ]
+    },
+    {
+      "day": 73,
+      "date": "2027-03-10",
+      "main_topic": "Art & Culture – Literature and Philosophy",
+      "subtopics_and_tasks": [
+        "Sanskrit, Pali, Prakrit and Tamil literature",
+        "Sangam literature",
+        "Bhakti and Sufi literature",
+        "Philosophical schools, religious texts, languages and scripts"
+      ]
+    },
+    {
+      "day": 74,
+      "date": "2027-03-11",
+      "main_topic": "Art & Culture – Heritage and Institutions",
+      "subtopics_and_tasks": [
+        "UNESCO World Heritage and intangible heritage",
+        "Archaeological sites and museums",
+        "ASI and cultural academies",
+        "Festivals and GI-linked traditions"
+      ]
+    },
+    {
+      "day": 75,
+      "date": "2027-03-12",
+      "main_topic": "Environment – Climate Change and Conventions",
+      "subtopics_and_tasks": [
+        "Climate system and greenhouse gases",
+        "Mitigation and adaptation",
+        "Carbon markets",
+        "UNFCCC, Kyoto Protocol and Paris Agreement",
+        "IPCC, ozone and Montreal Protocol",
+        "Biodiversity and wetland conventions"
+      ]
+    },
+    {
+      "day": 76,
+      "date": "2027-03-13",
+      "main_topic": "Environment – Current Issues and Revision",
+      "subtopics_and_tasks": [
+        "EIA and forest/wildlife governance",
+        "Pollution rules",
+        "Species in news and protected areas",
+        "Invasive species and conservation programmes",
+        "Environmental organisations"
+      ]
+    },
+    {
+      "day": 77,
+      "date": "2027-03-14",
+      "main_topic": "Fortune IAS PTS 20 – ART 04",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Analyse culture and linked history questions",
+        "Revise images, texts, schools and heritage"
+      ]
+    },
+    {
+      "day": 78,
+      "date": "2027-03-15",
+      "main_topic": "Budget – Structure and Process",
+      "subtopics_and_tasks": [
+        "Annual Financial Statement",
+        "Charged and voted expenditure",
+        "Demands for grants",
+        "Appropriation and Finance Bills",
+        "Parliamentary stages, receipts and expenditure"
+      ]
+    },
+    {
+      "day": 79,
+      "date": "2027-03-16",
+      "main_topic": "Budget – Taxation, Borrowing and Deficits",
+      "subtopics_and_tasks": [
+        "Tax proposals and direct/indirect taxes",
+        "GST",
+        "Disinvestment and borrowing",
+        "Public debt and fiscal deficit financing",
+        "Capital expenditure and subsidies"
+      ]
+    },
+    {
+      "day": 80,
+      "date": "2027-03-17",
+      "main_topic": "Economic Survey – Macro Trends",
+      "subtopics_and_tasks": [
+        "Growth and inflation",
+        "Employment and external sector",
+        "Investment, savings and productivity",
+        "Public finance",
+        "Banking, credit and sectoral trends"
+      ]
+    },
+    {
+      "day": 81,
+      "date": "2027-03-18",
+      "main_topic": "Economic Survey – Agriculture and Social Sector",
+      "subtopics_and_tasks": [
+        "Agriculture and food management",
+        "Rural development",
+        "Health, education and skills",
+        "Poverty, inclusion and gender",
+        "Climate and energy transition"
+      ]
+    },
+    {
+      "day": 82,
+      "date": "2027-03-19",
+      "main_topic": "Economy – Current Affairs Integration",
+      "subtopics_and_tasks": [
+        "RBI decisions and monetary policy",
+        "Banking regulation and financial inclusion",
+        "Digital payments",
+        "International institutions and trade agreements",
+        "Indices and reports"
+      ]
+    },
+    {
+      "day": 83,
+      "date": "2027-03-20",
+      "main_topic": "Budget and Survey – Consolidation",
+      "subtopics_and_tasks": [
+        "Budget terms and policy announcements",
+        "Economic Survey themes",
+        "Fiscal federalism",
+        "Schemes and macroeconomic indicators"
+      ]
+    },
+    {
+      "day": 84,
+      "date": "2027-03-21",
+      "main_topic": "Fortune IAS PTS 21 – Budget & Economic Survey",
+      "subtopics_and_tasks": [
+        "Attempt the test",
+        "Separate static-concept gaps from current-affairs recall gaps",
+        "Analyse errors"
+      ]
+    },
+    {
+      "day": 85,
+      "date": "2027-03-22",
+      "main_topic": "General Science – Biology and Human Health",
+      "subtopics_and_tasks": [
+        "Cell and genetics",
+        "DNA and RNA",
+        "Immunity and vaccines",
+        "Pathogens and diseases",
+        "Nutrition, hormones and human physiology",
+        "Public health"
+      ]
+    },
+    {
+      "day": 86,
+      "date": "2027-03-23",
+      "main_topic": "Science & Technology – Biotechnology",
+      "subtopics_and_tasks": [
+        "Recombinant DNA and CRISPR",
+        "GM crops and stem cells",
+        "Cloning and mRNA",
+        "Diagnostics and biofuels",
+        "Biosafety and regulation"
+      ]
+    },
+    {
+      "day": 87,
+      "date": "2027-03-24",
+      "main_topic": "Science & Technology – Space",
+      "subtopics_and_tasks": [
+        "ISRO launch vehicles",
+        "Satellites and orbits",
+        "Remote sensing, navigation and communication",
+        "Planetary missions",
+        "Human spaceflight and applications"
+      ]
+    },
+    {
+      "day": 88,
+      "date": "2027-03-25",
+      "main_topic": "Science & Technology – Nuclear and Defence",
+      "subtopics_and_tasks": [
+        "Nuclear fission and fusion",
+        "Reactors and fuel cycle",
+        "Radiation and nuclear institutions",
+        "Missiles, aircraft and drones",
+        "Submarines and defence technologies"
+      ]
+    },
+    {
+      "day": 89,
+      "date": "2027-03-26",
+      "main_topic": "Science & Technology – Digital and Emerging Technologies",
+      "subtopics_and_tasks": [
+        "Semiconductors and telecom",
+        "5G/6G",
+        "AI/ML and quantum computing",
+        "Blockchain and cybersecurity",
+        "Robotics, sensors, nanotechnology and supercomputing"
+      ]
+    },
+    {
+      "day": 90,
+      "date": "2027-03-27",
+      "main_topic": "General Science – Physics and Chemistry",
+      "subtopics_and_tasks": [
+        "Light, sound, electricity and magnetism",
+        "Materials",
+        "Acids, bases and salts",
+        "Polymers and everyday chemistry",
+        "Energy technologies and scientific instruments"
+      ]
+    },
+    {
+      "day": 91,
+      "date": "2027-03-28",
+      "main_topic": "Science & Technology – Consolidation",
+      "subtopics_and_tasks": [
+        "Science in news",
+        "National missions and research institutions",
+        "Health, biotechnology, space and nuclear",
+        "Digital applications and basic scientific principles"
+      ]
+    },
+    {
+      "day": 92,
+      "date": "2027-03-29",
+      "main_topic": "Agriculture – Advanced and Current Issues",
+      "subtopics_and_tasks": [
+        "Precision farming",
+        "Organic and natural farming",
+        "Climate-resilient agriculture",
+        "Micro-irrigation",
+        "Biotechnology",
+        "Soil and water conservation",
+        "Agri-tech and schemes"
+      ]
+    },
+    {
+      "day": 93,
+      "date": "2027-03-30",
+      "main_topic": "Social and Economic Development – Syllabus Sweep",
+      "subtopics_and_tasks": [
+        "Sustainable development and SDGs",
+        "Poverty and inclusion",
+        "Demographics",
+        "Health, education and nutrition",
+        "Social-sector schemes and vulnerable groups",
+        "Indicators and reports"
+      ]
+    },
+    {
+      "day": 94,
+      "date": "2027-03-31",
+      "main_topic": "Current Affairs – Subject Integration",
+      "subtopics_and_tasks": [
+        "Last 12 months: national and international developments",
+        "Polity and governance",
+        "Economy and environment",
+        "Science, geography, history and culture",
+        "International organisations and places in news"
+      ]
+    },
+    {
+      "day": 95,
+      "date": "2027-04-01",
+      "main_topic": "GS Revision I – Polity and Governance",
+      "subtopics_and_tasks": [
+        "Constitutional framework and rights",
+        "DPSP and Parliament",
+        "Executive and judiciary",
+        "Federalism and local bodies",
+        "Constitutional/statutory bodies and governance"
+      ]
+    },
+    {
+      "day": 96,
+      "date": "2027-04-02",
+      "main_topic": "GS Revision II – Economy and Agriculture",
+      "subtopics_and_tasks": [
+        "National income and inflation",
+        "Banking and monetary/fiscal policy",
+        "Budget and external sector",
+        "Markets and agriculture",
+        "Food security and social development"
+      ]
+    },
+    {
+      "day": 97,
+      "date": "2027-04-03",
+      "main_topic": "GS Revision III – History, Culture and Geography",
+      "subtopics_and_tasks": [
+        "Ancient, Medieval and Modern History",
+        "Art & Culture",
+        "Physical, Indian and world geography",
+        "Maps, resources, climate and hazards"
+      ]
+    },
+    {
+      "day": 98,
+      "date": "2027-04-04",
+      "main_topic": "Fortune IAS PTS 22 – Comprehensive GS 01 + PTS 23 – CSAT 05",
+      "subtopics_and_tasks": [
+        "Attempt both tests under exam conditions"
+      ]
+    },
+    {
+      "day": 99,
+      "date": "2027-04-05",
+      "main_topic": "Comprehensive Analysis – GS 01",
+      "subtopics_and_tasks": [
+        "Classify knowledge, concept and misreading errors",
+        "Review elimination and over-attempt errors",
+        "Identify current-affairs gaps",
+        "Repair weak areas"
+      ]
+    },
+    {
+      "day": 100,
+      "date": "2027-04-06",
+      "main_topic": "Comprehensive Analysis – CSAT 05",
+      "subtopics_and_tasks": [
+        "Analyse section-wise score and time",
+        "Review comprehension accuracy",
+        "Review numeracy and reasoning",
+        "Analyse skipped and attempted questions"
+      ]
+    },
+    {
+      "day": 101,
+      "date": "2027-04-07",
+      "main_topic": "GS Revision IV – Environment and Science",
+      "subtopics_and_tasks": [
+        "Ecology and biodiversity",
+        "Protected areas and pollution",
+        "Conventions and climate",
+        "Biology and biotechnology",
+        "Space, nuclear and digital technologies"
+      ]
+    },
+    {
+      "day": 102,
+      "date": "2027-04-08",
+      "main_topic": "GS Revision V – Current Affairs and Maps",
+      "subtopics_and_tasks": [
+        "Current affairs by syllabus category",
+        "Reports, indices and schemes",
+        "Species and places in news",
+        "Maps and international groupings",
+        "Ports, straits and resources"
+      ]
+    },
+    {
+      "day": 103,
+      "date": "2027-04-09",
+      "main_topic": "CSAT Full-Length Practice",
+      "subtopics_and_tasks": [
+        "Attempt one recent-year CSAT paper in two hours",
+        "Practise question selection and time management",
+        "Analyse errors"
+      ]
+    },
+    {
+      "day": 104,
+      "date": "2027-04-10",
+      "main_topic": "GS Full-Length Practice and Correction",
+      "subtopics_and_tasks": [
+        "Attempt one GS Paper I PYQ/mock under timed conditions",
+        "Analyse score and accuracy",
+        "Review negative marking and errors"
+      ]
+    },
+    {
+      "day": 105,
+      "date": "2027-04-11",
+      "main_topic": "Fortune IAS PTS 24 – Comprehensive GS 02 + PTS 25 – CSAT 06",
+      "subtopics_and_tasks": [
+        "Attempt both scheduled papers as the final diagnostic"
+      ]
+    },
+    {
+      "day": 106,
+      "date": "2027-04-12",
+      "main_topic": "Final Diagnostic Analysis – GS and CSAT",
+      "subtopics_and_tasks": [
+        "Analyse PTS 24 and 25",
+        "Identify high-impact gaps",
+        "Correct factual confusion and repeated conceptual errors"
+      ]
+    },
+    {
+      "day": 107,
+      "date": "2027-04-13",
+      "main_topic": "Final Revision – High-Retention Sheets",
+      "subtopics_and_tasks": [
+        "Polity articles and bodies",
+        "Economy definitions",
+        "History timelines and culture tables",
+        "Geography maps",
+        "Environment conventions and species",
+        "Science terms and current affairs"
+      ]
+    },
+    {
+      "day": 108,
+      "date": "2027-04-14",
+      "main_topic": "Prelims Syllabus Completion and Final Consolidation",
+      "subtopics_and_tasks": [
+        "Audit every GS-I and CSAT syllabus line",
+        "Revise error log, PYQs, formulas, maps and short notes",
+        "Complete a final mixed GS set and CSAT mini-set"
+      ]
+    }
+  ],
+  "completion_checklist": [
+    "All official GS Paper I syllabus areas",
+    "All official CSAT syllabus areas",
+    "Ancient, Medieval and Modern History",
+    "Art & Culture",
+    "Indian, Physical and World Geography",
+    "Polity and Governance",
+    "Economy, Budget and Economic Survey",
+    "Agriculture and Social Development",
+    "Environment, Ecology and Biodiversity",
+    "General Science and Science & Technology",
+    "Current affairs integration",
+    "Topic-wise PYQs and MCQ practice",
+    "Scheduled PTS papers and their analysis",
+    "Final revision and error-log correction"
+  ],
+  "notes": [
+    "The detailed topic lists are an operational breakdown of the broad official UPSC syllabus, not additional official syllabus headings.",
+    "Agriculture, Art & Culture, Governance and Science & Technology are tracked separately for study convenience and mapped to relevant official syllabus areas.",
+    "The plan schedules no major first-reading Prelims subject after 2027-04-14."
+  ]
+}
