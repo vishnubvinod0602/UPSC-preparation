@@ -148,6 +148,7 @@ export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DE
     try{return await requestModel(plan,apiKey,candidate,deadline);}
     catch(error){const status=Number(error?.status)||0,message=String(error?.message||'Gemini generation failed.');failures.push({model:candidate,status,message});if(!isModelUnavailable(status,message))throw error;}
   }
-  const summary=failures.map(x=>`${x.model}: ${x.message}`).join(' | ');
-  throw Object.assign(new Error(`No Gemini model is available within the ${Math.round(GENERATION_BUDGET_MS/1000)}-second generation window. ${summary||'No configured model responded.'}`),{code:'GEMINI_MODELS_UNAVAILABLE',failures});
+  const lastFailure=failures[failures.length-1];
+  const detail=lastFailure?.status ? ` Last provider status: HTTP ${lastFailure.status}.` : '';
+  throw Object.assign(new Error(`No configured Gemini model candidate was available within the ${Math.round(GENERATION_BUDGET_MS/1000)}-second generation window. ${failures.length} candidate(s) were attempted.${detail}`),{code:'GEMINI_MODELS_UNAVAILABLE',failures});
 }

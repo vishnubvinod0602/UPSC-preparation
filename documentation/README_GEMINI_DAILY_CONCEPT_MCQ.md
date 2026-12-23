@@ -13,8 +13,8 @@
 1. Create or copy a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
 2. In Netlify, open **Site configuration → Environment variables**.
 3. Add `GEMINI_API_KEY` with the key value. Do not put the key in HTML, JavaScript, Apps Script source, or a committed `.env` file.
-4. Set `GEMINI_MODEL=gemini-4-hydrogen` and `GEMINI_FALLBACK_MODELS=gemini-4-neon,gemini-3.8-flash,gemini-3.5-flash-lite`. Keep only model IDs enabled for your own API project with usable quota; Gemini 4 Neon may require paid access.
-5. Trigger a new Netlify deploy so the function receives the new environment variable.
+4. Set `GEMINI_MODEL` and `GEMINI_FALLBACK_MODELS` in Netlify private environment-variable settings. Keep the fallback value out of source files, documentation, frontend assets, logs and API responses. Use only model IDs enabled for your API project with usable quota.
+5. Trigger a new Netlify deploy so the function receives the private environment variables.
 
 The key is read only by `netlify/functions/api.mjs`; Gemini requests are server-side and use the `x-goog-api-key` header. The website never calls Gemini directly. The health endpoint reports `GEMINI_API_KEY` as missing until configured.
 

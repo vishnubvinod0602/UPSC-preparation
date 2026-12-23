@@ -768,7 +768,7 @@ async function handler(event) {
         const fallbackModels = String(process.env.GEMINI_FALLBACK_MODELS || "").split(",").map(x => x.trim()).filter(Boolean);
         const generated = await generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-4-hydrogen", fallbackModels);
         const quota = await appsScript("commitGeminiMcqQuota", [reservation.reservationId, reservation.date], user);
-        return json(200, { ok: true, date: request.date, day: request.day, subject: request.subject, focus: request.focus, model: generated.model, questions: generated.questions, quota });
+        return json(200, { ok: true, date: request.date, day: request.day, subject: request.subject, focus: request.focus, questions: generated.questions, quota });
       } catch (generationError) {
         try { await appsScript("releaseGeminiMcqQuota", [reservation.reservationId, reservation.date], user); }
         catch (releaseError) { console.error("[gemini-mcq] quota reservation release failed:", releaseError.message || "unknown error"); }

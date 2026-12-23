@@ -28,7 +28,7 @@ Do not create a replacement spreadsheet or reset existing data to deploy this re
 
 
 ## v138 Gemini daily concept MCQs
-Add `GEMINI_API_KEY` to Netlify environment variables before using the daily concept MCQ generator. Optionally set `GEMINI_MODEL` (default `gemini-2.5-flash`) and `GEMINI_FALLBACK_MODELS` (up to three comma-separated fail-safe model IDs). Only list models enabled with usable quota in your own AI Studio project. The key stays server-side and must not be added to HTML or Apps Script source. See `README_GEMINI_DAILY_CONCEPT_MCQ.md`.
+Add `GEMINI_API_KEY` to Netlify environment variables before using the daily concept MCQ generator. Optionally configure `GEMINI_MODEL` and `GEMINI_FALLBACK_MODELS` in Netlify private environment-variable settings. Keep the fallback value out of source files and public assets. Only configure models enabled with usable quota in your own AI Studio project. The key stays server-side and must not be added to HTML or Apps Script source. See `README_GEMINI_DAILY_CONCEPT_MCQ.md`.
 
 
 **Generation reliability (v142):** The MCQ endpoint uses one 22-second overall generation budget, a 4.5-second per-model request timeout, and up to four models total (one primary plus up to three fallbacks). Each model is tried once in sequence so all configured models get an opportunity within the shared time budget. All models share one quota reservation; failed generation releases it.

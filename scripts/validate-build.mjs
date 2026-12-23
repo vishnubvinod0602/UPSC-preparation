@@ -58,7 +58,7 @@ for (const asset of new Set(localAssetRefs)) {
   catch { failures.push(`Referenced public asset is missing: ${asset}`); }
 }
 if (!html.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Dashboard runtime visibility stylesheet is not linked.");
-if (!serviceWorker.includes("upsc-studio-shell-v143")) failures.push("Service worker cache version was not advanced for the UI repair.");
+if (!serviceWorker.includes("upsc-studio-shell-v144")) failures.push("Service worker cache version was not advanced for the private Gemini configuration release.");
 if (!serviceWorker.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Service worker app shell does not precache the dashboard visibility repair.");
 
 
@@ -112,7 +112,16 @@ for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
-if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && name !== "GEMINI_MODEL" && name !== "GEMINI_FALLBACK_MODELS")) failures.push(".env.example must contain all required environment variables and only the documented optional GEMINI_MODEL.");
+if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && name !== "GEMINI_MODEL")) failures.push(".env.example must contain required variables and only the optional primary GEMINI_MODEL.");
+if (envExample.includes("GEMINI_FALLBACK_MODELS")) failures.push("Fallback configuration must not appear in the public .env.example template.");
+if (!api.includes('process.env.GEMINI_FALLBACK_MODELS')) failures.push("Fallback configuration must be read from the server-side environment only.");
+if (api.includes("model: generated.model")) failures.push("API responses must not disclose the selected Gemini fallback model.");
+if (geminiModule.includes("failures.map(x=>`${x.model}")) failures.push("Aggregated Gemini errors must not disclose configured fallback model identifiers.");
+const publicAndDocs = checked.filter(path => path.startsWith(publicRoot) || path.startsWith(join(root, "documentation")));
+for (const path of publicAndDocs) {
+  const content = await readFile(path, "utf8").catch(() => "");
+  if (/gemini-4-neon|gemini-3\.8-flash|gemini-3\.5-flash-lite/i.test(content)) failures.push(`Private fallback model identifiers must not appear in public assets or documentation: ${relative(root, path)}`);
+}
 
 const frontendActions = [...html.matchAll(/\bgas\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
 const apiActions = new Set([...api.matchAll(/action\s*===\s*"([^"]+)"/g)].map(match => match[1]));
