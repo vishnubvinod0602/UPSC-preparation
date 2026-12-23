@@ -29,7 +29,7 @@ See `README_TELEGRAM_ADMIN_RESETS.md` for exact reset scope and deployment instr
 
 ## Deployment
 
-1. Replace the canonical `Google_Apps_Script_Backend.gs` in the existing Apps Script project with the complete file from this release and deploy a new web-app version. `Apps_Script_Storage_Isolation.gs` is only a placeholder; do not use it as the backend. Do not run `setupDatabase()` or change `KDF_SALT`.
+1. Replace the canonical Apps Script source in the existing Apps Script project with `backend/apps-script/Google_Apps_Script_Backend.gs` from this release and deploy a new web-app version. `backend/apps-script/Apps_Script_Storage_Isolation.gs` is only a compatibility/placeholder file; do not use it as the backend. Do not run `setupDatabase()` or change `KDF_SALT`.
 2. Deploy the complete `UPSC-preparation` folder to the existing GitHub repository / Netlify site.
 3. Confirm the existing Telegram and API environment variables remain configured in Netlify and redeploy.
 4. Sign in to the website as the admin, open **Study timer**, and click **Post timer buttons to Telegram group**. This registers the webhook and posts the inline-button panel.

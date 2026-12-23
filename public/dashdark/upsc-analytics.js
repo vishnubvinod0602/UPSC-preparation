@@ -33,11 +33,11 @@
     const range=document.getElementById('gsTrendRange');const count=range?.value==='all'?data.gsMocks.length:Number(range?.value||10);
     const gs=data.gsMocks.slice(-count);
     lineChart(document.getElementById('dashdarkGsTrend'),gs,COLORS.primary,null,'General Studies mock score trend');
-    lineChart(document.getElementById('dashdarkCsatTrend'),data.csatMocks,COLORS.secondary,66.67,'CSAT mock score trend with qualification threshold');
+    lineChart(document.getElementById('dashdarkCsatTrend'),data.csatMocks,COLORS.secondary,66,'CSAT mock score trend with qualification threshold');
     subjectChart(document.getElementById('dashdarkSubjectChart'),data.subjects);
     const avg=gs.length?gs.reduce((n,r)=>n+r.score,0)/gs.length:null;
     const meta=document.getElementById('dashdarkGsTrendMeta');if(meta)meta.textContent=gs.length?`${gs.length} mock${gs.length===1?'':'s'} shown · Average ${avg.toFixed(1)}/200 · Latest ${gs[gs.length-1].score.toFixed(1)}/200`:'No GS mock scores available.';
-    const qualified=data.csatMocks.filter(r=>r.qualifying).length,cm=document.getElementById('dashdarkCsatTrendMeta');if(cm)cm.textContent=data.csatMocks.length?`${qualified} of ${data.csatMocks.length} recorded CSAT mocks above the qualifying threshold · Threshold 66.67/200`:'No CSAT mock scores available.';
+    const qualified=data.csatMocks.filter(r=>r.qualifying).length,cm=document.getElementById('dashdarkCsatTrendMeta');if(cm)cm.textContent=data.csatMocks.length?`${qualified} of ${data.csatMocks.length} recorded CSAT mocks above the qualifying threshold · Threshold 66/200`:'No CSAT mock scores available.';
   }
   document.addEventListener('change',event=>{if(event.target?.id==='gsTrendRange'&&lastData)render(lastData);});
   window.renderDashdarkAnalytics=render;

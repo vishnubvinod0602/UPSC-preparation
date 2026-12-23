@@ -1,5 +1,6 @@
 
 import { adapt } from "./_compat.mjs";
+import { generateDailyConceptMcqs } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
 import { jwtVerify, SignJWT } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
@@ -27,6 +28,8 @@ const DEFAULT_SCHEDULE = {
   revision: { enabled: true, time: "08:00" },
   mock: { enabled: true, time: "07:00", daysBefore: 1 }
 };
+
+const geminiMcqRateLimits = new Map();
 
 const MOCK_DATES = [
   "2027-04-15", "2027-04-19", "2027-04-23",
@@ -640,7 +643,7 @@ async function handler(event) {
         "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
         "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_NOTIFY_BOT_TOKEN",
         "TELEGRAM_OIDC_CLIENT_ID", "TELEGRAM_OIDC_CLIENT_SECRET", "TELEGRAM_REDIRECT_URI",
-        "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID"
+        "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID", "GEMINI_API_KEY"
       ];
       const missingVariables = requiredVariables.filter(name => !String(process.env[name] || "").trim());
       const upstream = await appsScriptPing();
@@ -753,6 +756,18 @@ async function handler(event) {
     }
 
     const user = await sessionUser(event);
+
+    if (action === "generateDailyConceptMcqs") {
+      const now = Date.now();
+      const prior = geminiMcqRateLimits.get(user.id) || [];
+      const recent = prior.filter(ts => now - ts < 60 * 60 * 1000);
+      if (recent.length >= 8) throw new Error("Daily MCQ generation limit reached for this account. Try again later.");
+      const request = args[0] || {};
+      const generated = await generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-2.5-flash");
+      recent.push(now);
+      geminiMcqRateLimits.set(user.id, recent);
+      return json(200, { ok: true, date: request.date, day: request.day, subject: request.subject, focus: request.focus, model: generated.model, questions: generated.questions });
+    }
 
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
     if (action === "googleCalendarSetEmail") return json(200, await googleCalendarSetEmail_(user,args));

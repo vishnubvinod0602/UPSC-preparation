@@ -14,7 +14,7 @@
 ## Apps Script deployment
 1. Back up the existing Apps Script project and its Script Properties.
 2. Open the Apps Script project connected to the existing spreadsheet.
-3. Replace the backend source with `Google_Apps_Script_Backend.gs` from this package. Do not append it below old code or retain duplicate function definitions.
+3. Replace the backend source with `backend/apps-script/Google_Apps_Script_Backend.gs` from this package. Do not append it below old code or retain duplicate function definitions.
 4. Keep the existing `NETLIFY_API_SECRET` Script Property. It must exactly match Netlify's value. Do not put the secret in source code.
 5. Keep the existing spreadsheet ID and all existing sheets. Do not run `setupDatabase()` and do not edit/delete `EncryptedRecords`, `AppMeta`, `KDF_SALT`, passkey data, student registrations, or calendar IDs.
 6. If required, run `authorizeCalendarApp()` once and approve the requested Calendar/Sheets permissions.
@@ -53,3 +53,7 @@ In particular:
 
 ## Verification scope
 `npm run build` and source-level syntax/environment/action checks passed locally. No live Apps Script deployment, Netlify deployment, Telegram login, environment equality, spreadsheet access, or recipient-side calendar visibility was tested from this environment.
+
+
+## v138 Gemini daily concept MCQs
+Add `GEMINI_API_KEY` to Netlify environment variables before using the daily concept MCQ generator. Optionally set `GEMINI_MODEL` (default `gemini-2.5-flash`). The key stays server-side and must not be added to HTML or Apps Script source. See `README_GEMINI_DAILY_CONCEPT_MCQ.md`.

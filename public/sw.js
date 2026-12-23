@@ -1,9 +1,10 @@
-/* UPSC Studio service worker v90: network-first UI refresh with offline fallback. */
-const CACHE_NAME = 'upsc-studio-shell-v90';
+/* UPSC Studio service worker v138: network-first UI refresh with offline fallback. */
+const CACHE_NAME = 'upsc-studio-shell-v138';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
-  '/dashdark/upsc-v84-reference-ui.css?v=86',
+  '/dashdark/upsc-v84-reference-ui.css?v=84',
+  '/dashdark/upsc-v132-runtime-visibility.css?v=134',
 ];
 const STATIC_PREFIXES = ['/vendor/', '/dashdark/', '/icons/'];
 

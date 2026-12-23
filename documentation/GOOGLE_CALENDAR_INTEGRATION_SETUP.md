@@ -11,9 +11,9 @@ This implementation does **not** use the Google Calendar REST API, Google OAuth 
 
 ## Apps Script deployment
 1. Open the **existing** Apps Script project used by the website.
-2. Replace/update `Apps_Script_Storage_Isolation.gs` with this package's version. Preserve the existing spreadsheet ID, `NETLIFY_API_SECRET`, and all existing Script Properties.
-3. In Project Settings, enable **Show `appsscript.json` manifest file**. Merge the package manifest's `timeZone`, V8 runtime and OAuth scopes into the existing manifest. Do not overwrite unrelated project settings or dependencies.
-4. In the editor, select and run `authorizeCalendarApp_`. Approve Calendar and spreadsheet permissions as the Apps Script owner. This helper is in the `.gs` file, not the website HTML.
+2. Update the existing Apps Script project using the canonical complete source `backend/apps-script/Google_Apps_Script_Backend.gs`. `Apps_Script_Storage_Isolation.gs` is a compatibility/placeholder file, not the canonical backend. Preserve the existing spreadsheet ID, `NETLIFY_API_SECRET`, and all existing Script Properties.
+3. In Project Settings, enable **Show `appsscript.json` manifest file**. Merge the manifest at `backend/apps-script/appsscript.json` (timeZone, V8 runtime and OAuth scopes) into the existing manifest. Do not overwrite unrelated project settings or dependencies.
+4. In the editor, select and run `authorizeCalendarApp_`. Approve Calendar and spreadsheet permissions as the Apps Script owner. Use the calendar authorization helper present in the canonical Apps Script source; confirm its exact function name in the Apps Script editor before running it.
 5. Deploy > Manage deployments > Edit the existing Web App deployment > select **New version**. Execute as **Me (the script owner)**. Keep the existing access setting required by the Netlify backend. Do not create a new spreadsheet or run `setupDatabase()`.
 6. Keep the existing Apps Script deployment URL and `NETLIFY_API_SECRET` configuration in Netlify. No new Google API secrets are required.
 7. Deploy the updated website files to Netlify.

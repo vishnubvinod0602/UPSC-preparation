@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-const source = fs.readFileSync(new URL('../Google_Apps_Script_Backend.gs', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs', import.meta.url), 'utf8');
 const required = [
   'function googleCalendarBatchManifest_(',
   'eventId:String(saved[3])',

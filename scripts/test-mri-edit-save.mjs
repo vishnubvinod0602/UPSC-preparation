@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const html=fs.readFileSync('public/index.html','utf8');
-const backend=fs.readFileSync('Google_Apps_Script_Backend.gs','utf8');
+const backend=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
 assert.match(html,/async function replaceRecord\(r,data\)\s*\{\s*const encrypted=await encryptPayload\(data\);\s*return await gas\('updateRecord'/,'replaceRecord must return the server update confirmation');
 assert.match(html,/const updateResult=await replaceRecord\(row,data\);[\s\S]{0,500}updateResult\.ok!==true\|\|updateResult\.updated!==true/,'MRI edit must verify the backend update response');
 assert.match(html,/allRecords=allRecords\.map\(item=>String\(item\.recordId\)===editingId\?\{\.\.\.item,updatedAt,data\}:item\)/,'MRI edit must update the local record cache after server confirmation');

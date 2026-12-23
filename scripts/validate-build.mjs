@@ -10,7 +10,7 @@ const requiredEnv = [
   "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
   "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_NOTIFY_BOT_TOKEN",
   "TELEGRAM_OIDC_CLIENT_ID", "TELEGRAM_OIDC_CLIENT_SECRET", "TELEGRAM_REDIRECT_URI",
-  "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID"
+  "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID", "GEMINI_API_KEY"
 ];
 
 async function walk(dir) {
@@ -42,13 +42,25 @@ const api = await readFile(join(root, "netlify/functions/api.mjs"), "utf8");
 const html = await readFile(join(root, "public/index.html"), "utf8");
 const toml = await readFile(join(root, "netlify.toml"), "utf8");
 const envExample = await readFile(join(root, ".env.example"), "utf8");
-const gs = await readFile(join(root, "Google_Apps_Script_Backend.gs"), "utf8");
+const gs = await readFile(join(root, "backend/apps-script/Google_Apps_Script_Backend.gs"), "utf8");
+const appsScriptManifest = await readFile(join(root, "backend/apps-script/appsscript.json"), "utf8");
+if (!appsScriptManifest || !appsScriptManifest.includes("timeZone")) failures.push("Apps Script manifest is missing or invalid.");
 const telegramTimer = await readFile(join(root, "netlify/functions/telegram-timer.mjs"), "utf8");
 const telegramSetup = await readFile(join(root, "netlify/functions/telegram-timer-setup.mjs"), "utf8");
 const miniApp = await readFile(join(root, "public/telegram-mini-app.html"), "utf8");
 const miniAppAuth = await readFile(join(root, "netlify/functions/telegram-miniapp-auth.mjs"), "utf8");
 const telegramSchedule = await readFile(join(root, "netlify/functions/telegram-schedule.mjs"), "utf8");
 const serviceWorker = await readFile(join(root, "public/sw.js"), "utf8");
+const publicRoot = join(root, "public");
+const localAssetRefs = [...html.matchAll(/(?:src|href)=["\'](\/(?:vendor|dashdark|icons|templates)\/[^"\']+)["\']/g)].map(match => match[1].split("?")[0]);
+for (const asset of new Set(localAssetRefs)) {
+  try { await readFile(join(publicRoot, asset.slice(1))); }
+  catch { failures.push(`Referenced public asset is missing: ${asset}`); }
+}
+if (!html.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Dashboard runtime visibility stylesheet is not linked.");
+if (!serviceWorker.includes("upsc-studio-shell-v138")) failures.push("Service worker cache version was not advanced for the UI repair.");
+if (!serviceWorker.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Service worker app shell does not precache the dashboard visibility repair.");
+
 
 if (!config.includes("process.env.APPS_SCRIPT_URL")) failures.push("Apps Script URL must be read from Netlify environment only.");
 if (config.includes("script.google.com/macros/s/")) failures.push("A deployed Apps Script URL is hardcoded in source; remove it and use APPS_SCRIPT_URL.");
@@ -58,6 +70,13 @@ if (!api.includes("assertWebAuthnConfig")) failures.push("Explicit WebAuthn envi
 if (!gs.includes('if(action==="health")')) failures.push("Apps Script authenticated health action is missing.");
 if (!toml.includes('functions = "netlify/functions"')) failures.push("Netlify functions directory is not configured.");
 if (!html.includes("function gas(")) failures.push("Frontend API request helper is missing.");
+const geminiModule = await readFile(join(root, "netlify/functions/_gemini-mcq.mjs"), "utf8");
+if (!api.includes('action === "generateDailyConceptMcqs"') || !api.includes("generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY")) failures.push("Authenticated Gemini daily MCQ API action is missing.");
+if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distractorMisconceptions")) failures.push("Gemini MCQ structured concept-diagnostic output schema is missing.");
+if (!html.includes("generateDailyConceptMcqs()") || !html.includes("retryDailyMcqErrorLog()") || !html.includes("recordType:'error'")) failures.push("Daily MCQ UI or automatic private error logging is missing.");
+if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
+if (!envExample.includes("GEMINI_API_KEY=")) failures.push("Gemini API key must be documented as a server-side environment variable.");
+
 const callbackAckAt = telegramTimer.indexOf('await acknowledge("Processing your request…")');
 const adminResetAt = telegramTimer.indexOf('appsScript("adminReset"');
 if (callbackAckAt < 0 || adminResetAt < 0 || callbackAckAt > adminResetAt) failures.push("Telegram admin callbacks must be acknowledged before slow Apps Script reset operations.");
@@ -93,7 +112,7 @@ for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
-if (envNames.length !== requiredEnv.length || requiredEnv.some(name => !envNames.includes(name))) failures.push(".env.example must contain exactly the 15 requested environment variable names.");
+if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && name !== "GEMINI_MODEL")) failures.push(".env.example must contain all required environment variables and only the documented optional GEMINI_MODEL.");
 
 const frontendActions = [...html.matchAll(/\bgas\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
 const apiActions = new Set([...api.matchAll(/action\s*===\s*"([^"]+)"/g)].map(match => match[1]));

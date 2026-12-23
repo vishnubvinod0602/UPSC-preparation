@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const gs=await readFile(join(root,'Google_Apps_Script_Backend.gs'),'utf8');
+const gs=await readFile(join(root,'backend/apps-script/Google_Apps_Script_Backend.gs'),'utf8');
 const api=await readFile(join(root,'netlify/functions/api.mjs'),'utf8');
 const html=await readFile(join(root,'public/index.html'),'utf8');
 const failures=[];

@@ -49,3 +49,8 @@ The callback uses state-specific, short-lived PKCE cookies so concurrent login t
 The timer bot also serves the Telegram Study Mini App. Keep `TELEGRAM_TIMER_BOT_TOKEN` and `SESSION_SECRET` configured. The Mini App verifies Telegram's signed `initData` on the server and issues the existing signed session cookie; no additional secret is required. Display names are edited by each student from Settings inside the Telegram Mini App and saved per Telegram account in the Apps Script metadata sheet; no name environment variables are required.
 
 Scheduled group reminders remain separate messages sent with `TELEGRAM_NOTIFY_BOT_TOKEN`. The daily reminder includes a deep link to the Mini App. Configure the timer bot's Main Mini App URL in BotFather as `https://YOUR-SITE/telegram-mini-app.html`, then run the existing **Post timer buttons to Telegram group** setup action to register the webhook, set the private menu button and update the group launch panel.
+
+
+## Gemini daily MCQ generator (v138)
+
+Add `GEMINI_API_KEY` in Netlify environment variables. Optional `GEMINI_MODEL` defaults to `gemini-2.5-flash`. The key is used only by the Netlify server function and must never be placed in frontend files or Apps Script source. See `README_GEMINI_DAILY_CONCEPT_MCQ.md`.

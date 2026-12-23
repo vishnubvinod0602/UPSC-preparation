@@ -4,7 +4,7 @@
 - Added a personal CSAT risk-alert panel to Insights.
 - Uses only the signed-in student's own CSAT full-length mock, daily CSAT practice, and CSAT MRI records.
 - High-priority signals:
-  - Latest full-length CSAT mock below the existing 66.67/200 qualifying benchmark.
+  - Latest full-length CSAT mock below the existing 66/200 (33% of 200) qualifying benchmark.
   - Two latest recorded full-length mocks both below that benchmark.
 - Attention signals:
   - A score drop of at least 10 marks between the two latest full-length mocks.
