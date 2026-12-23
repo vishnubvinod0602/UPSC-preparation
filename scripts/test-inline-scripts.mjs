@@ -14,6 +14,13 @@ async function walk(dir) {
   return files;
 }
 const files = await walk(root.pathname);
+const mainHtml = await readFile(join(root.pathname, "index.html"), "utf8");
+if (!mainHtml.includes('</div>\n\n</section>\n<section class="tabpane hidden" id="tab-subjectTracker">')) {
+  throw new Error("Workspace structure regression: the subject tracker must remain inside #workspace after the Daily MCQ pane.");
+}
+if (!mainHtml.includes('id="tab-admin"') || !mainHtml.includes('id="tab-dashboard"')) {
+  throw new Error("Required dashboard/admin panes are missing.");
+}
 let checked = 0;
 for (const file of files) {
   const html = await readFile(file, "utf8");
