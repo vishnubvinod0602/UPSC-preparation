@@ -13,7 +13,7 @@
 1. Create or copy a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
 2. In Netlify, open **Site configuration → Environment variables**.
 3. Add `GEMINI_API_KEY` with the key value. Do not put the key in HTML, JavaScript, Apps Script source, or a committed `.env` file.
-4. Optionally add `GEMINI_MODEL` (default: `gemini-2.5-flash`) and `GEMINI_FALLBACK_MODELS` (comma-separated fallback model IDs). Only configure fallback models that are available to your own AI Studio project.
+4. Set `GEMINI_MODEL=gemini-4-hydrogen` and `GEMINI_FALLBACK_MODELS=gemini-4-neon,gemini-3.8-flash,gemini-3.5-flash-lite`. Keep only model IDs enabled for your own API project with usable quota; Gemini 4 Neon may require paid access.
 5. Trigger a new Netlify deploy so the function receives the new environment variable.
 
 The key is read only by `netlify/functions/api.mjs`; Gemini requests are server-side and use the `x-goog-api-key` header. The website never calls Gemini directly. The health endpoint reports `GEMINI_API_KEY` as missing until configured.
@@ -41,4 +41,4 @@ Uses Gemini `generateContent` with JSON structured output and server-side API-ke
 The quota counter requires the updated canonical Apps Script backend as well as the Netlify package. Deploy the ZIP to Netlify, then copy `backend/apps-script/Google_Apps_Script_Backend.gs` into the existing Apps Script project and deploy a new version of the existing Web App. Keep its existing deployment URL, execution identity, access settings and all existing Script Properties. Do not run database setup/reset functions, delete properties, or clear student records. The quota entries are added automatically as hashed per-student Script Properties.
 
 
-**Generation reliability (v141):** The MCQ endpoint uses one 22-second overall generation budget, a 5-second per-attempt timeout, at most two attempts per model, and at most one configured fallback model. Quota reservations expire after 90 seconds, so abandoned requests are reclaimed without overlapping the bounded generation window.
+**Generation reliability (v142):** The MCQ endpoint uses one 22-second overall generation budget, a 4.5-second per-model request timeout, and up to four models total (one primary plus up to three fallbacks). Each model is tried once in sequence so all configured models get an opportunity within the shared time budget. All models share one quota reservation; failed generation releases it.

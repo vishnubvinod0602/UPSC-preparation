@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { validateDailyPlanContext, validateGeneratedQuestions } from "../netlify/functions/_gemini-mcq.mjs";
+import { buildGeminiModelCandidates, isModelUnavailable, validateDailyPlanContext, validateGeneratedQuestions } from "../netlify/functions/_gemini-mcq.mjs";
+
+assert.deepEqual(buildGeminiModelCandidates("primary", ["fallback-a", "fallback-b", "fallback-c", "fallback-d"]), ["primary", "fallback-a", "fallback-b", "fallback-c"]);
+assert.deepEqual(buildGeminiModelCandidates("primary", ["fallback-a", "primary", "fallback-b"]), ["primary", "fallback-a", "fallback-b"]);
+assert.equal(isModelUnavailable(403, "This model is not enabled for this project"), true);
+assert.equal(isModelUnavailable(403, "API key is invalid"), false);
 
 const context = { day: 12, date: "2027-01-08", phase: "First coverage", subject: "Polity", focus: "Parliamentary system and executive accountability", count: 5 };
 assert.deepEqual(validateDailyPlanContext(context), context);
@@ -31,10 +36,11 @@ assert.match(apiSource, /appsScript\("commitGeminiMcqQuota"/);
 assert.match(apiSource, /GEMINI_FALLBACK_MODELS/);
 const geminiSource = await readFile(new URL("../netlify/functions/_gemini-mcq.mjs", import.meta.url), "utf8");
 assert.match(geminiSource, /isTemporaryGeminiFailure/);
-assert.match(geminiSource, /MODEL_ATTEMPTS = 2/);
+assert.match(geminiSource, /MODEL_ATTEMPTS = 1/);
 assert.match(geminiSource, /GENERATION_BUDGET_MS = 22000/);
-assert.match(geminiSource, /REQUEST_TIMEOUT_MS = 5000/);
-assert.match(geminiSource, /slice\(0,2\)/);
+assert.match(geminiSource, /REQUEST_TIMEOUT_MS = 4500/);
+assert.match(geminiSource, /slice\(0, 4\)/);
+assert.match(geminiSource, /up to three independently configured fallbacks/);
 assert.doesNotMatch(geminiSource, /AbortSignal\.timeout\(35000\)/);
 assert.match(geminiSource, /No Gemini model is available within/);
 assert.match(apiSource, /action === "getDailyConceptMcqQuota"/);

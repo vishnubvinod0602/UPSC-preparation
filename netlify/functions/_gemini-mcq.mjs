@@ -1,4 +1,4 @@
-const MODEL_DEFAULT = "gemini-2.5-flash";
+const MODEL_DEFAULT = "gemini-4-hydrogen";
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -60,16 +60,26 @@ export function validateGeneratedQuestions(data, expectedCount) {
 function isTemporaryGeminiFailure(status, message) {
   const text=String(message||'').toLowerCase();
   return [408,429,500,502,503,504].includes(Number(status)) ||
-    (Number(status)===400 && /(currently experiencing high demand|temporarily overloaded|temporary overload|try again later|capacity is temporarily unavailable)/i.test(text));
+    (Number(status)===400 && /(currently experiencing high demand|temporarily overloaded|temporary overload|try again later|capacity is temporarily unavailable|quota|rate limit|model.*(not found|unavailable))/i.test(text));
 }
-function isModelUnavailable(status,message){
+export function isModelUnavailable(status,message){
   const text=String(message||'').toLowerCase();
-  return [400,404,429,500,502,503,504].includes(Number(status)) || /(model.*(not found|unavailable|overload|high demand)|currently experiencing high demand|quota|rate limit|capacity)/i.test(text);
+  const code=Number(status);
+  return [404,429,500,502,503,504].includes(code) ||
+    (code===403 && /(model.*(access|permission|not authorized|unavailable)|permission.*model|not enabled|not available.*project|region.*not supported|entitlement)/i.test(text)) ||
+    (code===400 && /(model.*(not found|unavailable|overload|high demand)|currently experiencing high demand|temporarily overloaded|quota|rate limit|capacity|try again later)/i.test(text));
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+export function buildGeminiModelCandidates(primary, fallbackModels = []) {
+  return [primary, ...(Array.isArray(fallbackModels) ? fallbackModels : [])]
+    .map(model => String(model || '').trim())
+    .filter((model, index, all) => /^[A-Za-z0-9._-]{3,80}$/.test(model) && all.indexOf(model) === index)
+    .slice(0, 4);
+}
+
 const GENERATION_BUDGET_MS = 22000;
-const MODEL_ATTEMPTS = 2;
-const REQUEST_TIMEOUT_MS = 5000;
+const MODEL_ATTEMPTS = 1;
+const REQUEST_TIMEOUT_MS = 4500;
 async function requestModel(plan,apiKey,model,deadline){
   const prompt = `You are an expert UPSC Civil Services Prelims question setter and concept-diagnosis tutor.
 Create exactly ${plan.count} high-quality four-option MCQs for the following scheduled study-plan entry.
@@ -120,15 +130,16 @@ Return JSON matching the supplied schema only.`;
   const output=payload?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
   if(!output)throw Object.assign(new Error('Gemini returned an empty question set.'),{status:502,model});
   let parsed;try{parsed=JSON.parse(output);}catch{throw Object.assign(new Error('Gemini returned invalid structured output.'),{status:502,model});}
-  return {model,questions:validateGeneratedQuestions(parsed,plan.count)};
+  try { return {model,questions:validateGeneratedQuestions(parsed,plan.count)}; }
+  catch (error) { throw Object.assign(error instanceof Error ? error : new Error('Gemini returned malformed questions.'), {status:502,model}); }
 }
 export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = []) {
   const plan=validateDailyPlanContext(context);
   if(!String(apiKey||'').trim())throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');
   const primary=String(model||MODEL_DEFAULT).trim();
-  // One primary plus one independently configured fail-safe. A single wall-clock
-  // budget bounds retries and fallback so the function finishes before quota leases expire.
-  const models=[primary,...(Array.isArray(fallbackModels)?fallbackModels:[])].filter((m,i,a)=>/^[A-Za-z0-9._-]{3,80}$/.test(String(m||''))&&a.indexOf(m)===i).slice(0,2);
+  // One primary plus up to three independently configured fallbacks. Four bounded
+  // attempts fit inside the single wall-clock budget; all share one quota reservation.
+  const models=buildGeminiModelCandidates(primary,fallbackModels);
   const deadline=Date.now()+GENERATION_BUDGET_MS;
   const failures=[];
   for(let index=0;index<models.length;index++){

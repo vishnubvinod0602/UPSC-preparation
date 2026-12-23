@@ -766,7 +766,7 @@ async function handler(event) {
       if (!reservation || reservation.ok !== true) throw new Error("Could not reserve your daily Gemini MCQ allowance. Please retry.");
       try {
         const fallbackModels = String(process.env.GEMINI_FALLBACK_MODELS || "").split(",").map(x => x.trim()).filter(Boolean);
-        const generated = await generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-2.5-flash", fallbackModels);
+        const generated = await generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-4-hydrogen", fallbackModels);
         const quota = await appsScript("commitGeminiMcqQuota", [reservation.reservationId, reservation.date], user);
         return json(200, { ok: true, date: request.date, day: request.day, subject: request.subject, focus: request.focus, model: generated.model, questions: generated.questions, quota });
       } catch (generationError) {

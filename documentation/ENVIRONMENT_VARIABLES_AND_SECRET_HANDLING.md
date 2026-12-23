@@ -53,4 +53,4 @@ Scheduled group reminders remain separate messages sent with `TELEGRAM_NOTIFY_BO
 
 ## Gemini daily MCQ generator (v138)
 
-Add `GEMINI_API_KEY` in Netlify environment variables. Optional `GEMINI_MODEL` defaults to `gemini-2.5-flash`. The key is used only by the Netlify server function and must never be placed in frontend files or Apps Script source. See `README_GEMINI_DAILY_CONCEPT_MCQ.md`.
+Add `GEMINI_API_KEY` in Netlify environment variables. Optional `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. The key is used only by the Netlify server function and must never be placed in frontend files or Apps Script source. See `README_GEMINI_DAILY_CONCEPT_MCQ.md`.
