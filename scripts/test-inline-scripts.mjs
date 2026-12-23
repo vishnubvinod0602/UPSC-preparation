@@ -21,6 +21,12 @@ if (!mainHtml.includes('</div>\n\n</section>\n<section class="tabpane hidden" id
 if (!mainHtml.includes('id="tab-admin"') || !mainHtml.includes('id="tab-dashboard"')) {
   throw new Error("Required dashboard/admin panes are missing.");
 }
+if (!mainHtml.includes('id="v152-unified-page-scroll-and-all-device-navigation"')) {
+  throw new Error("Unified all-device page scrolling/navigation CSS is missing.");
+}
+if (!mainHtml.includes('@media (max-width:980px)') || !mainHtml.includes('#workspaceSidebar.menu-open #workspaceNavItems')) {
+  throw new Error("Responsive menu-open rules are missing.");
+}
 let checked = 0;
 for (const file of files) {
   const html = await readFile(file, "utf8");
