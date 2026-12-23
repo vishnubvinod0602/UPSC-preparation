@@ -1896,6 +1896,44 @@ function toggleTelegramChecklist_(user,args) {
   }finally{lock.releaseLock();}
 }
 
+
+// Gemini MCQ quota: shared across Netlify instances, per verified student, IST day.
+// Reservations count against the limit while in flight; only successful generations
+// are committed to used. Failed model attempts release their own reservation token.
+function geminiMcqQuotaKey_(user) {
+  const id=String(user&&user.id||"").trim();
+  if(!/^[0-9]+$/.test(id))throw new Error("Verified student identity required for the Gemini daily quota.");
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,id,Utilities.Charset.UTF_8);
+  const hex=digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
+  return "GEMINI_MCQ_DAILY_"+hex;
+}
+function geminiMcqQuotaDate_(){return Utilities.formatDate(new Date(),"Asia/Kolkata","yyyy-MM-dd");}
+function readGeminiMcqQuotaState_(props,key,date){
+  const raw=props.getProperty(key);let state={date,used:0,pending:{},completed:[]};
+  if(raw){try{const old=JSON.parse(raw);if(old&&old.date===date){state={date,used:Math.max(0,Math.min(10,Math.floor(Number(old.used)||0))),pending:old.pending&&typeof old.pending==="object"?old.pending:{},completed:Array.isArray(old.completed)?old.completed.slice(-30):[]};}}catch(_){}}
+  // Netlify may terminate a function before its catch/finally path can release a
+  // reservation. Expire abandoned in-flight reservations after ninety seconds.
+  const now=Date.now();Object.keys(state.pending).forEach(id=>{if(!Number.isFinite(Number(state.pending[id]))||now-Number(state.pending[id])>90000)delete state.pending[id];});
+  return state;
+}
+function geminiMcqQuotaResult_(state){const pending=Object.keys(state.pending||{}).length;return {ok:true,date:state.date,limit:10,used:state.used,remaining:Math.max(0,10-state.used-pending),pending};}
+function getGeminiMcqQuota_(user){
+  const date=geminiMcqQuotaDate_(),key=geminiMcqQuotaKey_(user),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const props=PropertiesService.getScriptProperties(),state=readGeminiMcqQuotaState_(props,key,date);props.setProperty(key,JSON.stringify(state));return geminiMcqQuotaResult_(state);}finally{lock.releaseLock();}
+}
+function reserveGeminiMcqQuota_(user){
+  const date=geminiMcqQuotaDate_(),key=geminiMcqQuotaKey_(user),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const props=PropertiesService.getScriptProperties(),state=readGeminiMcqQuotaState_(props,key,date);if(state.used+Object.keys(state.pending).length>=10)throw new Error("Daily Gemini MCQ limit reached (10/10). Your allowance resets at midnight India time.");const id=Utilities.getUuid();state.pending[id]=new Date().getTime();props.setProperty(key,JSON.stringify(state));return {...geminiMcqQuotaResult_(state),reservationId:id};}finally{lock.releaseLock();}
+}
+function commitGeminiMcqQuota_(user,reservationId,date){
+  const key=geminiMcqQuotaKey_(user),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const props=PropertiesService.getScriptProperties(),currentDate=geminiMcqQuotaDate_(),state=readGeminiMcqQuotaState_(props,key,currentDate),id=String(reservationId||"");if(state.completed.includes(id))return geminiMcqQuotaResult_(state);if(String(date)!==currentDate||!Object.prototype.hasOwnProperty.call(state.pending,id))throw new Error("The Gemini quota reservation expired. Please refresh your allowance and try again.");delete state.pending[id];state.used=Math.min(10,state.used+1);state.completed.push(id);state.completed=state.completed.slice(-30);props.setProperty(key,JSON.stringify(state));return geminiMcqQuotaResult_(state);}finally{lock.releaseLock();}
+}
+function releaseGeminiMcqQuota_(user,reservationId,date){
+  const key=geminiMcqQuotaKey_(user),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const props=PropertiesService.getScriptProperties(),currentDate=geminiMcqQuotaDate_(),state=readGeminiMcqQuotaState_(props,key,currentDate),id=String(reservationId||"");if(String(date)===currentDate&&Object.prototype.hasOwnProperty.call(state.pending,id))delete state.pending[id];props.setProperty(key,JSON.stringify(state));return geminiMcqQuotaResult_(state);}finally{lock.releaseLock();}
+}
+
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
@@ -1934,6 +1972,10 @@ function handleAction(data) {
   if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
+  if(action==="getGeminiMcqQuota")return getGeminiMcqQuota_(user);
+  if(action==="reserveGeminiMcqQuota")return reserveGeminiMcqQuota_(user);
+  if(action==="commitGeminiMcqQuota")return commitGeminiMcqQuota_(user,args[0],args[1]);
+  if(action==="releaseGeminiMcqQuota")return releaseGeminiMcqQuota_(user,args[0],args[1]);
   if(action==="studyTimer")return studyTimer(user,args);
   if(action==="getTelegramProfile")return getTelegramProfile(user);
   if(action==="saveTelegramProfile")return saveTelegramProfile(user,args);

@@ -57,10 +57,20 @@ export function validateGeneratedQuestions(data, expectedCount) {
   return questions.map(cleanQuestion);
 }
 
-export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT) {
-  const plan = validateDailyPlanContext(context);
-  if (!String(apiKey || "").trim()) throw new Error("Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.");
-  const safeModel = /^[A-Za-z0-9._-]{3,80}$/.test(String(model || "")) ? String(model) : MODEL_DEFAULT;
+function isTemporaryGeminiFailure(status, message) {
+  const text=String(message||'').toLowerCase();
+  return [408,429,500,502,503,504].includes(Number(status)) ||
+    (Number(status)===400 && /(currently experiencing high demand|temporarily overloaded|temporary overload|try again later|capacity is temporarily unavailable)/i.test(text));
+}
+function isModelUnavailable(status,message){
+  const text=String(message||'').toLowerCase();
+  return [400,404,429,500,502,503,504].includes(Number(status)) || /(model.*(not found|unavailable|overload|high demand)|currently experiencing high demand|quota|rate limit|capacity)/i.test(text);
+}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const GENERATION_BUDGET_MS = 22000;
+const MODEL_ATTEMPTS = 2;
+const REQUEST_TIMEOUT_MS = 5000;
+async function requestModel(plan,apiKey,model,deadline){
   const prompt = `You are an expert UPSC Civil Services Prelims question setter and concept-diagnosis tutor.
 Create exactly ${plan.count} high-quality four-option MCQs for the following scheduled study-plan entry.
 Plan day: ${plan.day}/108
@@ -80,29 +90,53 @@ ASSESSMENT PURPOSE:
 - Do not reveal the correct answer in the stem or options.
 - No duplicate concepts or near-duplicate questions in this set.
 Return JSON matching the supplied schema only.`;
-
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": String(apiKey).trim() },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.35,
-        responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA,
-        maxOutputTokens: 6000
+  let response,payload,message='';
+  for(let attempt=0;attempt<MODEL_ATTEMPTS;attempt++){
+    const remaining=deadline-Date.now();
+    if(remaining<=250)throw Object.assign(new Error('The Gemini generation time budget was reached.'),{status:503,model});
+    try{
+      response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(apiKey).trim()},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.35,responseMimeType:'application/json',responseSchema:RESPONSE_SCHEMA,maxOutputTokens:6000}}),
+        signal:AbortSignal.timeout(Math.max(500,Math.min(REQUEST_TIMEOUT_MS,remaining-200)))
+      });
+      payload=await response.json().catch(()=>({}));
+      if(response.ok)break;
+      message=String(payload?.error?.message||`Gemini request failed (${response.status}).`).slice(0,500);
+      if(!isTemporaryGeminiFailure(response.status,message)||attempt===MODEL_ATTEMPTS-1)throw Object.assign(new Error(message),{status:response.status,model});
+    }catch(error){
+      if(error?.name==='AbortError'||error?.name==='TimeoutError'||error?.name==='TypeError'){
+        message='Temporary network or timeout failure while contacting Gemini.';
+        if(attempt===MODEL_ATTEMPTS-1)throw Object.assign(new Error(message),{status:503,model});
+      }else if(error?.status){throw error;}else{
+        message=String(error?.message||'Temporary Gemini connection failure.');
+        if(attempt===MODEL_ATTEMPTS-1)throw Object.assign(new Error(message),{status:503,model});
       }
-    }),
-    signal: AbortSignal.timeout(35000)
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = String(payload?.error?.message || `Gemini request failed (${response.status}).`).slice(0, 500);
-    throw new Error(message);
+    }
+    const pause=350+Math.floor(Math.random()*250);
+    if(Date.now()+pause+250<deadline)await wait(pause);
   }
-  const text = payload?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
-  if (!text) throw new Error("Gemini returned an empty question set. Please try again.");
-  let parsed;
-  try { parsed = JSON.parse(text); } catch { throw new Error("Gemini returned invalid structured output. Please generate again."); }
-  return { model: safeModel, questions: validateGeneratedQuestions(parsed, plan.count) };
+  if(!response?.ok)throw Object.assign(new Error(message||'Gemini did not respond.'),{status:response?.status||503,model});
+  const output=payload?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
+  if(!output)throw Object.assign(new Error('Gemini returned an empty question set.'),{status:502,model});
+  let parsed;try{parsed=JSON.parse(output);}catch{throw Object.assign(new Error('Gemini returned invalid structured output.'),{status:502,model});}
+  return {model,questions:validateGeneratedQuestions(parsed,plan.count)};
+}
+export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = []) {
+  const plan=validateDailyPlanContext(context);
+  if(!String(apiKey||'').trim())throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');
+  const primary=String(model||MODEL_DEFAULT).trim();
+  // One primary plus one independently configured fail-safe. A single wall-clock
+  // budget bounds retries and fallback so the function finishes before quota leases expire.
+  const models=[primary,...(Array.isArray(fallbackModels)?fallbackModels:[])].filter((m,i,a)=>/^[A-Za-z0-9._-]{3,80}$/.test(String(m||''))&&a.indexOf(m)===i).slice(0,2);
+  const deadline=Date.now()+GENERATION_BUDGET_MS;
+  const failures=[];
+  for(let index=0;index<models.length;index++){
+    const candidate=models[index];
+    if(Date.now()>=deadline)break;
+    try{return await requestModel(plan,apiKey,candidate,deadline);}
+    catch(error){const status=Number(error?.status)||0,message=String(error?.message||'Gemini generation failed.');failures.push({model:candidate,status,message});if(!isModelUnavailable(status,message))throw error;}
+  }
+  const summary=failures.map(x=>`${x.model}: ${x.message}`).join(' | ');
+  throw Object.assign(new Error(`No Gemini model is available within the ${Math.round(GENERATION_BUDGET_MS/1000)}-second generation window. ${summary||'No configured model responded.'}`),{code:'GEMINI_MODELS_UNAVAILABLE',failures});
 }

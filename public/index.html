@@ -2489,6 +2489,7 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span aria-hidden="true" class="nav-icon">▤</span><span class="nav-label">Syllabus</span></button>
 <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span aria-hidden="true" class="nav-icon">☷</span><span class="nav-label">Subject Tracker</span></button>
 <button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span aria-hidden="true" class="nav-icon">▦</span><span class="nav-label">108-day Study Plan</span></button>
+<button class="tab btn btn-primary" data-tab="mcq" onclick="showTab('mcq')"><span aria-hidden="true" class="nav-icon">✎</span><span class="nav-label">Daily Concept MCQ</span></button>
 <button class="tab btn btn-primary" data-tab="resources" onclick="showTab('resources')"><span aria-hidden="true" class="nav-icon">▱</span><span class="nav-label">Resources</span></button>
 <div class="nav-group-label">PRACTICE &amp; REVIEW</div>
 <button class="tab btn btn-primary" data-tab="progress" onclick="showTab('progress')"><span aria-hidden="true" class="nav-icon">☑</span><span class="nav-label">Daily Study Log</span></button>
@@ -2637,6 +2638,10 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
 <div class="tablewrap"><table class="table"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
 <div class="notice" style="margin-top:12px">Daily throughout: 30 minutes of CSAT practice, current affairs and short active recall. Weekly rhythm: Wednesday peer/doubt analysis, Saturday revision and backlog repair, Sunday PYQ lab plus a short weekly quiz. Use PTS sectional tests only on the marked dates; do not add PTS ART or comprehensive GS tests to this plan. Full-length mocks belong to the separate phase after 14 April.</div>
 </div>
+<div class="card" id="upsc-study-method-guide"><div class="section-kicker">HOW TO USE THE PLAN</div><h2>UPSC study cycle: learn → retrieve → practise → repair → revisit</h2><div class="grid"><div class="entry"><b>1. Learn with a source limit</b><p class="muted">Use one primary source for the topic, add only essential clarifications, and avoid repeatedly switching books or videos.</p></div><div class="entry"><b>2. Retrieve before rereading</b><p class="muted">Close the source and write or speak the key provisions, causes, maps, examples or processes from memory. Reopen the source only to correct gaps.</p></div><div class="entry"><b>3. Practise and analyse</b><p class="muted">Attempt topic-wise PYQs and MCQs. For every wrong, guessed or skipped question, record the reason and the correction—not just the answer.</p></div><div class="entry"><b>4. Revisit at spaced intervals</b><p class="muted">The tracker schedules revision checks at 1, 7, 15 and 30 days. Use active recall first; move a topic back to focused practice if recall is weak.</p></div><div class="entry"><b>5. Protect test analysis and recovery</b><p class="muted">Reserve time after each test for error repair, CSAT practice and rest. Do not compensate for a missed day by doubling the next day's topic load.</p></div></div><p class="muted">The 108-day roadmap is a planning scaffold, not a guarantee of syllabus mastery. Adjust topic volume to available time and baseline; prioritise retention, question quality and error correction over checklist speed or hours logged.</p></div>
+<div class="card"><h2>Subject allocation · First coverage</h2><div id="plan108Subjects"></div></div>
+</section>
+<section class="tabpane hidden" id="tab-mcq">
 <div class="card" id="dailyConceptMcqCard">
 <div class="topline"><div><span class="section-kicker">AI CONCEPT DIAGNOSTIC</span><h2>Daily topic MCQ generator</h2></div><span class="pill badge">Google Gemini</span></div>
 <p class="muted">Generate UPSC-style concept-identification questions from the selected day's 108-day plan subject and focus. Wrong answers are automatically saved as private, unresolved Error Lab entries after your answer is checked.</p>
@@ -2645,12 +2650,13 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
   <label class="field"><span>Question count</span><select id="dailyMcqCount"><option value="5">5 questions</option><option value="10">10 questions</option></select></label>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
+<div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Daily Gemini allowance: checking…</div>
 <div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button" onclick="generateDailyConceptMcqs()">Generate concept MCQs with Gemini</button></div>
 <div class="muted" id="dailyMcqStatus" role="status" aria-live="polite"></div>
 <div id="dailyMcqQuiz" aria-live="polite"></div>
 </div>
-<div class="card" id="upsc-study-method-guide"><div class="section-kicker">HOW TO USE THE PLAN</div><h2>UPSC study cycle: learn → retrieve → practise → repair → revisit</h2><div class="grid"><div class="entry"><b>1. Learn with a source limit</b><p class="muted">Use one primary source for the topic, add only essential clarifications, and avoid repeatedly switching books or videos.</p></div><div class="entry"><b>2. Retrieve before rereading</b><p class="muted">Close the source and write or speak the key provisions, causes, maps, examples or processes from memory. Reopen the source only to correct gaps.</p></div><div class="entry"><b>3. Practise and analyse</b><p class="muted">Attempt topic-wise PYQs and MCQs. For every wrong, guessed or skipped question, record the reason and the correction—not just the answer.</p></div><div class="entry"><b>4. Revisit at spaced intervals</b><p class="muted">The tracker schedules revision checks at 1, 7, 15 and 30 days. Use active recall first; move a topic back to focused practice if recall is weak.</p></div><div class="entry"><b>5. Protect test analysis and recovery</b><p class="muted">Reserve time after each test for error repair, CSAT practice and rest. Do not compensate for a missed day by doubling the next day's topic load.</p></div></div><p class="muted">The 108-day roadmap is a planning scaffold, not a guarantee of syllabus mastery. Adjust topic volume to available time and baseline; prioritise retention, question quality and error correction over checklist speed or hours logged.</p></div>
-<div class="card"><h2>Subject allocation · First coverage</h2><div id="plan108Subjects"></div></div>
+
+</div>
 </section>
 <section class="tabpane hidden" id="tab-subjectTracker">
 <div class="card">
@@ -5790,6 +5796,18 @@ function initialiseDailyMcqDate() {
   const defaultDay=plan.find(x=>x.date===today())||plan.find(x=>x.date>=today())||plan[0];
   if(!input.value&&defaultDay)input.value=defaultDay.date;
   updateDailyMcqPlanContext();
+  refreshDailyMcqQuota();
+}
+async function refreshDailyMcqQuota(){
+  const host=document.getElementById('dailyMcqQuota');if(!host||!currentEmail)return;
+  host.textContent='Daily Gemini allowance: checking…';
+  try{
+    const q=await gas('getDailyConceptMcqQuota');
+    const used=Math.max(0,Number(q.used)||0),limit=Math.max(1,Number(q.limit)||10),remaining=Math.max(0,Number(q.remaining)||0);
+    host.className='notice'+(remaining===0?' warn':'');
+    host.innerHTML=`<b>Gemini generations today: ${used} / ${limit}</b> · ${remaining} remaining <span class="muted">(resets at midnight IST)</span>`;
+    const button=document.getElementById('generateDailyMcqButton');if(button&&!dailyMcqSession)button.disabled=remaining===0;
+  }catch(e){host.className='notice warn';host.textContent='Daily Gemini allowance could not be checked: '+(e.message||'Please retry.');}
 }
 function getDailyMcqPlanDay() {
   const date=document.getElementById('dailyMcqDate')?.value||'';
@@ -5815,10 +5833,17 @@ async function generateDailyConceptMcqs() {
     if(!result?.ok||!Array.isArray(result.questions)||result.questions.length!==count)throw new Error('The question generator returned an incomplete set. Please try again.');
     dailyMcqSession={day,questions:result.questions,index:0,score:0,answered:0,answer:null,errorSaved:false,pendingError:null};
     status.textContent=`${result.questions.length} questions generated for Day ${day.day}. Answer each question before viewing its explanation.`;
+    if(result.quota){const q=result.quota,quotaHost=document.getElementById('dailyMcqQuota');if(quotaHost){quotaHost.className='notice';quotaHost.innerHTML=`<b>Gemini generations today: ${Number(q.used)||0} / ${Number(q.limit)||10}</b> · ${Number(q.remaining)||0} remaining <span class="muted">(resets at midnight IST)</span>`;}}
+
     renderDailyMcqQuestion();
   } catch(e) {
-    status.textContent='Could not generate questions: '+(e.message||'Unknown error')+'. Check the server-side Gemini configuration in Netlify.';
-  } finally {button.disabled=false;button.textContent='Generate concept MCQs with Gemini';}
+    const message=e.message||'Unknown error';
+    status.textContent='Could not generate questions: '+message+'. Your daily allowance has not been used.';
+    await refreshDailyMcqQuota();
+    if(/no gemini model is available|currently experiencing high demand|temporarily unavailable|model.*unavailable/i.test(message)) {
+      alert('Gemini is temporarily unavailable. The primary model and configured fail-safe model could not generate this MCQ set. Please try again later. Your daily quota has NOT been used.');
+    }
+  } finally {button.disabled=false;button.textContent='Generate concept MCQs with Gemini';await refreshDailyMcqQuota();}
 }
 function renderDailyMcqQuestion() {
   const host=document.getElementById('dailyMcqQuiz');if(!host||!dailyMcqSession)return;
@@ -6420,6 +6445,7 @@ function showTab(name) {
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'calendar') refreshGoogleCalendarStatus();
+  if (name === 'mcq') { if(!document.getElementById('dailyMcqDate')?.value) initialiseDailyMcqDate(); refreshDailyMcqQuota(); }
   if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); loadProfilePhoto(); if(window.isAdmin && currentEmail) refreshCalendarSyncLockStatus(); }
 }
 function openAnalyticsSection(targetId,navButton){

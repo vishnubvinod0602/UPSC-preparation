@@ -58,7 +58,7 @@ for (const asset of new Set(localAssetRefs)) {
   catch { failures.push(`Referenced public asset is missing: ${asset}`); }
 }
 if (!html.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Dashboard runtime visibility stylesheet is not linked.");
-if (!serviceWorker.includes("upsc-studio-shell-v138")) failures.push("Service worker cache version was not advanced for the UI repair.");
+if (!serviceWorker.includes("upsc-studio-shell-v141")) failures.push("Service worker cache version was not advanced for the UI repair.");
 if (!serviceWorker.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Service worker app shell does not precache the dashboard visibility repair.");
 
 
@@ -112,7 +112,7 @@ for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
-if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && name !== "GEMINI_MODEL")) failures.push(".env.example must contain all required environment variables and only the documented optional GEMINI_MODEL.");
+if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && name !== "GEMINI_MODEL" && name !== "GEMINI_FALLBACK_MODELS")) failures.push(".env.example must contain all required environment variables and only the documented optional GEMINI_MODEL.");
 
 const frontendActions = [...html.matchAll(/\bgas\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]);
 const apiActions = new Set([...api.matchAll(/action\s*===\s*"([^"]+)"/g)].map(match => match[1]));

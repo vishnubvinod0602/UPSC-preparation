@@ -29,7 +29,6 @@ const DEFAULT_SCHEDULE = {
   mock: { enabled: true, time: "07:00", daysBefore: 1 }
 };
 
-const geminiMcqRateLimits = new Map();
 
 const MOCK_DATES = [
   "2027-04-15", "2027-04-19", "2027-04-23",
@@ -757,16 +756,24 @@ async function handler(event) {
 
     const user = await sessionUser(event);
 
+    if (action === "getDailyConceptMcqQuota") {
+      return json(200, await appsScript("getGeminiMcqQuota", [], user));
+    }
+
     if (action === "generateDailyConceptMcqs") {
-      const now = Date.now();
-      const prior = geminiMcqRateLimits.get(user.id) || [];
-      const recent = prior.filter(ts => now - ts < 60 * 60 * 1000);
-      if (recent.length >= 8) throw new Error("Daily MCQ generation limit reached for this account. Try again later.");
       const request = args[0] || {};
-      const generated = await generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-2.5-flash");
-      recent.push(now);
-      geminiMcqRateLimits.set(user.id, recent);
-      return json(200, { ok: true, date: request.date, day: request.day, subject: request.subject, focus: request.focus, model: generated.model, questions: generated.questions });
+      const reservation = await appsScript("reserveGeminiMcqQuota", [], user);
+      if (!reservation || reservation.ok !== true) throw new Error("Could not reserve your daily Gemini MCQ allowance. Please retry.");
+      try {
+        const fallbackModels = String(process.env.GEMINI_FALLBACK_MODELS || "").split(",").map(x => x.trim()).filter(Boolean);
+        const generated = await generateDailyConceptMcqs(request, process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-2.5-flash", fallbackModels);
+        const quota = await appsScript("commitGeminiMcqQuota", [reservation.reservationId, reservation.date], user);
+        return json(200, { ok: true, date: request.date, day: request.day, subject: request.subject, focus: request.focus, model: generated.model, questions: generated.questions, quota });
+      } catch (generationError) {
+        try { await appsScript("releaseGeminiMcqQuota", [reservation.reservationId, reservation.date], user); }
+        catch (releaseError) { console.error("[gemini-mcq] quota reservation release failed:", releaseError.message || "unknown error"); }
+        throw generationError;
+      }
     }
 
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
