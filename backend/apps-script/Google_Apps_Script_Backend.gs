@@ -2045,7 +2045,11 @@ function geminiMcqActivePoolKeyForContext_(ctx){
   let active=null;
   try{active=JSON.parse(PropertiesService.getScriptProperties().getProperty("GEMINI_MCQ_ACTIVE_POOL")||"null");}catch(_){active=null;}
   const c=ctx||{};
-  if(!active||!active.key||String(active.planDate||"")!==String(c.date||"")||Number(active.day)!==Number(c.day)||String(active.subject||"")!==String(c.subject||"")||String(active.focus||"")!==String(c.focus||""))return "";
+  // The published bank is bound to the planner row identity (date + day),
+  // not to editable display metadata. Subject/focus can be revised after the
+  // bank is generated; requiring exact text equality strands an otherwise
+  // complete, validated bank and makes students see bankCount=0.
+  if(!active||!active.key||String(active.planDate||"")!==String(c.date||"")||Number(active.day)!==Number(c.day))return "";
   return String(active.key);
 }
 function claimGeminiMcqBatch_(user,args){
