@@ -35,8 +35,8 @@ function safeTelegramError(value){
 async function sendTelegramMessage(text, { diagnostic = false } = {}){
   // Diagnostic alerts use the existing login bot and the administrator's private chat.
   // Completion notices continue to use the existing notification bot/group.
-  const token=String(diagnostic ? process.env.TELEGRAM_LOGIN_BOT_TOKEN : process.env.TELEGRAM_NOTIFY_BOT_TOKEN || "");
-  const chat=String(diagnostic ? (process.env.TELEGRAM_DIAGNOSTIC_CHAT_ID || "6833126904") : process.env.TELEGRAM_GROUP_CHAT_ID || "");
+  const token=String((diagnostic ? process.env.TELEGRAM_LOGIN_BOT_TOKEN : process.env.TELEGRAM_NOTIFY_BOT_TOKEN) || "").trim();
+  const chat=String((diagnostic ? (process.env.TELEGRAM_DIAGNOSTIC_CHAT_ID || "6833126904") : process.env.TELEGRAM_GROUP_CHAT_ID) || "").trim();
   if(!token||!chat)throw new Error(diagnostic
     ? "Private diagnostic chat is not configured: TELEGRAM_LOGIN_BOT_TOKEN / TELEGRAM_DIAGNOSTIC_CHAT_ID."
     : "Telegram group notification is not configured (TELEGRAM_NOTIFY_BOT_TOKEN / TELEGRAM_GROUP_CHAT_ID).");
