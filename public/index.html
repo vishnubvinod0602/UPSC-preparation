@@ -2336,14 +2336,53 @@ body.is-authenticated #workspace #referenceTopbar{
 }
 body.is-authenticated #workspace #referenceTopbar .ref-profile{
   position:relative!important;
-  z-index:1001!important;
+  z-index:2147481000!important;
+  overflow:visible!important;
 }
+body.is-authenticated #workspace #referenceTopbar{isolation:isolate!important;}
 body.is-authenticated #workspace #referenceTopbar .ref-profile-menu{
-  z-index:1002!important;
+  z-index:2147482000!important;
   display:grid!important;
+  max-height:min(70vh,420px)!important;
+  overflow:auto!important;
 }
 body.is-authenticated #workspace #referenceTopbar .ref-profile-menu[hidden]{
   display:none!important;
+}
+</style>
+
+<style id="main-navigation-scroll-fix-v163">
+/* Keep the full workspace navigation reachable on desktop, tablet and mobile. */
+body.is-authenticated #workspaceSidebar{
+  overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  scrollbar-width:thin!important;
+}
+body.is-authenticated #workspaceSidebar.menu-open{
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+}
+body.is-authenticated #workspaceSidebar.menu-open .workspace-nav-items{
+  display:grid!important;
+  grid-auto-rows:min-content!important;
+  min-height:min-content!important;
+  overflow:visible!important;
+  visibility:visible!important;
+}
+body.is-authenticated #workspaceSidebar.menu-open .nav-group-label,
+body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
+  visibility:visible!important;
+  opacity:1!important;
+}
+@media(max-width:980px){
+  body.is-authenticated #workspaceSidebar.menu-open{
+    position:fixed!important;
+    top:calc(env(safe-area-inset-top,0px) + 8px)!important;
+    left:12px!important;
+    width:min(280px,calc(100vw - 24px))!important;
+    max-height:calc(100dvh - env(safe-area-inset-top,0px) - 16px)!important;
+    z-index:2147481000!important;
+  }
 }
 </style>
 </head>
@@ -5868,7 +5907,7 @@ async function generateDailyConceptMcqs() {
       return;
     }
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
-    dailyMcqSession={day,questions:result.questions,index:0,score:0,answered:0,answer:null,errorSaved:false,pendingError:null,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,loadingMore:false,errorSaving:false};
+    dailyMcqSession={day,questions:result.questions,answers:Array(result.questions.length).fill(null),submitted:false,score:0,answered:0,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,loadingMore:false,errorSaving:false,errorsLogged:0};
     const mix=result.setDifficultyCounts||{};
     status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. ${dailyMcqSession.remaining} questions remain.`;
     renderDailyMcqQuestion();
@@ -5877,7 +5916,7 @@ async function generateDailyConceptMcqs() {
   } finally {button.disabled=false;button.textContent='Start 10 questions';await refreshDailyMcqQuota();}
 }
 async function loadMoreDailyMcqBatch(){
-  const s=dailyMcqSession;if(!s||s.loadingMore||s.answer!==null||s.index<s.questions.length||s.remaining<=0)return;
+  const s=dailyMcqSession;if(!s||s.loadingMore||!s.submitted||s.remaining<=0)return;
   s.loadingMore=true;
   const moreButton=document.getElementById('dailyMcqWantMoreButton');if(moreButton)moreButton.disabled=true;
   const status=document.getElementById('dailyMcqStatus');status.textContent='Checking the shared question bank for your next batch…';
@@ -5887,7 +5926,7 @@ async function loadMoreDailyMcqBatch(){
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.ready!==true){status.textContent=`Set ${Math.max(1,Math.floor(s.completed/10)+1)} is not ready yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Verified sets become available independently as soon as each 10-question batch is validated. Background preparation continues; return later.`;return;}
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
-    s.questions.push(...result.questions);s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;
+    s.questions=result.questions;s.answers=Array(result.questions.length).fill(null);s.submitted=false;s.score=0;s.answered=0;s.errorsLogged=0;s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;
     const mix=result.setDifficultyCounts||{};
     status.textContent=`Set ${Number(result.setNumber)||Math.floor(s.completed/10)} loaded: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. ${s.remaining} remain.`;renderDailyMcqQuestion();
   }catch(e){status.textContent='Could not load the next batch: '+(e.message||'Please retry.');}
@@ -5896,68 +5935,54 @@ async function loadMoreDailyMcqBatch(){
 
 function renderDailyMcqQuestion() {
   const host=document.getElementById('dailyMcqQuiz');if(!host||!dailyMcqSession)return;
-  const s=dailyMcqSession,q=s.questions[s.index];
-  if(!q){
+  const s=dailyMcqSession;
+  const answered=s.answers.filter(v=>v!==null).length;
+  const questions=s.questions.map((q,qi)=>{
+    const selected=s.answers[qi];
+    const options=q.options.map((option,oi)=>{
+      const isSelected=selected===oi;
+      const correct=s.submitted&&oi===Number(q.correctIndex);
+      const wrong=s.submitted&&isSelected&&!correct;
+      const style=`display:block;width:100%;text-align:left;margin:8px 0;white-space:normal;${correct?'border:2px solid #16834a;background:#edf9f0;':''}${wrong?'border:2px solid #bd3d32;background:#fff0ee;':''}${isSelected&&!s.submitted?'border:2px solid #236b9b;background:#eef6fc;':''}`;
+      return `<button type="button" class="secondary btn btn-subtle-neutral" ${s.submitted?'disabled':''} onclick="selectDailyMcqOption(${qi},${oi})" style="${style}">${String.fromCharCode(65+oi)}. ${esc(option)}${correct?' ✓':''}</button>`;
+    }).join('');
+    let feedback='';
+    if(s.submitted){
+      const correct=selected===Number(q.correctIndex);
+      const insight=Array.isArray(q.distractorMisconceptions)&&selected!==null?q.distractorMisconceptions[selected]:'';
+      feedback=`<div class="notice ${correct?'ok':'warn'}"><b>${correct?'Correct':'Incorrect'}</b><p><b>Correct answer:</b> ${String.fromCharCode(65+Number(q.correctIndex))}. ${esc(q.options[Number(q.correctIndex)])}</p><p><b>Concept:</b> ${esc(q.concept)}</p><p>${esc(q.explanation)}</p>${!correct?`<p><b>Misconception:</b> ${esc(insight||'Review the distinction between the selected and correct concepts.')}</p>`:''}</div>`;
+    }
+    return `<article class="entry daily-mcq-question-card" style="margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="muted">${esc(q.difficulty||'UPSC-level')}</span></div><p style="margin-top:12px"><b>${esc(q.stem)}</b></p>${options}${feedback}</article>`;
+  }).join('');
+  if(s.submitted){
     const pct=s.answered?Math.round(s.score/s.answered*100):0;
-    host.innerHTML=`<div class="entry"><h3>Daily concept diagnostic complete</h3><div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div><p class="muted">Review the unresolved concept errors in Error Lab and complete the recommended revisit before marking them resolved.</p>${s.remaining>0?`<button id="dailyMcqWantMoreButton" class="btn btn-primary" type="button" onclick="loadMoreDailyMcqBatch()">Want more questions? · Load next 10 (${s.remaining} remaining)</button>`:`<p class="muted">You have completed all 40 questions for this topic. New questions will be available with the next daily bank.</p>`}<button class="btn btn-subtle-neutral" type="button" onclick="showTab('errors')">Open Error Lab</button></div>`;
-    return;
-  }
-  const options=q.options.map((option,i)=>`<button type="button" class="secondary btn btn-subtle-neutral" ${s.answer!==null?'disabled':''} onclick="answerDailyMcq(${i})" style="display:block;width:100%;text-align:left;margin:8px 0;white-space:normal">${String.fromCharCode(65+i)}. ${esc(option)}</button>`).join('');
-  let feedback='';
-  if(s.answer!==null){
-    const correct=s.answer===Number(q.correctIndex);
-    const selectedInsight=Array.isArray(q.distractorMisconceptions)?q.distractorMisconceptions[s.answer]:'';
-    feedback=`<div class="notice ${correct?'ok':'warn'}"><b>${correct?'Correct — concept understood':'Concept gap identified'}</b><p><b>Correct answer:</b> ${String.fromCharCode(65+Number(q.correctIndex))}. ${esc(q.options[Number(q.correctIndex)])}</p><p><b>Concept:</b> ${esc(q.concept)}</p><p>${esc(q.explanation)}</p>${!correct?`<p><b>Misconception indicated by your choice:</b> ${esc(selectedInsight||'Review the distinction between the selected and correct concepts.')}</p><p id="dailyMcqErrorSaveStatus" class="muted">${s.errorSaved?'Saved to your private Error Lab.':s.pendingError?'Saving concept error to Error Lab…':'Preparing error log…'}</p>`:''}</div>`;
-    if(!correct&&!s.errorSaved)feedback+=`<button id="dailyMcqRetryErrorButton" type="button" class="secondary btn btn-subtle-neutral" onclick="retryDailyMcqErrorLog()">Retry saving error</button>`;
-    else feedback+=`<button type="button" class="btn btn-primary" onclick="nextDailyMcqQuestion()">${s.index+1===s.questions.length?'Finish diagnostic':'Next question'}</button>`;
-  }
-  host.innerHTML=`<div class="entry"><div class="topline"><b>Question ${s.index+1} of ${s.questions.length}</b><span class="muted">${esc(q.difficulty||'UPSC-level')} · Score ${s.score}/${s.answered}</span></div><div class="progressbar"><i style="width:${(s.index/s.questions.length)*100}%"></i></div><p><b>${esc(q.stem)}</b></p>${options}${feedback}</div>`;
-}
-async function answerDailyMcq(optionIndex) {
-  const s=dailyMcqSession;if(!s||s.answer!==null)return;
-  const q=s.questions[s.index];if(!Number.isInteger(optionIndex)||optionIndex<0||optionIndex>3)return;
-  s.answer=optionIndex;s.answered++;
-  const correct=optionIndex===Number(q.correctIndex);if(correct)s.score++;
-  if(!correct){
-    const selectedInsight=Array.isArray(q.distractorMisconceptions)?q.distractorMisconceptions[optionIndex]:'';
-    s.pendingError={
-      date:s.day.date,subject:String(s.day.subject||'UPSC'),topic:String(q.conceptTag||q.concept||s.day.focus||'Daily plan topic').slice(0,240),
-      question:`${q.stem}\nSelected answer: ${q.options[optionIndex]}\nCorrect answer: ${q.options[Number(q.correctIndex)]}`,
-      type:'Gemini MCQ — concept identification',revisit:s.day.date,
-      why:`Conceptual misconception diagnosed: ${selectedInsight||'Selected distractor indicates a gap in the tested concept.'}`,
-      rule:`${q.concept}. ${q.explanation}`,resolved:false,resolutionNotes:''
-    };
-  }
-  renderDailyMcqQuestion();
-  if(!correct)await retryDailyMcqErrorLog();
-  else renderDailyMcqQuestion();
-}
-async function retryDailyMcqErrorLog() {
-  const s=dailyMcqSession;if(!s||!s.pendingError||s.errorSaved||s.errorSaving)return;
-  s.errorSaving=true;
-  const retryButton=document.getElementById('dailyMcqRetryErrorButton');if(retryButton)retryButton.disabled=true;
-  const status=document.getElementById('dailyMcqErrorSaveStatus');if(status)status.textContent='Saving encrypted error to your private Error Lab…';
-  try {
-    const encrypted=await encryptPayload(s.pendingError);
-    const result=await gas('saveRecord',{recordType:'error',...encrypted});
-    if(!result?.ok||!result.recordId)throw new Error('The backend did not confirm the error record ID.');
-    // Mark acknowledged before refresh so a temporary refresh failure cannot create a duplicate on retry.
-    s.errorSaved=true;s.errorsLogged=(s.errorsLogged||0)+1;
-    const st=document.getElementById('dailyMcqErrorSaveStatus');if(st)st.textContent='Saved to your private Error Lab as an unresolved concept error.';
-    try { await refreshAll(); scheduleGoogleCalendarAutoSync(); }
-    catch(refreshError) { if(st)st.textContent='Error saved securely. Dashboard refresh will retry on the next reload.'; }
-    renderDailyMcqQuestion();
-  } catch(e) {
-    const st=document.getElementById('dailyMcqErrorSaveStatus');if(st)st.textContent='Could not confirm the save: '+(e.message||'Unknown error')+'. Your answer is retained; retry safely.';
-  } finally {
-    s.errorSaving=false;
-    const retry=document.getElementById('dailyMcqRetryErrorButton');if(retry)retry.disabled=false;
+    host.innerHTML=`<div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div>${questions}<div class="entry"><p class="muted">Your answers and explanations are shown above. Incorrect concepts are saved to your private Error Lab.</p>${s.remaining>0?`<button id="dailyMcqWantMoreButton" class="btn btn-primary" type="button" onclick="loadMoreDailyMcqBatch()">Want more questions? · Load next 10 (${s.remaining} remaining)</button>`:`<p class="muted">You have completed all 40 questions for this topic.</p>`}<button type="button" class="btn btn-subtle-neutral" onclick="showTab('errors')">Open Error Lab</button></div>`;
+  } else {
+    host.innerHTML=`<div class="entry"><div class="topline"><b>Answer all 10 questions</b><span class="muted">${answered}/${s.questions.length} answered</span></div><div class="progressbar"><i style="width:${answered/s.questions.length*100}%"></i></div><p class="muted">Select one answer for each question, then submit the set to see explanations and your score.</p></div>${questions}<div class="entry"><button id="dailyMcqSubmitButton" class="btn btn-primary" type="button" onclick="submitDailyMcqBatch()" ${answered!==s.questions.length?'disabled':''}>Submit all 10 answers</button></div>`;
   }
 }
-function nextDailyMcqQuestion() {
-  const s=dailyMcqSession;if(!s||s.answer===null)return;
-  if(s.answer!==Number(s.questions[s.index].correctIndex)&&!s.errorSaved)return;
-  s.index++;s.answer=null;s.pendingError=null;s.errorSaved=false;renderDailyMcqQuestion();
+function selectDailyMcqOption(questionIndex,optionIndex){
+  const s=dailyMcqSession;if(!s||s.submitted||!Number.isInteger(questionIndex)||!Number.isInteger(optionIndex)||questionIndex<0||questionIndex>=s.questions.length||optionIndex<0||optionIndex>3)return;
+  s.answers[questionIndex]=optionIndex;renderDailyMcqQuestion();
+}
+async function submitDailyMcqBatch(){
+  const s=dailyMcqSession;if(!s||s.submitted)return;
+  if(s.answers.length!==s.questions.length||s.answers.some(a=>a===null)){const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Please answer all 10 questions before submitting.';return;}
+  s.submitted=true;s.answered=s.questions.length;s.score=s.questions.reduce((n,q,i)=>n+(s.answers[i]===Number(q.correctIndex)?1:0),0);renderDailyMcqQuestion();
+  const status=document.getElementById('dailyMcqStatus');if(status)status.textContent=`Set submitted: ${s.score}/${s.answered}. Saving incorrect concepts to your private Error Lab…`;
+  let saved=0,failed=0;
+  for(let i=0;i<s.questions.length;i++){
+    const q=s.questions[i],choice=s.answers[i];if(choice===Number(q.correctIndex))continue;
+    const insight=Array.isArray(q.distractorMisconceptions)?q.distractorMisconceptions[choice]:'';
+    try{
+      const payload={date:s.day.date,subject:String(s.day.subject||'UPSC'),topic:String(q.conceptTag||q.concept||s.day.focus||'Daily plan topic').slice(0,240),question:`${q.stem}\nSelected answer: ${q.options[choice]}\nCorrect answer: ${q.options[Number(q.correctIndex)]}`,type:'Gemini MCQ — concept identification',revisit:s.day.date,why:`Conceptual misconception diagnosed: ${insight||'Selected distractor indicates a gap in the tested concept.'}`,rule:`${q.concept}. ${q.explanation}`,resolved:false,resolutionNotes:''};
+      const encrypted=await encryptPayload(payload);const result=await gas('saveRecord',{recordType:'error',...encrypted});
+      if(!result?.ok||!result.recordId)throw new Error('Error Lab did not confirm the record ID.');saved++;
+    }catch(e){failed++;console.error('Daily MCQ error-log save failed for question',i+1,e);}
+  }
+  s.errorsLogged=saved;renderDailyMcqQuestion();
+  if(status)status.textContent=`Set complete: ${s.score}/${s.answered}. ${saved} incorrect concept(s) saved to Error Lab${failed?`; ${failed} could not be saved — retry from the displayed error details is not yet available.`:'.'}`;
+  if(saved){try{await refreshAll();scheduleGoogleCalendarAutoSync();}catch(e){console.warn('Dashboard refresh after MCQ submission failed',e);}}
 }
 
 function scheduleSpacedRevisions(subject,topic,baseDate) {
@@ -7186,6 +7211,16 @@ body.is-authenticated #workspace>.tabpane {
   const isDesktop=window.matchMedia('(min-width: 981px)').matches;
   const expanded=isDesktop||!!open;
   sidebar.classList.toggle('menu-open',expanded);
+  // Always reveal the beginning of the navigation when it opens. The sidebar
+  // is a scroll container; retaining its old scrollTop can make it look as if
+  // most menu entries have disappeared after a previous visit near the bottom.
+  if(expanded){
+    sidebar.scrollTop=0;
+    items.scrollTop=0;
+    requestAnimationFrame(()=>{
+      if(sidebar.classList.contains('menu-open')) sidebar.scrollTop=0;
+    });
+  }
   items.inert=!expanded;
   items.setAttribute('aria-hidden',String(!expanded));
   button.setAttribute('aria-expanded',String(expanded));

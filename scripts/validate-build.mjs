@@ -74,7 +74,7 @@ if (!html.includes("function toggleProfileMenu()") || !html.includes("initProfil
 const geminiModule = await readFile(join(root, "netlify/functions/_gemini-mcq.mjs"), "utf8");
 if (!api.includes('action === "generateDailyConceptMcqs"') || !api.includes('appsScript("claimGeminiMcqBatch"')) failures.push("Authenticated Gemini daily MCQ bank-claim API action is missing.");
 if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distractorMisconceptions")) failures.push("Gemini MCQ structured concept-diagnostic output schema is missing.");
-if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDailyMcqBatch()") || !html.includes("retryDailyMcqErrorLog()") || !html.includes("recordType:'error'")) failures.push("Daily MCQ UI or automatic private error logging is missing.");
+if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDailyMcqBatch()") || !html.includes("submitDailyMcqBatch()") || !html.includes("selectDailyMcqOption(") || !html.includes("recordType:'error'")) failures.push("Daily MCQ all-at-once UI or automatic private error logging is missing.");
 if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
 if (!envExample.includes("GEMINI_API_KEY=")) failures.push("Gemini API key must be documented as a server-side environment variable.");
 
