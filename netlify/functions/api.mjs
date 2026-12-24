@@ -782,25 +782,12 @@ async function handler(event) {
         return json(200, { ok:true, ready:false, exhausted:true, date:request.date, day:request.day, completed, remaining:Math.max(0,40-completed), total:40, bankCount, message:completed===40?"You have completed all 40 questions in this daily MCQ bank.":"Your daily MCQ progress needs to be checked. No questions were marked complete by this response." });
       }
       if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) {
-        // The first student request starts the existing server-side scheduler as a
-        // Netlify background invocation. Subsequent polls only inspect the bank.
-        let generationTriggered = false;
-        if (!checkOnly) {
-          try {
-            const triggerUrl = new URL("/.netlify/functions/gemini-mcq-prepare-background", event.rawUrl);
-            const trigger = await fetch(triggerUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ secret: getAppsScriptSecret() }),
-              signal: AbortSignal.timeout(2500)
-            });
-            generationTriggered = trigger.status === 202 || trigger.ok;
-          } catch (triggerError) {
-            console.warn("[api] could not trigger Gemini question-bank preparation:", String(triggerError?.message || "").slice(0,180));
-          }
-        }
-        await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"not_ready",questionsSaved:Number(batch.bankCount)||0,detail:`Verified student requested set ${Number(batch.setNumber)||1}. That 10-question set is not ready yet (${Number(batch.bankCount)||0}/40 banked); background Gemini preparation ${checkOnly?"is being checked":"was triggered or is already scheduled"}.`}], user);
-        return json(200, { ok:true, ready:false, preparing:true, generationTriggered, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, required:40, message:`Set ${Number(batch.setNumber)||1} is still being prepared. Verified sets of 10 become available independently; background Gemini preparation continues until all 40 questions are saved.` });
+        // Student delivery is read-only with respect to bank generation. The
+        // independent scheduled/background generator owns Gemini calls and bank
+        // activation; a learner request only checks the published bank and returns
+        // a clear unavailable response when the next validated set is not ready.
+        await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"not_ready",questionsSaved:Number(batch.bankCount)||0,detail:`Verified student requested set ${Number(batch.setNumber)||1}. The published bank does not yet contain that validated set (${Number(batch.bankCount)||0} questions visible). Student delivery did not trigger generation.`}], user);
+        return json(200, { ok:true, ready:false, preparing:false, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, required:Number(batch.required)||((Number(batch.setNumber)||1)*10), completed:Number(batch.completed)||0, remaining:Number(batch.remaining)||Math.max(0,40-(Number(batch.completed)||0)), message:`The next validated 10-question set is not available in the published bank yet. Your progress is unchanged. Background preparation runs independently; please try again later.` });
       }
       await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"served",questionsSaved:Number(batch.bankCount)||0,detail:`A verified student received set ${Number(batch.setNumber)||1}; delivered mix: ${Number(batch.setDifficultyCounts?.["UPSC-level"])||0} UPSC-level, ${Number(batch.setDifficultyCounts?.Easy)||0} Easy, ${Number(batch.setDifficultyCounts?.Hard)||0} Hard.`}], user);
       return json(200, { ok:true, ready:true, date:request.date, day:request.day, subject:request.subject, focus:request.focus, questions:batch.questions, remaining:batch.remaining||0, completed:batch.completed||0, total:40, bankCount:batch.bankCount||40, setDifficultyCounts:batch.setDifficultyCounts||{}, setNumber:batch.setNumber||1 });

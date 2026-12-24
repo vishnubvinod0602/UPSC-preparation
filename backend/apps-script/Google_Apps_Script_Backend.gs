@@ -2012,7 +2012,7 @@ function saveGeminiMcqPool_(user,args){
     Object.keys(expected).forEach(k=>{if(actual[k]!==expected[k])throw new Error("Question difficulty mix is invalid for this bank batch ("+k+").");});
     const rows=questions.map((q,i)=>[key,existing+i,JSON.stringify(q),new Date()]);
     sh.getRange(sh.getLastRow()+1,1,rows.length,4).setValues(rows);SpreadsheetApp.flush();
-    const total={Hard:0,Easy:0,"UPSC-level":0};existingRows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(total,q.difficulty))total[q.difficulty]++;}catch(_){}});Object.keys(actual).forEach(k=>total[k]+=actual[k]);
+    const total={Hard:0,Easy:0,"UPSC-level":0};matching.forEach(x=>{try{const q=JSON.parse(String(x.row[2]||"{}"));if(Object.prototype.hasOwnProperty.call(total,q.difficulty))total[q.difficulty]++;}catch(_){}});Object.keys(actual).forEach(k=>total[k]+=actual[k]);
     return {ok:true,created:true,count:existing+rows.length,difficultyCounts:total};
   }finally{lock.releaseLock();}
 }
@@ -2038,16 +2038,27 @@ function activateGeminiMcqPool_(args){
     return {ok:true,activated:true,active, ...stats};
   }finally{lock.releaseLock();}
 }
+function geminiMcqActivePoolKeyForContext_(ctx){
+  // Generation publishes a new active pointer only after the complete 40-question
+  // bank passes validation. Until then, students keep using the previous complete
+  // bank for the same planner row; student requests never start generation.
+  let active=null;
+  try{active=JSON.parse(PropertiesService.getScriptProperties().getProperty("GEMINI_MCQ_ACTIVE_POOL")||"null");}catch(_){active=null;}
+  const c=ctx||{};
+  if(!active||!active.key||String(active.planDate||"")!==String(c.date||"")||Number(active.day)!==Number(c.day)||String(active.subject||"")!==String(c.subject||"")||String(active.focus||"")!==String(c.focus||""))return "";
+  return String(active.key);
+}
 function claimGeminiMcqBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const requestedKey=geminiMcqPoolKey_(args[0]),lock=LockService.getScriptLock();lock.waitLock(10000);
+  const requestedContext=args[0]||{},requestedKey=geminiMcqPoolKey_(requestedContext),lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),allRows=last>1?pool.getRange(2,1,last-1,4).getValues():[];
-    // Progress is scoped to the exact requested plan-date bank. The active
-    // pointer is global scheduler metadata and MUST NOT override this key:
-    // doing so can attach a student's claims from another date/topic to the
-    // current request and falsely report a fresh student as exhausted.
-    const key=requestedKey;
+    // Prefer the scheduler-published complete bank for this exact planner row.
+    // The active pointer may carry an earlier revisionDate while today's new
+    // revision is being prepared; it remains the student-facing bank until the
+    // replacement is atomically activated. Never fall back across planner rows.
+    const activeKey=geminiMcqActivePoolKeyForContext_(requestedContext);
+    const key=activeKey||requestedKey;
     const rows=allRows.filter(r=>String(r[0])===key);
     const bankMix={Hard:0,Easy:0,"UPSC-level":0};
     rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(bankMix,q.difficulty))bankMix[q.difficulty]++;}catch(_){}});

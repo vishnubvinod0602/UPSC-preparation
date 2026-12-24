@@ -5950,8 +5950,8 @@ async function generateDailyConceptMcqs() {
     if(result.exhausted===true){status.textContent='You have already completed all 40 questions in today’s MCQ bank. Your progress is saved.';return;}
     if(result.ready!==true){
       const saved=Math.max(0,Number(result.bankCount)||0);
-      status.textContent=`Set 1 is not ready yet (${saved}/40 questions saved). Each verified set of 10 will become available as soon as it is validated. Gemini preparation continues in the background until all 40 questions are saved. You can leave this page and return later.`;
-      const quota=document.getElementById('dailyMcqQuota');if(quota)quota.textContent='Question bank preparation runs automatically on the server. No open page or student waiting session is required.';
+      status.textContent=`Set 1 is not available in the published question bank yet (${saved}/40 questions visible). Background preparation is handled independently; this student request does not start Gemini generation. Your progress is unchanged. Please try again later.`;
+      const quota=document.getElementById('dailyMcqQuota');if(quota)quota.textContent='Question-bank generation and activation run independently on the server. Student requests only retrieve validated sets from the published bank.';
       return;
     }
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
