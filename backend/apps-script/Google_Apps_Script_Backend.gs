@@ -1861,6 +1861,22 @@ function getTelegramDailyPlan_(args) {
   return {ok:true,item:found?{day:Number(found[0]),date:String(found[1]),phase:String(found[2]),subject:String(found[3]),focus:String(found[4]),checkpoint:String(found[5]||"")}:null};
 }
 
+// Returns the earliest fully published study-plan row strictly after the supplied date.
+// Used by the background MCQ scheduler when today's plan has not been published.
+function getNextTelegramDailyPlan_(args) {
+  const afterDate=String(args[0]||"");
+  if(!isRealIsoDate_(afterDate))throw new Error("Invalid upcoming-plan reference date.");
+  const ss=getDatabase(),sheet=ss.getSheetByName(TELEGRAM_DAILY_PLAN_SHEET);
+  if(!sheet||sheet.getLastRow()<2)return {ok:true,item:null};
+  const rows=sheet.getRange(2,1,sheet.getLastRow()-1,6).getValues();
+  const candidates=rows.map(r=>({
+    day:Number(r[0]),date:String(r[1]||""),phase:String(r[2]||""),
+    subject:String(r[3]||"").trim(),focus:String(r[4]||"").trim(),checkpoint:String(r[5]||"")
+  })).filter(p=>isRealIsoDate_(p.date)&&p.date>afterDate&&p.day>0&&p.subject&&p.focus);
+  candidates.sort((a,b)=>a.date.localeCompare(b.date)||a.day-b.day);
+  return {ok:true,item:candidates.length?candidates[0]:null};
+}
+
 
 function telegramChecklistSheet_() {
   const ss=getDatabase();let sh=ss.getSheetByName(TELEGRAM_CHECKLIST_SHEET);
@@ -2061,6 +2077,7 @@ function handleAction(data) {
   if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getTelegramDailyPlan")return getTelegramDailyPlan_(args);
+  if(action==="getNextTelegramDailyPlan")return getNextTelegramDailyPlan_(args);
   if(action==="getTelegramChecklist")return getTelegramChecklist_(getUser(data),args);
   if(action==="getTelegramChecklistHistory")return getTelegramChecklistHistory_(getUser(data),args);
   if(action==="toggleTelegramChecklist")return toggleTelegramChecklist_(getUser(data),args);

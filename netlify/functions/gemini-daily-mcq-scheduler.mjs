@@ -93,16 +93,23 @@ export async function runGeminiDailyMcqScheduler(){
     if(checkpoint.notified)return jsonResult(200,{ok:true,ready:true,notified:true,date});
     if(Number(checkpoint.nextAttemptAt||0)>now.getTime())return jsonResult(200,{ok:true,pending:true,retryAt:new Date(checkpoint.nextAttemptAt).toISOString(),date});
 
-    stage="load today's study plan";
-    const planResult=await appsScript("getTelegramDailyPlan",[date]);
-    const plan=planResult.item;
+    stage="load today's or next upcoming study plan";
+    const todayResult=await appsScript("getTelegramDailyPlan",[date]);
+    let plan=todayResult.item||null;
+    let planSelection="today";
     if(!plan||!plan.day||!plan.subject||!plan.focus){
-      await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,nextAttemptAt:now.getTime()+5*60*1000,attempts:Number(checkpoint.attempts||0)+1}]);
-      try{await sendErrorNotification({date,stage:"study plan unavailable",error:"Today's study-plan topic is not published yet.",bankCount,willRetry:true});}
-      catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
-      return jsonResult(200,{ok:true,pending:true,reason:"Today's study-plan topic is not published yet.",date});
+      const upcomingResult=await appsScript("getNextTelegramDailyPlan",[date]);
+      plan=upcomingResult.item||null;
+      planSelection="upcoming";
     }
-    const context={day:Number(plan.day),date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
+    if(!plan||!plan.day||!plan.subject||!plan.focus||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(plan.date||""))){
+      await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,nextAttemptAt:now.getTime()+RETRY_DELAY_MS,attempts:Number(checkpoint.attempts||0)+1}]);
+      try{await sendErrorNotification({date,stage:"study plan unavailable",error:"No published study plan exists for today or any upcoming date. Preparation will retry automatically.",bankCount,willRetry:true});}
+      catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
+      return jsonResult(200,{ok:true,pending:true,reason:"No current or upcoming study plan is published yet.",date});
+    }
+    const planDate=String(plan.date||date);
+    const context={day:Number(plan.day),date:planDate,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
@@ -112,7 +119,7 @@ export async function runGeminiDailyMcqScheduler(){
       context.difficultyCounts=getGeminiBankBatchDifficultyCounts(bankCount);
       const attemptStarted=Date.now();
       stage="Gemini question generation";
-      await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
+      await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} study plan dated ${planDate}. Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
         const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
         stage="save generated questions to shared Apps Script bank";
@@ -150,10 +157,10 @@ export async function runGeminiDailyMcqScheduler(){
     }
 
     stage="send Telegram completion notification";
-    const noticeKey=`gemini_mcq_ready_${date}`;
+    const noticeKey=`gemini_mcq_ready_${planDate}`;
     const claim=await appsScript("claimNotification",[noticeKey]);
     if(claim.claimed){
-      await sendReadyNotification(date,plan,count,mix);
+      await sendReadyNotification(planDate,plan,count,mix);
       await appsScript("markNotificationSent",[noticeKey]);
     }else if(claim.reason!=="already_sent"){
       return jsonResult(200,{ok:true,ready:true,notificationPending:true,bankCount:count,date});
