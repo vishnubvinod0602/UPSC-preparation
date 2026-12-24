@@ -53,6 +53,12 @@ function parseCookies(header = "") {
   );
 }
 
+function currentIndiaIsoDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 function json(statusCode, body, headers = {}) {
   return {
     statusCode,
@@ -767,7 +773,7 @@ async function handler(event) {
     if (action === "generateDailyConceptMcqs") {
       const request = args[0] || {};
       const checkOnly = args[1]?.checkOnly === true;
-      const context = { day:request.day, date:request.date, phase:request.phase, subject:request.subject, focus:request.focus, count:10 };
+      const context = { day:request.day, date:request.date, revisionDate:currentIndiaIsoDate(), phase:request.phase, subject:request.subject, focus:request.focus, count:10 };
       const batch = await appsScript("claimGeminiMcqBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
       if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) {
@@ -1037,6 +1043,12 @@ Ended: ${nowIST} IST`;
       if (!isRealIsoDateApi_(date)) throw new Error("A valid daily-plan date is required.");
       return json(200, await appsScript("getTelegramDailyPlan", [date], user));
     }
+    if (action === "getTelegramDailyMcqStatus" || action === "setTelegramDailyMcqCompletion") {
+      const date = String(args[0] || "");
+      if (!isRealIsoDateApi_(date)) throw new Error("A valid Daily MCQ date is required.");
+      if (action === "setTelegramDailyMcqCompletion" && date !== indiaDateApi_()) throw new Error("Daily MCQ completion can only be saved for today.");
+      return json(200, await appsScript(action, [date], user));
+    }
     if (action === "getTelegramChecklist" || action === "getTelegramChecklistHistory" || action === "toggleTelegramChecklist") {
       return json(200, await appsScript(action, args, user));
     }
@@ -1046,12 +1058,13 @@ Ended: ${nowIST} IST`;
       const ids = allowedIds();
       const students = await Promise.all(ids.map(async (id) => {
         const studentUser = { id, name: id === user.id ? user.name : "", username: "", isAdmin: id === adminId() };
-        const [profile, saved] = await Promise.all([
+        const [profile, saved, mcq] = await Promise.all([
           appsScript("getTelegramProfile", [], studentUser),
-          appsScript("getTelegramChecklist", [date], studentUser)
+          appsScript("getTelegramChecklist", [date], studentUser),
+          appsScript("getTelegramDailyMcqStatus", [date], studentUser)
         ]);
         const name = String(profile.displayName || (id === user.id ? user.name : "Study partner") || "Study partner").slice(0, 60);
-        return { id, name, completed: Array.isArray(saved.completed) ? saved.completed.map(String) : [] };
+        return { id, name, completed: Array.isArray(saved.completed) ? saved.completed.map(String) : [], dailyMcqCompleted: mcq.completed === true };
       }));
       return json(200, { ok: true, date, students });
     }

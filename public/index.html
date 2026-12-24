@@ -2385,6 +2385,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   }
 }
 </style>
+<link href="/dashdark/upsc-approved-design.css?v=171" rel="stylesheet"/>
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -2632,6 +2633,13 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="ref-summary-table" id="refMriTable"></div>
 <button class="ref-analysis-btn" onclick="showTab('mri')">↗  View Full Analysis</button>
 </article>
+</div>
+<div class="card" id="dashboardDailyChecklist" style="margin:18px 0">
+<div class="topline"><div><span class="section-kicker">TODAY’S ROUTINE</span><h2>Daily checklist</h2></div><span class="pill badge" id="dailyMcqChecklistStatus">Pending</span></div>
+<div class="entry" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0">
+<div><b>Daily MCQ · Set 1</b><div class="muted" id="dailyMcqChecklistDetail">Attempt and submit all 10 questions in your daily MCQ batch.</div></div>
+<button class="btn btn-primary" id="dailyMcqChecklistAction" type="button" onclick="openDailyMcqFromChecklist()">Start daily MCQ</button>
+</div>
 </div>
 <div class="ref-lower-grid">
 <article class="ref-card"><h2>Preparation roadmap</h2><button class="ref-text-btn" onclick="showTab('plan108')">Open study plan ↗</button><div class="ref-links"><button onclick="showTab('syllabus')">Syllabus tracker</button><button onclick="showTab('progress')">Daily study log</button><button onclick="showTab('revision')">Revision planner</button><button onclick="showTab('timer');loadTimerState()">Study timer</button></div></article>
@@ -5866,6 +5874,40 @@ function render108DayPlan() {
   initialiseDailyMcqDate();
 }
 
+function dailyMcqChecklistRecordForToday(){
+  return myRows('progress').find(r=>mine(r)&&r.data?.trackerKind==='dailyMcqChecklist'&&String(r.data.date||'').slice(0,10)===today())||null;
+}
+function renderDailyMcqChecklist(){
+  const status=document.getElementById('dailyMcqChecklistStatus');
+  const detail=document.getElementById('dailyMcqChecklistDetail');
+  const action=document.getElementById('dailyMcqChecklistAction');
+  if(!status||!detail||!action)return;
+  const record=dailyMcqChecklistRecordForToday();
+  const completed=record?.data?.completed===true;
+  status.textContent=completed?'Completed':'Pending';
+  status.className='pill badge'+(completed?' green':'');
+  detail.textContent=completed
+    ?`Submitted today · ${record.data.score??'—'}/10 · ${record.data.subject||'Daily topic'}`
+    :'Attempt and submit all 10 questions in your daily MCQ batch.';
+  action.textContent=completed?'Review daily MCQ':'Start daily MCQ';
+}
+function openDailyMcqFromChecklist(){
+  showTab('mcq');
+  if(!document.getElementById('dailyMcqDate')?.value)initialiseDailyMcqDate();
+  document.getElementById('dailyConceptMcqCard')?.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function saveDailyMcqChecklistCompletion(session){
+  const date=today();
+  const existing=dailyMcqChecklistRecordForToday();
+  const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date,completed:true,task:'Daily MCQ · Set 1',planDate:session.day.date,subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),score:session.score,attempted:session.answered,completedAt:new Date().toISOString()};
+  if(existing)await replaceRecord(existing,data);
+  else {const encrypted=await encryptPayload(data);const result=await gas('saveRecord',{recordType:'progress',...encrypted});if(!result?.ok||!result.recordId)throw new Error('The checklist completion could not be confirmed by the server.');}
+  // Mirror the website-verified completion to the read-only Telegram Mini App item.
+  await gas('setTelegramDailyMcqCompletion',date);
+  await refreshAll();
+  renderDailyMcqChecklist();
+}
+
 let dailyMcqSession = null;
 function initialiseDailyMcqDate() {
   const input=document.getElementById('dailyMcqDate');if(!input)return;
@@ -5933,6 +5975,31 @@ async function loadMoreDailyMcqBatch(){
   finally{s.loadingMore=false;if(moreButton&&moreButton.isConnected)moreButton.disabled=false;}
 }
 
+function dailyMcqQuestionStem(q) {
+  if (!q || typeof q !== 'object') return '';
+  const candidates = [q.stem, q.question, q.questionText, q.questionStem, q.prompt, q.text, q.statement];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (value && typeof value === 'object') {
+      for (const nested of [value.stem, value.text, value.content]) {
+        if (typeof nested === 'string' && nested.trim()) return nested.trim();
+      }
+    }
+  }
+  return '';
+}
+
+function dailyMcqDifficulty(q) {
+  if (!q || typeof q !== 'object') return 'UPSC-level';
+  const raw = [q.difficulty, q.level, q.difficultyLevel, q.questionLevel, q.examLevel]
+    .find(value => typeof value === 'string' && value.trim());
+  const value = String(raw || 'UPSC-level').trim().toLowerCase().replace(/[ _]+/g, '-');
+  if (value === 'hard' || value === 'difficult' || value === 'advanced') return 'Hard';
+  if (value === 'easy' || value === 'basic' || value === 'beginner') return 'Easy';
+  if (value === 'upsc' || value === 'upsc-level' || value === 'upsc-prelims' || value === 'exam-level') return 'UPSC-level';
+  return raw ? String(raw).trim() : 'UPSC-level';
+}
+
 function renderDailyMcqQuestion() {
   const host=document.getElementById('dailyMcqQuiz');if(!host||!dailyMcqSession)return;
   const s=dailyMcqSession;
@@ -5952,7 +6019,12 @@ function renderDailyMcqQuestion() {
       const insight=Array.isArray(q.distractorMisconceptions)&&selected!==null?q.distractorMisconceptions[selected]:'';
       feedback=`<div class="notice ${correct?'ok':'warn'}"><b>${correct?'Correct':'Incorrect'}</b><p><b>Correct answer:</b> ${String.fromCharCode(65+Number(q.correctIndex))}. ${esc(q.options[Number(q.correctIndex)])}</p><p><b>Concept:</b> ${esc(q.concept)}</p><p>${esc(q.explanation)}</p>${!correct?`<p><b>Misconception:</b> ${esc(insight||'Review the distinction between the selected and correct concepts.')}</p>`:''}</div>`;
     }
-    return `<article class="entry daily-mcq-question-card" style="margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="muted">${esc(q.difficulty||'UPSC-level')}</span></div><p style="margin-top:12px"><b>${esc(q.stem)}</b></p>${options}${feedback}</article>`;
+    const stem=dailyMcqQuestionStem(q);
+    const difficulty=dailyMcqDifficulty(q);
+    const upscCategory= difficulty==='UPSC-level' ? String(q.upscCategory||q.upscType||q.questionType||'UPSC-level').trim() : '';
+    const levelLabel=difficulty==='UPSC-level' ? upscCategory : difficulty;
+    const levelColor=difficulty==='Hard'?'#8b2f2f':difficulty==='Easy'?'#24633d':'#245a87';
+    return `<article class="entry daily-mcq-question-card" style="margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="daily-mcq-level" aria-label="Question level: ${esc(levelLabel)}" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid ${levelColor};color:${levelColor};font-size:.78rem;font-weight:700;white-space:nowrap">${esc(levelLabel)}</span></div><p class="daily-mcq-stem" style="margin:12px 0 14px;white-space:pre-wrap;line-height:1.55;font-size:1rem;color:var(--text,#1f2937)"><b>${esc(stem||'Question text unavailable in the saved record. Please report this question so it can be repaired.')}</b></p>${options}${feedback}</article>`;
   }).join('');
   if(s.submitted){
     const pct=s.answered?Math.round(s.score/s.answered*100):0;
@@ -5969,13 +6041,15 @@ async function submitDailyMcqBatch(){
   const s=dailyMcqSession;if(!s||s.submitted)return;
   if(s.answers.length!==s.questions.length||s.answers.some(a=>a===null)){const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Please answer all 10 questions before submitting.';return;}
   s.submitted=true;s.answered=s.questions.length;s.score=s.questions.reduce((n,q,i)=>n+(s.answers[i]===Number(q.correctIndex)?1:0),0);renderDailyMcqQuestion();
-  const status=document.getElementById('dailyMcqStatus');if(status)status.textContent=`Set submitted: ${s.score}/${s.answered}. Saving incorrect concepts to your private Error Lab…`;
+  let checklistSaveWarning='';
+  try{await saveDailyMcqChecklistCompletion(s);}catch(checklistError){console.error('Daily MCQ checklist save failed:',checklistError);checklistSaveWarning=' Daily Checklist update failed: '+(checklistError.message||'Please refresh and retry.');}
+  const status=document.getElementById('dailyMcqStatus');if(status)status.textContent=`Set submitted: ${s.score}/${s.answered}. Saving incorrect concepts to your private Error Lab…${checklistSaveWarning}`;
   let saved=0,failed=0;
   for(let i=0;i<s.questions.length;i++){
     const q=s.questions[i],choice=s.answers[i];if(choice===Number(q.correctIndex))continue;
     const insight=Array.isArray(q.distractorMisconceptions)?q.distractorMisconceptions[choice]:'';
     try{
-      const payload={date:s.day.date,subject:String(s.day.subject||'UPSC'),topic:String(q.conceptTag||q.concept||s.day.focus||'Daily plan topic').slice(0,240),question:`${q.stem}\nSelected answer: ${q.options[choice]}\nCorrect answer: ${q.options[Number(q.correctIndex)]}`,type:'Gemini MCQ — concept identification',revisit:s.day.date,why:`Conceptual misconception diagnosed: ${insight||'Selected distractor indicates a gap in the tested concept.'}`,rule:`${q.concept}. ${q.explanation}`,resolved:false,resolutionNotes:''};
+      const payload={date:s.day.date,subject:String(s.day.subject||'UPSC'),topic:String(q.conceptTag||q.concept||s.day.focus||'Daily plan topic').slice(0,240),question:`${dailyMcqQuestionStem(q)}\nSelected answer: ${q.options[choice]}\nCorrect answer: ${q.options[Number(q.correctIndex)]}`,type:'Gemini MCQ — concept identification',revisit:s.day.date,why:`Conceptual misconception diagnosed: ${insight||'Selected distractor indicates a gap in the tested concept.'}`,rule:`${q.concept}. ${q.explanation}`,resolved:false,resolutionNotes:''};
       const encrypted=await encryptPayload(payload);const result=await gas('saveRecord',{recordType:'error',...encrypted});
       if(!result?.ok||!result.recordId)throw new Error('Error Lab did not confirm the record ID.');saved++;
     }catch(e){failed++;console.error('Daily MCQ error-log save failed for question',i+1,e);}
@@ -6352,6 +6426,7 @@ function renderReferenceDashboard(){
    :'<p class="ref-empty">Subject-wise accuracy will appear when subject-level correct and attempted counts are included in GS/ART MRI records. No estimates are displayed.</p>';
 }
 function renderDashboard() {
+  renderDailyMcqChecklist();
   const statTotal=document.getElementById('statTotal');if(statTotal)statTotal.textContent=allRecords.filter(r=>r.recordType!=='groupstats').length;
   const statMine=document.getElementById('statMine');if(statMine)statMine.textContent=allRecords.filter(r=>mine(r)&&r.recordType!=='groupstats').length;
   const statMocks=document.getElementById('statMocks');if(statMocks)statMocks.textContent=`${myRows('mock').filter(mine).length}/12`;

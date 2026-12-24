@@ -1896,6 +1896,30 @@ function telegramChecklistSheet_() {
   if(!sh){sh=ss.insertSheet(TELEGRAM_CHECKLIST_SHEET);sh.appendRow(["UserId","Date","TaskId","Completed","UpdatedAt"]);sh.setFrozenRows(1);}
   return sh;
 }
+function telegramDailyMcqStatusSheet_(){
+  const ss=getDatabase();let sh=ss.getSheetByName("TelegramDailyMcqStatus");
+  if(!sh){sh=ss.insertSheet("TelegramDailyMcqStatus");sh.appendRow(["UserId","Date","Completed","UpdatedAt"]);sh.setFrozenRows(1);}
+  return sh;
+}
+function getTelegramDailyMcqStatus_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const date=String(args[0]||"");if(!isRealIsoDate_(date))throw new Error("Invalid daily MCQ status date.");
+  const sh=telegramDailyMcqStatusSheet_(),last=sh.getLastRow();if(last<2)return {ok:true,date,completed:false};
+  const rows=sh.getRange(2,1,last-1,4).getValues();
+  const row=rows.find(r=>String(r[0])===String(user.id)&&String(r[1])===date);
+  return {ok:true,date,completed:!!(row&&row[2]===true)};
+}
+function setTelegramDailyMcqCompletion_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const date=String(args[0]||"");if(!isRealIsoDate_(date))throw new Error("Invalid daily MCQ completion date.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const sh=telegramDailyMcqStatusSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues():[];
+    const idx=rows.findIndex(r=>String(r[0])===String(user.id)&&String(r[1])===date),now=new Date();
+    if(idx>=0)sh.getRange(idx+2,3,1,2).setValues([[true,now]]);else sh.appendRow([String(user.id),date,true,now]);
+    SpreadsheetApp.flush();return {ok:true,date,completed:true};
+  }finally{lock.releaseLock();}
+}
+
 function getTelegramChecklist_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const date=String(args[0]||"");if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
@@ -1932,7 +1956,7 @@ function toggleTelegramChecklist_(user,args) {
 const GEMINI_MCQ_POOL_SHEET_="GEMINI_MCQ_POOL";
 const GEMINI_MCQ_CLAIMS_SHEET_="GEMINI_MCQ_CLAIMS";
 function geminiMcqPoolKey_(ctx){
-  const c=ctx||{},raw=["difficulty-bank-v2",String(c.date||""),String(c.day||""),String(c.subject||""),String(c.focus||"")].join("|");
+  const c=ctx||{},raw=["difficulty-bank-v3",String(c.revisionDate||c.date||""),String(c.date||""),String(c.day||""),String(c.subject||""),String(c.focus||"")].join("|");
   if(!isRealIsoDate_(String(c.date||""))||!/^\d+$/.test(String(c.day||""))||!String(c.subject||"").trim()||!String(c.focus||"").trim())throw new Error("Valid study-plan context is required for the shared MCQ bank.");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
@@ -1972,11 +1996,38 @@ function geminiExpectedBatchMix_(existingCount){
   if(existingCount===30)return {Hard:1,Easy:4,"UPSC-level":5};
   throw new Error("Invalid daily MCQ batch position.");
 }
+function geminiMcqPoolStats_(rows){
+  const counts={Hard:0,Easy:0,"UPSC-level":0};
+  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(counts,q.difficulty))counts[q.difficulty]++;}catch(_){}});
+  return {count:rows.length,difficultyCounts:counts,complete:rows.length===40&&counts.Hard===10&&counts.Easy===10&&counts["UPSC-level"]===20};
+}
+function activateGeminiMcqPool_(args){
+  const ctx=args&&args[0]||{},key=geminiMcqPoolKey_(ctx),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const sh=geminiMcqPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[];
+    const stats=geminiMcqPoolStats_(rows);
+    if(!stats.complete)throw new Error("Cannot activate an incomplete daily bank. A complete 40-question bank with 10 Hard, 10 Easy and 20 UPSC-level questions is required.");
+    const active={key,revisionDate:String(ctx.revisionDate||ctx.date||""),planDate:String(ctx.date||""),day:Number(ctx.day)||0,subject:String(ctx.subject||""),focus:String(ctx.focus||""),activatedAt:new Date().toISOString()};
+    PropertiesService.getScriptProperties().setProperty("GEMINI_MCQ_ACTIVE_POOL",JSON.stringify(active));
+    return {ok:true,activated:true,active, ...stats};
+  }finally{lock.releaseLock();}
+}
 function claimGeminiMcqBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const key=geminiMcqPoolKey_(args[0]),lock=LockService.getScriptLock();lock.waitLock(10000);
+  const requestedKey=geminiMcqPoolKey_(args[0]),lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
-    const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[];
+    const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),allRows=last>1?pool.getRange(2,1,last-1,4).getValues():[];
+    const props=PropertiesService.getScriptProperties();let active=null;
+    try{active=JSON.parse(props.getProperty("GEMINI_MCQ_ACTIVE_POOL")||"null");}catch(_){}
+    // One-time safe migration: if no active pointer exists, retain the newest
+    // previously completed bank. Never expose a partial staging bank to students.
+    if(!active||!active.key){
+      const groups=new Map();allRows.forEach(r=>{const k=String(r[0]||"");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+      let best=null;groups.forEach((group,k)=>{const stats=geminiMcqPoolStats_(group);if(stats.complete){const newest=Math.max(...group.map(r=>r[3] instanceof Date?r[3].getTime():0));if(!best||newest>best.newest)best={key:k,newest,stats};}});
+      if(best){active={key:best.key,migratedAt:new Date().toISOString()};props.setProperty("GEMINI_MCQ_ACTIVE_POOL",JSON.stringify(active));}
+    }
+    const key=active&&active.key?String(active.key):requestedKey;
+    const rows=allRows.filter(r=>String(r[0])===key);
     const bankMix={Hard:0,Easy:0,"UPSC-level":0};
     rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(bankMix,q.difficulty))bankMix[q.difficulty]++;}catch(_){}});
     // Release each validated 10-question set as soon as its own bank slice exists.
@@ -2095,12 +2146,15 @@ function handleAction(data) {
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getTelegramDailyPlan")return getTelegramDailyPlan_(args);
   if(action==="getNextTelegramDailyPlan")return getNextTelegramDailyPlan_(args);
+  if(action==="getTelegramDailyMcqStatus")return getTelegramDailyMcqStatus_(getUser(data),args);
+  if(action==="setTelegramDailyMcqCompletion")return setTelegramDailyMcqCompletion_(getUser(data),args);
   if(action==="getTelegramChecklist")return getTelegramChecklist_(getUser(data),args);
   if(action==="getTelegramChecklistHistory")return getTelegramChecklistHistory_(getUser(data),args);
   if(action==="toggleTelegramChecklist")return toggleTelegramChecklist_(getUser(data),args);
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="claimNotification")return claimNotification(args);
   if(action==="markNotificationSent")return markNotificationSent(args);
+  if(action==="activateGeminiMcqPool")return activateGeminiMcqPool_(args);
   if(action==="getGeminiMcqSchedulerState")return getGeminiMcqSchedulerState_(args);
   if(action==="saveGeminiMcqSchedulerState")return saveGeminiMcqSchedulerState_(args);
   if(action==="appendGeminiMcqLog")return appendGeminiMcqLog_(args);

@@ -1,0 +1,300 @@
+/* UPSC Studio approved design system — adapted from upsc_prelims_preparation_studio.css.
+   Loaded after legacy layers so all screens follow the approved navy / blue / light-blue palette.
+   Layout, breakpoints, component dimensions and feature-specific visibility remain owned by
+   the existing dashboard and Mini App stylesheets. */
+:root {
+  --navy: #071d34;
+  --navy2: #0c3154;
+  --blue: #1675d1;
+  --ink: #111b2d;
+  --muted: #64748b;
+  --line: #dbe4ef;
+  --bg: #edf3fb;
+  --green: #12b86a;
+  --purple: #7746e8;
+  --gold: #e8a20a;
+  --cyan: #12b9c3;
+  --studio-shadow: 0 5px 14px rgba(24,55,91,.08);
+  --studio-radius: 15px;
+}
+
+/* Authenticated website shell */
+html, body.is-authenticated {
+  background: linear-gradient(135deg,#e8effa,#f7f9ff 55%,#eaf2ff) !important;
+  color: var(--ink) !important;
+  font-family: Inter,system-ui,-apple-system,"Segoe UI",sans-serif !important;
+}
+body.is-authenticated #workspace:not(.hidden) {
+  background: transparent !important;
+}
+body.is-authenticated #workspace #referenceTopbar {
+  background: linear-gradient(100deg,#06182d 0%,#071d34 48%,#0c3154 100%) !important;
+  color: #fff !important;
+  border-bottom: 1px solid rgba(219,228,239,.28) !important;
+  box-shadow: 0 5px 18px rgba(16,41,67,.19) !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-brand strong,
+body.is-authenticated #workspace #referenceTopbar .ref-brand strong b,
+body.is-authenticated #workspace #referenceTopbar .ref-topnav button,
+body.is-authenticated #workspace #referenceTopbar .ref-profile button,
+body.is-authenticated #workspace #referenceTopbar .ref-profile-copy strong,
+body.is-authenticated #workspace #referenceTopbar .ref-chevron {
+  color: #fff !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-topnav button:hover {
+  color: #7dd3fc !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-avatar {
+  border-color: #dbeafe !important;
+  color: #17395b !important;
+  background-color: #d7e9ff !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu {
+  border-color: var(--line) !important;
+  background: #fff !important;
+  box-shadow: 0 12px 28px rgba(7,29,52,.18) !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu button {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu button:hover {
+  background: #eaf2ff !important;
+  color: var(--navy2) !important;
+}
+
+/* Main navigation */
+body.is-authenticated #workspace #workspaceSidebar {
+  background: linear-gradient(180deg,#071c32 0%,#0b2947 100%) !important;
+  border-right-color: #173f63 !important;
+  box-shadow: 3px 5px 18px rgba(7,29,52,.14) !important;
+  scrollbar-color: #45617e transparent !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .nav-group-label {
+  color: #f1f5f9 !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .tab,
+body.is-authenticated #workspace #workspaceSidebar .tab.btn,
+body.is-authenticated #workspace #workspaceSidebar .tab.btn-primary {
+  color: #e4edf7 !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .tab:hover {
+  background: rgba(22,117,209,.22) !important;
+  color: #fff !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .tab.active {
+  background: linear-gradient(100deg,#1769a8,#14538a) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 9px rgba(0,0,0,.16) !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .nav-icon {
+  color: #bfdbfe !important;
+}
+
+/* Dashboard canvas, cards and typography */
+body.is-authenticated #workspace > .tabpane,
+body.is-authenticated #workspace #tab-dashboard.dashboard-reference {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-welcome h1,
+body.is-authenticated #workspace #tab-dashboard .ref-kpi strong,
+body.is-authenticated #workspace #tab-dashboard .ref-card h2,
+body.is-authenticated #workspace #tab-dashboard .ref-bars label,
+body.is-authenticated #workspace #tab-dashboard .ref-insight b {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-welcome p,
+body.is-authenticated #workspace #tab-dashboard .ref-kpi small,
+body.is-authenticated #workspace #tab-dashboard .ref-insight small,
+body.is-authenticated #workspace #tab-dashboard .ref-subtitle {
+  color: #536176 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-card,
+body.is-authenticated #workspace #tab-dashboard .ref-kpi,
+body.is-authenticated #workspace #tab-dashboard .ref-date-card {
+  background: rgba(255,255,255,.94) !important;
+  border-color: #d5deeb !important;
+  box-shadow: var(--studio-shadow) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-card {
+  border-radius: 16px !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-date-card .ref-date {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-icon.mint,
+body.is-authenticated #workspace #tab-dashboard .ref-insight > span {
+  background: #e2fff1 !important;
+  color: #087443 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-icon.blue {
+  background: #e3f0ff !important;
+  color: #1675d1 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-icon.lavender {
+  background: #f0eaff !important;
+  color: #7746e8 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-change {
+  background: #d7fbe8 !important;
+  color: #087443 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-heading-icon {
+  color: #1675d1 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-ring {
+  background: conic-gradient(#1675d1 var(--progress),#c9def5 var(--progress),#c9def5 100%) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-ring:before {
+  background: #fff !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-bars i span,
+body.is-authenticated #workspace #tab-dashboard .ref-subject i b {
+  background: linear-gradient(90deg,#1675d1,#12b9c3) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-feature-hub {
+  background: #f6f9ff !important;
+  border-color: var(--line) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-feature-grid button,
+body.is-authenticated #workspace #tab-dashboard .ref-links button {
+  border-color: var(--line) !important;
+  background: #fff !important;
+  color: #17395b !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-feature-grid button:hover,
+body.is-authenticated #workspace #tab-dashboard .ref-links button:hover {
+  background: #eaf2ff !important;
+  border-color: #9bc4f4 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-analysis-btn {
+  background: #1675d1 !important;
+  color: #fff !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-text-btn {
+  color: #075dc2 !important;
+}
+
+/* Shared website component palette */
+body.is-authenticated #workspace .card,
+body.is-authenticated #workspace .panel,
+body.is-authenticated #workspace .dash-panel,
+body.is-authenticated #workspace .dash-metric,
+body.is-authenticated #workspace .stat {
+  border-color: var(--line) !important;
+}
+body.is-authenticated #workspace button:not(.tab):not(.ref-profile-menu button),
+body.is-authenticated #workspace .btn-primary {
+  accent-color: var(--blue);
+}
+body.is-authenticated #workspace input[type="checkbox"],
+body.is-authenticated #workspace input[type="radio"] {
+  accent-color: var(--blue) !important;
+}
+body.is-authenticated #workspace a {
+  color: #075dc2;
+}
+body.is-authenticated #workspace :where(button,input,select,textarea,a):focus-visible {
+  outline: 3px solid rgba(22,117,209,.28) !important;
+  outline-offset: 2px !important;
+}
+
+/* Telegram Mini App — same approved palette, retaining its compact mobile layout. */
+body.telegram-mini-app {
+  color-scheme: light;
+  --ink: #111b2d;
+  --muted: #64748b;
+  --blue: #1675d1;
+  --navy: #071d34;
+  --navy2: #0c3154;
+  --line: #dbe4ef;
+  --surface: #fff;
+  background: linear-gradient(155deg,#e8effa 0%,#f7f9ff 58%,#eaf2ff 100%) !important;
+  color: var(--ink) !important;
+  font-family: Inter,system-ui,-apple-system,"Segoe UI",sans-serif !important;
+}
+body.telegram-mini-app main { max-width: 760px; }
+body.telegram-mini-app .hero {
+  background: linear-gradient(120deg,#06182d 0%,#071d34 48%,#0c3154 100%) !important;
+  border: 1px solid #173f63 !important;
+  color: #fff !important;
+  box-shadow: 0 12px 32px rgba(7,29,52,.16) !important;
+}
+body.telegram-mini-app .hero h1,
+body.telegram-mini-app .hero p { color: #fff !important; }
+body.telegram-mini-app .hero .eyebrow { color: #bfdbfe !important; }
+body.telegram-mini-app .card {
+  background: rgba(255,255,255,.96) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  color: var(--ink) !important;
+  box-shadow: var(--studio-shadow) !important;
+}
+body.telegram-mini-app .card h2 { color: var(--ink) !important; }
+body.telegram-mini-app .btn,
+body.telegram-mini-app button,
+body.telegram-mini-app .primary {
+  background: var(--blue) !important;
+  color: #fff !important;
+  border-color: var(--blue) !important;
+  border-radius: 10px !important;
+}
+body.telegram-mini-app .btn.alt,
+body.telegram-mini-app button.secondary,
+body.telegram-mini-app .secondary {
+  background: #e8f1fc !important;
+  color: #155b9b !important;
+  border: 1px solid #c7d5e8 !important;
+}
+body.telegram-mini-app .btn.coral { background: #0c3154 !important; }
+body.telegram-mini-app input,
+body.telegram-mini-app select,
+body.telegram-mini-app textarea {
+  background: #fff !important;
+  color: var(--ink) !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 9px !important;
+}
+body.telegram-mini-app .task { border-color: #e5eaf1 !important; }
+body.telegram-mini-app .task input { accent-color: var(--blue) !important; }
+body.telegram-mini-app .task.readonly {
+  cursor: pointer;
+  border: 1px solid #c7d5e8 !important;
+  border-radius: 11px !important;
+  background: #f6f9ff !important;
+  padding: 12px !important;
+}
+body.telegram-mini-app .task.readonly input {
+  accent-color: var(--blue) !important;
+  cursor: pointer;
+}
+body.telegram-mini-app .task.readonly .lock-note { color: var(--muted) !important; }
+body.telegram-mini-app .progress { background: #e5eaf1 !important; }
+body.telegram-mini-app .progress i { background: linear-gradient(90deg,#1675d1,#12b9c3) !important; }
+body.telegram-mini-app .status {
+  background: #eaf2ff !important;
+  border: 1px solid #c7d5e8 !important;
+  color: #17395b !important;
+}
+body.telegram-mini-app .status.error {
+  background: #fff1f0 !important;
+  border-color: #fecaca !important;
+  color: #991b1b !important;
+}
+body.telegram-mini-app a { color: #075dc2 !important; }
+body.telegram-mini-app :where(button,input,select,textarea,a,[role="button"]):focus-visible {
+  outline: 3px solid rgba(22,117,209,.28) !important;
+  outline-offset: 2px !important;
+}
+@media (max-width: 520px) {
+  body.telegram-mini-app { padding-left: 12px; padding-right: 12px; }
+  body.telegram-mini-app .hero { border-radius: 16px !important; }
+  body.telegram-mini-app .card { border-radius: 14px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.telegram-mini-app *, body.telegram-mini-app *::before, body.telegram-mini-app *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

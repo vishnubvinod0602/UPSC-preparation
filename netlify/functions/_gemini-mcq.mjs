@@ -14,10 +14,11 @@ const RESPONSE_SCHEMA = {
           concept: { type: "STRING" },
           conceptTag: { type: "STRING" },
           difficulty: { type: "STRING", enum: ["Hard", "Easy", "UPSC-level"] },
+          upscCategory: { type: "STRING", enum: ["UPSC HARD", "UPSC EASY", "UPSC PYQ HARD", "UPSC PYQ EASY", "UPSC expected level", "Not applicable"] },
           explanation: { type: "STRING" },
           distractorMisconceptions: { type: "ARRAY", items: { type: "STRING" } }
         },
-        required: ["stem", "options", "correctIndex", "concept", "conceptTag", "difficulty", "explanation", "distractorMisconceptions"]
+        required: ["stem", "options", "correctIndex", "concept", "conceptTag", "difficulty", "upscCategory", "explanation", "distractorMisconceptions"]
       }
     }
   },
@@ -46,12 +47,13 @@ function cleanQuestion(q, index) {
   const concept = String(q.concept || "").trim();
   const conceptTag = String(q.conceptTag || "").trim();
   const difficulty = String(q.difficulty || "").trim();
+  const upscCategory = String(q.upscCategory || "Not applicable").trim();
   const explanation = String(q.explanation || "").trim();
   const distractorMisconceptions = Array.isArray(q.distractorMisconceptions) ? q.distractorMisconceptions.map(x => String(x || "").trim()) : [];
   if (stem.length < 25 || stem.length > 1800 || options.length !== 4 || options.some(x => !x || x.length > 500) || new Set(options.map(x => x.toLowerCase())).size !== 4 || typeof correctIndex !== "number" || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3 || !concept || concept.length > 240 || !conceptTag || conceptTag.length > 100 || !["Hard", "Easy", "UPSC-level"].includes(difficulty) || !explanation || explanation.length > 1600 || distractorMisconceptions.length !== 4) {
     throw new Error(`Gemini returned an incomplete or malformed question (${index + 1}). Please generate again.`);
   }
-  return { stem, options, correctIndex, concept, conceptTag, difficulty, explanation, distractorMisconceptions };
+  return { stem, options, correctIndex, concept, conceptTag, difficulty, upscCategory, explanation, distractorMisconceptions };
 }
 
 export function validateGeneratedQuestions(data, expectedCount, expectedDifficultyCounts = null) {
@@ -61,6 +63,11 @@ export function validateGeneratedQuestions(data, expectedCount, expectedDifficul
   if (expectedDifficultyCounts) {
     const actual = cleaned.reduce((counts, q) => { counts[q.difficulty] = (counts[q.difficulty] || 0) + 1; return counts; }, { Hard: 0, Easy: 0, "UPSC-level": 0 });
     for (const key of ["Hard", "Easy", "UPSC-level"]) if (actual[key] !== Number(expectedDifficultyCounts[key] || 0)) throw new Error(`Gemini difficulty distribution mismatch for ${key}: expected ${Number(expectedDifficultyCounts[key] || 0)}, received ${actual[key]}.`);
+    if (Number(expectedDifficultyCounts["UPSC-level"] || 0) === 5) {
+      const required = ["UPSC HARD", "UPSC EASY", "UPSC PYQ HARD", "UPSC PYQ EASY", "UPSC expected level"];
+      const counts = Object.fromEntries(required.map(label => [label, cleaned.filter(q => q.difficulty === "UPSC-level" && q.upscCategory === label).length]));
+      for (const label of required) if (counts[label] !== 1) throw new Error(`UPSC-level subtype distribution mismatch for ${label}: expected 1, received ${counts[label]}.`);
+    }
   }
   return cleaned;
 }
@@ -113,6 +120,7 @@ DIFFICULTY DISTRIBUTION REQUIRED FOR THIS BATCH (exact counts):
 - Easy: ${Number(plan.difficultyCounts?.Easy) || 0}
 - UPSC-level: ${Number(plan.difficultyCounts?.["UPSC-level"]) || 0}
 Every question must include its difficulty field using exactly one of: Hard, Easy, UPSC-level. Do not substitute one category for another.
+For the exactly 5 questions whose difficulty is UPSC-level, assign the field upscCategory with exactly one each of these labels: "UPSC HARD", "UPSC EASY", "UPSC PYQ HARD", "UPSC PYQ EASY", and "UPSC expected level". Each label must appear exactly once in this batch. For Hard and Easy questions, set upscCategory to "Not applicable".
 
 ASSESSMENT PURPOSE:
 - Questions must diagnose conceptual understanding and distinguish closely related concepts, not reward keyword memorisation or trivial fact recall.

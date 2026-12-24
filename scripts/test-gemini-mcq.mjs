@@ -18,17 +18,18 @@ const q = {
   concept: "Collective responsibility",
   conceptTag: "Parliamentary accountability",
   difficulty: "UPSC-level",
+  upscCategory: "UPSC HARD",
   explanation: "The Council of Ministers is collectively responsible to the Lok Sabha.",
   distractorMisconceptions: ["Misconception A", "Correct concept.", "Misconception C", "Misconception D"]
 };
-assert.equal(validateGeneratedQuestions({ questions: Array.from({length:10},()=>q) }, 10).length, 10);
+assert.equal(validateGeneratedQuestions({ questions: Array.from({length:10},(_,i)=>({...q,upscCategory:["UPSC HARD","UPSC EASY","UPSC PYQ HARD","UPSC PYQ EASY","UPSC expected level"][i%5]})) }, 10).length, 10);
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(0), {Hard:3,Easy:2,"UPSC-level":5});
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(10), {Hard:3,Easy:2,"UPSC-level":5});
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(20), {Hard:3,Easy:2,"UPSC-level":5});
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(30), {Hard:1,Easy:4,"UPSC-level":5});
 const totalMix=[0,10,20,30].map(getGeminiBankBatchDifficultyCounts).reduce((a,b)=>{Object.keys(a).forEach(k=>a[k]+=b[k]);return a;},{Hard:0,Easy:0,"UPSC-level":0});
 assert.deepEqual(totalMix,{Hard:10,Easy:10,"UPSC-level":20});
-const mixedQuestions=[...Array.from({length:3},()=>({...q,difficulty:"Hard"})),...Array.from({length:2},()=>({...q,difficulty:"Easy"})),...Array.from({length:5},()=>({...q,difficulty:"UPSC-level"}))];
+const mixedQuestions=[...Array.from({length:3},()=>({...q,difficulty:"Hard",upscCategory:"Not applicable"})),...Array.from({length:2},()=>({...q,difficulty:"Easy",upscCategory:"Not applicable"})),...Array.from({length:5},(_,i)=>({...q,difficulty:"UPSC-level",upscCategory:["UPSC HARD","UPSC EASY","UPSC PYQ HARD","UPSC PYQ EASY","UPSC expected level"][i]}))];
 assert.equal(validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:3,Easy:2,"UPSC-level":5}).length,10);
 assert.throws(()=>validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:2,Easy:3,"UPSC-level":5}),/difficulty distribution mismatch/);
 assert.throws(()=>getGeminiBankBatchDifficultyCounts(5),/four validated batches/);
@@ -70,7 +71,7 @@ assert.match(appsScriptSource, /groups.keys\(\)\)\.sort\(\(a,b\)=>a-b\)/);
 assert.match(appsScriptSource, /globalUse\.set\(index,\(globalUse\.get\(index\)\|\|0\)\+1\)/);
 assert.match(appsScriptSource, /groups.keys\(\)\)\.sort\(\(a,b\)=>a-b\)/);
 assert.match(appsScriptSource, /GEMINI_MCQ_CLAIMS/);
-assert.match(appsScriptSource, /difficulty-bank-v2/);
+assert.match(appsScriptSource, /difficulty-bank-v3/);
 assert.match(appsScriptSource, /setDifficultyCounts/);
 assert.match(appsScriptSource, /questions.length!==10/);
 assert.match(appsScriptSource, /expectedExisting!==existing/);
@@ -102,6 +103,8 @@ assert.match(schedulerSource, /mixValid/);
 assert.match(schedulerSource, /UPSC DAILY QUESTION BANK UPDATE COMPLETE/);
 assert.match(geminiSource, /UPSC CSE Prelims 2026 paper/);
 assert.match(geminiSource, /difficulty: \{ type: "STRING", enum: \["Hard", "Easy", "UPSC-level"\] \}/);
+assert.match(geminiSource, /upscCategory/);
+assert.match(htmlSource, /upscCategory/);
 assert.match(schedulerSource, /saveGeminiMcqPool/);
 assert.match(schedulerSource, /sendReadyNotification\(planDate,plan,count,mix\)/);
 assert.match(schedulerSource, /sendSetOneAvailableNotification/);
@@ -144,3 +147,15 @@ assert.match(appsScriptSource, /GEMINI_MCQ_LOGS/);
 assert.match(schedulerSource, /appendGeminiMcqLog/);
 assert.match(apiSource, /appendGeminiMcqLog/);
 console.log("Gemini shared question bank, anytime student batches, admin logs, midnight scheduler, retries, Telegram completion and error alerts checks passed.");
+
+// A new bank identity is created each IST date, even if the planner date is unchanged.
+assert.match(appsScriptSource, /difficulty-bank-v3.*revisionDate/);
+assert.match(apiSource, /revisionDate:currentIndiaIsoDate\(\)/);
+
+// Daily revision handover: students keep using the last complete bank until a new 40-question bank is activated.
+assert.match(appsScriptSource, /GEMINI_MCQ_ACTIVE_POOL/);
+assert.match(appsScriptSource, /function activateGeminiMcqPool_\(args\)/);
+assert.match(appsScriptSource, /stats\.complete/);
+assert.match(apiSource, /appsScript\("claimGeminiMcqBatch"/);
+assert.match(schedulerSource, /activateGeminiMcqPool/);
+assert.match(schedulerSource, /bank_activation/);

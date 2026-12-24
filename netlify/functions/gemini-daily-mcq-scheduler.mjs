@@ -124,7 +124,9 @@ export async function runGeminiDailyMcqScheduler(){
       return jsonResult(200,{ok:true,pending:true,reason:"No current or upcoming study plan is published yet.",date});
     }
     const planDate=String(plan.date||date);
-    const context={day:Number(plan.day),date:planDate,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
+    // A separate revision date creates a fresh daily bank even when the same
+    // upcoming planner row remains active for several calendar days.
+    const context={day:Number(plan.day),date:planDate,revisionDate:date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
@@ -133,7 +135,7 @@ export async function runGeminiDailyMcqScheduler(){
     if(bankCount>=10){
       const existingMix=pool.difficultyCounts||{};
       if(Number(existingMix.Hard)>=3&&Number(existingMix.Easy)>=2&&Number(existingMix["UPSC-level"])>=5){
-        const setOneKey=`gemini_mcq_set1_ready_${planDate}`;
+        const setOneKey=`gemini_mcq_set1_ready_${date}_${planDate}`;
         try{
           const setOneClaim=await appsScript("claimNotification",[setOneKey]);
           if(setOneClaim.claimed){
@@ -183,7 +185,7 @@ export async function runGeminiDailyMcqScheduler(){
     // Publish the group notice as soon as Set 1 is complete; do not wait for all 40.
     const setOneReady=count>=10&&Number(mix.Hard)>=3&&Number(mix.Easy)>=2&&Number(mix["UPSC-level"])>=5;
     if(setOneReady){
-      const setOneKey=`gemini_mcq_set1_ready_${planDate}`;
+      const setOneKey=`gemini_mcq_set1_ready_${date}_${planDate}`;
       try{
         const setOneClaim=await appsScript("claimNotification",[setOneKey]);
         if(setOneClaim.claimed){
@@ -206,8 +208,13 @@ export async function runGeminiDailyMcqScheduler(){
       return jsonResult(200,{ok:true,pending:true,bankCount:count,required:TARGET_COUNT,date});
     }
 
+    stage="activate newly completed question bank";
+    const activation=await appsScript("activateGeminiMcqPool",[context]);
+    if(activation.activated!==true||activation.count!==TARGET_COUNT)throw new Error("The new question bank was not confirmed active; the previous active bank remains available to students.");
+    await logGeminiEvent({date,event:"bank_activation",status:"success",questionsSaved:TARGET_COUNT,detail:`New ${date} revision for study-plan date ${planDate} is fully validated and is now active. The previous bank was retained until this activation.`});
+
     stage="send Telegram completion notification";
-    const noticeKey=`gemini_mcq_ready_${planDate}`;
+    const noticeKey=`gemini_mcq_ready_${date}_${planDate}`;
     const claim=await appsScript("claimNotification",[noticeKey]);
     if(claim.claimed){
       await sendReadyNotification(planDate,plan,count,mix);

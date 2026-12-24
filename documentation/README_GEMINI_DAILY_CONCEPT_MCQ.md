@@ -60,7 +60,7 @@ migration or setup function is needed.
 
 ## Difficulty-controlled bank and student sets (v149)
 
-Every daily bank is a new versioned pool (difficulty-bank-v2) and is built in
+Every daily bank is a new versioned pool (difficulty-bank-v3), keyed separately by the India calendar revision date and the selected planner date and is built in
 four validated Gemini batches. The final bank must contain exactly 10 Hard,
 10 Easy and 20 UPSC-level questions before the readiness notification is sent.
 Every generated question must include a validated `difficulty` field. Easy
