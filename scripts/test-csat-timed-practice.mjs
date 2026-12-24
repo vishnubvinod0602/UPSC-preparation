@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { validateCsatSet } from '../netlify/functions/_gemini-csat.mjs';
+const question=(section,i,extra={})=>({section,stem:`${section} question ${i+1}?`,options:['A','B','C','D'],correctIndex:i%4,explanation:'The evidence and reasoning support this answer.',...extra});
+const good={conceptTitle:'Current affairs and public policy',currentAffairsConcept:'A sufficiently detailed current-affairs-linked concept note discussing public policy, institutional accountability, evidence, governance and how to interpret claims and data for UPSC Prelims and CSAT. '.repeat(2),passages:[0,1].map(i=>({text:`Passage ${i+1}: A sufficiently long passage explaining a current-affairs issue through evidence, institutions, public accountability and careful interpretation. `.repeat(3),question:question('Passage Comprehension',i,{passageIndex:i})})),questions:[...Array.from({length:5},(_,i)=>question('Logical Reasoning',i)),...Array.from({length:3},(_,i)=>question('Quantitative Aptitude',i))]};
+const clean=validateCsatSet(good);assert.equal(clean.questions.length,10);assert.equal(clean.passages.length,2);assert.equal(clean.questions.filter(q=>q.section==='Passage Comprehension').length,2);assert.equal(clean.questions.filter(q=>q.section==='Logical Reasoning').length,5);assert.equal(clean.questions.filter(q=>q.section==='Quantitative Aptitude').length,3);assert.equal(new Set(clean.questions.map(q=>q.id)).size,10);
+assert.throws(()=>validateCsatSet({...good,questions:good.questions.slice(1)}),/incomplete/);
+assert.throws(()=>validateCsatSet({...good,questions:good.questions.map((q,i)=>i===7?{...q,section:'Logical Reasoning'}:q)}),/mix/);
+const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+for(const text of ['CSAT MCQ Concept day detected','isCsatMcqConceptDay','Start 30-minute Daily CSAT','startDailyCsatChallenge','submitDailyCsatChallenge','currentAffairsConcept','Two current-affairs-linked reading passages'])assert.ok(html.includes(text),`missing UI integration: ${text}`);
+const api=await readFile(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');assert.match(api,/action === "generateDailyCsatSet"/);assert.match(api,/currentAffairsConcept:generated.currentAffairsConcept/);
+console.log('Daily planner CSAT mode, current-affairs concept, 2 passage + 5 logical + 3 quantitative distribution, 30-minute timer, API route and UI integration passed.');

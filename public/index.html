@@ -2723,6 +2723,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   <div class="notice"><b>40-question shared bank · five-category balance</b><br>The server prepares and validates the complete 40-question bank in the background. It becomes available to students only after all 40 questions pass validation and the bank is activated. Every 10-question set contains exactly 2 Easy, 2 Hard, 2 UPSC PYQ Easy, 2 UPSC PYQ Hard and 2 UPSC 2027 Expected Level questions. Each four-set cycle covers all 40 questions without repeats. After completing the cycle, students can start another cycle from the same bank as often as they want.</div>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
+<div class="notice" id="dailyCsatPlannerMode" hidden><b>CSAT MCQ Concept day detected</b><br>Daily concept: current affairs relevant to UPSC Prelims and CSAT. The daily 30-minute challenge contains 2 reading passages with 1 question each, 5 logical-reasoning questions and 3 quantitative-aptitude questions (10 total).</div>
 <div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
 <div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button">Get 10 concept questions</button></div>
 <div class="muted" id="dailyMcqStatus" role="status" aria-live="polite"></div>
@@ -2883,6 +2884,14 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="card">
 <h2>Daily CSAT practice</h2>
 <p class="muted">Target: 30 minutes every day throughout the preparation period, including the full-length test phase.</p>
+<div class="card" id="csatTimedPractice" style="border:1px solid #d9e5f4;background:#f8fbff;margin:14px 0">
+  <div class="topline" style="align-items:center;gap:12px;flex-wrap:wrap"><div><span class="section-kicker">30-MINUTE DAILY CHALLENGE</span><h3 style="margin:4px 0">UPSC CSAT timed practice</h3></div><span class="pill badge" id="csatTimedTimer" aria-live="off">30:00</span></div>
+  <p class="muted">Two current-affairs-linked reading passages with one question each · 5 logical reasoning questions · 3 quantitative aptitude questions. Ten questions in 30 minutes.</p>
+  <p class="muted">Questions are AI-generated in the style of UPSC CSAT previous-year questions; they are not presented as verbatim official PYQs.</p>
+  <div class="actions"><button class="btn btn-primary" id="csatTimedStart" onclick="startDailyCsatChallenge()" type="button">Generate today's 30-minute · 10-question set</button><button class="btn btn-subtle-neutral" id="csatTimedSubmit" onclick="submitDailyCsatChallenge(false)" type="button" disabled>Submit answers</button></div>
+  <div id="csatTimedStatus" class="muted" role="status" aria-live="polite"></div>
+  <div id="csatTimedWorkspace"></div>
+</div>
 <div class="grid">
 <div><label>Date</label><input aria-label="Date" class="form-control" id="cDate" type="date"/></div>
 <div><label>Practice minutes</label><input aria-label="Practice minutes" class="form-control" id="cMinutes" min="0" type="number" value="30"/></div>
@@ -4455,6 +4464,46 @@ async function saveMock() {
 async function saveError() {
   await createRecord('error',{date:document.getElementById('eDate').value,subject:document.getElementById('eSubject').value,topic:document.getElementById('eTopic').value,question:document.getElementById('eQuestion').value,type:document.getElementById('eType').value,revisit:document.getElementById('eRevisit').value,why:document.getElementById('eWhy').value,rule:document.getElementById('eRule').value,resolved:false,resolutionNotes:''},'errorStatus');
 }
+let dailyCsatChallenge=null, dailyCsatTimerHandle=null, dailyCsatDeadline=0, dailyCsatSubmitted=false, dailyCsatTarget='csatTimedWorkspace';
+function formatCsatTime(seconds){const n=Math.max(0,Math.floor(seconds));return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;}
+function updateDailyCsatTimer(){const left=Math.max(0,Math.ceil((dailyCsatDeadline-Date.now())/1000));const node=document.getElementById('csatTimedTimer');if(node&&dailyCsatTarget==='csatTimedWorkspace')node.textContent=formatCsatTime(left);const inlineTimer=document.getElementById('dailyCsatInlineTimer');if(inlineTimer&&dailyCsatTarget==='dailyMcqQuiz')inlineTimer.textContent=formatCsatTime(left);if(left<=0&&dailyCsatChallenge&&!dailyCsatSubmitted){clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;submitDailyCsatChallenge(true);}}
+async function startDailyCsatChallenge(context={}){
+  const button=document.getElementById('csatTimedStart'),status=document.getElementById(context.target==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus'),workspace=document.getElementById(context.target||'csatTimedWorkspace');
+  if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatChallenge=null;dailyCsatSubmitted=false;dailyCsatTarget=context.target||'csatTimedWorkspace';
+  if(dailyCsatTarget==='csatTimedWorkspace'){button.disabled=true;status.textContent='Generating your current-affairs concept and 10-question CSAT set…';}else{status.textContent='Generating the current-affairs concept and your 10-question timed CSAT set…';}
+  workspace.innerHTML='';
+  try{
+    const date=context.date||today();const result=await gas('generateDailyCsatSet',{date,subject:context.subject||'CSAT MCQ Concept',focus:context.focus||'Current affairs relevant to UPSC and CSAT'});
+    if(!result||result.ok!==true||!Array.isArray(result.questions)||result.questions.length!==10||!Array.isArray(result.passages)||result.passages.length!==2)throw new Error('The server did not return the complete validated 10-question set.');
+    dailyCsatChallenge={date,conceptTitle:result.conceptTitle,currentAffairsConcept:result.currentAffairsConcept,passages:result.passages,questions:result.questions,sourceLabel:result.sourceLabel||'UPSC CSAT PYQ-style practice',plannerDay:context.plannerDay||null};
+    renderDailyCsatChallenge();dailyCsatDeadline=Date.now()+30*60*1000;updateDailyCsatTimer();dailyCsatTimerHandle=setInterval(updateDailyCsatTimer,1000);
+    if(dailyCsatTarget==='csatTimedWorkspace'){document.getElementById('csatTimedSubmit').disabled=false;button.disabled=true;status.textContent='Your 30-minute attempt has started. Answers and explanations will be revealed after submission.';button.textContent='Generate a new set';}
+    else status.textContent='Your 30-minute Daily CSAT attempt has started. Submit within the countdown; explanations appear after submission.';
+  }catch(error){status.textContent='Could not start practice: '+(error.message||'Unknown error');}
+  finally{if(dailyCsatTarget==='csatTimedWorkspace')button.disabled=!!dailyCsatChallenge&&!dailyCsatSubmitted;}
+}
+function renderDailyCsatChallenge(){
+  const host=document.getElementById(dailyCsatTarget);if(!host||!dailyCsatChallenge)return;
+  const passageCards=dailyCsatChallenge.passages.map((p,pi)=>{const q=p.question;const index=dailyCsatChallenge.questions.findIndex(x=>x.id===q.id);return `<article class="entry" data-csat-question="${index}"><b>Reading passage ${pi+1}</b><p style="white-space:pre-wrap">${esc(p.text)}</p><p><b>Question ${index+1}.</b> ${esc(q.stem)}</p><div>${q.options.map((option,oi)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}" style="margin-top:4px"><span>${String.fromCharCode(65+oi)}. ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></article>`;}).join('');
+  const groups=[['Logical Reasoning','Logical reasoning'],['Quantitative Aptitude','Quantitative aptitude']];
+  const remaining=groups.map(([key,label])=>`<h3 style="margin:16px 0 8px">${label}</h3>`+dailyCsatChallenge.questions.map((q,index)=>q.section!==key?'':`<article class="entry" data-csat-question="${index}"><div class="topline"><b>Question ${index+1}</b><span class="muted">${label}</span></div><p>${esc(q.stem)}</p><div>${q.options.map((option,oi)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}" style="margin-top:4px"><span>${String.fromCharCode(65+oi)}. ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></article>`).join('')).join('');
+  const controls=dailyCsatTarget==='csatTimedWorkspace'?'':'<span class="pill badge" id="dailyCsatInlineTimer">30:00</span><button class="btn btn-subtle-neutral" type="button" onclick="submitDailyCsatChallenge(false)">Submit answers</button>';
+  host.innerHTML=`<div class="entry"><div class="topline"><div><span class="section-kicker">CURRENT AFFAIRS CONCEPT</span><h3>${esc(dailyCsatChallenge.conceptTitle)}</h3></div>${controls}</div><p style="white-space:pre-wrap">${esc(dailyCsatChallenge.currentAffairsConcept)}</p><p class="muted">10 questions · 2 passage questions · 5 logical reasoning · 3 quantitative aptitude · 30 minutes</p></div>${passageCards}${remaining}`;
+}
+async function submitDailyCsatChallenge(autoSubmit=false){
+  if(!dailyCsatChallenge||dailyCsatSubmitted)return;dailyCsatSubmitted=true;if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;
+  const answers=dailyCsatChallenge.questions.map((q,index)=>{const selected=document.querySelector(`input[name="dailyCsatAnswer${index}"]:checked`);return selected?Number(selected.value):null;});
+  const correct=answers.reduce((n,a,i)=>n+(a===dailyCsatChallenge.questions[i].correctIndex?1:0),0),attempted=answers.filter(a=>a!==null).length;
+  dailyCsatChallenge.questions.forEach((q,index)=>{const article=document.querySelector(`[data-csat-question="${index}"]`);article?.querySelectorAll('input').forEach(input=>input.disabled=true);const feedback=document.getElementById(`dailyCsatFeedback${index}`);if(feedback)feedback.innerHTML=`<p><b>${answers[index]===q.correctIndex?'Correct':'Incorrect / Not attempted'} · Answer: ${String.fromCharCode(65+q.correctIndex)}</b></p><p>${esc(q.explanation)}</p>`;});
+  const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');if(dailyCsatTarget==='csatTimedWorkspace'){document.getElementById('csatTimedSubmit').disabled=true;document.getElementById('csatTimedStart').disabled=false;document.getElementById('csatTimedTimer').textContent=autoSubmit?'00:00':document.getElementById('csatTimedTimer').textContent;}else{const t=document.getElementById('dailyCsatInlineTimer');if(t&&autoSubmit)t.textContent='00:00';}
+  if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Daily CSAT result: ${correct}/10 correct · ${attempted}/10 attempted · ${30-Math.ceil(Math.max(0,dailyCsatDeadline-Date.now())/60000)} minutes elapsed.`;
+  const details=dailyCsatChallenge.questions.map((q,i)=>({section:q.section,passageIndex:q.passageIndex??null,question:q.stem,options:q.options,selectedIndex:answers[i],correctIndex:q.correctIndex,explanation:q.explanation}));
+  const minutes=Math.min(30,Math.max(1,Math.ceil((Date.now()-(dailyCsatDeadline-30*60*1000))/60000)));
+  const attemptSaved=await createRecord('csat',{date:dailyCsatChallenge.date,minutes,area:'Daily planner · Current affairs concept + timed UPSC CSAT',plannerDay:dailyCsatChallenge.plannerDay,conceptTitle:dailyCsatChallenge.conceptTitle,currentAffairsConcept:dailyCsatChallenge.currentAffairsConcept,passages:dailyCsatChallenge.passages.map(p=>p.text),attempted,correct,wrong:attempted-correct,unattempted:10-attempted,sourceLabel:dailyCsatChallenge.sourceLabel,questions:details,autoSubmitted:!!autoSubmit,notes:`30-minute daily CSAT · ${correct}/10 correct`},status?.id||'csatStatus');
+  if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Saved result: ${correct}/10 correct · ${attempted}/10 attempted.`;
+  if(dailyCsatTarget==='dailyMcqQuiz'&&attemptSaved){try{const existing=dailyMcqChecklistRecordForToday();const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date:today(),completed:true,task:'Daily Concept MCQ · CSAT',planDate:dailyCsatChallenge.date,planDay:dailyCsatChallenge.plannerDay,subject:'CSAT MCQ Concept',topic:dailyCsatChallenge.conceptTitle,score:correct,attempted:10,completedAt:new Date().toISOString()};if(existing)await replaceRecord(existing,data);else{const encrypted=await encryptPayload(data);const saved=await gas('saveRecord',{recordType:'progress',...encrypted});if(!saved?.ok||!saved.recordId)throw new Error('Checklist save was not confirmed.');}await refreshAll({throwOnError:true});renderDailyMcqChecklist();}catch(e){console.warn('Daily CSAT checklist mirror failed; CSAT attempt remains saved:',e);}}
+}
+
 async function saveCsat() {
   const attempted=num('cAttempted'),correct=num('cCorrect');
   if(correct>attempted) return setText('csatStatus','Correct cannot exceed attempted.');
@@ -5974,6 +6023,7 @@ async function refreshDailyMcqQuota(){
   host.className='notice';host.textContent='40 questions are prepared in advance each day. Start or resume whenever you like; attempt 10 at a time and request more after finishing a batch.';
 }
 
+function isCsatMcqConceptDay(day){return /csat\s*mcq\s*concept/i.test([day?.subject,day?.focus,day?.phase].filter(Boolean).join(' '));}
 function getDailyMcqPlanDay() {
   const date=document.getElementById('dailyMcqDate')?.value||'';
   return build108DayPlan().find(item=>item.date===date)||null;
@@ -5981,6 +6031,8 @@ function getDailyMcqPlanDay() {
 function updateDailyMcqPlanContext() {
   const host=document.getElementById('dailyMcqPlanContext');if(!host)return;
   const item=getDailyMcqPlanDay();
+  const csatMode=!!item&&isCsatMcqConceptDay(item);const csatNotice=document.getElementById('dailyCsatPlannerMode');if(csatNotice)csatNotice.hidden=!csatMode;
+  const button=document.getElementById('generateDailyMcqButton');if(button)button.textContent=csatMode?'Start 30-minute Daily CSAT · 10 questions':'Get 10 concept questions';
   if(!item){host.className='notice warn';host.textContent='This date is not part of the current 108-day plan. Choose one of the scheduled dates.';return;}
   host.className='notice';
   host.innerHTML=`<b>Day ${Number(item.day)} · ${esc(item.date)}</b><br><b>Subject:</b> ${esc(item.subject||'—')}<br><b>Today's focus:</b> ${esc(item.focus||'—')}<br><span class="muted">${esc(item.phase||'')}</span>`;
@@ -5998,6 +6050,7 @@ async function generateDailyConceptMcqs() {
     if(!button || !status || !host) throw new Error('The Daily MCQ page is missing a required interface element. Please refresh the page.');
     const day=getDailyMcqPlanDay();
     if(!day) throw new Error('Choose a valid date in the 108-day plan first.');
+    if(isCsatMcqConceptDay(day)){await startDailyCsatChallenge({date:day.date,subject:day.subject,focus:day.focus,target:'dailyMcqQuiz',plannerDay:day.day});return;}
     status.textContent='Checking the shared question bank.';
     host.innerHTML='';
     dailyMcqSession=null;
@@ -6023,7 +6076,7 @@ async function generateDailyConceptMcqs() {
     if(host && !host.innerHTML) host.innerHTML='<div class="notice warn" role="alert">The question batch could not be loaded. Check the message above and try again.</div>';
     reportSiteOperationalEvent('error','Daily MCQ button action failed',message,'Daily MCQ client action');
   } finally {
-    if(button){button.disabled=false;button.textContent='Get 10 concept questions';}
+    if(button){button.disabled=false;button.textContent=isCsatMcqConceptDay(getDailyMcqPlanDay())?'Start 30-minute Daily CSAT · 10 questions':'Get 10 concept questions';}
     try{await refreshDailyMcqQuota();}catch(quotaError){console.warn('Daily MCQ quota refresh failed:',quotaError);}
   }
 }
@@ -6628,7 +6681,7 @@ function renderCsat() {
   const host=document.getElementById('csatList');host.innerHTML='';
   const rows=[...myRows('csat')].sort((a,b)=>b.data.date.localeCompare(a.data.date));
   if(!rows.length) host.textContent='No CSAT practice recorded yet.';
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${r.data.minutes} minutes · ${esc(r.data.area)}</div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${ownerActions(r)}</div>`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const review=mine(r)&&Array.isArray(r.data.questions)?`<details><summary>Review answers and explanations</summary>${r.data.questions.map((q,i)=>`<div class="entry"><b>Q${i+1} · ${esc(q.section)}</b><p>${esc(q.question)}</p><p class="muted">Your answer: ${q.selectedIndex===null?'Not attempted':String.fromCharCode(65+Number(q.selectedIndex))} · Correct: ${String.fromCharCode(65+Number(q.correctIndex))}</p><p>${esc(q.explanation)}</p></div>`).join('')}</details>`:'';d.innerHTML=`<div class="topline"><span class="pill badge">${esc(ownerName(r.ownerEmail))}</span><span class="muted">${esc(r.data.date)}</span></div><div class="entry-title">${r.data.minutes} minutes · ${esc(r.data.area)}</div><div class="muted">${r.data.attempted} attempted · ${r.data.correct} correct${Number.isFinite(Number(r.data.wrong))?` · ${r.data.wrong} wrong`:''}</div><p>${mine(r)?esc(r.data.notes):'Personal notes are private.'}</p>${review}${ownerActions(r)}`;host.appendChild(d);});
 }
 function ownerActions(r) { return mine(r)?`<div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button><button class="danger btn btn-danger" onclick="deleteOwnRecord('${r.recordId}')">Delete entry</button></div>`:''; }
 async function toggleResolved(id) {

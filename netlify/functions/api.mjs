@@ -1,6 +1,7 @@
 
 import { adapt } from "./_compat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
+import { generateDailyCsatSet } from "./_gemini-csat.mjs";
 import { jwtVerify, SignJWT } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import {
@@ -761,6 +762,14 @@ async function handler(event) {
     }
 
     const user = await sessionUser(event);
+
+    if (action === "generateDailyCsatSet") {
+      const request = args[0] || {};
+      const date = String(request.date || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A valid CSAT practice date is required.");
+      const generated = await generateDailyCsatSet(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-3.8-flash", { date, subject:String(request.subject||"CSAT MCQ Concept"), focus:String(request.focus||"Current affairs relevant to UPSC and CSAT") });
+      return json(200, { ok:true, date, conceptTitle:generated.conceptTitle, currentAffairsConcept:generated.currentAffairsConcept, passages:generated.passages, questions:generated.questions, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs" });
+    }
 
     if (action === "resetDailyMcqProgress") {
       const admin = await requireAdmin(event);
