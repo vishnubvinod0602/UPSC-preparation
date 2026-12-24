@@ -43,6 +43,15 @@ const apiSource = await readFile(new URL("../netlify/functions/api.mjs", import.
 const appsScriptSource = await readFile(new URL("../backend/apps-script/Google_Apps_Script_Backend.gs", import.meta.url), "utf8");
 const htmlSource = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 assert.match(apiSource, /appsScript\("claimGeminiMcqBatch"/);
+assert.match(htmlSource, /window\.generateDailyConceptMcqs=generateDailyConceptMcqs/);
+assert.match(htmlSource, /Explicit Daily MCQ button binding/);
+assert.doesNotMatch(htmlSource, /id="generateDailyMcqButton" type="button" onclick="generateDailyConceptMcqs\(\)"/);
+const mcqHandlerStart = htmlSource.indexOf("async function generateDailyConceptMcqs()");
+const mcqHandlerEnd = htmlSource.indexOf("async function loadMoreDailyMcqBatch", mcqHandlerStart);
+const mcqHandler = htmlSource.slice(mcqHandlerStart, mcqHandlerEnd);
+assert.ok(mcqHandler.indexOf("try {") < mcqHandler.indexOf("getDailyMcqPlanDay()"), "Daily MCQ plan lookup must be inside the visible error-handling path.");
+assert.match(mcqHandler, /Daily MCQ button action failed/);
+
 assert.doesNotMatch(apiSource, /model:\s*generated\.model/, 'API response must not disclose the selected fallback model.');
 const geminiSource = await readFile(new URL("../netlify/functions/_gemini-mcq.mjs", import.meta.url), "utf8");
 assert.match(geminiSource, /candidate\(s\) were attempted/);
@@ -65,6 +74,10 @@ const claimFnEnd = appsScriptSource.indexOf('// Durable scheduler checkpoint', c
 const claimFn = appsScriptSource.slice(claimFnStart, claimFnEnd);
 assert.ok(claimFn.indexOf('if(used.size>=40)') >= 0 && claimFn.indexOf('if(used.size>=40)') < claimFn.indexOf('geminiExpectedBatchMix_(batchNumber*10)'), 'Completed students must be handled before resolving a next batch position.');
 assert.match(claimFn, /exhausted:true/);
+assert.match(claimFn, /const key=requestedKey/);
+assert.doesNotMatch(claimFn, /const key=active&&active\.key\?String\(active\.key\):requestedKey/);
+assert.match(apiSource, /const completed = Math\.max\(0, Math\.min\(40, Number\(batch\.completed\) \|\| 0\)\)/);
+assert.doesNotMatch(apiSource.slice(apiSource.indexOf('if (batch.exhausted === true)'), apiSource.indexOf('if (batch.ready !== true')), /completed:40/);
 assert.match(claimFn, /used\.size%10!==0/);
 assert.match(apiSource, /batch\.exhausted === true/);
 assert.match(htmlSource, /result\.exhausted===true/);

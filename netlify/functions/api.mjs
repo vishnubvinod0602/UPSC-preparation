@@ -777,7 +777,9 @@ async function handler(event) {
       const batch = await appsScript("claimGeminiMcqBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
       if (batch.exhausted === true) {
-        return json(200, { ok:true, ready:false, exhausted:true, date:request.date, day:request.day, completed:40, remaining:0, total:40, bankCount:40, message:"You have completed all 40 questions in this daily MCQ bank." });
+        const completed = Math.max(0, Math.min(40, Number(batch.completed) || 0));
+        const bankCount = Math.max(0, Math.min(40, Number(batch.bankCount) || 0));
+        return json(200, { ok:true, ready:false, exhausted:true, date:request.date, day:request.day, completed, remaining:Math.max(0,40-completed), total:40, bankCount, message:completed===40?"You have completed all 40 questions in this daily MCQ bank.":"Your daily MCQ progress needs to be checked. No questions were marked complete by this response." });
       }
       if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) {
         // The first student request starts the existing server-side scheduler as a

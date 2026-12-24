@@ -2723,7 +2723,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
 <div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
-<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button" onclick="generateDailyConceptMcqs()">Get 10 concept questions</button></div>
+<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button">Get 10 concept questions</button></div>
 <div class="muted" id="dailyMcqStatus" role="status" aria-live="polite"></div>
 <div id="dailyMcqQuiz" aria-live="polite"></div>
 </div>
@@ -5929,11 +5929,21 @@ function updateDailyMcqPlanContext() {
   host.innerHTML=`<b>Day ${Number(item.day)} · ${esc(item.date)}</b><br><b>Subject:</b> ${esc(item.subject||'—')}<br><b>Today's focus:</b> ${esc(item.focus||'—')}<br><span class="muted">${esc(item.phase||'')}</span>`;
 }
 async function generateDailyConceptMcqs() {
-  const button=document.getElementById('generateDailyMcqButton'),status=document.getElementById('dailyMcqStatus'),host=document.getElementById('dailyMcqQuiz');
-  const day=getDailyMcqPlanDay();
-  if(!day){status.textContent='Choose a valid date in the 108-day plan first.';return;}
-  button.disabled=true;button.textContent='Checking question bank…';status.textContent='Checking the shared question bank.';host.innerHTML='';dailyMcqSession=null;
+  const button=document.getElementById('generateDailyMcqButton');
+  const status=document.getElementById('dailyMcqStatus');
+  const host=document.getElementById('dailyMcqQuiz');
+  // Enter the guarded path before reading planner state. Previously the date
+  // lookup ran outside try/catch, so a planner error could leave the button
+  // apparently inert with no learner-visible feedback.
+  if(button){button.disabled=true;button.textContent='Checking question bank…';}
+  if(status)status.textContent='Starting the daily question-bank check…';
   try {
+    if(!button || !status || !host) throw new Error('The Daily MCQ page is missing a required interface element. Please refresh the page.');
+    const day=getDailyMcqPlanDay();
+    if(!day) throw new Error('Choose a valid date in the 108-day plan first.');
+    status.textContent='Checking the shared question bank.';
+    host.innerHTML='';
+    dailyMcqSession=null;
     const request={day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')};
     const result=await gas('generateDailyConceptMcqs',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
@@ -5950,9 +5960,16 @@ async function generateDailyConceptMcqs() {
     status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. ${dailyMcqSession.remaining} questions remain.`;
     renderDailyMcqQuestion();
   } catch(e) {
-    const message=e.message||'Unknown error';status.textContent='Could not load the question batch: '+message+'. Your existing question history is unchanged.';
-  } finally {button.disabled=false;button.textContent='Start 10 questions';await refreshDailyMcqQuota();}
+    const message=String(e&&e.message||e||'Unknown error');
+    if(status)status.textContent='Could not load the question batch: '+message+'. Your existing question history is unchanged.';
+    if(host && !host.innerHTML) host.innerHTML='<div class="notice warn" role="alert">The question batch could not be loaded. Check the message above and try again.</div>';
+    reportSiteOperationalEvent('error','Daily MCQ button action failed',message,'Daily MCQ client action');
+  } finally {
+    if(button){button.disabled=false;button.textContent='Get 10 concept questions';}
+    try{await refreshDailyMcqQuota();}catch(quotaError){console.warn('Daily MCQ quota refresh failed:',quotaError);}
+  }
 }
+window.generateDailyConceptMcqs=generateDailyConceptMcqs;
 async function loadMoreDailyMcqBatch(){
   const s=dailyMcqSession;if(!s||s.loadingMore||!s.submitted||s.remaining<=0)return;
   s.loadingMore=true;
@@ -7397,6 +7414,26 @@ function toggleWorkspaceSidebar(){
   /* Keep the current section's submenu visible after refresh/navigation. */
   const active=nav.querySelector('.tab.active');
   if(active) openContainingGroup(active);
+})();
+</script>
+<script>
+/* Explicit Daily MCQ button binding: do not rely on an inline HTML handler. */
+(function(){
+  const bindDailyMcqButton=()=>{
+    const button=document.getElementById('generateDailyMcqButton');
+    if(!button || button.dataset.dailyMcqBound==='true')return;
+    button.dataset.dailyMcqBound='true';
+    button.addEventListener('click',()=>{
+      if(typeof window.generateDailyConceptMcqs!=='function'){
+        const status=document.getElementById('dailyMcqStatus');
+        if(status)status.textContent='Daily MCQ could not start because its page script did not initialise. Refresh the page and try again.';
+        return;
+      }
+      window.generateDailyConceptMcqs();
+    });
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindDailyMcqButton,{once:true});
+  else bindDailyMcqButton();
 })();
 </script>
 <div aria-labelledby="adminEditorModalTitle" aria-modal="true" class="admin-modal-backdrop" id="adminEditorModalBackdrop" onclick="if(event.target===this)closeAdminEditorModal()" role="dialog">

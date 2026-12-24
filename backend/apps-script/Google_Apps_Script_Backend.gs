@@ -2043,16 +2043,11 @@ function claimGeminiMcqBatch_(user,args){
   const requestedKey=geminiMcqPoolKey_(args[0]),lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),allRows=last>1?pool.getRange(2,1,last-1,4).getValues():[];
-    const props=PropertiesService.getScriptProperties();let active=null;
-    try{active=JSON.parse(props.getProperty("GEMINI_MCQ_ACTIVE_POOL")||"null");}catch(_){}
-    // One-time safe migration: if no active pointer exists, retain the newest
-    // previously completed bank. Never expose a partial staging bank to students.
-    if(!active||!active.key){
-      const groups=new Map();allRows.forEach(r=>{const k=String(r[0]||"");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
-      let best=null;groups.forEach((group,k)=>{const stats=geminiMcqPoolStats_(group);if(stats.complete){const newest=Math.max(...group.map(r=>r[3] instanceof Date?r[3].getTime():0));if(!best||newest>best.newest)best={key:k,newest,stats};}});
-      if(best){active={key:best.key,migratedAt:new Date().toISOString()};props.setProperty("GEMINI_MCQ_ACTIVE_POOL",JSON.stringify(active));}
-    }
-    const key=active&&active.key?String(active.key):requestedKey;
+    // Progress is scoped to the exact requested plan-date bank. The active
+    // pointer is global scheduler metadata and MUST NOT override this key:
+    // doing so can attach a student's claims from another date/topic to the
+    // current request and falsely report a fresh student as exhausted.
+    const key=requestedKey;
     const rows=allRows.filter(r=>String(r[0])===key);
     const bankMix={Hard:0,Easy:0,"UPSC-level":0};
     rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(bankMix,q.difficulty))bankMix[q.difficulty]++;}catch(_){}});
