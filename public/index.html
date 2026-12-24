@@ -6048,8 +6048,14 @@ function renderDailyMcqQuestion() {
       const isSelected=selected===oi;
       const correct=s.submitted&&oi===Number(q.correctIndex);
       const wrong=s.submitted&&isSelected&&!correct;
-      const style=`display:block;width:100%;text-align:left;margin:8px 0;white-space:normal;${correct?'border:2px solid #16834a;background:#edf9f0;':''}${wrong?'border:2px solid #bd3d32;background:#fff0ee;':''}${isSelected&&!s.submitted?'border:2px solid #236b9b;background:#eef6fc;':''}`;
-      return `<button type="button" class="secondary btn btn-subtle-neutral" ${s.submitted?'disabled':''} onclick="selectDailyMcqOption(${qi},${oi})" style="${style}">${String.fromCharCode(65+oi)}. ${esc(option)}${correct?' ✓':''}</button>`;
+      // Keep the student's selected option visibly identifiable after submission,
+      // while separately showing the correct answer when it differs.
+      const selectedStyle=isSelected?'outline:3px solid #236b9b;outline-offset:2px;font-weight:800;box-shadow:0 0 0 2px rgba(35,107,155,.16);':'';
+      const resultStyle=correct?'border:2px solid #16834a;background:#edf9f0;':wrong?'border:2px solid #bd3d32;background:#fff0ee;':(!s.submitted&&isSelected?'border:2px solid #236b9b;background:#eef6fc;':'');
+      const marker=isSelected?(s.submitted?(correct?' · YOUR ANSWER ✓':' · YOUR ANSWER ✕'):' · SELECTED'):'';
+      const correctMarker=s.submitted&&correct&&!isSelected?' · CORRECT ANSWER ✓':'';
+      const style=`display:block;width:100%;text-align:left;margin:8px 0;white-space:normal;${resultStyle}${selectedStyle}`;
+      return `<button type="button" class="secondary btn btn-subtle-neutral" ${s.submitted?'disabled':''} aria-pressed="${isSelected?'true':'false'}" onclick="selectDailyMcqOption(${qi},${oi})" style="${style}">${String.fromCharCode(65+oi)}. ${esc(option)}${marker}${correctMarker}</button>`;
     }).join('');
     let feedback='';
     if(s.submitted){
