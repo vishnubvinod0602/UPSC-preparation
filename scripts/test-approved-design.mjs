@@ -9,13 +9,13 @@ const [site, mini, css, sw] = await Promise.all([
   readFile(join(root, 'public/sw.js'), 'utf8'),
 ]);
 const checks = [
-  [site.includes('/dashdark/upsc-approved-design.css?v=177'), 'Website does not load the approved design stylesheet.'],
-  [mini.includes('/dashdark/upsc-approved-design.css?v=177') && mini.includes('class="telegram-mini-app"'), 'Mini App does not load the approved theme in its scoped body.'],
+  [site.includes('/dashdark/upsc-approved-design.css?v=175'), 'Website does not load the approved design stylesheet.'],
+  [mini.includes('/dashdark/upsc-approved-design.css?v=175') && mini.includes('class="telegram-mini-app"'), 'Mini App does not load the approved theme in its scoped body.'],
   [css.includes('--navy: #071d34') && css.includes('--navy2: #0c3154') && css.includes('--blue: #1675d1'), 'Approved navy and blue design tokens are missing.'],
   [css.includes('body.telegram-mini-app .task.readonly') && css.includes('body.telegram-mini-app .hero'), 'Mini App theme adapter is missing checklist or hero styling.'],
   [mini.includes('Please complete and submit Daily MCQ · Set 1 in the main UPSC Study Website') && mini.includes('e.preventDefault();e.stopPropagation()'), 'Mini App Daily MCQ read-only tap guidance is missing.'],
   [mini.includes("tg.setHeaderColor?.('#071d34')") && mini.includes("tg.setBackgroundColor?.('#edf3fb')"), 'Telegram chrome colours do not match the approved palette.'],
-  [sw.includes('upsc-studio-shell-v177') && sw.includes('/dashdark/upsc-approved-design.css?v=177'), 'Service worker cache version or approved stylesheet precache is missing.'],
+  [sw.includes('upsc-studio-shell-v175') && sw.includes('/dashdark/upsc-approved-design.css?v=175'), 'Service worker cache version or approved stylesheet precache is missing.'],
 ];
 const failures = checks.filter(([ok]) => !ok).map(([, message]) => message);
 if (failures.length) { console.error('Approved design regression failed:\n - ' + failures.join('\n - ')); process.exit(1); }

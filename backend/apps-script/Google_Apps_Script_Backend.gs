@@ -1992,9 +1992,10 @@ function saveGeminiMcqPool_(user,args){
   }finally{lock.releaseLock();}
 }
 function geminiExpectedBatchMix_(existingCount){
-  if(existingCount===0||existingCount===10||existingCount===20)return {Hard:3,Easy:2,"UPSC-level":5};
-  if(existingCount===30)return {Hard:1,Easy:4,"UPSC-level":5};
-  throw new Error("Invalid daily MCQ batch position.");
+  const position=Number(existingCount);
+  if(!Number.isInteger(position)||![0,10,20,30].includes(position))throw new Error("Invalid daily MCQ batch position. Expected the start of batch 1, 2, 3 or 4.");
+  if(position===0||position===10||position===20)return {Hard:3,Easy:2,"UPSC-level":5};
+  return {Hard:1,Easy:4,"UPSC-level":5};
 }
 function geminiMcqPoolStats_(rows){
   const counts={Hard:0,Easy:0,"UPSC-level":0};
@@ -2035,8 +2036,12 @@ function claimGeminiMcqBatch_(user,args){
     const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow(),allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,4).getValues().filter(r=>String(r[1])===key):[];
     const used=new Set(),globalUse=new Map();
     allClaims.forEach(r=>{try{JSON.parse(String(r[2]||"[]")).forEach(value=>{const index=Number(value);if(!Number.isInteger(index))return;globalUse.set(index,(globalUse.get(index)||0)+1);if(String(r[0])===String(user.id))used.add(index);});}catch(_){}});
-    const batchNumber=Math.floor(used.size/10),target=geminiExpectedBatchMix_(batchNumber*10);
-    if(used.size>=40)return {ok:true,ready:true,questions:[],bankCount:40,remaining:0,completed:40,difficultyCounts:bankMix};
+    // A student who has already consumed all four batches is finished. Check
+    // this BEFORE calculating the next batch mix: position 40 is not a valid
+    // generation/claim position and must never be passed to the mix resolver.
+    if(used.size>=40)return {ok:true,ready:false,exhausted:true,bankCount:40,remaining:0,completed:40,setNumber:4,difficultyCounts:bankMix};
+    if(used.size%10!==0)throw new Error("The student's daily MCQ progress checkpoint is incomplete; refusing to claim a misaligned batch.");
+    const batchNumber=used.size/10,target=geminiExpectedBatchMix_(batchNumber*10);
     const requiredCount=(batchNumber+1)*10;
     const expectedAvailable={Hard:0,Easy:0,"UPSC-level":0};
     rows.slice(0,requiredCount).forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(expectedAvailable,q.difficulty))expectedAvailable[q.difficulty]++;}catch(_){}});

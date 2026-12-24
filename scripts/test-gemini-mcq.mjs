@@ -60,6 +60,14 @@ assert.match(geminiSource, /No configured Gemini model candidate was available w
 assert.match(apiSource, /action === "getDailyConceptMcqQuota"/);
 assert.match(appsScriptSource, /function claimGeminiMcqBatch_\(user,args\)/);
 assert.match(appsScriptSource, /geminiExpectedBatchMix_/);
+const claimFnStart = appsScriptSource.indexOf('function claimGeminiMcqBatch_(user,args)');
+const claimFnEnd = appsScriptSource.indexOf('// Durable scheduler checkpoint', claimFnStart);
+const claimFn = appsScriptSource.slice(claimFnStart, claimFnEnd);
+assert.ok(claimFn.indexOf('if(used.size>=40)') >= 0 && claimFn.indexOf('if(used.size>=40)') < claimFn.indexOf('geminiExpectedBatchMix_(batchNumber*10)'), 'Completed students must be handled before resolving a next batch position.');
+assert.match(claimFn, /exhausted:true/);
+assert.match(claimFn, /used\.size%10!==0/);
+assert.match(apiSource, /batch\.exhausted === true/);
+assert.match(htmlSource, /result\.exhausted===true/);
 assert.match(appsScriptSource, /Hard:3,Easy:2,"UPSC-level":5/);
 assert.match(appsScriptSource, /Hard:1,Easy:4,"UPSC-level":5/);
 assert.match(appsScriptSource, /requiredCount=\(batchNumber\+1\)\*10/);

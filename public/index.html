@@ -2380,7 +2380,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   }
 }
 </style>
-<link href="/dashdark/upsc-approved-design.css?v=177" rel="stylesheet"/>
+<link href="/dashdark/upsc-approved-design.css?v=175" rel="stylesheet"/>
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -5937,6 +5937,7 @@ async function generateDailyConceptMcqs() {
     const request={day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')};
     const result=await gas('generateDailyConceptMcqs',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
+    if(result.exhausted===true){status.textContent='You have already completed all 40 questions in today’s MCQ bank. Your progress is saved.';return;}
     if(result.ready!==true){
       const saved=Math.max(0,Number(result.bankCount)||0);
       status.textContent=`Set 1 is not ready yet (${saved}/40 questions saved). Each verified set of 10 will become available as soon as it is validated. Gemini preparation continues in the background until all 40 questions are saved. You can leave this page and return later.`;
@@ -5961,6 +5962,7 @@ async function loadMoreDailyMcqBatch(){
     const request={day:Number(s.day.day),date:s.day.date,phase:String(s.day.phase||''),subject:String(s.day.subject||''),focus:String(s.day.focus||'')};
     const result=await gas('generateDailyConceptMcqs',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
+    if(result.exhausted===true){status.textContent='You have completed all 40 questions in this daily MCQ bank. Your progress is saved.';s.remaining=0;return;}
     if(result.ready!==true){status.textContent=`Set ${Math.max(1,Math.floor(s.completed/10)+1)} is not ready yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Verified sets become available independently as soon as each 10-question batch is validated. Background preparation continues; return later.`;return;}
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
     s.questions=result.questions;s.answers=Array(result.questions.length).fill(null);s.submitted=false;s.score=0;s.answered=0;s.errorsLogged=0;s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;
@@ -6033,10 +6035,7 @@ function renderDailyMcqQuestion() {
     const upscCategory= difficulty==='UPSC-level' ? String(q.upscCategory||q.upscType||q.questionType||'UPSC-level').trim() : '';
     const levelLabel=difficulty==='UPSC-level' ? upscCategory : difficulty;
     const levelColor=difficulty==='Hard'?'#8b2f2f':difficulty==='Easy'?'#24633d':'#245a87';
-    const stemMarkup = stem
-      ? `<div class="daily-mcq-stem" role="heading" aria-level="3" data-question-stem="true" style="display:block!important;position:relative!important;visibility:visible!important;opacity:1!important;height:auto!important;max-height:none!important;overflow:visible!important;clip:auto!important;clip-path:none!important;margin:12px 0 14px!important;padding:12px 14px!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;line-height:1.6!important;font-size:1rem!important;font-weight:600!important;color:var(--text,#1f2937)!important;background:var(--surface-soft,#f3f7fb)!important;border-left:3px solid #1675d1!important;border-radius:6px!important"><span>${esc(stem)}</span></div>`
-      : `<div class="daily-mcq-stem daily-mcq-stem-missing" role="alert" data-question-stem="missing" style="display:block!important;margin:12px 0 14px!important;padding:12px 14px!important;color:#8b2f2f!important;background:#fff3f2!important;border-left:3px solid #bd3d32!important;border-radius:6px!important">Question statement is missing from this saved record. Please report this question so it can be regenerated.</div>`;
-    return `<article class="entry daily-mcq-question-card" style="display:block!important;visibility:visible!important;margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="daily-mcq-level" aria-label="Question level: ${esc(levelLabel)}" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid ${levelColor};color:${levelColor};font-size:.78rem;font-weight:700;white-space:nowrap">${esc(levelLabel)}</span></div>${stemMarkup}${options}${feedback}</article>`;
+    return `<article class="entry daily-mcq-question-card" style="margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="daily-mcq-level" aria-label="Question level: ${esc(levelLabel)}" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid ${levelColor};color:${levelColor};font-size:.78rem;font-weight:700;white-space:nowrap">${esc(levelLabel)}</span></div><p class="daily-mcq-stem" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px 0 14px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:1rem;font-weight:600;color:var(--text,#1f2937);background:var(--surface-soft,#f3f7fb);border-left:3px solid #1675d1;border-radius:6px"><b>${esc(stem||'Question statement is missing from this saved question. Please report it; this question should be regenerated before attempting.')}</b></p>${options}${feedback}</article>`;
   }).join('');
   if(s.submitted){
     const pct=s.answered?Math.round(s.score/s.answered*100):0;

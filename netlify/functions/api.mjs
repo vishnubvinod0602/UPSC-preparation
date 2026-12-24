@@ -776,6 +776,9 @@ async function handler(event) {
       const context = { day:request.day, date:request.date, revisionDate:currentIndiaIsoDate(), phase:request.phase, subject:request.subject, focus:request.focus, count:10 };
       const batch = await appsScript("claimGeminiMcqBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
+      if (batch.exhausted === true) {
+        return json(200, { ok:true, ready:false, exhausted:true, date:request.date, day:request.day, completed:40, remaining:0, total:40, bankCount:40, message:"You have completed all 40 questions in this daily MCQ bank." });
+      }
       if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) {
         // The first student request starts the existing server-side scheduler as a
         // Netlify background invocation. Subsequent polls only inspect the bank.
