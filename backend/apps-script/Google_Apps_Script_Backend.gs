@@ -1851,14 +1851,26 @@ function telegramChecklistTaskCount_(date) {
   const plan=getTelegramDailyPlan_([date]).item;
   return plan&&String(plan.checkpoint||"").trim()?7:6;
 }
+function telegramPlanDate_(value, timezone) {
+  if(value instanceof Date && Number.isFinite(value.getTime())) {
+    return Utilities.formatDate(value, timezone || Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  const text=String(value||"").trim();
+  return isRealIsoDate_(text)?text:"";
+}
 function getTelegramDailyPlan_(args) {
   const date=String(args[0]||"");
   if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
   const ss=getDatabase(),sheet=ss.getSheetByName(TELEGRAM_DAILY_PLAN_SHEET);
   if(!sheet||sheet.getLastRow()<2)return {ok:true,item:null};
   const rows=sheet.getRange(2,1,sheet.getLastRow()-1,6).getValues();
-  const found=rows.find(r=>String(r[1]||"")===date);
-  return {ok:true,item:found?{day:Number(found[0]),date:String(found[1]),phase:String(found[2]),subject:String(found[3]),focus:String(found[4]),checkpoint:String(found[5]||"")}:null};
+  const timezone=ss.getSpreadsheetTimeZone();
+  const found=rows.find(r=>telegramPlanDate_(r[1],timezone)===date);
+  if(!found)return {ok:true,item:null};
+  const item={day:Number(found[0]),date:telegramPlanDate_(found[1],timezone),phase:String(found[2]||"").trim(),subject:String(found[3]||"").trim(),focus:String(found[4]||"").trim(),checkpoint:String(found[5]||"").trim()};
+  // A dated but blank/incomplete row is not a published study plan.
+  if(!(item.day>0&&item.subject&&item.focus))return {ok:true,item:null};
+  return {ok:true,item};
 }
 
 // Returns the earliest fully published study-plan row strictly after the supplied date.
@@ -1869,10 +1881,11 @@ function getNextTelegramDailyPlan_(args) {
   const ss=getDatabase(),sheet=ss.getSheetByName(TELEGRAM_DAILY_PLAN_SHEET);
   if(!sheet||sheet.getLastRow()<2)return {ok:true,item:null};
   const rows=sheet.getRange(2,1,sheet.getLastRow()-1,6).getValues();
+  const timezone=ss.getSpreadsheetTimeZone();
   const candidates=rows.map(r=>({
-    day:Number(r[0]),date:String(r[1]||""),phase:String(r[2]||""),
-    subject:String(r[3]||"").trim(),focus:String(r[4]||"").trim(),checkpoint:String(r[5]||"")
-  })).filter(p=>isRealIsoDate_(p.date)&&p.date>afterDate&&p.day>0&&p.subject&&p.focus);
+    day:Number(r[0]),date:telegramPlanDate_(r[1],timezone),phase:String(r[2]||"").trim(),
+    subject:String(r[3]||"").trim(),focus:String(r[4]||"").trim(),checkpoint:String(r[5]||"").trim()
+  })).filter(p=>p.date&&p.date>afterDate&&p.day>0&&p.subject&&p.focus);
   candidates.sort((a,b)=>a.date.localeCompare(b.date)||a.day-b.day);
   return {ok:true,item:candidates.length?candidates[0]:null};
 }
