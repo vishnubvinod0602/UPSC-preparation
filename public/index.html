@@ -1398,11 +1398,8 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
     }
     #loginWelcomeName:not(:empty) {display:inline-block;margin-left:7px;color:#176b52;overflow-wrap:anywhere;}
 </style>
-<link as="style" fetchpriority="high" href="/dashdark/upsc-dashdark.css" rel="preload"/>
-<link href="/dashdark/upsc-dashdark.css" rel="stylesheet"/>
-<link href="/dashdark/upsc-light-theme.css" rel="stylesheet"/>
-<link href="/dashdark/upsc-reference-layout-warm.css" rel="stylesheet"/>
-<link href="/dashdark/upsc-login-theme.css" rel="stylesheet"/>
+<link as="style" fetchpriority="high" href="/dashdark/upsc-foundation.bundle.css?v=175" rel="preload"/>
+<link href="/dashdark/upsc-foundation.bundle.css?v=175" rel="stylesheet"/>
 <style id="subject-tracker-heading-visibility-fix">
     /* Loaded after theme CSS: keep every Subject Tracker heading legible. */
     #signedIn #tab-subjectTracker .section-kicker,
@@ -1902,9 +1899,7 @@ body.is-authenticated #workspace>.tabpane{min-width:0!important;padding:20px 0 3
  .ref-mri{grid-column:auto!important}.ref-prep-body{flex-direction:column!important}.ref-ring{flex-basis:140px!important;width:140px!important;height:140px!important}.ref-bars{width:100%!important}
 }
 </style>
-<link href="/dashdark/upsc-v81-theme.css?v=83" rel="stylesheet"/>
-<link href="/dashdark/upsc-v82-reference-fix.css?v=83" rel="stylesheet"/>
-<link href="/dashdark/upsc-v84-reference-ui.css?v=84" rel="stylesheet"/>
+<link href="/dashdark/upsc-dashboard.bundle.css?v=175" rel="stylesheet"/>
 <style id="approved-html-dashboard-shell">
 :root{--ink:#111b2d!important;--muted:#64748b!important;--line:#dbe4ef!important;--bg:#edf3fb!important;--blue:#1675d1!important;--green:#12b86a!important;--purple:#7746e8!important;--gold:#e8a20a!important;--cyan:#12b9c3!important}
 html,body,body.is-authenticated,body.is-authenticated #signedIn{background:linear-gradient(135deg,#e8effa,#f7f9ff 55%,#eaf2ff)!important;color:#111b2d!important}
@@ -2385,7 +2380,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   }
 }
 </style>
-<link href="/dashdark/upsc-approved-design.css?v=171" rel="stylesheet"/>
+<link href="/dashdark/upsc-approved-design.css?v=177" rel="stylesheet"/>
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -5977,13 +5972,27 @@ async function loadMoreDailyMcqBatch(){
 
 function dailyMcqQuestionStem(q) {
   if (!q || typeof q !== 'object') return '';
-  const candidates = [q.stem, q.question, q.questionText, q.questionStem, q.prompt, q.text, q.statement];
-  for (const value of candidates) {
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    if (value && typeof value === 'object') {
-      for (const nested of [value.stem, value.text, value.content]) {
-        if (typeof nested === 'string' && nested.trim()) return nested.trim();
-      }
+  // Support current Gemini schema, legacy records and alternate backend field names.
+  const keys = [
+    'stem','question','questionText','questionStem','prompt','text','statement',
+    'questionStatement','question_title','question_text','question_statement',
+    'questionTitle','questionBody','questionContent','question_content',
+    'questionDescription','description','body','content','assertion','passage'
+  ];
+  const queue = [q];
+  const seen = new Set();
+  while (queue.length) {
+    const current = queue.shift();
+    if (!current || typeof current !== 'object' || seen.has(current)) continue;
+    seen.add(current);
+    for (const key of keys) {
+      const value = current[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+      if (value && typeof value === 'object') queue.push(value);
+    }
+    // Some historical records wrap the actual question under data/payload/item.
+    for (const key of ['data','payload','item','questionData','question_data']) {
+      if (current[key] && typeof current[key] === 'object') queue.push(current[key]);
     }
   }
   return '';
@@ -6024,7 +6033,10 @@ function renderDailyMcqQuestion() {
     const upscCategory= difficulty==='UPSC-level' ? String(q.upscCategory||q.upscType||q.questionType||'UPSC-level').trim() : '';
     const levelLabel=difficulty==='UPSC-level' ? upscCategory : difficulty;
     const levelColor=difficulty==='Hard'?'#8b2f2f':difficulty==='Easy'?'#24633d':'#245a87';
-    return `<article class="entry daily-mcq-question-card" style="margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="daily-mcq-level" aria-label="Question level: ${esc(levelLabel)}" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid ${levelColor};color:${levelColor};font-size:.78rem;font-weight:700;white-space:nowrap">${esc(levelLabel)}</span></div><p class="daily-mcq-stem" style="margin:12px 0 14px;white-space:pre-wrap;line-height:1.55;font-size:1rem;color:var(--text,#1f2937)"><b>${esc(stem||'Question text unavailable in the saved record. Please report this question so it can be repaired.')}</b></p>${options}${feedback}</article>`;
+    const stemMarkup = stem
+      ? `<div class="daily-mcq-stem" role="heading" aria-level="3" data-question-stem="true" style="display:block!important;position:relative!important;visibility:visible!important;opacity:1!important;height:auto!important;max-height:none!important;overflow:visible!important;clip:auto!important;clip-path:none!important;margin:12px 0 14px!important;padding:12px 14px!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;line-height:1.6!important;font-size:1rem!important;font-weight:600!important;color:var(--text,#1f2937)!important;background:var(--surface-soft,#f3f7fb)!important;border-left:3px solid #1675d1!important;border-radius:6px!important"><span>${esc(stem)}</span></div>`
+      : `<div class="daily-mcq-stem daily-mcq-stem-missing" role="alert" data-question-stem="missing" style="display:block!important;margin:12px 0 14px!important;padding:12px 14px!important;color:#8b2f2f!important;background:#fff3f2!important;border-left:3px solid #bd3d32!important;border-radius:6px!important">Question statement is missing from this saved record. Please report this question so it can be regenerated.</div>`;
+    return `<article class="entry daily-mcq-question-card" style="display:block!important;visibility:visible!important;margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="daily-mcq-level" aria-label="Question level: ${esc(levelLabel)}" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid ${levelColor};color:${levelColor};font-size:.78rem;font-weight:700;white-space:nowrap">${esc(levelLabel)}</span></div>${stemMarkup}${options}${feedback}</article>`;
   }).join('');
   if(s.submitted){
     const pct=s.answered?Math.round(s.score/s.answered*100):0;
@@ -7331,6 +7343,61 @@ function toggleWorkspaceSidebar(){
       setWorkspaceMenuOpen(false);
     }
   });
+})();
+
+/* Accessible navigation submenus. Existing tab buttons and showTab() actions
+   remain unchanged; this only groups the existing links into collapsible sections. */
+(function initWorkspaceSubmenus(){
+  const nav=document.getElementById('workspaceNavItems');
+  if(!nav || nav.dataset.submenusReady==='true') return;
+  nav.dataset.submenusReady='true';
+  const headings=Array.from(nav.querySelectorAll(':scope > .nav-group-label'));
+  headings.forEach((heading,index)=>{
+    const group=document.createElement('section');
+    group.className='nav-submenu-group';
+    const id='workspaceSubmenu'+(index+1);
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.className='nav-group-label nav-submenu-toggle';
+    toggle.id=id+'Toggle';
+    toggle.setAttribute('aria-controls',id+'Items');
+    toggle.setAttribute('aria-expanded','false');
+    toggle.innerHTML='<span class="nav-submenu-title"></span><span class="nav-submenu-chevron" aria-hidden="true">⌄</span>';
+    toggle.querySelector('.nav-submenu-title').textContent=heading.textContent.trim();
+    const panel=document.createElement('div');
+    panel.className='nav-submenu-items';
+    panel.id=id+'Items';
+    panel.hidden=true;
+    heading.parentNode.insertBefore(group,heading);
+    group.append(toggle,panel);
+    let node=heading.nextSibling;
+    while(node && !(node.nodeType===1 && node.classList.contains('nav-group-label'))){
+      const next=node.nextSibling;
+      panel.appendChild(node);
+      node=next;
+    }
+    heading.remove();
+    toggle.addEventListener('click',()=>{
+      const open=toggle.getAttribute('aria-expanded')==='true';
+      toggle.setAttribute('aria-expanded',String(!open));
+      panel.hidden=open;
+      group.classList.toggle('is-open',!open);
+    });
+  });
+  const openContainingGroup=target=>{
+    const group=target && target.closest('.nav-submenu-group');
+    if(!group)return;
+    const toggle=group.querySelector('.nav-submenu-toggle');
+    const panel=group.querySelector('.nav-submenu-items');
+    if(toggle && panel){toggle.setAttribute('aria-expanded','true');panel.hidden=false;group.classList.add('is-open');}
+  };
+  nav.addEventListener('click',event=>{
+    const tab=event.target.closest('.tab');
+    if(tab) openContainingGroup(tab);
+  });
+  /* Keep the current section's submenu visible after refresh/navigation. */
+  const active=nav.querySelector('.tab.active');
+  if(active) openContainingGroup(active);
 })();
 </script>
 <div aria-labelledby="adminEditorModalTitle" aria-modal="true" class="admin-modal-backdrop" id="adminEditorModalBackdrop" onclick="if(event.target===this)closeAdminEditorModal()" role="dialog">
