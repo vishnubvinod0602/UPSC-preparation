@@ -2326,6 +2326,26 @@ body.is-authenticated #workspace .actions>*{max-width:100%}
     }
   </style>
 <link href="/dashdark/upsc-v132-runtime-visibility.css?v=134" rel="stylesheet"/>
+<style id="profile-menu-overflow-fix">
+/* Keep the account dropdown visible below the masthead. Earlier reference-theme
+   rules set overflow:hidden on the topbar, clipping the opened menu. */
+body.is-authenticated #workspace #referenceTopbar{
+  overflow:visible!important;
+  position:relative!important;
+  z-index:1000!important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile{
+  position:relative!important;
+  z-index:1001!important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu{
+  z-index:1002!important;
+  display:grid!important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu[hidden]{
+  display:none!important;
+}
+</style>
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
