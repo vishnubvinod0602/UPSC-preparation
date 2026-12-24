@@ -182,6 +182,16 @@ assert.ok(appsScriptSource.includes("function getGeminiMcqLogs_(user,args)") && 
 assert.match(appsScriptSource, /GEMINI_MCQ_LOGS/);
 assert.match(schedulerSource, /appendGeminiMcqLog/);
 assert.match(apiSource, /appendGeminiMcqLog/);
+// Admin-only reset must remove only the selected student's claims for one bank.
+assert.match(htmlSource, /adminDailyMcqResetCard/);
+assert.match(htmlSource, /function resetAdminDailyMcqProgress\(\)/);
+assert.match(htmlSource, /gas\('resetDailyMcqProgress'/);
+assert.match(apiSource, /action === "resetDailyMcqProgress"/);
+assert.match(apiSource, /const admin = await requireAdmin\(event\)/);
+assert.match(appsScriptSource, /function resetDailyMcqProgress_\(user,args\)/);
+assert.match(appsScriptSource, /requireAdmin_\(user\)/);
+assert.match(appsScriptSource, /String\(row\[0\]\)===studentId&&String\(row\[1\]\)===key/);
+assert.match(appsScriptSource, /claims\.deleteRow\(row\)/);
 console.log("Gemini shared question bank, anytime student batches, admin logs, midnight scheduler, retries, Telegram completion and error alerts checks passed.");
 
 // A new bank identity is created each IST date, even if the planner date is unchanged.

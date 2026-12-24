@@ -3147,6 +3147,16 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="notice" id="geminiAdminLogsStatus" role="status" aria-live="polite" style="margin-top:12px">Open this section or refresh to load recent logs.</div>
 <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Plan date</th><th>Event</th><th>Status</th><th>Questions</th><th>HTTP</th><th>Duration</th><th>Details</th></tr></thead><tbody id="geminiAdminLogsRows"><tr><td colspan="8">No logs loaded.</td></tr></tbody></table></div>
 </section>
+<section class="card" id="adminDailyMcqResetCard" style="margin:16px 0;border:1px solid #d7a35a">
+  <div class="topline"><div><h3 style="margin:0">Reset a student’s daily MCQ completion</h3><p class="muted" style="margin:5px 0 0">Admin-only. Clears only the selected student’s 10-question claims for the selected planner bank. The 40 shared questions and other students’ progress remain untouched.</p></div><span class="admin-section-tag gold">ADMIN RESET</span></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px">
+    <label class="field"><span>Student Telegram ID</span><input class="form-control" id="adminMcqResetStudentId" inputmode="numeric" autocomplete="off" placeholder="Enter student Telegram ID"></label>
+    <label class="field"><span>Planner date</span><input class="form-control" id="adminMcqResetDate" type="date" value="2026-12-28"></label>
+    <label class="field"><span>108-day plan day</span><input class="form-control" id="adminMcqResetDay" type="number" min="1" max="108" step="1" value="1"></label>
+  </div>
+  <div class="actions" style="margin-top:12px"><button class="btn btn-primary" id="adminMcqResetButton" type="button" onclick="resetAdminDailyMcqProgress()">Reset selected student’s completion</button></div>
+  <div class="notice" id="adminMcqResetStatus" role="status" aria-live="polite" style="margin-top:10px">This action does not delete questions, scores, Error Lab entries or another student’s progress.</div>
+</section>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">03 / SECURITY &amp; ACCESS</div><h2>Passkey administration</h2><p>Review and approve one-time student recovery requests, and manage passkey access.</p></div>
 <span class="admin-section-tag">STUDENT 1 · ADMIN ONLY</span>
@@ -6644,6 +6654,24 @@ async function timerAction(mode,action) {
     if(msg)msg.textContent=mode==='shared'?'Shared timer updated for both students.':'Your individual timer was updated.';
     await loadTimerState();
   } catch(e) { if(msg)msg.textContent='Timer action failed: '+e.message; }
+}
+
+async function resetAdminDailyMcqProgress(){
+  const status=document.getElementById('adminMcqResetStatus'),button=document.getElementById('adminMcqResetButton');
+  if(window.isAdmin!==true){if(status)status.textContent='Administrator access only.';return;}
+  const studentId=String(document.getElementById('adminMcqResetStudentId')?.value||'').trim();
+  const date=String(document.getElementById('adminMcqResetDate')?.value||'').trim();
+  const day=Number(document.getElementById('adminMcqResetDay')?.value);
+  if(!/^\d+$/.test(studentId)||!date||!Number.isInteger(day)||day<1||day>108){if(status)status.textContent='Enter a numeric Telegram ID, valid planner date and plan day from 1 to 108.';return;}
+  if(!confirm(`Reset daily MCQ completion for Telegram student ${studentId}, plan day ${day} (${date})? The shared 40 questions and other students’ progress will remain unchanged.`))return;
+  if(button)button.disabled=true;if(status)status.textContent='Resetting this student’s MCQ claims…';
+  try{
+    const result=await gas('resetDailyMcqProgress',{studentId,date,day});
+    if(!result?.ok||result.reset!==true)throw new Error('The server did not confirm the progress reset.');
+    if(status)status.textContent=result.message||`Reset ${Number(result.questionsReset)||0} question claims for student ${studentId}.`;
+    await loadGeminiAdminLogs();
+  }catch(error){if(status)status.textContent='Could not reset MCQ completion: '+(error.message||'Unknown error');}
+  finally{if(button)button.disabled=false;}
 }
 
 async function loadGeminiAdminLogs(){

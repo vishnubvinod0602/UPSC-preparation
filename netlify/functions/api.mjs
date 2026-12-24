@@ -762,6 +762,17 @@ async function handler(event) {
 
     const user = await sessionUser(event);
 
+    if (action === "resetDailyMcqProgress") {
+      const admin = await requireAdmin(event);
+      const request = args[0] || {};
+      const studentId = String(request.studentId || "").trim();
+      const date = String(request.date || "").trim();
+      const day = Number(request.day);
+      if (!/^\d+$/.test(studentId)) throw new Error("Enter a valid numeric Telegram student ID.");
+      if (!isRealIsoDateApi_(date) || !Number.isInteger(day) || day < 1 || day > 108) throw new Error("A valid planner date and day (1–108) are required.");
+      return json(200, await appsScript("resetDailyMcqProgress", [{ studentId, date, day }], admin));
+    }
+
     if (action === "getGeminiMcqLogs") {
       return json(200, await appsScript("getGeminiMcqLogs", [Math.min(200, Math.max(1, Number(args[0]) || 100))], user));
     }

@@ -2124,6 +2124,28 @@ function readDailyMcqBatch_(user,args){
   return {ok:true,ready:true,preparing:false,questions,bankCount:40,completed:used.size+10,remaining:Math.max(0,30-used.size),total:40,setNumber:batchNumber+1,setDifficultyCounts:deliveredMix,difficultyCounts:bankMix,source:"GEMINI_MCQ_POOL"};  }finally{lock.releaseLock();}
 }
 
+/** Admin-only reset of one student’s claims for a published planner bank.
+ * Question rows, other students’ claims, scores and Error Lab records are untouched.
+ */
+function resetDailyMcqProgress_(user,args){
+  requireAdmin_(user);
+  const x=args&&args[0]||{},studentId=String(x.studentId||"").trim(),date=String(x.date||"").trim(),day=Number(x.day);
+  if(!/^[0-9]+$/.test(studentId))throw new Error("Enter a valid numeric Telegram student ID.");
+  if(!isRealIsoDate_(date)||!Number.isInteger(day)||day<1||day>108)throw new Error("A valid planner date and day (1–108) are required.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),allRows=last>1?pool.getRange(2,1,last-1,4).getValues():[];
+    const key=geminiMcqResolvePublishedPoolKey_({date,day},allRows);
+    if(!key)throw new Error("No unambiguous complete published question bank is mapped to this planner date and day. No progress was changed.");
+    const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow();
+    if(claimLast<2)return {ok:true,reset:true,studentId,date,day,bankKey:key,claimsRemoved:0,questionsReset:0,message:"This student has no saved claims for this bank."};
+    const values=claims.getRange(2,1,claimLast-1,4).getValues(),deleteRows=[];let questionsReset=0;
+    values.forEach((row,i)=>{if(String(row[0])===studentId&&String(row[1])===key){deleteRows.push(i+2);try{const indexes=JSON.parse(String(row[2]||"[]"));if(Array.isArray(indexes))questionsReset+=indexes.length;}catch(_){}}});
+    deleteRows.sort((a,b)=>b-a).forEach(row=>claims.deleteRow(row));
+    return {ok:true,reset:true,studentId,date,day,bankKey:key,claimsRemoved:deleteRows.length,questionsReset,message:`Reset ${questionsReset} claimed question(s) for student ${studentId}. The shared question bank was not changed.`};
+  }finally{lock.releaseLock();}
+}
+
 function claimGeminiMcqBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const requestedContext=args[0]||{},lock=LockService.getScriptLock();lock.waitLock(10000);
@@ -2297,6 +2319,7 @@ function handleAction(data) {
   if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
+  if(action==="resetDailyMcqProgress")return resetDailyMcqProgress_(user,args);
   if(action==="getGeminiMcqLogs")return getGeminiMcqLogs_(user,args);
   if(action==="getGeminiMcqPool")return getGeminiMcqPool_(user,args);
   if(action==="saveGeminiMcqPool")return saveGeminiMcqPool_(user,args);
