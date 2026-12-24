@@ -1965,9 +1965,11 @@ function geminiMcqPoolSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(G
 function geminiMcqClaimsSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_CLAIMS_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_MCQ_CLAIMS_SHEET_);sh.appendRow(["UserId","PoolKey","QuestionIndexesJson","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
 function getGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const key=geminiMcqPoolKey_(args[0]),sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
+  const ctx=args[0]||{},sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
   if(last<2)return {ok:true,exists:false,count:0};
-  const rows=sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key);
+  const allRows=sh.getRange(2,1,last-1,4).getValues(),key=geminiMcqResolvePublishedPoolKey_(ctx,allRows);
+  if(!key)return {ok:true,exists:false,count:0,reason:"no_unambiguous_published_bank"};
+  const rows=allRows.filter(r=>String(r[0])===key);
   const difficultyCounts={Hard:0,Easy:0,"UPSC-level":0};
   rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;}catch(_){}});
   return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts};
@@ -2039,30 +2041,100 @@ function activateGeminiMcqPool_(args){
   }finally{lock.releaseLock();}
 }
 function geminiMcqActivePoolKeyForContext_(ctx){
-  // Generation publishes a new active pointer only after the complete 40-question
-  // bank passes validation. Until then, students keep using the previous complete
-  // bank for the same planner row; student requests never start generation.
   let active=null;
   try{active=JSON.parse(PropertiesService.getScriptProperties().getProperty("GEMINI_MCQ_ACTIVE_POOL")||"null");}catch(_){active=null;}
   const c=ctx||{};
-  // The published bank is bound to the planner row identity (date + day),
-  // not to editable display metadata. Subject/focus can be revised after the
-  // bank is generated; requiring exact text equality strands an otherwise
-  // complete, validated bank and makes students see bankCount=0.
   if(!active||!active.key||String(active.planDate||"")!==String(c.date||"")||Number(active.day)!==Number(c.day))return "";
   return String(active.key);
 }
+function geminiMcqRowsAreComplete_(rows){
+  if(!Array.isArray(rows)||rows.length!==40)return false;
+  const indexes=rows.map(r=>Number(r[1])).sort((a,b)=>a-b);
+  if(indexes.some((n,i)=>!Number.isInteger(n)||n!==i))return false;
+  const stats=geminiMcqPoolStats_(rows);
+  if(!stats.complete)return false;
+  try{return rows.every(r=>{const q=JSON.parse(String(r[2]||"{}"));return q&&typeof q.stem==="string"&&Array.isArray(q.options)&&q.options.length===4&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<4&&typeof q.explanation==="string";});}catch(_){return false;}
+}
+function geminiMcqResolvePublishedPoolKey_(ctx,allRows){
+  const c=ctx||{},rows=Array.isArray(allRows)?allRows:[];
+  const byKey=new Map();rows.forEach(r=>{const k=String(r[0]||"");if(!k)return;if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(r);});
+  const activeKey=geminiMcqActivePoolKeyForContext_(c);
+  if(activeKey&&geminiMcqRowsAreComplete_(byKey.get(activeKey)||[]))return activeKey;
+  let requestedKey="";try{requestedKey=geminiMcqPoolKey_(c);}catch(_){}
+  if(requestedKey&&geminiMcqRowsAreComplete_(byKey.get(requestedKey)||[]))return requestedKey;
+  // Legacy recovery: older generator revisions saved only a hashed PoolKey and
+  // did not persist the plan-date mapping. Recover only when exactly one complete
+  // 40-question bank exists in the entire pool; never guess among multiple banks.
+  const completeKeys=Array.from(byKey.entries()).filter(([,bankRows])=>geminiMcqRowsAreComplete_(bankRows)).map(([key])=>key);
+  if(completeKeys.length!==1)return "";
+  const key=completeKeys[0];
+  const recovered={key,revisionDate:String(c.revisionDate||c.date||""),planDate:String(c.date||""),day:Number(c.day)||0,subject:String(c.subject||""),focus:String(c.focus||""),activatedAt:new Date().toISOString(),recoveredLegacy:true};
+  PropertiesService.getScriptProperties().setProperty("GEMINI_MCQ_ACTIVE_POOL",JSON.stringify(recovered));
+  return key;
+}
+
+/**
+ * Student-facing, spreadsheet-only MCQ delivery.
+ * Reads the already-saved GEMINI_MCQ_POOL; it contains no Gemini, Netlify,
+ * scheduler, generation, preparation, or activation calls.
+ */
+function readDailyMcqBatch_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+  const ctx=args&&args[0]||{},pool=geminiMcqPoolSheet_(),last=pool.getLastRow();
+  if(last<2)return {ok:true,ready:false,preparing:false,bankCount:0,required:10,completed:0,remaining:40,reason:"pool_empty",message:"The spreadsheet question bank is empty. Student retrieval did not start generation."};
+  const allRows=pool.getRange(2,1,last-1,4).getValues();
+  const byKey=new Map();
+  allRows.forEach(row=>{const key=String(row[0]||"").trim();if(!key)return;if(!byKey.has(key))byKey.set(key,[]);byKey.get(key).push(row);});
+  const complete=[];
+  byKey.forEach((rows,key)=>{if(geminiMcqRowsAreComplete_(rows))complete.push({key,rows});});
+  let selected=null;
+  const active=geminiMcqActivePoolKeyForContext_(ctx);
+  if(active)selected=complete.find(x=>x.key===active)||null;
+  if(!selected){let requested="";try{requested=geminiMcqPoolKey_(ctx);}catch(_){}if(requested)selected=complete.find(x=>x.key===requested)||null;}
+  if(!selected&&complete.length===1)selected=complete[0];
+  if(!selected){
+    const visible=Array.from(byKey.values()).reduce((n,rows)=>n+rows.length,0);
+    return {ok:true,ready:false,preparing:false,bankCount:0,spreadsheetRows:allRows.length,completeBankCount:complete.length,required:10,completed:0,remaining:40,reason:complete.length>1?"multiple_complete_banks":"no_complete_bank",message:complete.length>1?"Multiple complete banks exist and none is mapped to this planner date. Student retrieval did not choose a different date's bank or start generation.":"No complete validated 40-question bank was found in GEMINI_MCQ_POOL. Student retrieval did not start generation.",visibleRows:visible};
+  }
+  const key=selected.key,rows=selected.rows.slice().sort((a,b)=>Number(a[1])-Number(b[1]));
+  const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow();
+  const allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,4).getValues().filter(r=>String(r[1])===key):[];
+  const used=new Set(),globalUse=new Map();
+  allClaims.forEach(r=>{try{const indexes=JSON.parse(String(r[2]||"[]"));if(!Array.isArray(indexes))return;indexes.forEach(value=>{const index=Number(value);if(!Number.isInteger(index))return;globalUse.set(index,(globalUse.get(index)||0)+1);if(String(r[0])===String(user.id))used.add(index);});}catch(_){}});
+  const bankMix=geminiMcqPoolStats_(rows).difficultyCounts;
+  if(used.size>=40)return {ok:true,ready:false,exhausted:true,preparing:false,bankCount:40,completed:40,remaining:0,total:40,setNumber:4,difficultyCounts:bankMix};
+  if(used.size%10!==0)throw new Error("Your saved MCQ progress is not aligned to a 10-question set. No new questions were claimed.");
+  const batchNumber=used.size/10,target=geminiExpectedBatchMix_(batchNumber*10),selectedRows=[];
+  Object.keys(target).forEach(difficulty=>{
+    const candidates=rows.filter(row=>!used.has(Number(row[1]))&&!selectedRows.some(x=>Number(x[1])===Number(row[1]))&&(()=>{try{return JSON.parse(String(row[2]||"{}")).difficulty===difficulty;}catch(_){return false;}})());
+    const groups=new Map();candidates.forEach(row=>{const count=globalUse.get(Number(row[1]))||0;if(!groups.has(count))groups.set(count,[]);groups.get(count).push(row);});
+    const ordered=[];Array.from(groups.keys()).sort((a,b)=>a-b).forEach(count=>{const group=groups.get(count);for(let i=group.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[group[i],group[j]]=[group[j],group[i]];}ordered.push(...group);});
+    if(ordered.length<target[difficulty])throw new Error("The saved question bank cannot fill the next balanced set without repeating a question.");
+    selectedRows.push(...ordered.slice(0,target[difficulty]));
+  });
+  for(let i=selectedRows.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[selectedRows[i],selectedRows[j]]=[selectedRows[j],selectedRows[i]];}
+  if(selectedRows.length!==10)throw new Error("The spreadsheet did not yield exactly 10 questions; no claim was saved.");
+  // Validate payloads before writing the student's claim.
+  const questions=selectedRows.map(row=>JSON.parse(String(row[2]||"{}")));
+  if(questions.some(q=>!q||typeof q.stem!=="string"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||typeof q.explanation!=="string"))throw new Error("A saved spreadsheet question failed validation; no claim was saved.");
+  claims.appendRow([String(user.id),key,JSON.stringify(selectedRows.map(row=>Number(row[1]))),new Date()]);
+  const deliveredMix={Hard:0,Easy:0,"UPSC-level":0};questions.forEach(q=>{if(Object.prototype.hasOwnProperty.call(deliveredMix,q.difficulty))deliveredMix[q.difficulty]++;});
+  return {ok:true,ready:true,preparing:false,questions,bankCount:40,completed:used.size+10,remaining:Math.max(0,30-used.size),total:40,setNumber:batchNumber+1,setDifficultyCounts:deliveredMix,difficultyCounts:bankMix,source:"GEMINI_MCQ_POOL"};  }finally{lock.releaseLock();}
+}
+
 function claimGeminiMcqBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const requestedContext=args[0]||{},requestedKey=geminiMcqPoolKey_(requestedContext),lock=LockService.getScriptLock();lock.waitLock(10000);
+  const requestedContext=args[0]||{},lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),allRows=last>1?pool.getRange(2,1,last-1,4).getValues():[];
-    // Prefer the scheduler-published complete bank for this exact planner row.
-    // The active pointer may carry an earlier revisionDate while today's new
-    // revision is being prepared; it remains the student-facing bank until the
-    // replacement is atomically activated. Never fall back across planner rows.
-    const activeKey=geminiMcqActivePoolKeyForContext_(requestedContext);
-    const key=activeKey||requestedKey;
+    // Resolve the published bank by exact active pointer/request key first
+    // (the resolver uses geminiMcqActivePoolKeyForContext_(requestedContext)).
+    // For legacy banks without a saved pointer, recover only a single unambiguous
+    // complete bank. Student delivery never starts or waits for generation.
+    const key=geminiMcqResolvePublishedPoolKey_(requestedContext,allRows);
+    if(!key)return {ok:true,ready:false,preparing:false,bankCount:0,required:10,completed:0,remaining:40,message:"No unambiguous published question bank is available for this planner date. Student progress is unchanged; background generation remains independent."};
     const rows=allRows.filter(r=>String(r[0])===key);
     const bankMix={Hard:0,Easy:0,"UPSC-level":0};
     rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(bankMix,q.difficulty))bankMix[q.difficulty]++;}catch(_){}});
@@ -2228,6 +2300,7 @@ function handleAction(data) {
   if(action==="getGeminiMcqLogs")return getGeminiMcqLogs_(user,args);
   if(action==="getGeminiMcqPool")return getGeminiMcqPool_(user,args);
   if(action==="saveGeminiMcqPool")return saveGeminiMcqPool_(user,args);
+  if(action==="readDailyMcqBatch")return readDailyMcqBatch_(user,args);
   if(action==="claimGeminiMcqBatch")return claimGeminiMcqBatch_(user,args);
   if(action==="getGeminiMcqQuota")return getGeminiMcqQuota_(user);
   if(action==="reserveGeminiMcqQuota")return reserveGeminiMcqQuota_(user);

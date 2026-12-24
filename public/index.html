@@ -5945,7 +5945,7 @@ async function generateDailyConceptMcqs() {
     host.innerHTML='';
     dailyMcqSession=null;
     const request={day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')};
-    const result=await gas('generateDailyConceptMcqs',request);
+    const result=await gas('getDailyConceptMcqBatch',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.exhausted===true){status.textContent='You have already completed all 40 questions in today’s MCQ bank. Your progress is saved.';return;}
     if(result.ready!==true){
@@ -5977,7 +5977,7 @@ async function loadMoreDailyMcqBatch(){
   const status=document.getElementById('dailyMcqStatus');status.textContent='Checking the shared question bank for your next batch…';
   try{
     const request={day:Number(s.day.day),date:s.day.date,phase:String(s.day.phase||''),subject:String(s.day.subject||''),focus:String(s.day.focus||'')};
-    const result=await gas('generateDailyConceptMcqs',request);
+    const result=await gas('getDailyConceptMcqBatch',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.exhausted===true){status.textContent='You have completed all 40 questions in this daily MCQ bank. Your progress is saved.';s.remaining=0;return;}
     if(result.ready!==true){status.textContent=`Set ${Math.max(1,Math.floor(s.completed/10)+1)} is not ready yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Verified sets become available independently as soon as each 10-question batch is validated. Background preparation continues; return later.`;return;}

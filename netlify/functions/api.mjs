@@ -770,11 +770,10 @@ async function handler(event) {
       return json(200, await appsScript("getGeminiMcqQuota", [], user));
     }
 
-    if (action === "generateDailyConceptMcqs") {
+    if (action === "getDailyConceptMcqBatch") {
       const request = args[0] || {};
-      const checkOnly = args[1]?.checkOnly === true;
       const context = { day:request.day, date:request.date, revisionDate:currentIndiaIsoDate(), phase:request.phase, subject:request.subject, focus:request.focus, count:10 };
-      const batch = await appsScript("claimGeminiMcqBatch", [context], user);
+      const batch = await appsScript("readDailyMcqBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
       if (batch.exhausted === true) {
         const completed = Math.max(0, Math.min(40, Number(batch.completed) || 0));
@@ -787,7 +786,7 @@ async function handler(event) {
         // activation; a learner request only checks the published bank and returns
         // a clear unavailable response when the next validated set is not ready.
         await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"not_ready",questionsSaved:Number(batch.bankCount)||0,detail:`Verified student requested set ${Number(batch.setNumber)||1}. The published bank does not yet contain that validated set (${Number(batch.bankCount)||0} questions visible). Student delivery did not trigger generation.`}], user);
-        return json(200, { ok:true, ready:false, preparing:false, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, required:Number(batch.required)||((Number(batch.setNumber)||1)*10), completed:Number(batch.completed)||0, remaining:Number(batch.remaining)||Math.max(0,40-(Number(batch.completed)||0)), message:`The next validated 10-question set is not available in the published bank yet. Your progress is unchanged. Background preparation runs independently; please try again later.` });
+        return json(200, { ok:true, ready:false, preparing:false, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, spreadsheetRows:Number(batch.spreadsheetRows)||0, completeBankCount:Number(batch.completeBankCount)||0, retrievalSource:"GEMINI_MCQ_POOL", retrievalReason:String(batch.reason||"bank_not_ready"), required:Number(batch.required)||((Number(batch.setNumber)||1)*10), completed:Number(batch.completed)||0, remaining:Number(batch.remaining)||Math.max(0,40-(Number(batch.completed)||0)), message:batch.message||"The next validated 10-question set is not available in the spreadsheet bank. Student retrieval did not trigger Gemini generation." });
       }
       await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"served",questionsSaved:Number(batch.bankCount)||0,detail:`A verified student received set ${Number(batch.setNumber)||1}; delivered mix: ${Number(batch.setDifficultyCounts?.["UPSC-level"])||0} UPSC-level, ${Number(batch.setDifficultyCounts?.Easy)||0} Easy, ${Number(batch.setDifficultyCounts?.Hard)||0} Hard.`}], user);
       return json(200, { ok:true, ready:true, date:request.date, day:request.day, subject:request.subject, focus:request.focus, questions:batch.questions, remaining:batch.remaining||0, completed:batch.completed||0, total:40, bankCount:batch.bankCount||40, setDifficultyCounts:batch.setDifficultyCounts||{}, setNumber:batch.setNumber||1 });
@@ -1113,7 +1112,7 @@ Ended: ${nowIST} IST`;
       catch (alertError) { console.error("Login Bot passkey-failure alert failed:", alertError?.message || "Unknown error"); }
     } else if (
       requestedAction &&
-      !["authenticate","reportSiteOperationalEvent","generateDailyConceptMcqs","getDailyConceptMcqQuota"].includes(requestedAction) &&
+      !["authenticate","reportSiteOperationalEvent","getDailyConceptMcqBatch","generateDailyConceptMcqBatch","getDailyConceptMcqQuota"].includes(requestedAction) &&
       !/please sign in with telegram|administrator access only|not authorized|session expired|unauthorized/i.test(String(error?.message || ""))
     ) {
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Server/API error\nAction: ${cleanAlertText(requestedAction, 100)}\n${cleanAlertText(error?.message || "Request failed.", 900)}\nRequest: ${requestId}`); }

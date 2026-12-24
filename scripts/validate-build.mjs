@@ -72,7 +72,7 @@ if (!toml.includes('functions = "netlify/functions"')) failures.push("Netlify fu
 if (!html.includes("function gas(")) failures.push("Frontend API request helper is missing.");
 if (!html.includes("function toggleProfileMenu()") || !html.includes("initProfileMenuAccessibility") || !html.includes("event.key==='ArrowDown'") || !html.includes("ref-profile-menu[hidden]")) failures.push("Profile dropdown arrow and keyboard navigation implementation is missing.");
 const geminiModule = await readFile(join(root, "netlify/functions/_gemini-mcq.mjs"), "utf8");
-if (!api.includes('action === "generateDailyConceptMcqs"') || !api.includes('appsScript("claimGeminiMcqBatch"')) failures.push("Authenticated Gemini daily MCQ bank-claim API action is missing.");
+if (!api.includes('action === "getDailyConceptMcqBatch"') || !api.includes('appsScript("readDailyMcqBatch"')) failures.push("Authenticated spreadsheet-only daily MCQ retrieval API action is missing.");
 if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distractorMisconceptions")) failures.push("Gemini MCQ structured concept-diagnostic output schema is missing.");
 if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDailyMcqBatch()") || !html.includes("submitDailyMcqBatch()") || !html.includes("selectDailyMcqOption(") || !html.includes("recordType:'error'")) failures.push("Daily MCQ all-at-once UI or automatic private error logging is missing.");
 if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
@@ -141,5 +141,5 @@ console.log("Static implementation validation passed.");
 console.log(`Checked ${checked.length} project files; JS/Apps Script syntax, environment template and frontend API mappings are valid.`);
 console.log("No live service requests were made.");
 
-if (!api.includes('appsScript("saveGeminiMcqPool"') || !api.includes('appsScript("claimGeminiMcqBatch"')) failures.push("Shared 40-question server pool and per-student batch claim API are missing.");
+if (!api.includes('appsScript("saveGeminiMcqPool"') || !api.includes('appsScript("readDailyMcqBatch"')) failures.push("Shared 40-question server pool and spreadsheet-only student retrieval API are missing.");
 if (!gs.includes("function claimGeminiMcqBatch_" ) || !gs.includes("GEMINI_MCQ_POOL") || !gs.includes("GEMINI_MCQ_CLAIMS")) failures.push("Persistent shared question bank or per-student non-repeat ledger is missing.");
