@@ -102,7 +102,7 @@ export async function runGeminiDailyMcqScheduler(){
       plan=upcomingResult.item||null;
       planSelection="upcoming";
     }
-    if(!plan||!plan.day||!plan.subject||!plan.focus||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(plan.date||""))){
+    if(!plan||!plan.day||!plan.subject||!plan.focus||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(plan.date||""))){
       await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,nextAttemptAt:now.getTime()+RETRY_DELAY_MS,attempts:Number(checkpoint.attempts||0)+1}]);
       try{await sendErrorNotification({date,stage:"study plan unavailable",error:"No published study plan exists for today or any upcoming date. Preparation will retry automatically.",bankCount,willRetry:true});}
       catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
