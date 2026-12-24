@@ -7226,7 +7226,18 @@ function editMRIRecord(id){
   if(target>=0){const current=MRI_RCA_DRAFTS[cs?'CSAT':'GS'][target]||'';const incoming=String(item?.questions??'');MRI_RCA_DRAFTS[cs?'CSAT':'GS'][target]=current&&incoming?current+', '+incoming:(incoming||current);}
  });
  // Build the edit form from the record's reason-keyed draft, without capturing stale values from the previous form.
- mriPaperChanged(true);updateMRI();document.getElementById('mriSaveButton').textContent='Update MRI evaluation';document.getElementById('mriCancelEdit').classList.remove('hidden');setText('mriStatus','Editing existing MRI evaluation. Save to update this record.');document.getElementById('tab-mri')?.scrollIntoView({behavior:'smooth',block:'start'});
+ mriPaperChanged(true);updateMRI();
+ document.getElementById('mriSaveButton').textContent='Update MRI evaluation';
+ document.getElementById('mriCancelEdit').classList.remove('hidden');
+ setText('mriStatus','Editing existing MRI evaluation. Save to update this record.');
+ // MRI history can be opened from other workspace tabs. Activate the MRI pane
+ // before scrolling; scrolling a hidden tabpane leaves the edit form invisible.
+ showTab('mri');
+ window.setTimeout(()=>{
+  const form=document.querySelector('#tab-mri > .card');
+  if(form)form.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('mriName')?.focus({preventScroll:true});
+ },80);
 }
 function downloadMRIRecord(id){
  const row=myRows('mri').find(x=>String(x.recordId)===String(id)&&mine(x));
