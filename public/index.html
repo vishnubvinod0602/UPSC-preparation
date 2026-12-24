@@ -2719,13 +2719,14 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <p class="muted">Use a shared 40-question server bank for the selected day's 108-day plan topic. Each student receives randomized, non-repeating batches of 10. Wrong answers are automatically saved as private, unresolved Error Lab entries after your answer is checked.</p>
 <div class="grid">
   <label class="field"><span>Study-plan date</span><input id="dailyMcqDate" type="date" onchange="updateDailyMcqPlanContext()"></label>
-  <div class="notice"><b>Progressive 40-question shared bank</b><br>The server prepares 10 Hard, 10 Easy and 20 UPSC-level questions from 12:00 AM IST. Each validated set of 10 becomes available immediately while the remaining sets continue preparing in the background. Each student receives randomized, non-repeating sets: the first three contain 5 UPSC-level, 2 Easy and 3 Hard questions; the final set uses the remaining mix so all 40 questions are used.</div>
+  <div class="notice"><b>Progressive 40-question shared bank</b><br>The server prepares 10 Hard, 10 Easy and 20 UPSC-level questions from 12:00 AM IST. Each validated set of 10 becomes available immediately while the remaining sets continue preparing in the background. Each four-set cycle gives each student all 40 questions without repeats: the first three sets contain 5 UPSC-level, 2 Easy and 3 Hard questions; the final set uses the remaining mix. After all 40 are attempted, students can start another cycle from the same bank as often as they want.</div>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
 <div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
 <div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button">Get 10 concept questions</button></div>
 <div class="muted" id="dailyMcqStatus" role="status" aria-live="polite"></div>
 <div id="dailyMcqQuiz" aria-live="polite"></div>
+<div class="entry" id="dailyMcqHistory"><div class="topline"><b>My saved Daily MCQ attempt history</b><span class="muted">Private · saved to your account</span></div><div id="dailyMcqHistoryList" class="muted">Loading your saved attempts…</div></div>
 </div>
 
 </section>
@@ -4480,8 +4481,20 @@ async function markRevisionDone(id) {
   const data={...r.data,completed:!r.data.completed,completedAt:!r.data.completed?today():'',recallScore:!r.data.completed?recallScore:''};
   await replaceRecord(r,data); await refreshAll();
 }
+function viewErrorRecord(id) { openErrorRecordForm(id,'view'); }
+function openErrorRecordForm(id,mode='edit') {
+  const r=allRecords.find(x=>x.recordId===id); if(!r||!mine(r)||r.recordType!=='error'||!r.data)return;
+  let dialog=document.getElementById('errorRecordFormDialog');
+  if(!dialog){dialog=document.createElement('dialog');dialog.id='errorRecordFormDialog';dialog.className='passkey-unlock-dialog';dialog.style.cssText='width:min(680px,calc(100vw - 24px));max-height:88vh;overflow:auto;padding:22px;border:1px solid #dce5ef;border-radius:18px;background:#fff;color:#17324d;';document.body.appendChild(dialog);}
+  const d=r.data, readOnly=mode==='view';
+  const field=(label,key,value,type='text',wide=false)=>`<div style="${wide?'grid-column:1/-1;':''}"><label style="display:block;font-weight:700;margin:0 0 5px">${label}</label>${type==='textarea'?`<textarea name="${key}" ${readOnly?'readonly':''} style="width:100%;min-height:88px">${esc(value??'')}</textarea>`:`<input name="${key}" type="${type}" value="${esc(value??'')}" ${readOnly?'readonly':''} style="width:100%">`}</div>`;
+  dialog.innerHTML=`<form id="errorRecordForm" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="margin:0">${readOnly?'View error entry':'Edit error entry'}</h2><p class="muted" style="margin:4px 0 0">${readOnly?'Read-only form · Your private Error Lab record':'Update the fields and save your changes'}</p></div><button type="button" class="btn btn-subtle-neutral" onclick="document.getElementById('errorRecordFormDialog').close()">Close</button></div>${field('Date','date',d.date,'date')}${field('Subject','subject',d.subject)}${field('Topic','topic',d.topic,'text',true)}${field('Question / concept','question',d.question,'textarea',true)}<div><label style="display:block;font-weight:700;margin:0 0 5px">Error type</label><select name="type" ${readOnly?'disabled':''} style="width:100%">${['Conceptual gap','Factual gap','Misreading','Wrong elimination','Blind guess','Calculation error','Time management','Revision failure'].map(x=>`<option ${d.type===x?'selected':''}>${x}</option>`).join('')}</select></div>${field('Revisit date','revisit',d.revisit,'date')}${field('Why was it wrong?','why',d.why,'textarea',true)}${field('Correct rule / explanation','rule',d.rule,'textarea',true)}${field('Resolution notes','resolutionNotes',d.resolutionNotes,'textarea',true)}<div style="grid-column:1/-1"><label><input name="resolved" type="checkbox" ${d.resolved?'checked':''} ${readOnly?'disabled':''}> Resolved</label></div><div id="errorRecordFormStatus" class="muted" style="grid-column:1/-1" aria-live="polite"></div><div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:9px"><button type="button" class="btn btn-subtle-neutral" onclick="document.getElementById('errorRecordFormDialog').close()">${readOnly?'Close':'Cancel'}</button>${readOnly?'': '<button type="submit" class="btn btn-primary">Save changes</button>'}</div></form>`;
+  if(!readOnly){dialog.querySelector('form').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.currentTarget, data={...d,date:f.elements.date.value,subject:f.elements.subject.value,topic:f.elements.topic.value,question:f.elements.question.value,type:f.elements.type.value,revisit:f.elements.revisit.value,why:f.elements.why.value,rule:f.elements.rule.value,resolutionNotes:f.elements.resolutionNotes.value,resolved:f.elements.resolved.checked};const status=document.getElementById('errorRecordFormStatus');try{await replaceRecord(r,data);await refreshAll();dialog.close();}catch(e){if(status)status.textContent='Could not save changes: '+e.message;}});}
+  if(!dialog.open)dialog.showModal();
+}
 async function editOwnRecord(id) {
   const r=allRecords.find(x=>x.recordId===id); if(!r||!mine(r)||!r.data)return;
+  if(r.recordType==='error'){openErrorRecordForm(id,'edit');return;}
   const editable=JSON.stringify(r.data,null,2);
   const changed=prompt('Edit this record JSON. Keep the same field names and valid JSON:',editable);
   if(changed===null)return;
@@ -5085,7 +5098,10 @@ function renderMockSyllabusCorrelation() {
 function renderPrelimsReadiness() {
   const summary=document.getElementById('prelimsReadinessSummary'),componentsHost=document.getElementById('prelimsReadinessComponents'),actionsHost=document.getElementById('prelimsReadinessActions');
   if(!summary||!componentsHost||!actionsHost)return;
-  const rows=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind!=='subjectTracker');
+  const rows=myRows('progress').filter(r=>mine(r)&&!['subjectTracker','dailyMcqBatch','dailyMcqChecklist'].includes(r.data?.trackerKind));
+  const dailyMcqBatches=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='dailyMcqBatch'&&r.data?.source==='gemini-daily-mcq');
+  const dailyMcqDecided=dailyMcqBatches.reduce((n,r)=>n+(Number(r.data.correct)||0)+(Number(r.data.wrong)||0),0);
+  const dailyMcqCorrect=dailyMcqBatches.reduce((n,r)=>n+(Number(r.data.correct)||0),0);
   const decided=rows.reduce((n,r)=>n+(Number(r.data.correct)||0)+(Number(r.data.wrong)||0),0),correct=rows.reduce((n,r)=>n+(Number(r.data.correct)||0),0);
   const recordedMocks=myRows('mock').filter(r=>mine(r)&&hasValidExamScore(r));
   const mriRecords=myRows('mri').filter(r=>mine(r)&&r.data&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.data.date||''))&&Number.isFinite(Number(r.data.score))&&Number(r.data.score)>=0&&Number(r.data.score)<=200);
@@ -5128,7 +5144,8 @@ function renderPrelimsReadiness() {
   const components=[];
   const add=(name,weight,score,evidence,action)=>{if(score===null||!Number.isFinite(score))return;components.push({name,weight,score:Math.max(0,Math.min(100,score)),evidence,action});};
   if(mocks.length>=2){const recent=mocks.slice(0,3),mean=recent.reduce((n,r)=>n+Number(r.data.score),0)/recent.length;add('GS full-length mock performance',30,mean/200*100,`${recent.length} latest valid full-length GS mock(s); average ${mean.toFixed(1)}/200`,'Use full-length timed papers; analyse score, accuracy, attempts and time allocation.');}
-  if(decided>=30)add('Topic and sectional MCQ accuracy',15,correct/decided*100,`${decided} decided topic-level MCQs; ${(correct/decided*100).toFixed(1)}% accuracy`,'Build a larger representative sample across subjects and practise timed sets.');
+  if(decided>=30)add('Topic and sectional MCQ accuracy',10,correct/decided*100,`${decided} decided topic-level MCQs; ${(correct/decided*100).toFixed(1)}% accuracy`,'Build a larger representative sample across subjects and practise timed sets.');
+  if(dailyMcqDecided>=30)add('Daily Gemini MCQ accuracy',5,dailyMcqCorrect/dailyMcqDecided*100,`${dailyMcqBatches.length} submitted daily batch(es); ${dailyMcqCorrect}/${dailyMcqDecided} correct (${(dailyMcqCorrect/dailyMcqDecided*100).toFixed(1)}% accuracy)`,'Complete more daily 10-question sets, review explanations and revisit incorrect concepts in the Error Lab.');
   if(totalTopics>0&&trackedTopics>0){const progressScore=completedTopics/totalTopics*100;add('Syllabus coverage',10,progressScore,`${completedTopics}/${totalTopics} master-syllabus topics marked complete; ${trackedTopics} tracked`,'Update topic status and confidence only after completing the milestone.');}
   if(scored.length){const mean=scored.reduce((n,r)=>n+Number(r.data.recallScore),0)/scored.length;add('Revision recall and retention',10,mean,`${scored.length} completed revisions with recall scores; average ${mean.toFixed(1)}/100`,'Use active recall and record a score after each completed revision.');}
   const pyqs=myRows('pyq').filter(mine),pyqTopics=new Set(pyqs.map(r=>`${String(r.data.subject||'').toLowerCase()}|${String(r.data.topic||'').toLowerCase()}`).filter(k=>!k.endsWith('|')));
@@ -5151,10 +5168,10 @@ function renderPrelimsReadiness() {
   if(csatTwo.length===2&&csatTwo.every(r=>Number(r.data.score)<66))csatStatus='Two latest mocks below qualifying mark';
   else if(csatTwo.length===2&&csatTwo.every(r=>Number(r.data.score)>=66))csatStatus='Two latest mocks above qualifying mark';
   else if(csatLatest&&Number(csatLatest.data.score)<66)csatStatus='Latest mock below qualifying mark — CSAT risk';
-  summary.innerHTML=`<div class="grid"><div class="stat"><span>GS Readiness Index</span><strong>${index===null?'—':index.toFixed(1)+'/100'}</strong><span>${esc(status)}</span></div><div class="stat"><span>Evidence coverage</span><strong>${coverage.toFixed(0)}%</strong><span>${components.length}/8 components available</span></div><div class="stat"><span>GS mocks used</span><strong>${Math.min(mocks.length,3)}</strong><span>${mocks.length} valid score(s) logged</span></div><div class="stat"><span>CSAT qualifying gate</span><strong style="font-size:1rem">${esc(csatStatus)}</strong><span>Qualifying benchmark: 66/200 · separate from GS</span></div><div class="stat"><span>Syllabus completeness</span><strong>${totalTopics?Math.round(completedTopics/totalTopics*100):0}%</strong><span>${completedTopics}/${totalTopics} master topics marked complete</span></div></div><p class="muted">GS Readiness Index = weighted average of available components only. Missing components are not scored as zero. Coverage is the share of the full 100-point weight supported by data. GS full-length mock performance requires at least 2 valid sittings and uses up to the latest 3. Standalone MRI diagnostics require at least 2 evaluations; MRI records already represented by a GS mock or paired comprehensive sitting are excluded to prevent double counting. Topic MCQ accuracy requires at least 30 decided questions. PYQ coverage requires at least 5 distinct subject-topic pairs and measures logged topic coverage, not accuracy or complete historical-question completion. Error and consistency components have minimum evidence thresholds. Missing components are excluded from the weighted average; low evidence coverage prevents a strong-readiness label. CSAT is a separate qualifying gate and does not increase the GS index.</p>`;
+  summary.innerHTML=`<div class="grid"><div class="stat"><span>GS Readiness Index</span><strong>${index===null?'—':index.toFixed(1)+'/100'}</strong><span>${esc(status)}</span></div><div class="stat"><span>Evidence coverage</span><strong>${coverage.toFixed(0)}%</strong><span>${components.length}/9 components available</span></div><div class="stat"><span>GS mocks used</span><strong>${Math.min(mocks.length,3)}</strong><span>${mocks.length} valid score(s) logged</span></div><div class="stat"><span>CSAT qualifying gate</span><strong style="font-size:1rem">${esc(csatStatus)}</strong><span>Qualifying benchmark: 66/200 · separate from GS</span></div><div class="stat"><span>Syllabus completeness</span><strong>${totalTopics?Math.round(completedTopics/totalTopics*100):0}%</strong><span>${completedTopics}/${totalTopics} master topics marked complete</span></div></div><p class="muted">GS Readiness Index = weighted average of available components only. Missing components are not scored as zero. Coverage is the share of the full 100-point weight supported by data. GS full-length mock performance requires at least 2 valid sittings and uses up to the latest 3. Standalone MRI diagnostics require at least 2 evaluations; MRI records already represented by a GS mock or paired comprehensive sitting are excluded to prevent double counting. Topic/sectional MCQ accuracy and Daily Gemini MCQ accuracy are separate: each requires at least 30 decided questions. Daily Gemini MCQ scores are recorded per submitted 10-question set; incomplete or merely opened sets do not count. PYQ coverage requires at least 5 distinct subject-topic pairs and measures logged topic coverage, not accuracy or complete historical-question completion. Error and consistency components have minimum evidence thresholds. Missing components are excluded from the weighted average; low evidence coverage prevents a strong-readiness label. CSAT is a separate qualifying gate and does not increase the GS index.</p>`;
   componentsHost.innerHTML='';components.forEach(c=>{const d=document.createElement('div');d.className='entry';d.innerHTML=`<div class="topline"><b>${esc(c.name)}</b><b>${c.score.toFixed(1)}/100</b></div><div class="muted">Weight ${c.weight}% · ${esc(c.evidence)}</div><div class="progressbar"><i style="width:${c.score}%"></i></div>`;componentsHost.appendChild(d);});
   const latestMri=myRows('mri').filter(mine).sort((a,b)=>String(b.data.date||'').localeCompare(String(a.data.date||'')))[0];
-  const actions=[];if(latestMri){const md=latestMri.data||{},diag=md.csatDiagnostics||{};if((diag.preparationRating!==''&&diag.preparationRating!=null&&Number(diag.preparationRating)<=2)||(diag.practiceRating!==''&&diag.practiceRating!=null&&Number(diag.practiceRating)<=2)||diag.timeManagement==='Poor'||(diag.stress!==''&&diag.stress!=null&&Number(diag.stress)>=4))actions.push('Review the latest MRI diagnostic signals and complete its recorded improvement action plan.');}if(!mriRecords.length)actions.push('Complete and save MRI evaluations so test performance and diagnostic evidence contribute to readiness.');if(mocks.length<2)actions.push('Record at least two valid GS full-length mock scores to establish a reliable performance baseline.');if(decided<30)actions.push('Log at least 30 topic-specific decided MCQs before MCQ accuracy is used in the index.');if(totalTopics&&!trackedTopics)actions.push('Start updating the master-syllabus topic tracker.');if(!scored.length)actions.push('Record recall scores when completing revisions.');if(pyqTopics.size<5)actions.push('Log PYQ work across at least five distinct subject-topic pairs; record attempted and correct counts where available.');if(!errors.length)actions.push('Use the error lab to capture recurring mistakes; no errors is not assumed to mean zero errors.');if(!csatLatest||Number(csatLatest.data.score)<66)actions.push('Treat CSAT as a separate qualifying gate and work towards consistent scores above 66/200.');if(!actions.length)actions.push('Maintain the routine, review weak topics, and verify readiness across multiple fresh mocks.');
+  const actions=[];if(latestMri){const md=latestMri.data||{},diag=md.csatDiagnostics||{};if((diag.preparationRating!==''&&diag.preparationRating!=null&&Number(diag.preparationRating)<=2)||(diag.practiceRating!==''&&diag.practiceRating!=null&&Number(diag.practiceRating)<=2)||diag.timeManagement==='Poor'||(diag.stress!==''&&diag.stress!=null&&Number(diag.stress)>=4))actions.push('Review the latest MRI diagnostic signals and complete its recorded improvement action plan.');}if(!mriRecords.length)actions.push('Complete and save MRI evaluations so test performance and diagnostic evidence contribute to readiness.');if(mocks.length<2)actions.push('Record at least two valid GS full-length mock scores to establish a reliable performance baseline.');if(decided<30)actions.push('Log at least 30 topic-specific decided MCQs before topic/sectional MCQ accuracy is used in the index.');if(dailyMcqDecided<30)actions.push('Submit at least three daily Gemini MCQ sets (30 decided questions) before daily MCQ accuracy contributes to the readiness index.');if(totalTopics&&!trackedTopics)actions.push('Start updating the master-syllabus topic tracker.');if(!scored.length)actions.push('Record recall scores when completing revisions.');if(pyqTopics.size<5)actions.push('Log PYQ work across at least five distinct subject-topic pairs; record attempted and correct counts where available.');if(!errors.length)actions.push('Use the error lab to capture recurring mistakes; no errors is not assumed to mean zero errors.');if(!csatLatest||Number(csatLatest.data.score)<66)actions.push('Treat CSAT as a separate qualifying gate and work towards consistent scores above 66/200.');if(!actions.length)actions.push('Maintain the routine, review weak topics, and verify readiness across multiple fresh mocks.');
   actionsHost.innerHTML='<h3>Next actions from recorded evidence</h3>'+actions.map(a=>`<div class="entry">${esc(a)}</div>`).join('');
 }
 
@@ -5879,6 +5896,17 @@ function render108DayPlan() {
   initialiseDailyMcqDate();
 }
 
+function renderDailyMcqAttemptHistory(){
+  const host=document.getElementById('dailyMcqHistoryList');if(!host)return;
+  const batches=myRows('progress').filter(r=>mine(r)&&r.data?.trackerKind==='dailyMcqBatch'&&r.data?.source==='gemini-daily-mcq').sort((a,b)=>String(b.data.completedAt||b.data.date||'').localeCompare(String(a.data.completedAt||a.data.date||'')));
+  if(!batches.length){host.textContent='No submitted Daily MCQ sets yet. Your complete question-by-question history will appear here after your first submission.';return;}
+  host.innerHTML=batches.map((r,bi)=>{
+    const d=r.data,attempts=Array.isArray(d.questionAttempts)?d.questionAttempts:[];
+    const details=attempts.length?attempts.map((a,i)=>`<article class="entry" style="margin:10px 0"><div class="topline"><b>Question ${Number(a.questionNumber)||i+1}</b><span class="pill badge ${a.isCorrect?'green':'red'}">${a.isCorrect?'Correct':'Incorrect'}</span></div><p><b>${esc(a.stem||'Question text unavailable in this older record.')}</b></p><p><b>Your answer:</b> ${esc(a.selectedAnswer||'Not recorded')}</p><p><b>Correct answer:</b> ${esc(a.correctAnswer||'Not recorded')}</p><p><b>Concept:</b> ${esc(a.concept||'—')} · <b>Level:</b> ${esc(a.difficulty||'—')}</p><p>${esc(a.explanation||'Explanation not available in this saved record.')}</p></article>`).join(''):'<p class="muted">This is an older attempt saved before question-by-question history was introduced. Its score is available, but individual selected answers were not stored.</p>';
+    return `<details class="entry" ${bi===0?'open':''}><summary><b>${esc(d.subject||'UPSC')} · ${esc(d.topic||'Daily topic')}</b> — ${esc(d.date||'')} · Set ${Number(d.setNumber)||'—'} · ${Number(d.correct)||0}/${Number(d.attempted)||10}</summary><div class="muted" style="margin:8px 0">${esc(d.completedAt||'')} · ${Number(d.wrong)||0} incorrect · Bank ${esc(d.bankId||'')}</div>${details}</details>`;
+  }).join('');
+}
+
 function dailyMcqChecklistRecordForToday(){
   return myRows('progress').find(r=>mine(r)&&r.data?.trackerKind==='dailyMcqChecklist'&&String(r.data.date||'').slice(0,10)===today())||null;
 }
@@ -5907,10 +5935,17 @@ async function saveDailyMcqChecklistCompletion(session){
   const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date,completed:true,task:'Daily MCQ · Set 1',planDate:session.day.date,subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),score:session.score,attempted:session.answered,completedAt:new Date().toISOString()};
   if(existing)await replaceRecord(existing,data);
   else {const encrypted=await encryptPayload(data);const result=await gas('saveRecord',{recordType:'progress',...encrypted});if(!result?.ok||!result.recordId)throw new Error('The checklist completion could not be confirmed by the server.');}
+  // Keep one immutable performance record per submitted 10-question set.
+  // The checklist summary above remains a separate daily task indicator.
+  const questionAttempts=session.questions.map((q,i)=>({questionNumber:i+1,stem:String(dailyMcqQuestionStem(q)||''),options:(Array.isArray(q.options)?q.options:[]).map(x=>String(x)),selectedIndex:Number(session.answers[i]),selectedAnswer:String(q.options?.[Number(session.answers[i])]??''),correctIndex:Number(q.correctIndex),correctAnswer:String(q.options?.[Number(q.correctIndex)]??''),isCorrect:Number(session.answers[i])===Number(q.correctIndex),concept:String(q.concept||q.conceptTag||''),difficulty:String(dailyMcqDifficulty(q)||''),explanation:String(q.explanation||'')}));
+  const batchData={trackerKind:'dailyMcqBatch',source:'gemini-daily-mcq',date,planDate:session.day.date,planDay:Number(session.day.day),bankId:String(session.bankId||''),setNumber:Number(session.setNumber||1),subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),attempted:Number(session.answered)||10,correct:Number(session.score)||0,wrong:Math.max(0,(Number(session.answered)||10)-(Number(session.score)||0)),score:Number(session.score)||0,questionAttempts,completed:true,completedAt:new Date().toISOString()};
+  const batchEncrypted=await encryptPayload(batchData);const batchSaved=await gas('saveRecord',{recordType:'progress',...batchEncrypted});
+  if(!batchSaved?.ok||!batchSaved.recordId)throw new Error('The daily MCQ score was not confirmed in your preparation records. Please contact the administrator before relying on the readiness score.');
   // Mirror the website-verified completion to the read-only Telegram Mini App item.
   await gas('setTelegramDailyMcqCompletion',date);
   await refreshAll();
   renderDailyMcqChecklist();
+  renderDailyMcqAttemptHistory();
 }
 
 let dailyMcqSession = null;
@@ -5965,9 +6000,9 @@ async function generateDailyConceptMcqs() {
       return;
     }
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
-    dailyMcqSession={day,questions:result.questions,answers:Array(result.questions.length).fill(null),submitted:false,score:0,answered:0,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,loadingMore:false,errorSaving:false,errorsLogged:0};
+    dailyMcqSession={day,questions:result.questions,answers:Array(result.questions.length).fill(null),submitted:false,score:0,answered:0,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,bankId:String(result.bankId||''),setNumber:Number(result.setNumber)||1,loadingMore:false,errorSaving:false,errorsLogged:0};
     const mix=result.setDifficultyCounts||{};
-    status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. ${dailyMcqSession.remaining} questions remain.`;
+    status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. You can keep loading batches from this bank.`;
     renderDailyMcqQuestion();
   } catch(e) {
     const message=String(e&&e.message||e||'Unknown error');
@@ -5981,7 +6016,7 @@ async function generateDailyConceptMcqs() {
 }
 window.generateDailyConceptMcqs=generateDailyConceptMcqs;
 async function loadMoreDailyMcqBatch(){
-  const s=dailyMcqSession;if(!s||s.loadingMore||!s.submitted||s.remaining<=0)return;
+  const s=dailyMcqSession;if(!s||s.loadingMore||!s.submitted)return;
   s.loadingMore=true;
   const moreButton=document.getElementById('dailyMcqWantMoreButton');if(moreButton)moreButton.disabled=true;
   const status=document.getElementById('dailyMcqStatus');status.textContent='Checking the shared question bank for your next batch…';
@@ -5992,9 +6027,9 @@ async function loadMoreDailyMcqBatch(){
     if(result.exhausted===true){status.textContent='You have completed all 40 questions in this daily MCQ bank. Your progress is saved.';s.remaining=0;return;}
     if(result.ready!==true){status.textContent=`Set ${Math.max(1,Math.floor(s.completed/10)+1)} is not ready yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Verified sets become available independently as soon as each 10-question batch is validated. Background preparation continues; return later.`;return;}
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
-    s.questions=result.questions;s.answers=Array(result.questions.length).fill(null);s.submitted=false;s.score=0;s.answered=0;s.errorsLogged=0;s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;
+    s.questions=result.questions;s.answers=Array(result.questions.length).fill(null);s.submitted=false;s.score=0;s.answered=0;s.errorsLogged=0;s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;s.bankId=String(result.bankId||s.bankId||'');s.setNumber=Number(result.setNumber)||Math.floor(s.completed/10);
     const mix=result.setDifficultyCounts||{};
-    status.textContent=`Set ${Number(result.setNumber)||Math.floor(s.completed/10)} loaded: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. ${s.remaining} remain.`;renderDailyMcqQuestion();
+    status.textContent=`Set ${Number(result.setNumber)||Math.floor(s.completed/10)} loaded: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. Keep practising; the 40-question bank can be reused.`;renderDailyMcqQuestion();
   }catch(e){status.textContent='Could not load the next batch: '+(e.message||'Please retry.');}
   finally{s.loadingMore=false;if(moreButton&&moreButton.isConnected)moreButton.disabled=false;}
 }
@@ -6072,7 +6107,7 @@ function renderDailyMcqQuestion() {
   }).join('');
   if(s.submitted){
     const pct=s.answered?Math.round(s.score/s.answered*100):0;
-    host.innerHTML=`<div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div>${questions}<div class="entry"><p class="muted">Your answers and explanations are shown above. Incorrect concepts are saved to your private Error Lab.</p>${s.remaining>0?`<button id="dailyMcqWantMoreButton" class="btn btn-primary" type="button" onclick="loadMoreDailyMcqBatch()">Want more questions? · Load next 10 (${s.remaining} remaining)</button>`:`<p class="muted">You have completed all 40 questions for this topic.</p>`}<button type="button" class="btn btn-subtle-neutral" onclick="showTab('errors')">Open Error Lab</button></div>`;
+    host.innerHTML=`<div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div>${questions}<div class="entry"><p class="muted">Your answers and explanations are shown above. Incorrect concepts are saved to your private Error Lab.</p><button id="dailyMcqWantMoreButton" class="btn btn-primary" type="button" onclick="loadMoreDailyMcqBatch()">Want more questions? · Load next 10 from the 40-question bank</button><button type="button" class="btn btn-subtle-neutral" onclick="showTab('errors')">Open Error Lab</button></div>`;
   } else {
     host.innerHTML=`<div class="entry"><div class="topline"><b>Answer all 10 questions</b><span class="muted">${answered}/${s.questions.length} answered</span></div><div class="progressbar"><i style="width:${answered/s.questions.length*100}%"></i></div><p class="muted">Select one answer for each question, then submit the set to see explanations and your score.</p></div>${questions}<div class="entry"><button id="dailyMcqSubmitButton" class="btn btn-primary" type="button" onclick="submitDailyMcqBatch()" ${answered!==s.questions.length?'disabled':''}>Submit all 10 answers</button></div>`;
   }
@@ -6130,7 +6165,7 @@ function safeRenderPanel(label, renderer) {
 function renderEverything() {
   analyticsNeedsRender=true;
   [
-    ['dashboard',renderDashboard],['syllabus',renderSyllabus],['108-day plan',render108DayPlan],
+    ['dashboard',renderDashboard],['daily MCQ attempt history',renderDailyMcqAttemptHistory],['syllabus',renderSyllabus],['108-day plan',render108DayPlan],
     ['subject tracker',renderSubjectTracker],['CSAT mocks',renderCsatMocks],['progress',renderProgress],
     ['GS mocks',renderMocks],['error log',renderErrors],['CSAT records',renderCsat],['PYQ',renderPyq],
     ['revision',renderRevision],['calendar',renderCalendar],['all records',renderAllRecords],
@@ -6572,7 +6607,7 @@ function renderErrors() {
   if(filter==='mine') rows=rows.filter(mine);
   rows.sort((a,b)=>b.data.date.localeCompare(a.data.date));
   if(!rows.length) host.textContent='No matching error-log entries.';
-  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const status=r.data.resolved?'<span class="pill green badge">Resolved</span>':'<span class="pill red badge">Unresolved</span>';d.innerHTML=`<div class="topline"><span>${status} <span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data.date)}</span></span><span class="muted">${esc(r.data.type)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><p><b>Question/concept:</b> ${esc(r.data.question)}</p><p><b>Why wrong:</b> ${esc(r.data.why)}</p><p><b>Correct rule:</b> ${esc(r.data.rule)}</p><p><b>Revisit:</b> ${esc(r.data.revisit||'Not set')} ${r.data.resolutionNotes?'<br><b>Resolution:</b> '+esc(r.data.resolutionNotes):''}</p>${mine(r)?`<div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="toggleResolved('${r.recordId}')">${r.data.resolved?'Reopen':'Mark resolved'}</button><button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button><button class="danger btn btn-danger" onclick="deleteOwnRecord('${r.recordId}')">Delete</button></div>`:''}`;host.appendChild(d);});
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const status=r.data.resolved?'<span class="pill green badge">Resolved</span>':'<span class="pill red badge">Unresolved</span>';d.innerHTML=`<div class="topline"><span>${status} <span class="muted">${esc(ownerName(r.ownerEmail))} · ${esc(r.data.date)}</span></span><span class="muted">${esc(r.data.type)}</span></div><div class="entry-title">${esc(r.data.subject)} · ${esc(r.data.topic)}</div><p><b>Question/concept:</b> ${esc(r.data.question)}</p><p><b>Why wrong:</b> ${esc(r.data.why)}</p><p><b>Correct rule:</b> ${esc(r.data.rule)}</p><p><b>Revisit:</b> ${esc(r.data.revisit||'Not set')} ${r.data.resolutionNotes?'<br><b>Resolution:</b> '+esc(r.data.resolutionNotes):''}</p>${mine(r)?`<div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="viewErrorRecord('${r.recordId}')">View</button><button class="secondary btn btn-subtle-neutral" onclick="editOwnRecord('${r.recordId}')">Edit</button><button class="secondary btn btn-subtle-neutral" onclick="toggleResolved('${r.recordId}')">${r.data.resolved?'Reopen':'Mark resolved'}</button><button class="danger btn btn-danger" onclick="deleteOwnRecord('${r.recordId}')">Delete</button></div>`:''}`;host.appendChild(d);});
 }
 function renderCsat() {
   const host=document.getElementById('csatList');host.innerHTML='';

@@ -94,6 +94,10 @@ assert.doesNotMatch(apiSource.slice(apiSource.indexOf('if (batch.exhausted === t
 assert.match(claimFn, /used\.size%10!==0/);
 assert.match(apiSource, /batch\.exhausted === true/);
 assert.match(htmlSource, /result\.exhausted===true/);
+assert.match(appsScriptSource.slice(appsScriptSource.indexOf("function readDailyMcqBatch_"), appsScriptSource.indexOf("function resetDailyMcqProgress_")), /studentClaims\.length%4/);
+assert.match(appsScriptSource.slice(appsScriptSource.indexOf("function readDailyMcqBatch_"), appsScriptSource.indexOf("function resetDailyMcqProgress_")), /reusable:true/);
+assert.match(htmlSource, /Want more questions\? · Load next 10 from the 40-question bank/);
+assert.doesNotMatch(htmlSource.slice(htmlSource.indexOf('async function loadMoreDailyMcqBatch'), htmlSource.indexOf('function dailyMcqQuestionStem')), /s\.remaining<=0/);
 assert.match(appsScriptSource, /Hard:3,Easy:2,"UPSC-level":5/);
 assert.match(appsScriptSource, /Hard:1,Easy:4,"UPSC-level":5/);
 assert.match(appsScriptSource, /requiredCount=\(batchNumber\+1\)\*10/);
@@ -219,3 +223,15 @@ assert.match(appsScriptSource, /if\(existing%10!==0\)/);
 assert.match(appsScriptSource, /const keepCount=Math\.floor\(existing\/10\)\*10/);
 assert.match(appsScriptSource, /recovered:true/);
 assert.match(appsScriptSource, /const indexes=matching\.map\(x=>Number\(x\.row\[1\]\)\)\.sort/);
+
+// Daily MCQ submissions are saved as independent readiness evidence; incomplete batches are excluded.
+assert.match(htmlSource, /trackerKind:'dailyMcqBatch'/);
+assert.match(htmlSource, /questionAttempts=session\.questions\.map/);
+assert.match(htmlSource, /selectedAnswer:String\(q\.options/);
+assert.match(htmlSource, /correctAnswer:String\(q\.options/);
+assert.match(htmlSource, /function renderDailyMcqAttemptHistory\(\)/);
+assert.match(htmlSource, /My saved Daily MCQ attempt history/);
+assert.match(htmlSource, /question-by-question history/);
+assert.match(htmlSource, /source:'gemini-daily-mcq'/);
+assert.match(htmlSource, /bankId:String\(session\.bankId\|\|''\)/);
+assert.match(apiSource, /bankId:String\(batch\.bankId\|\|''\)/);

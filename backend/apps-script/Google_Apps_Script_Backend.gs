@@ -2129,18 +2129,22 @@ function readDailyMcqBatch_(user,args){
   const rows=selected.rows.slice().sort((a,b)=>Number(a[1])-Number(b[1]));
   const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow();
   const allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,4).getValues().filter(r=>String(r[1])===key):[];
-  const used=new Set(),globalUse=new Map();
+  const globalUse=new Map(),studentClaims=[];
   allClaims.forEach(r=>{
     let indexes;try{indexes=JSON.parse(String(r[2]||"[]"));}catch(_){throw new Error("A saved MCQ claim record is unreadable. No new questions were claimed; ask an administrator to inspect the claim sheet.");}
     if(!Array.isArray(indexes)||indexes.length!==10)throw new Error("A saved MCQ claim does not contain exactly 10 indexes. No new questions were claimed.");
     const normalized=indexes.map(Number);
     if(normalized.some(n=>!Number.isInteger(n)||n<0||n>=40)||new Set(normalized).size!==10)throw new Error("A saved MCQ claim contains invalid or duplicate indexes. No new questions were claimed.");
-    normalized.forEach(index=>{globalUse.set(index,(globalUse.get(index)||0)+1);if(String(r[0])===String(user.id))used.add(index);});
+    normalized.forEach(index=>globalUse.set(index,(globalUse.get(index)||0)+1));
+    if(String(r[0])===String(user.id))studentClaims.push(normalized);
   });
+  // Each student gets unlimited 10-question sets from the same immutable 40-row
+  // bank. A four-set cycle covers all 40 without repeats; the next cycle starts
+  // again from the same bank. Other students' claims never reduce availability.
+  const cyclePosition=studentClaims.length%4,cycleStart=studentClaims.length-cyclePosition;
+  const used=new Set(studentClaims.slice(cycleStart).flat());
   const bankMix=geminiMcqPoolStats_(rows).difficultyCounts;
-  if(used.size>=40)return {ok:true,ready:false,exhausted:true,preparing:false,bankCount:40,completed:40,remaining:0,total:40,setNumber:4,difficultyCounts:bankMix};
-  if(used.size%10!==0)throw new Error("Your saved MCQ progress is not aligned to a 10-question set. No new questions were claimed.");
-  const batchNumber=used.size/10,target=geminiExpectedBatchMix_(batchNumber*10),selectedRows=[];
+  const batchNumber=cyclePosition,target=geminiExpectedBatchMix_(batchNumber*10),selectedRows=[];
   Object.keys(target).forEach(difficulty=>{
     const candidates=rows.filter(row=>!used.has(Number(row[1]))&&!selectedRows.some(x=>Number(x[1])===Number(row[1]))&&(()=>{try{return JSON.parse(String(row[2]||"{}")).difficulty===difficulty;}catch(_){return false;}})());
     const groups=new Map();candidates.forEach(row=>{const count=globalUse.get(Number(row[1]))||0;if(!groups.has(count))groups.set(count,[]);groups.get(count).push(row);});
@@ -2155,7 +2159,8 @@ function readDailyMcqBatch_(user,args){
   if(questions.some(q=>!q||typeof q.stem!=="string"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||typeof q.explanation!=="string"))throw new Error("A saved spreadsheet question failed validation; no claim was saved.");
   claims.appendRow([String(user.id),key,JSON.stringify(selectedRows.map(row=>Number(row[1]))),new Date()]);
   const deliveredMix={Hard:0,Easy:0,"UPSC-level":0};questions.forEach(q=>{if(Object.prototype.hasOwnProperty.call(deliveredMix,q.difficulty))deliveredMix[q.difficulty]++;});
-  return {ok:true,ready:true,preparing:false,questions,bankCount:40,completed:used.size+10,remaining:Math.max(0,30-used.size),total:40,setNumber:batchNumber+1,setDifficultyCounts:deliveredMix,difficultyCounts:bankMix,source:"GEMINI_MCQ_POOL",bankId:"mcq_"+key};  }finally{lock.releaseLock();}
+  const absoluteSetNumber=studentClaims.length+1;
+  return {ok:true,ready:true,preparing:false,questions,bankCount:40,completed:used.size+10,remaining:Math.max(0,30-used.size),total:40,setNumber:absoluteSetNumber,cycleSetNumber:batchNumber+1,cycleNumber:Math.floor(studentClaims.length/4)+1,setDifficultyCounts:deliveredMix,difficultyCounts:bankMix,source:"GEMINI_MCQ_POOL",bankId:"mcq_"+key,reusable:true};  }finally{lock.releaseLock();}
 }
 
 /** Admin-only reset of one student’s claims for a published planner bank.
