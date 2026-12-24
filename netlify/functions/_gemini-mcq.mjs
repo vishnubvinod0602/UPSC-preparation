@@ -14,7 +14,7 @@ const RESPONSE_SCHEMA = {
           concept: { type: "STRING" },
           conceptTag: { type: "STRING" },
           difficulty: { type: "STRING", enum: ["Hard", "Easy", "UPSC-level"] },
-          upscCategory: { type: "STRING", enum: ["UPSC HARD", "UPSC EASY", "UPSC PYQ HARD", "UPSC PYQ EASY", "UPSC expected level", "Not applicable"] },
+          upscCategory: { type: "STRING", enum: ["UPSC PYQ HARD", "UPSC PYQ EASY", "UPSC 2027 EXPECTED LEVEL", "Not applicable"] },
           explanation: { type: "STRING" },
           distractorMisconceptions: { type: "ARRAY", items: { type: "STRING" } }
         },
@@ -63,11 +63,10 @@ export function validateGeneratedQuestions(data, expectedCount, expectedDifficul
   if (expectedDifficultyCounts) {
     const actual = cleaned.reduce((counts, q) => { counts[q.difficulty] = (counts[q.difficulty] || 0) + 1; return counts; }, { Hard: 0, Easy: 0, "UPSC-level": 0 });
     for (const key of ["Hard", "Easy", "UPSC-level"]) if (actual[key] !== Number(expectedDifficultyCounts[key] || 0)) throw new Error(`Gemini difficulty distribution mismatch for ${key}: expected ${Number(expectedDifficultyCounts[key] || 0)}, received ${actual[key]}.`);
-    if (Number(expectedDifficultyCounts["UPSC-level"] || 0) === 5) {
-      const required = ["UPSC HARD", "UPSC EASY", "UPSC PYQ HARD", "UPSC PYQ EASY", "UPSC expected level"];
-      const counts = Object.fromEntries(required.map(label => [label, cleaned.filter(q => q.difficulty === "UPSC-level" && q.upscCategory === label).length]));
-      for (const label of required) if (counts[label] !== 1) throw new Error(`UPSC-level subtype distribution mismatch for ${label}: expected 1, received ${counts[label]}.`);
-    }
+    const required = ["UPSC PYQ EASY", "UPSC PYQ HARD", "UPSC 2027 EXPECTED LEVEL"];
+    const categoryCounts = Object.fromEntries(required.map(label => [label, cleaned.filter(q => q.difficulty === "UPSC-level" && q.upscCategory === label).length]));
+    for (const label of required) if (categoryCounts[label] !== 2) throw new Error(`UPSC subtype distribution mismatch for ${label}: expected 2, received ${categoryCounts[label]}.`);
+    if (cleaned.some(q => q.difficulty !== "UPSC-level" && q.upscCategory !== "Not applicable")) throw new Error("Generic Easy/Hard questions must use upscCategory Not applicable.");
   }
   return cleaned;
 }
@@ -75,10 +74,7 @@ export function validateGeneratedQuestions(data, expectedCount, expectedDifficul
 export function getGeminiBankBatchDifficultyCounts(existingCount) {
   const count = Number(existingCount);
   if (![0, 10, 20, 30].includes(count)) throw new Error("Daily question bank must be generated in four validated batches of ten.");
-  // The first three student sets each have 3 Hard, 2 Easy and 5 UPSC-level.
-  // The final set uses the remaining bank balance so the 40-question bank totals
-  // exactly 10 Hard, 10 Easy and 20 UPSC-level without repeating a student's questions.
-  return count < 30 ? { Hard: 3, Easy: 2, "UPSC-level": 5 } : { Hard: 1, Easy: 4, "UPSC-level": 5 };
+  return { Hard: 2, Easy: 2, "UPSC-level": 6 };
 }
 
 function isTemporaryGeminiFailure(status, message) {
@@ -116,11 +112,11 @@ Subject: ${plan.subject}
 Today's focus: ${plan.focus}
 
 DIFFICULTY DISTRIBUTION REQUIRED FOR THIS BATCH (exact counts):
-- Hard: ${Number(plan.difficultyCounts?.Hard) || 0}
-- Easy: ${Number(plan.difficultyCounts?.Easy) || 0}
-- UPSC-level: ${Number(plan.difficultyCounts?.["UPSC-level"]) || 0}
+- Easy: exactly 2
+- Hard: exactly 2
+- UPSC-level: exactly 6 (2 UPSC PYQ EASY, 2 UPSC PYQ HARD, 2 UPSC 2027 EXPECTED LEVEL)
 Every question must include its difficulty field using exactly one of: Hard, Easy, UPSC-level. Do not substitute one category for another.
-For the exactly 5 questions whose difficulty is UPSC-level, assign the field upscCategory with exactly one each of these labels: "UPSC HARD", "UPSC EASY", "UPSC PYQ HARD", "UPSC PYQ EASY", and "UPSC expected level". Each label must appear exactly once in this batch. For Hard and Easy questions, set upscCategory to "Not applicable".
+For the exactly 6 questions whose difficulty is UPSC-level, assign upscCategory with exactly TWO each of these labels: "UPSC PYQ EASY", "UPSC PYQ HARD", and "UPSC 2027 EXPECTED LEVEL". Do not use any other category labels. For generic Hard and Easy questions, set upscCategory to "Not applicable".
 
 ASSESSMENT PURPOSE:
 - Questions must diagnose conceptual understanding and distinguish closely related concepts, not reward keyword memorisation or trivial fact recall.

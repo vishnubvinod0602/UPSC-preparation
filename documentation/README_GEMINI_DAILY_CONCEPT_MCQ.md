@@ -83,3 +83,7 @@ mix. A failed generation batch is not appended; the scheduled worker retries
 and keeps the bank unavailable to students until the full validated bank is
 ready. Wrong answers continue to be automatically saved as private unresolved
 concept errors in the student's Error Lab.
+
+
+## v197 question-bank taxonomy
+New versioned banks use five balanced categories. Every student batch of 10 contains 2 Easy, 2 Hard, 2 UPSC PYQ Easy, 2 UPSC PYQ Hard and 2 UPSC 2027 Expected Level questions. The complete 40-question bank contains 8 of each category. The v4 pool-key version keeps existing v3 banks and their student claims intact; a v4 bank is activated only after all five category totals validate.

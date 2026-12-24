@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "netlify dev",
-    "build": "node scripts/validate-build.mjs && node scripts/test-css-architecture.mjs && node scripts/test-approved-design.mjs && node scripts/test-nav-submenus.mjs && node scripts/test-inline-scripts.mjs && node scripts/test-mri-rca.mjs && node scripts/test-mri-edit-save.mjs && node scripts/test-mri-edit-navigation.mjs && node scripts/test-mri-success-popup.mjs && node scripts/test-csat-mri.mjs && node scripts/verify-calendar-sync-lock.mjs && node scripts/verify-calendar-event-manifest.mjs && node scripts/test-upsc-readiness.mjs && node scripts/test-gemini-mcq.mjs && node scripts/test-error-lab-view-form.mjs"
+    "build": "node scripts/validate-build.mjs && node scripts/test-css-architecture.mjs && node scripts/test-approved-design.mjs && node scripts/test-nav-submenus.mjs && node scripts/test-inline-scripts.mjs && node scripts/test-mri-rca.mjs && node scripts/test-mri-edit-save.mjs && node scripts/test-mri-edit-navigation.mjs && node scripts/test-mri-success-popup.mjs && node scripts/test-csat-mri.mjs && node scripts/verify-calendar-sync-lock.mjs && node scripts/verify-calendar-event-manifest.mjs && node scripts/test-upsc-readiness.mjs && node scripts/test-gemini-mcq.mjs && node scripts/test-gemini-scheduler-checkpoint-timeout.mjs && node scripts/test-gemini-daily-reset-and-limit.mjs && node scripts/test-error-lab-view-form.mjs && node scripts/test-daily-mcq-history-save-isolation.mjs"
   },
   "dependencies": {
     "googleapis": "^144.0.0",

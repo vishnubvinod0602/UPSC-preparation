@@ -1956,7 +1956,7 @@ function toggleTelegramChecklist_(user,args) {
 const GEMINI_MCQ_POOL_SHEET_="GEMINI_MCQ_POOL";
 const GEMINI_MCQ_CLAIMS_SHEET_="GEMINI_MCQ_CLAIMS";
 function geminiMcqPoolKey_(ctx){
-  const c=ctx||{},raw=["difficulty-bank-v3",String(c.revisionDate||c.date||""),String(c.date||""),String(c.day||""),String(c.subject||""),String(c.focus||"")].join("|");
+  const c=ctx||{},raw=["difficulty-bank-v4",String(c.revisionDate||c.date||""),String(c.date||""),String(c.day||""),String(c.subject||""),String(c.focus||"")].join("|");
   if(!isRealIsoDate_(String(c.date||""))||!/^\d+$/.test(String(c.day||""))||!String(c.subject||"").trim()||!String(c.focus||"").trim())throw new Error("Valid study-plan context is required for the shared MCQ bank.");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
@@ -1973,8 +1973,9 @@ function getGeminiMcqPool_(user,args){
   const key=geminiMcqPoolKey_(ctx),allRows=sh.getRange(2,1,last-1,4).getValues();
   const rows=allRows.filter(r=>String(r[0])===key);
   const difficultyCounts={Hard:0,Easy:0,"UPSC-level":0};
-  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;}catch(_){}});
-  return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts};
+  const categoryCounts={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
+  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(categoryCounts,q.upscCategory))categoryCounts[q.upscCategory]++;}catch(_){}});
+  return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts,categoryCounts};
 }
 function saveGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
@@ -2012,8 +2013,17 @@ function saveGeminiMcqPool_(user,args){
     if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing};
     if(![0,10,20,30].includes(existing))return {ok:true,created:false,stale:true,count:existing};
     const expected=geminiExpectedBatchMix_(existing),actual={Hard:0,Easy:0,"UPSC-level":0};
-    questions.forEach(q=>{if(!q||typeof q!=="object"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Object.prototype.hasOwnProperty.call(actual,q.difficulty))throw new Error("Invalid or unclassified question in shared bank.");actual[q.difficulty]++;});
+    const categoryActual={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
+    questions.forEach(q=>{
+      if(!q||typeof q!=="object"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Object.prototype.hasOwnProperty.call(actual,q.difficulty))throw new Error("Invalid or unclassified question in shared bank.");
+      actual[q.difficulty]++;
+      if(q.difficulty==="UPSC-level"){
+        if(!Object.prototype.hasOwnProperty.call(categoryActual,q.upscCategory))throw new Error("Invalid UPSC question category in shared bank.");
+        categoryActual[q.upscCategory]++;
+      }else if(q.upscCategory!=="Not applicable")throw new Error("Generic Easy/Hard questions must use Not applicable category.");
+    });
     Object.keys(expected).forEach(k=>{if(actual[k]!==expected[k])throw new Error("Question difficulty mix is invalid for this bank batch ("+k+").");});
+    Object.keys(categoryActual).forEach(k=>{if(categoryActual[k]!==2)throw new Error("Question category mix is invalid for this bank batch ("+k+").");});
     const rows=questions.map((q,i)=>[key,existing+i,JSON.stringify(q),new Date()]);
     sh.getRange(sh.getLastRow()+1,1,rows.length,4).setValues(rows);SpreadsheetApp.flush();
     const total={Hard:0,Easy:0,"UPSC-level":0};matching.forEach(x=>{try{const q=JSON.parse(String(x.row[2]||"{}"));if(Object.prototype.hasOwnProperty.call(total,q.difficulty))total[q.difficulty]++;}catch(_){}});Object.keys(actual).forEach(k=>total[k]+=actual[k]);
@@ -2023,20 +2033,20 @@ function saveGeminiMcqPool_(user,args){
 function geminiExpectedBatchMix_(existingCount){
   const position=Number(existingCount);
   if(!Number.isInteger(position)||![0,10,20,30].includes(position))throw new Error("Invalid daily MCQ batch position. Expected the start of batch 1, 2, 3 or 4.");
-  if(position===0||position===10||position===20)return {Hard:3,Easy:2,"UPSC-level":5};
-  return {Hard:1,Easy:4,"UPSC-level":5};
+  return {Hard:2,Easy:2,"UPSC-level":6};
 }
 function geminiMcqPoolStats_(rows){
-  const counts={Hard:0,Easy:0,"UPSC-level":0};
-  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(counts,q.difficulty))counts[q.difficulty]++;}catch(_){}});
-  return {count:rows.length,difficultyCounts:counts,complete:rows.length===40&&counts.Hard===10&&counts.Easy===10&&counts["UPSC-level"]===20};
+  const counts={Hard:0,Easy:0,"UPSC-level":0},categories={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
+  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(counts,q.difficulty))counts[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(categories,q.upscCategory))categories[q.upscCategory]++;}catch(_){}});
+  const categoryComplete=Object.values(categories).every(n=>n===8);
+  return {count:rows.length,difficultyCounts:counts,categoryCounts:categories,complete:rows.length===40&&counts.Hard===8&&counts.Easy===8&&counts["UPSC-level"]===24&&categoryComplete};
 }
 function activateGeminiMcqPool_(args){
   const ctx=args&&args[0]||{},key=geminiMcqPoolKey_(ctx),lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const sh=geminiMcqPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[];
     const stats=geminiMcqPoolStats_(rows);
-    if(!geminiMcqRowsAreComplete_(rows)||!stats.complete)throw new Error("Cannot activate an incomplete daily bank. A complete validated 40-question bank with 10 Hard, 10 Easy and 20 UPSC-level questions is required.");
+    if(!geminiMcqRowsAreComplete_(rows)||!stats.complete)throw new Error("Cannot activate an incomplete daily bank. A complete validated 40-question bank with 8 Easy, 8 Hard, 8 UPSC PYQ Easy, 8 UPSC PYQ Hard and 8 UPSC 2027 expected-level questions is required.");
     const mapping=geminiMcqUpsertRegistry_(ctx,key,false);
     return {ok:true,activated:true,active:mapping,...stats};
   }finally{lock.releaseLock();}
@@ -2143,14 +2153,17 @@ function readDailyMcqBatch_(user,args){
   // again from the same bank. Other students' claims never reduce availability.
   const cyclePosition=studentClaims.length%4,cycleStart=studentClaims.length-cyclePosition;
   const used=new Set(studentClaims.slice(cycleStart).flat());
-  const bankMix=geminiMcqPoolStats_(rows).difficultyCounts;
-  const batchNumber=cyclePosition,target=geminiExpectedBatchMix_(batchNumber*10),selectedRows=[];
-  Object.keys(target).forEach(difficulty=>{
-    const candidates=rows.filter(row=>!used.has(Number(row[1]))&&!selectedRows.some(x=>Number(x[1])===Number(row[1]))&&(()=>{try{return JSON.parse(String(row[2]||"{}")).difficulty===difficulty;}catch(_){return false;}})());
+  const bankStats=geminiMcqPoolStats_(rows),bankMix=bankStats.difficultyCounts;
+  if(!bankStats.complete)throw new Error("The published question bank does not meet the exact five-category 40-question distribution. No questions were claimed.");
+  const batchNumber=cyclePosition;
+  const categoryTargets={"Easy":2,"Hard":2,"UPSC PYQ EASY":2,"UPSC PYQ HARD":2,"UPSC 2027 EXPECTED LEVEL":2};
+  const selectedRows=[];
+  Object.keys(categoryTargets).forEach(category=>{
+    const candidates=rows.filter(row=>!used.has(Number(row[1]))&&!selectedRows.some(x=>Number(x[1])===Number(row[1]))&&(()=>{try{const q=JSON.parse(String(row[2]||"{}"));return category==="Easy"||category==="Hard"?q.difficulty===category&&q.upscCategory==="Not applicable":q.difficulty==="UPSC-level"&&q.upscCategory===category;}catch(_){return false;}})());
     const groups=new Map();candidates.forEach(row=>{const count=globalUse.get(Number(row[1]))||0;if(!groups.has(count))groups.set(count,[]);groups.get(count).push(row);});
     const ordered=[];Array.from(groups.keys()).sort((a,b)=>a-b).forEach(count=>{const group=groups.get(count);for(let i=group.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[group[i],group[j]]=[group[j],group[i]];}ordered.push(...group);});
-    if(ordered.length<target[difficulty])throw new Error("The saved question bank cannot fill the next balanced set without repeating a question.");
-    selectedRows.push(...ordered.slice(0,target[difficulty]));
+    if(ordered.length<categoryTargets[category])throw new Error("The saved question bank cannot fill the next set: two questions are required from each of the five categories without repeats.");
+    selectedRows.push(...ordered.slice(0,categoryTargets[category]));
   });
   for(let i=selectedRows.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[selectedRows[i],selectedRows[j]]=[selectedRows[j],selectedRows[i]];}
   if(selectedRows.length!==10)throw new Error("The spreadsheet did not yield exactly 10 questions; no claim was saved.");
@@ -2158,9 +2171,11 @@ function readDailyMcqBatch_(user,args){
   const questions=selectedRows.map(row=>JSON.parse(String(row[2]||"{}")));
   if(questions.some(q=>!q||typeof q.stem!=="string"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||typeof q.explanation!=="string"))throw new Error("A saved spreadsheet question failed validation; no claim was saved.");
   claims.appendRow([String(user.id),key,JSON.stringify(selectedRows.map(row=>Number(row[1]))),new Date()]);
-  const deliveredMix={Hard:0,Easy:0,"UPSC-level":0};questions.forEach(q=>{if(Object.prototype.hasOwnProperty.call(deliveredMix,q.difficulty))deliveredMix[q.difficulty]++;});
+  const deliveredMix={Hard:0,Easy:0,"UPSC-level":0},deliveredCategories={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
+  questions.forEach(q=>{if(Object.prototype.hasOwnProperty.call(deliveredMix,q.difficulty))deliveredMix[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(deliveredCategories,q.upscCategory))deliveredCategories[q.upscCategory]++;});
+  if(deliveredMix.Easy!==2||deliveredMix.Hard!==2||deliveredMix["UPSC-level"]!==6||Object.values(deliveredCategories).some(n=>n!==2))throw new Error("The selected student set failed the exact five-category distribution check. No claim was saved.");
   const absoluteSetNumber=studentClaims.length+1;
-  return {ok:true,ready:true,preparing:false,questions,bankCount:40,completed:used.size+10,remaining:Math.max(0,30-used.size),total:40,setNumber:absoluteSetNumber,cycleSetNumber:batchNumber+1,cycleNumber:Math.floor(studentClaims.length/4)+1,setDifficultyCounts:deliveredMix,difficultyCounts:bankMix,source:"GEMINI_MCQ_POOL",bankId:"mcq_"+key,reusable:true};  }finally{lock.releaseLock();}
+  return {ok:true,ready:true,preparing:false,questions,bankCount:40,completed:used.size+10,remaining:Math.max(0,30-used.size),total:40,setNumber:absoluteSetNumber,cycleSetNumber:batchNumber+1,cycleNumber:Math.floor(studentClaims.length/4)+1,setDifficultyCounts:deliveredMix,setCategoryCounts:deliveredCategories,difficultyCounts:bankMix,source:"GEMINI_MCQ_POOL",bankId:"mcq_"+key,reusable:true};  }finally{lock.releaseLock();}
 }
 
 /** Admin-only reset of one student’s claims for a published planner bank.
@@ -2186,47 +2201,9 @@ function resetDailyMcqProgress_(user,args){
 }
 
 function claimGeminiMcqBatch_(user,args){
-  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const requestedContext=args[0]||{},lock=LockService.getScriptLock();lock.waitLock(10000);
-  try{
-    const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),allRows=last>1?pool.getRange(2,1,last-1,4).getValues():[];
-    // Resolve the published bank by exact active pointer/request key first
-    // (the resolver uses geminiMcqActivePoolKeyForContext_(requestedContext)).
-    // For legacy banks without a saved pointer, recover only a single unambiguous
-    // complete bank. Student delivery never starts or waits for generation.
-    const key=geminiMcqResolvePublishedPoolKey_(requestedContext,allRows);
-    if(!key)return {ok:true,ready:false,preparing:false,bankCount:0,required:10,completed:0,remaining:40,message:"No unambiguous published question bank is available for this planner date. Student progress is unchanged; background generation remains independent."};
-    const rows=allRows.filter(r=>String(r[0])===key);
-    const bankMix={Hard:0,Easy:0,"UPSC-level":0};
-    rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(bankMix,q.difficulty))bankMix[q.difficulty]++;}catch(_){}});
-    // Release each validated 10-question set as soon as its own bank slice exists.
-    // The full 40-question mix is still enforced by the final set/bank validator.
-    const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow(),allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,4).getValues().filter(r=>String(r[1])===key):[];
-    const used=new Set(),globalUse=new Map();
-    allClaims.forEach(r=>{try{JSON.parse(String(r[2]||"[]")).forEach(value=>{const index=Number(value);if(!Number.isInteger(index))return;globalUse.set(index,(globalUse.get(index)||0)+1);if(String(r[0])===String(user.id))used.add(index);});}catch(_){}});
-    // A student who has already consumed all four batches is finished. Check
-    // this BEFORE calculating the next batch mix: position 40 is not a valid
-    // generation/claim position and must never be passed to the mix resolver.
-    if(used.size>=40)return {ok:true,ready:false,exhausted:true,bankCount:40,remaining:0,completed:40,setNumber:4,difficultyCounts:bankMix};
-    if(used.size%10!==0)throw new Error("The student's daily MCQ progress checkpoint is incomplete; refusing to claim a misaligned batch.");
-    const batchNumber=used.size/10,target=geminiExpectedBatchMix_(batchNumber*10);
-    const requiredCount=(batchNumber+1)*10;
-    const expectedAvailable={Hard:0,Easy:0,"UPSC-level":0};
-    rows.slice(0,requiredCount).forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(expectedAvailable,q.difficulty))expectedAvailable[q.difficulty]++;}catch(_){}});
-    if(rows.length<requiredCount||Object.keys(target).some(k=>expectedAvailable[k]<target[k]))return {ok:true,ready:false,needsGeneration:true,bankCount:rows.length,required:requiredCount,setNumber:batchNumber+1,difficultyCounts:bankMix,availableDifficultyCounts:expectedAvailable,remaining:Math.max(0,40-used.size)};
-    const selected=[];
-    Object.keys(target).forEach(difficulty=>{
-      const candidates=rows.slice(0,requiredCount).filter(r=>!used.has(Number(r[1]))&&!selected.some(x=>Number(x[1])===Number(r[1]))&&(()=>{try{return JSON.parse(String(r[2]||"{}")).difficulty===difficulty;}catch(_){return false;}})());
-      const groups=new Map();candidates.forEach(row=>{const n=globalUse.get(Number(row[1]))||0;if(!groups.has(n))groups.set(n,[]);groups.get(n).push(row);});
-      const ordered=[];Array.from(groups.keys()).sort((a,b)=>a-b).forEach(n=>{const group=groups.get(n);for(let i=group.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[group[i],group[j]]=[group[j],group[i]];}ordered.push(...group);});
-      if(ordered.length<target[difficulty])throw new Error("The daily question bank cannot fill this student's balanced set without repeats.");
-      selected.push(...ordered.slice(0,target[difficulty]));
-    });
-    for(let i=selected.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[selected[i],selected[j]]=[selected[j],selected[i]];}
-    claims.appendRow([String(user.id),key,JSON.stringify(selected.map(r=>Number(r[1]))),new Date()]);
-    const deliveredMix={Hard:0,Easy:0,"UPSC-level":0};selected.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));deliveredMix[q.difficulty]++;}catch(_){}});
-    return {ok:true,ready:true,questions:selected.map(r=>JSON.parse(String(r[2]))),remaining:Math.max(0,40-used.size-selected.length),bankCount:rows.length,needsGeneration:false,completed:used.size+selected.length,difficultyCounts:bankMix,setDifficultyCounts:deliveredMix,setNumber:batchNumber+1};
-  }finally{lock.releaseLock();}
+  // Keep the legacy action as a compatibility alias. All student delivery now
+  // uses the same complete-bank activation gate and five-category selector.
+  return readDailyMcqBatch_(user,args);
 }
 
 // Durable scheduler checkpoint: retries continue after transient Gemini failures without

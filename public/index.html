@@ -2720,7 +2720,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <p class="muted">Use a shared 40-question server bank for the selected day's 108-day plan topic. Each student receives randomized, non-repeating batches of 10. Wrong answers are automatically saved as private, unresolved Error Lab entries after your answer is checked.</p>
 <div class="grid">
   <label class="field"><span>Study-plan date</span><input id="dailyMcqDate" type="date" onchange="updateDailyMcqPlanContext()"></label>
-  <div class="notice"><b>Progressive 40-question shared bank</b><br>The server prepares 10 Hard, 10 Easy and 20 UPSC-level questions from 12:00 AM IST. Each validated set of 10 becomes available immediately while the remaining sets continue preparing in the background. Each four-set cycle gives each student all 40 questions without repeats: the first three sets contain 5 UPSC-level, 2 Easy and 3 Hard questions; the final set uses the remaining mix. After all 40 are attempted, students can start another cycle from the same bank as often as they want.</div>
+  <div class="notice"><b>40-question shared bank · five-category balance</b><br>The server prepares and validates the complete 40-question bank in the background. It becomes available to students only after all 40 questions pass validation and the bank is activated. Every 10-question set contains exactly 2 Easy, 2 Hard, 2 UPSC PYQ Easy, 2 UPSC PYQ Hard and 2 UPSC 2027 Expected Level questions. Each four-set cycle covers all 40 questions without repeats. After completing the cycle, students can start another cycle from the same bank as often as they want.</div>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
 <div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
@@ -5903,7 +5903,7 @@ function renderDailyMcqAttemptHistory(){
   if(!batches.length){host.textContent='No submitted Daily MCQ sets yet. Your complete question-by-question history will appear here after your first submission.';return;}
   host.innerHTML=batches.map((r,bi)=>{
     const d=r.data,attempts=Array.isArray(d.questionAttempts)?d.questionAttempts:[];
-    const details=attempts.length?attempts.map((a,i)=>`<article class="entry" style="margin:10px 0"><div class="topline"><b>Question ${Number(a.questionNumber)||i+1}</b><span class="pill badge ${a.isCorrect?'green':'red'}">${a.isCorrect?'Correct':'Incorrect'}</span></div><p><b>${esc(a.stem||'Question text unavailable in this older record.')}</b></p><p><b>Your answer:</b> ${esc(a.selectedAnswer||'Not recorded')}</p><p><b>Correct answer:</b> ${esc(a.correctAnswer||'Not recorded')}</p><p><b>Concept:</b> ${esc(a.concept||'—')} · <b>Level:</b> ${esc(a.difficulty||'—')}</p><p>${esc(a.explanation||'Explanation not available in this saved record.')}</p></article>`).join(''):'<p class="muted">This is an older attempt saved before question-by-question history was introduced. Its score is available, but individual selected answers were not stored.</p>';
+    const details=attempts.length?attempts.map((a,i)=>`<article class="entry" style="margin:10px 0"><div class="topline"><b>Question ${Number(a.questionNumber)||i+1}</b><span class="pill badge ${a.isCorrect?'green':'red'}">${a.isCorrect?'Correct':'Incorrect'}</span></div><p><b>${esc(a.stem||'Question text unavailable in this older record.')}</b></p><p><b>Your answer:</b> ${esc(a.selectedAnswer||'Not recorded')}</p><p><b>Correct answer:</b> ${esc(a.correctAnswer||'Not recorded')}</p><p><b>Concept:</b> ${esc(a.concept||'—')} · <b>Level:</b> ${esc(a.upscCategory||a.difficulty||'—')}</p><p>${esc(a.explanation||'Explanation not available in this saved record.')}</p></article>`).join(''):'<p class="muted">This is an older attempt saved before question-by-question history was introduced. Its score is available, but individual selected answers were not stored.</p>';
     return `<details class="entry" ${bi===0?'open':''}><summary><b>${esc(d.subject||'UPSC')} · ${esc(d.topic||'Daily topic')}</b> — ${esc(d.date||'')} · Set ${Number(d.setNumber)||'—'} · ${Number(d.correct)||0}/${Number(d.attempted)||10}</summary><div class="muted" style="margin:8px 0">${esc(d.completedAt||'')} · ${Number(d.wrong)||0} incorrect · Bank ${esc(d.bankId||'')}</div>${details}</details>`;
   }).join('');
 }
@@ -5932,21 +5932,32 @@ function openDailyMcqFromChecklist(){
 }
 async function saveDailyMcqChecklistCompletion(session){
   const date=today();
-  const existing=dailyMcqChecklistRecordForToday();
-  const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date,completed:true,task:'Daily MCQ · Set 1',planDate:session.day.date,subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),score:session.score,attempted:session.answered,completedAt:new Date().toISOString()};
-  if(existing)await replaceRecord(existing,data);
-  else {const encrypted=await encryptPayload(data);const result=await gas('saveRecord',{recordType:'progress',...encrypted});if(!result?.ok||!result.recordId)throw new Error('The checklist completion could not be confirmed by the server.');}
-  // Keep one immutable performance record per submitted 10-question set.
-  // The checklist summary above remains a separate daily task indicator.
-  const questionAttempts=session.questions.map((q,i)=>({questionNumber:i+1,stem:String(dailyMcqQuestionStem(q)||''),options:(Array.isArray(q.options)?q.options:[]).map(x=>String(x)),selectedIndex:Number(session.answers[i]),selectedAnswer:String(q.options?.[Number(session.answers[i])]??''),correctIndex:Number(q.correctIndex),correctAnswer:String(q.options?.[Number(q.correctIndex)]??''),isCorrect:Number(session.answers[i])===Number(q.correctIndex),concept:String(q.concept||q.conceptTag||''),difficulty:String(dailyMcqDifficulty(q)||''),explanation:String(q.explanation||'')}));
+  // Save the immutable per-set attempt record first. Checklist and Telegram
+  // mirrors are secondary and must never prevent the student's MCQ history
+  // from being persisted.
+  const questionAttempts=session.questions.map((q,i)=>({questionNumber:i+1,stem:String(dailyMcqQuestionStem(q)||''),options:(Array.isArray(q.options)?q.options:[]).map(x=>String(x)),selectedIndex:Number(session.answers[i]),selectedAnswer:String(q.options?.[Number(session.answers[i])]??''),correctIndex:Number(q.correctIndex),correctAnswer:String(q.options?.[Number(q.correctIndex)]??''),isCorrect:Number(session.answers[i])===Number(q.correctIndex),concept:String(q.concept||q.conceptTag||''),difficulty:String(dailyMcqDifficulty(q)||''),upscCategory:String(q.upscCategory||''),explanation:String(q.explanation||'')}));
   const batchData={trackerKind:'dailyMcqBatch',source:'gemini-daily-mcq',date,planDate:session.day.date,planDay:Number(session.day.day),bankId:String(session.bankId||''),setNumber:Number(session.setNumber||1),subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),attempted:Number(session.answered)||10,correct:Number(session.score)||0,wrong:Math.max(0,(Number(session.answered)||10)-(Number(session.score)||0)),score:Number(session.score)||0,questionAttempts,completed:true,completedAt:new Date().toISOString()};
-  const batchEncrypted=await encryptPayload(batchData);const batchSaved=await gas('saveRecord',{recordType:'progress',...batchEncrypted});
-  if(!batchSaved?.ok||!batchSaved.recordId)throw new Error('The daily MCQ score was not confirmed in your preparation records. Please contact the administrator before relying on the readiness score.');
-  // Mirror the website-verified completion to the read-only Telegram Mini App item.
-  await gas('setTelegramDailyMcqCompletion',date);
-  await refreshAll();
+  const batchEncrypted=await encryptPayload(batchData);
+  const batchSaved=await gas('saveRecord',{recordType:'progress',...batchEncrypted});
+  if(!batchSaved?.ok||!batchSaved.recordId)throw new Error('The daily MCQ attempt was not confirmed by the server. Your history cannot be displayed until the save is confirmed.');
+
+  // Keep one daily checklist summary separate from the immutable attempt.
+  try {
+    const existing=dailyMcqChecklistRecordForToday();
+    const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date,completed:true,task:'Daily MCQ · Set 1',planDate:session.day.date,subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),score:session.score,attempted:session.answered,completedAt:new Date().toISOString()};
+    if(existing)await replaceRecord(existing,data);
+    else {const encrypted=await encryptPayload(data);const result=await gas('saveRecord',{recordType:'progress',...encrypted});if(!result?.ok||!result.recordId)throw new Error('Checklist completion was not confirmed.');}
+  } catch(e) { console.warn('Daily MCQ checklist mirror failed; the submitted attempt is safely saved:',e); }
+
+  // Telegram is only a mirror; its outage must not hide a saved website attempt.
+  try { await gas('setTelegramDailyMcqCompletion',date); }
+  catch(e) { console.warn('Telegram Daily MCQ completion mirror failed; website attempt remains saved:',e); }
+
+  // Always reload the confirmed record, including all-correct batches.
+  await refreshAll({throwOnError:true});
   renderDailyMcqChecklist();
   renderDailyMcqAttemptHistory();
+  return batchSaved.recordId;
 }
 
 let dailyMcqSession = null;
@@ -5996,14 +6007,15 @@ async function generateDailyConceptMcqs() {
     if(result.exhausted===true){status.textContent='You have already completed all 40 questions in today’s MCQ bank. Your progress is saved.';return;}
     if(result.ready!==true){
       const saved=Math.max(0,Number(result.bankCount)||0);
-      status.textContent=`Set 1 is not available in the published question bank yet (${saved}/40 questions visible). Background preparation is handled independently; this student request does not start Gemini generation. Your progress is unchanged. Please try again later.`;
+      status.textContent=`The complete 40-question bank is not published yet (${saved}/40 questions currently visible). It becomes available only after all five category totals are validated and the bank is activated. Background preparation is independent; this request did not start Gemini generation and your progress is unchanged. Please try again later.`;
       const quota=document.getElementById('dailyMcqQuota');if(quota)quota.textContent='Question-bank generation and activation run independently on the server. Student requests only retrieve validated sets from the published bank.';
       return;
     }
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
     dailyMcqSession={day,questions:result.questions,answers:Array(result.questions.length).fill(null),submitted:false,score:0,answered:0,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,bankId:String(result.bankId||''),setNumber:Number(result.setNumber)||1,loadingMore:false,errorSaving:false,errorsLogged:0};
     const mix=result.setDifficultyCounts||{};
-    status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. You can keep loading batches from this bank.`;
+    const categories=result.setCategoryCounts||{};
+    status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard · ${Number(categories["UPSC PYQ EASY"])||0} UPSC PYQ Easy · ${Number(categories["UPSC PYQ HARD"])||0} UPSC PYQ Hard · ${Number(categories["UPSC 2027 EXPECTED LEVEL"])||0} UPSC 2027 Expected Level. You can keep loading batches from this bank.`;
     renderDailyMcqQuestion();
   } catch(e) {
     const message=String(e&&e.message||e||'Unknown error');
@@ -6026,11 +6038,12 @@ async function loadMoreDailyMcqBatch(){
     const result=await gas('getDailyConceptMcqBatch',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.exhausted===true){status.textContent='You have completed all 40 questions in this daily MCQ bank. Your progress is saved.';s.remaining=0;return;}
-    if(result.ready!==true){status.textContent=`Set ${Math.max(1,Math.floor(s.completed/10)+1)} is not ready yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Verified sets become available independently as soon as each 10-question batch is validated. Background preparation continues; return later.`;return;}
+    if(result.ready!==true){status.textContent=`The complete 40-question bank is not published yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions currently visible). It becomes available after all five category totals are validated and the bank is activated. Background preparation continues; your progress is unchanged. Return later.`;return;}
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
     s.questions=result.questions;s.answers=Array(result.questions.length).fill(null);s.submitted=false;s.score=0;s.answered=0;s.errorsLogged=0;s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;s.bankId=String(result.bankId||s.bankId||'');s.setNumber=Number(result.setNumber)||Math.floor(s.completed/10);
     const mix=result.setDifficultyCounts||{};
-    status.textContent=`Set ${Number(result.setNumber)||Math.floor(s.completed/10)} loaded: ${Number(mix["UPSC-level"])||0} UPSC-level · ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard. Keep practising; the 40-question bank can be reused.`;renderDailyMcqQuestion();
+    const categories=result.setCategoryCounts||{};
+    status.textContent=`Set ${Number(result.setNumber)||Math.floor(s.completed/10)} loaded: ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard · ${Number(categories["UPSC PYQ EASY"])||0} UPSC PYQ Easy · ${Number(categories["UPSC PYQ HARD"])||0} UPSC PYQ Hard · ${Number(categories["UPSC 2027 EXPECTED LEVEL"])||0} UPSC 2027 Expected Level. Keep practising; the 40-question bank can be reused.`;renderDailyMcqQuestion();
   }catch(e){status.textContent='Could not load the next batch: '+(e.message||'Please retry.');}
   finally{s.loadingMore=false;if(moreButton&&moreButton.isConnected)moreButton.disabled=false;}
 }
@@ -6102,7 +6115,8 @@ function renderDailyMcqQuestion() {
     const stem=dailyMcqQuestionStem(q);
     const difficulty=dailyMcqDifficulty(q);
     const upscCategory= difficulty==='UPSC-level' ? String(q.upscCategory||q.upscType||q.questionType||'UPSC-level').trim() : '';
-    const levelLabel=difficulty==='UPSC-level' ? upscCategory : difficulty;
+    const categoryLabels={'UPSC PYQ EASY':'UPSC PYQ Easy','UPSC PYQ HARD':'UPSC PYQ Hard','UPSC 2027 EXPECTED LEVEL':'UPSC 2027 Expected Level'};
+    const levelLabel=difficulty==='UPSC-level' ? (categoryLabels[upscCategory]||upscCategory) : difficulty;
     const levelColor=difficulty==='Hard'?'#8b2f2f':difficulty==='Easy'?'#24633d':'#245a87';
     return `<article class="entry daily-mcq-question-card" style="margin:14px 0;padding:16px;border:1px solid var(--line,#d9e2e8);border-radius:12px"><div class="topline"><b>Question ${qi+1} of ${s.questions.length}</b><span class="daily-mcq-level" aria-label="Question level: ${esc(levelLabel)}" style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid ${levelColor};color:${levelColor};font-size:.78rem;font-weight:700;white-space:nowrap">${esc(levelLabel)}</span></div><p class="daily-mcq-stem" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px 0 14px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:1rem;font-weight:600;color:var(--text,#1f2937);background:var(--surface-soft,#f3f7fb);border-left:3px solid #1675d1;border-radius:6px"><b>${esc(stem||'Question statement is missing from this saved question. Please report it; this question should be regenerated before attempting.')}</b></p>${options}${feedback}</article>`;
   }).join('');

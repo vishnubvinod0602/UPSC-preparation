@@ -6,11 +6,15 @@ const SYSTEM_USER = { id:"0", name:"UPSC Daily MCQ Scheduler", username:"schedul
 const TARGET_COUNT = 40;
 const BATCH_SIZE = 10;
 const RETRY_DELAY_MS = 5 * 60 * 1000;
+// Apps Script can occasionally take longer during Google cold starts or transient
+// Sheets/Properties latency. The previous 9-second client abort was too aggressive
+// for this scheduled (non-interactive) task. Keep the request bounded, but allow 20s.
+const APPS_SCRIPT_TIMEOUT_MS = 20 * 1000;
 
 async function appsScript(action,args=[]){
   const {url}=getAppsScriptConfig(),secret=getAppsScriptSecret();
   const response=await fetch(url,{method:"POST",redirect:"follow",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({secret,action,args,user:SYSTEM_USER}),signal:AbortSignal.timeout(9000)});
+    body:JSON.stringify({secret,action,args,user:SYSTEM_USER}),signal:AbortSignal.timeout(APPS_SCRIPT_TIMEOUT_MS)});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||result.ok!==true)throw new Error(result.error||`Apps Script ${action} failed (HTTP ${response.status}).`);
   return result;
@@ -61,21 +65,6 @@ async function sendErrorNotification({date,stage,error,bankCount,willRetry=true}
   ].join("\n");
   return sendTelegramMessage(text,{diagnostic:true});
 }
-async function sendSetOneAvailableNotification(date,plan,mix={}){
-  const text=[
-    "📚 UPSC DAILY MCQ · SET 1 AVAILABLE",
-    "",
-    `Date: ${date}`,
-    `Day ${plan.day}: ${plan.subject}`,
-    `Topic: ${plan.focus}`,
-    "",
-    "The first 10 verified daily MCQs are ready.",
-    `Set 1 mix: ${Number(mix.Hard)||0} Hard · ${Number(mix.Easy)||0} Easy · ${Number(mix["UPSC-level"])||0} UPSC-level`,
-    "Open UPSC Study Website → Daily topic MCQs → Start 10 questions.",
-    "The remaining sets are still being prepared automatically in the background."
-  ].join("\n");
-  return sendTelegramMessage(text);
-}
 async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
   const text=[
     "✅ UPSC DAILY QUESTION BANK UPDATE COMPLETE",
@@ -85,7 +74,7 @@ async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
     `Topic: ${plan.focus}`,
     "",
     `Verified questions saved: ${bankCount}/${TARGET_COUNT}`,
-    `Difficulty distribution: ${Number(mix.Hard)||0} Hard · ${Number(mix.Easy)||0} Easy · ${Number(mix["UPSC-level"])||0} UPSC-level`,
+    `Difficulty distribution / bank mix: 8 Easy · 8 Hard · 8 UPSC PYQ Easy · 8 UPSC PYQ Hard · 8 UPSC 2027 expected-level`,
     "",
     "Gemini generation, validation and database update are complete.",
     "Students can now open the UPSC Study Website → Daily topic MCQs and practise in sets of 10."
@@ -99,9 +88,10 @@ export async function runGeminiDailyMcqScheduler(){
   let bankCount="unknown";
   try{
     checkpoint=(await appsScript("getGeminiMcqSchedulerState",[date])).state||{};
-    // Netlify runs this every five minutes; the first invocation for a new
-    // India date is the midnight preparation run. If a scheduled invocation
-    // was missed during an outage, the next one safely catches up.
+    // Netlify cron is UTC and runs every five minutes. Asia/Kolkata is UTC+05:30,
+    // so the 18:30 UTC tick is 00:00 IST. The IST date is the daily generation
+    // key: a new date gets a fresh checkpoint and a fresh revisionDate bank.
+    // If midnight's tick is missed during an outage, the next tick catches up.
     if(!checkpoint.startedAt){
       checkpoint=(await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,startedAt:now.getTime(),nextAttemptAt:0,attempts:0}])).state;
     }
@@ -130,24 +120,13 @@ export async function runGeminiDailyMcqScheduler(){
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
-    // If Set 1 was made ready by an earlier run, announce it before trying the
-    // next Gemini batch. A later provider 503 must not suppress the group notice.
-    if(bankCount>=10){
-      const existingMix=pool.difficultyCounts||{};
-      if(Number(existingMix.Hard)>=3&&Number(existingMix.Easy)>=2&&Number(existingMix["UPSC-level"])>=5){
-        const setOneKey=`gemini_mcq_set1_ready_${date}_${planDate}`;
-        try{
-          const setOneClaim=await appsScript("claimNotification",[setOneKey]);
-          if(setOneClaim.claimed){
-            await sendSetOneAvailableNotification(planDate,plan,{Hard:3,Easy:2,"UPSC-level":5});
-            await appsScript("markNotificationSent",[setOneKey]);
-            await logGeminiEvent({date,event:"student_set_ready",status:"published",questionsSaved:bankCount,detail:"Set 1 became available and its Telegram group announcement was sent. Remaining sets continue in the background."});
-          }
-        }catch(notificationError){
-          await logGeminiEvent({date,event:"student_set_ready",status:"notification_retry",questionsSaved:bankCount,detail:safeTelegramError(notificationError?.message||notificationError)});
-          console.warn("[gemini-daily-mcq-scheduler] Set 1 Telegram announcement will be retried:",safeTelegramError(notificationError?.message));
-        }
-      }
+    // Student retrieval resolves only an activated, complete 40-question bank.
+    // Therefore no Set 1 availability notice is sent while generation is partial.
+    // Hard stop: once today's shared bank contains 40 questions, never call
+    // Gemini again for this IST date. The next IST date uses a different pool
+    // key and checkpoint, so generation automatically starts fresh at midnight.
+    if(bankCount>=TARGET_COUNT){
+      await logGeminiEvent({date,event:"generation_limit",status:"stopped",questionsSaved:bankCount,detail:"Today's 40-question generation limit has been reached. Gemini generation is disabled for the remainder of this IST date; the next bank starts on the next India date."});
     }
     if(bankCount<TARGET_COUNT){
       const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
@@ -182,26 +161,14 @@ export async function runGeminiDailyMcqScheduler(){
     const count=Math.max(0,Number(updated.count)||0);
     bankCount=count;
     const mix=updated.difficultyCounts||{};
-    // Publish the group notice as soon as Set 1 is complete; do not wait for all 40.
-    const setOneReady=count>=10&&Number(mix.Hard)>=3&&Number(mix.Easy)>=2&&Number(mix["UPSC-level"])>=5;
-    if(setOneReady){
-      const setOneKey=`gemini_mcq_set1_ready_${date}_${planDate}`;
-      try{
-        const setOneClaim=await appsScript("claimNotification",[setOneKey]);
-        if(setOneClaim.claimed){
-          await sendSetOneAvailableNotification(planDate,plan,{Hard:3,Easy:2,"UPSC-level":5});
-          await appsScript("markNotificationSent",[setOneKey]);
-          await logGeminiEvent({date,event:"student_set_ready",status:"published",questionsSaved:count,detail:"Set 1 became available and its Telegram group announcement was sent. Remaining sets continue in the background."});
-        }
-      }catch(notificationError){
-        await logGeminiEvent({date,event:"student_set_ready",status:"notification_retry",questionsSaved:count,detail:safeTelegramError(notificationError?.message||notificationError)});
-        console.warn("[gemini-daily-mcq-scheduler] Set 1 Telegram announcement will be retried:",safeTelegramError(notificationError?.message));
-      }
-    }
-    const mixValid=Number(mix.Hard)===10&&Number(mix.Easy)===10&&Number(mix["UPSC-level"])===20;
+    // The student API serves only the fully activated bank. The completion
+    // notification below is intentionally the first availability notice.
+    const categoryCounts=updated.categoryCounts||{};
+    const mixValid=Number(mix.Hard)===8&&Number(mix.Easy)===8&&Number(mix["UPSC-level"])===24
+      &&Number(categoryCounts["UPSC PYQ EASY"])===8&&Number(categoryCounts["UPSC PYQ HARD"])===8&&Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])===8;
     if(count<TARGET_COUNT||!mixValid){
       await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts:Number(checkpoint.attempts||0)+1,nextAttemptAt:Date.now()+60*1000,lastAttemptAt:Date.now()}]);
-      const detail=`Waiting for exact bank mix; Hard ${Number(mix.Hard)||0}/10, Easy ${Number(mix.Easy)||0}/10, UPSC-level ${Number(mix["UPSC-level"])||0}/20.`;
+      const detail=`Waiting for exact bank mix; Easy ${Number(mix.Easy)||0}/8, Hard ${Number(mix.Hard)||0}/8, UPSC PYQ Easy ${Number(categoryCounts["UPSC PYQ EASY"])||0}/8, UPSC PYQ Hard ${Number(categoryCounts["UPSC PYQ HARD"])||0}/8, UPSC 2027 expected-level ${Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])||0}/8.`;
       await logGeminiEvent({date,event:"bank_validation",status:"pending",questionsSaved:count,detail});
       try{await sendErrorNotification({date,stage:"question-bank validation pending",error:detail,bankCount:count,willRetry:true});}
       catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
@@ -223,7 +190,7 @@ export async function runGeminiDailyMcqScheduler(){
       return jsonResult(200,{ok:true,ready:true,notificationPending:true,bankCount:count,date});
     }
     await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,notified:true,bankCount:count,completedAt:Date.now(),nextAttemptAt:0}]);
-    await logGeminiEvent({date,event:"bank_ready",status:"complete",questionsSaved:count,detail:"All 40 questions stored and validated; Telegram completion notification sent or already recorded. Bank mix: 10 Hard, 10 Easy, 20 UPSC-level."});
+    await logGeminiEvent({date,event:"bank_ready",status:"complete",questionsSaved:count,detail:`All 40 questions stored, validated and activated; Telegram completion notification sent or already recorded. Bank mix: Easy ${Number(mix.Easy)||0}/8, Hard ${Number(mix.Hard)||0}/8, UPSC PYQ Easy ${Number(categoryCounts["UPSC PYQ EASY"])||0}/8, UPSC PYQ Hard ${Number(categoryCounts["UPSC PYQ HARD"])||0}/8, UPSC 2027 Expected Level ${Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])||0}/8.`});
     return jsonResult(200,{ok:true,ready:true,notified:true,bankCount:count,date});
   }catch(error){
     const safeError=safeTelegramError(error?.message||"Scheduler failure");
