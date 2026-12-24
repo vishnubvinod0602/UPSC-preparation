@@ -62,7 +62,7 @@ async function handler(){
       const attemptStarted=Date.now();
       await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
-        const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-4-hydrogen",fallbacks);
+        const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.6-flash",fallbacks);
         await appsScript("saveGeminiMcqPool",[context,generated.questions]);
         const difficultySummary=generated.questions.reduce((a,q)=>{a[q.difficulty]=(a[q.difficulty]||0)+1;return a;},{Hard:0,Easy:0,"UPSC-level":0});
         await logGeminiEvent({date,event:"generation_batch",status:"success",questionsSaved:Math.min(40,bankCount+generated.questions.length),durationMs:Date.now()-attemptStarted,detail:`Validated batch saved. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});

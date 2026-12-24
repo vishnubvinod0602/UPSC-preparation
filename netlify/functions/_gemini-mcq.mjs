@@ -1,4 +1,4 @@
-const MODEL_DEFAULT = "gemini-4-hydrogen";
+const MODEL_DEFAULT = "gemini-3.6-flash";
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -93,9 +93,10 @@ export function buildGeminiModelCandidates(primary, fallbackModels = []) {
     .slice(0, 4);
 }
 
-const GENERATION_BUDGET_MS = 22000;
+// Match the proven working website model and allow structured UPSC batches enough time.
+const GENERATION_BUDGET_MS = 26000;
 const MODEL_ATTEMPTS = 1;
-const REQUEST_TIMEOUT_MS = 4500;
+const REQUEST_TIMEOUT_MS = 16000;
 async function requestModel(plan,apiKey,model,deadline){
   const prompt = `You are an expert UPSC Civil Services Prelims question setter and concept-diagnosis tutor.
 Create exactly ${plan.count} high-quality four-option MCQs for the following scheduled study-plan entry.
