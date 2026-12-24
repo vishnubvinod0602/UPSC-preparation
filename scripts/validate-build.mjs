@@ -58,7 +58,7 @@ for (const asset of new Set(localAssetRefs)) {
   catch { failures.push(`Referenced public asset is missing: ${asset}`); }
 }
 if (!html.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Dashboard runtime visibility stylesheet is not linked.");
-if (!serviceWorker.includes("upsc-studio-shell-v175")) failures.push("Service worker cache version was not advanced for the scheduled daily MCQ preparation release.");
+if (!serviceWorker.includes("upsc-studio-shell-v193")) failures.push("Service worker cache version was not advanced for the scheduled daily MCQ preparation release.");
 if (!serviceWorker.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Service worker app shell does not precache the dashboard visibility repair.");
 
 
