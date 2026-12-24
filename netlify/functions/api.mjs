@@ -288,9 +288,10 @@ async function telegramTimerSend(text) {
 }
 
 async function telegramLoginBotSend(text) {
-  const token = env("TELEGRAM_LOGIN_BOT_TOKEN");
-  const chat = env("TELEGRAM_GROUP_CHAT_ID");
-  if (!token || !chat) throw new Error("Login Bot alert configuration is missing.");
+  // API diagnostics must go to the administrator's private chat, never the main group.
+  const token = String(process.env.TELEGRAM_LOGIN_BOT_TOKEN || "").trim();
+  const chat = String(process.env.TELEGRAM_DIAGNOSTIC_CHAT_ID || "").trim();
+  if (!token || !chat) throw new Error("Private diagnostic chat is not configured.");
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -298,7 +299,7 @@ async function telegramLoginBotSend(text) {
     signal: AbortSignal.timeout(5000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.ok) throw new Error(data.description || "Login Bot group alert failed.");
+  if (!response.ok || !data.ok) throw new Error(data.description || "Private diagnostic delivery failed.");
 }
 
 async function telegramSend(text) {
@@ -1105,7 +1106,11 @@ Ended: ${nowIST} IST`;
     if (requestedAction === "passkeyLoginOptions" || requestedAction === "passkeyLoginVerify") {
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Passkey login failed\nStage: ${requestedAction}\n${cleanAlertText(error?.message || "Login request failed.", 900)}\nRequest: ${requestId}`); }
       catch (alertError) { console.error("Login Bot passkey-failure alert failed:", alertError?.message || "Unknown error"); }
-    } else if (requestedAction && !["reportSiteOperationalEvent","generateDailyConceptMcqs","getDailyConceptMcqQuota"].includes(requestedAction) && !/administrator access only|not authorized|session expired|unauthorized/i.test(String(error?.message || ""))) {
+    } else if (
+      requestedAction &&
+      !["authenticate","reportSiteOperationalEvent","generateDailyConceptMcqs","getDailyConceptMcqQuota"].includes(requestedAction) &&
+      !/please sign in with telegram|administrator access only|not authorized|session expired|unauthorized/i.test(String(error?.message || ""))
+    ) {
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Server/API error\nAction: ${cleanAlertText(requestedAction, 100)}\n${cleanAlertText(error?.message || "Request failed.", 900)}\nRequest: ${requestId}`); }
       catch (alertError) { console.error("Login Bot API-error alert failed:", alertError?.message || "Unknown error"); }
     }
