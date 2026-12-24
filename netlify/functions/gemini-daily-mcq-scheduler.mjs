@@ -1,5 +1,5 @@
 import { adapt } from "./_compat.mjs";
-import { generateDailyConceptMcqs, getGeminiBankBatchDifficultyCounts } from "./_gemini-mcq.mjs";
+import { generateDailyConceptMcqs, getGeminiBankBatchDifficultyCounts, DEFAULT_FALLBACK_MODELS } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
 
 const SYSTEM_USER = { id:"0", name:"UPSC Daily MCQ Scheduler", username:"scheduler", isAdmin:false };
@@ -36,7 +36,7 @@ async function sendTelegramMessage(text, { diagnostic = false } = {}){
   // Diagnostic alerts use the existing login bot and the administrator's private chat.
   // Completion notices continue to use the existing notification bot/group.
   const token=String((diagnostic ? process.env.TELEGRAM_LOGIN_BOT_TOKEN : process.env.TELEGRAM_NOTIFY_BOT_TOKEN) || "").trim();
-  const chat=String((diagnostic ? (process.env.TELEGRAM_DIAGNOSTIC_CHAT_ID || "6833126904") : process.env.TELEGRAM_GROUP_CHAT_ID) || "").trim();
+  const chat=String((diagnostic ? process.env.TELEGRAM_DIAGNOSTIC_CHAT_ID : process.env.TELEGRAM_GROUP_CHAT_ID) || "").trim();
   if(!token||!chat)throw new Error(diagnostic
     ? "Private diagnostic chat is not configured: TELEGRAM_LOGIN_BOT_TOKEN / TELEGRAM_DIAGNOSTIC_CHAT_ID."
     : "Telegram group notification is not configured (TELEGRAM_NOTIFY_BOT_TOKEN / TELEGRAM_GROUP_CHAT_ID).");
@@ -107,15 +107,19 @@ export async function runGeminiDailyMcqScheduler(){
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
     if(bankCount<TARGET_COUNT){
-      const fallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
+      const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
+      const fallbacks=[...configuredFallbacks,...DEFAULT_FALLBACK_MODELS];
       context.difficultyCounts=getGeminiBankBatchDifficultyCounts(bankCount);
       const attemptStarted=Date.now();
       stage="Gemini question generation";
       await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
-        const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.6-flash",fallbacks);
+        const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
         stage="save generated questions to shared Apps Script bank";
-        await appsScript("saveGeminiMcqPool",[context,generated.questions]);
+        const saved=await appsScript("saveGeminiMcqPool",[context,generated.questions,bankCount]);
+        if(saved.created===false){
+          await logGeminiEvent({date,event:"generation_batch",status:"stale_batch_discarded",questionsSaved:Number(saved.count)||bankCount,detail:"Another scheduler invocation advanced the shared bank; this generated batch was discarded safely."});
+        }
         const difficultySummary=generated.questions.reduce((a,q)=>{a[q.difficulty]=(a[q.difficulty]||0)+1;return a;},{Hard:0,Easy:0,"UPSC-level":0});
         await logGeminiEvent({date,event:"generation_batch",status:"success",questionsSaved:Math.min(40,bankCount+generated.questions.length),durationMs:Date.now()-attemptStarted,detail:`Validated batch saved. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
       }catch(error){

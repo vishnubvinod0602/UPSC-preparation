@@ -1921,12 +1921,13 @@ function getGeminiMcqPool_(user,args){
 }
 function saveGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const ctx=args[0]||{},questions=args[1],key=geminiMcqPoolKey_(ctx);
+  const ctx=args[0]||{},questions=args[1],expectedExisting=Number(args[2]),key=geminiMcqPoolKey_(ctx);
   if(!Array.isArray(questions)||questions.length!==10)throw new Error("Each shared question-bank append must contain exactly 10 questions.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const sh=geminiMcqPoolSheet_(),last=sh.getLastRow(),existingRows=last>1?sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[],existing=existingRows.length;
     if(existing>=40)return {ok:true,created:false,count:existing};
+    if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing};
     if(![0,10,20,30].includes(existing))throw new Error("The shared question bank has an incomplete batch checkpoint; refusing to append out of sequence.");
     const expected=geminiExpectedBatchMix_(existing),actual={Hard:0,Easy:0,"UPSC-level":0};
     questions.forEach(q=>{if(!q||typeof q!=="object"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Object.prototype.hasOwnProperty.call(actual,q.difficulty))throw new Error("Invalid or unclassified question in shared bank.");actual[q.difficulty]++;});

@@ -1,4 +1,5 @@
-const MODEL_DEFAULT = "gemini-3.6-flash";
+const MODEL_DEFAULT = "gemini-3.8-flash";
+export const DEFAULT_FALLBACK_MODELS = Object.freeze(["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -93,7 +94,8 @@ export function buildGeminiModelCandidates(primary, fallbackModels = []) {
     .slice(0, 4);
 }
 
-// Match the proven working website model and allow structured UPSC batches enough time.
+// Keep the scheduled invocation bounded while allowing a primary model and fallbacks.
+// Each candidate receives the remaining shared budget, rather than a fresh full timeout.
 const GENERATION_BUDGET_MS = 26000;
 const MODEL_ATTEMPTS = 1;
 const REQUEST_TIMEOUT_MS = 16000;
@@ -157,7 +159,7 @@ Return JSON matching the supplied schema only.`;
   try { return {model,questions:validateGeneratedQuestions(parsed,plan.count,plan.difficultyCounts)}; }
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error('Gemini returned malformed questions.'), {status:502,model}); }
 }
-export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = []) {
+export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = DEFAULT_FALLBACK_MODELS) {
   const plan=validateDailyPlanContext({...context,count:10});
   const difficultyCounts = context?.difficultyCounts;
   if (!difficultyCounts || ["Hard", "Easy", "UPSC-level"].some(k => !Number.isInteger(Number(difficultyCounts[k])) || Number(difficultyCounts[k]) < 0) || ["Hard", "Easy", "UPSC-level"].reduce((n,k)=>n+Number(difficultyCounts[k]),0)!==10) throw new Error("A valid 10-question difficulty distribution is required.");
@@ -166,7 +168,7 @@ export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DE
   const primary=String(model||MODEL_DEFAULT).trim();
   // One primary plus up to three independently configured fallbacks. Four bounded
   // attempts fit inside the single wall-clock budget; all share one quota reservation.
-  const models=buildGeminiModelCandidates(primary,fallbackModels);
+  const models=buildGeminiModelCandidates(primary,[...(Array.isArray(fallbackModels)?fallbackModels:[]),...DEFAULT_FALLBACK_MODELS]);
   const deadline=Date.now()+GENERATION_BUDGET_MS;
   const failures=[];
   for(let index=0;index<models.length;index++){
