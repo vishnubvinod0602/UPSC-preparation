@@ -1978,10 +1978,35 @@ function saveGeminiMcqPool_(user,args){
   if(!Array.isArray(questions)||questions.length!==10)throw new Error("Each shared question-bank append must contain exactly 10 questions.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
-    const sh=geminiMcqPoolSheet_(),last=sh.getLastRow(),existingRows=last>1?sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[],existing=existingRows.length;
+    const sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
+    let sheetRows=last>1?sh.getRange(2,1,last-1,4).getValues():[];
+    let matching=sheetRows.map((row,index)=>({row,sheetRow:index+2})).filter(x=>String(x.row[0])===key);
+    let existing=matching.length;
     if(existing>=40)return {ok:true,created:false,count:existing};
+    // Recover an interrupted/legacy staging bank whose saved row count is not
+    // aligned to a complete 10-question batch. This key is not active until all
+    // 40 questions validate, so only its incomplete trailing batch is removed.
+    // Previously completed 10-question batches and every other bank are retained.
+    if(existing%10!==0){
+      const keepCount=Math.floor(existing/10)*10;
+      const discard=matching.filter(x=>Number(x.row[1])>=keepCount).map(x=>x.sheetRow).sort((a,b)=>b-a);
+      discard.forEach(rowNumber=>sh.deleteRow(rowNumber));
+      SpreadsheetApp.flush();
+      return {ok:true,created:false,stale:true,recovered:true,count:keepCount,discarded:discard.length};
+    }
+    // Validate the per-bank sequence as well as the count; a duplicate or gap
+    // must not move the next generator position forward.
+    const indexes=matching.map(x=>Number(x.row[1])).sort((a,b)=>a-b);
+    if(indexes.some((value,index)=>!Number.isInteger(value)||value!==index)){
+      const firstBad=indexes.findIndex((value,index)=>!Number.isInteger(value)||value!==index);
+      const keepCount=Math.floor(Math.max(0,firstBad)/10)*10;
+      const discard=matching.filter(x=>Number(x.row[1])>=keepCount).map(x=>x.sheetRow).sort((a,b)=>b-a);
+      discard.forEach(rowNumber=>sh.deleteRow(rowNumber));
+      SpreadsheetApp.flush();
+      return {ok:true,created:false,stale:true,recovered:true,count:keepCount,discarded:discard.length};
+    }
     if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing};
-    if(![0,10,20,30].includes(existing))throw new Error("The shared question bank has an incomplete batch checkpoint; refusing to append out of sequence.");
+    if(![0,10,20,30].includes(existing))return {ok:true,created:false,stale:true,count:existing};
     const expected=geminiExpectedBatchMix_(existing),actual={Hard:0,Easy:0,"UPSC-level":0};
     questions.forEach(q=>{if(!q||typeof q!=="object"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Object.prototype.hasOwnProperty.call(actual,q.difficulty))throw new Error("Invalid or unclassified question in shared bank.");actual[q.difficulty]++;});
     Object.keys(expected).forEach(k=>{if(actual[k]!==expected[k])throw new Error("Question difficulty mix is invalid for this bank batch ("+k+").");});

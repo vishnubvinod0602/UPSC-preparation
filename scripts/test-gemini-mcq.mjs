@@ -167,3 +167,10 @@ assert.match(appsScriptSource, /stats\.complete/);
 assert.match(apiSource, /appsScript\("claimGeminiMcqBatch"/);
 assert.match(schedulerSource, /activateGeminiMcqPool/);
 assert.match(schedulerSource, /bank_activation/);
+
+// Regression: interrupted staging batches are trimmed back to the last complete
+// 10-question boundary before resolving the next expected batch mix.
+assert.match(appsScriptSource, /if\(existing%10!==0\)/);
+assert.match(appsScriptSource, /const keepCount=Math\.floor\(existing\/10\)\*10/);
+assert.match(appsScriptSource, /recovered:true/);
+assert.match(appsScriptSource, /const indexes=matching\.map\(x=>Number\(x\.row\[1\]\)\)\.sort/);
