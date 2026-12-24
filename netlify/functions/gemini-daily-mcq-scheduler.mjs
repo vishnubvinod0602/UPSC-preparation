@@ -24,14 +24,32 @@ async function logGeminiEvent(entry){
   try{await appsScript("appendGeminiMcqLog",[entry]);}
   catch(error){console.warn("[gemini-daily-mcq-scheduler] could not persist admin log entry.",String(error?.message||"").slice(0,180));}
 }
-async function sendReadyNotification(date,plan){
+async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
   const token=String(process.env.TELEGRAM_NOTIFY_BOT_TOKEN||"");
   const chat=String(process.env.TELEGRAM_GROUP_CHAT_ID||"");
-  if(!token||!chat)throw new Error("Daily MCQ notification bot is not configured.");
-  const text=`📚 UPSC DAILY TOPIC MCQs ARE AVAILABLE\n\nDate: ${date}\nDay ${plan.day}: ${plan.subject}\nTopic: ${plan.focus}\n\n40 concept-based questions are generated, validated and stored.\nQuestion bank: 10 Hard · 10 Easy · 20 UPSC-level.\nStudents can practise anytime and request 10 questions per set.\n\nOpen the UPSC Study Website → Daily topic MCQs.`;
-  const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true}),signal:AbortSignal.timeout(7000)});
+  if(!token||!chat)throw new Error("Daily MCQ Telegram completion notification is not configured.");
+  const text=[
+    "✅ UPSC DAILY QUESTION BANK UPDATE COMPLETE",
+    "",
+    `Date: ${date}`,
+    `Day ${plan.day}: ${plan.subject}`,
+    `Topic: ${plan.focus}`,
+    "",
+    `Verified questions saved: ${bankCount}/${TARGET_COUNT}`,
+    `Difficulty distribution: ${Number(mix.Hard)||0} Hard · ${Number(mix.Easy)||0} Easy · ${Number(mix["UPSC-level"])||0} UPSC-level`,
+    "",
+    "Gemini generation, validation and database update are complete.",
+    "Students can now open the UPSC Study Website → Daily topic MCQs and practise in sets of 10."
+  ].join("\n");
+  const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true}),
+    signal:AbortSignal.timeout(10000)
+  });
   const result=await response.json().catch(()=>({}));
-  if(!response.ok||result.ok!==true)throw new Error(result.description||"Telegram MCQ-ready notification failed.");
+  if(!response.ok||result.ok!==true)throw new Error(result.description||`Telegram completion notification failed (HTTP ${response.status}).`);
+  return {messageId:result.result?.message_id||null};
 }
 export async function runGeminiDailyMcqScheduler(){
   const now=new Date(),parts=indiaParts(now),date=`${parts.year}-${parts.month}-${parts.day}`;
@@ -90,13 +108,13 @@ export async function runGeminiDailyMcqScheduler(){
     const noticeKey=`gemini_mcq_ready_${date}`;
     const claim=await appsScript("claimNotification",[noticeKey]);
     if(claim.claimed){
-      await sendReadyNotification(date,plan);
+      await sendReadyNotification(date,plan,count,mix);
       await appsScript("markNotificationSent",[noticeKey]);
     }else if(claim.reason!=="already_sent"){
       return jsonResult(200,{ok:true,ready:true,notificationPending:true,bankCount:count,date});
     }
     await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,notified:true,bankCount:count,completedAt:Date.now(),nextAttemptAt:0}]);
-    await logGeminiEvent({date,event:"bank_ready",status:"complete",questionsSaved:count,detail:"All 40 questions stored and Telegram availability notification sent or already recorded. Bank mix: 10 Hard, 10 Easy, 20 UPSC-level."});
+    await logGeminiEvent({date,event:"bank_ready",status:"complete",questionsSaved:count,detail:"All 40 questions stored and validated; Telegram completion notification sent or already recorded. Bank mix: 10 Hard, 10 Easy, 20 UPSC-level."});
     return jsonResult(200,{ok:true,ready:true,notified:true,bankCount:count,date});
   }catch(error){
     // Scheduler/Apps Script failures are recorded privately; never send Gemini
