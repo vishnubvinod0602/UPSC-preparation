@@ -5,7 +5,7 @@ import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.
 const SYSTEM_USER = { id:"0", name:"UPSC Daily MCQ Scheduler", username:"scheduler", isAdmin:false };
 const TARGET_COUNT = 40;
 const BATCH_SIZE = 10;
-const RETRY_DELAY_MS = 15 * 60 * 1000;
+const RETRY_DELAY_MS = 5 * 60 * 1000;
 
 async function appsScript(action,args=[]){
   const {url}=getAppsScriptConfig(),secret=getAppsScriptSecret();
@@ -33,7 +33,7 @@ async function sendReadyNotification(date,plan){
   const result=await response.json().catch(()=>({}));
   if(!response.ok||result.ok!==true)throw new Error(result.description||"Telegram MCQ-ready notification failed.");
 }
-async function handler(){
+export async function runGeminiDailyMcqScheduler(){
   const now=new Date(),parts=indiaParts(now),date=`${parts.year}-${parts.month}-${parts.day}`;
   let checkpoint;
   try{
@@ -107,4 +107,4 @@ async function handler(){
     return jsonResult(200,{ok:false,pending:true,date,error:"Daily MCQ preparation will retry automatically."});
   }
 }
-export default adapt(handler);
+export default adapt(runGeminiDailyMcqScheduler);

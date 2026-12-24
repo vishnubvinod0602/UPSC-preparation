@@ -765,13 +765,32 @@ async function handler(event) {
 
     if (action === "generateDailyConceptMcqs") {
       const request = args[0] || {};
+      const checkOnly = args[1]?.checkOnly === true;
       const context = { day:request.day, date:request.date, phase:request.phase, subject:request.subject, focus:request.focus, count:10 };
       const batch = await appsScript("claimGeminiMcqBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
-      await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:batch.ready===true?"served":"not_ready",questionsSaved:Number(batch.bankCount)||0,detail:`A verified student requested set ${Number(batch.setNumber)||1}; delivered mix: ${Number(batch.setDifficultyCounts?.["UPSC-level"])||0} UPSC-level, ${Number(batch.setDifficultyCounts?.Easy)||0} Easy, ${Number(batch.setDifficultyCounts?.Hard)||0} Hard. No Gemini generation was triggered.`}], user);
       if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) {
-        return json(200, { ok:true, ready:false, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, required:40, message:"The daily question bank is still being prepared. Please check again shortly." });
+        // The first student request starts the existing server-side scheduler as a
+        // Netlify background invocation. Subsequent polls only inspect the bank.
+        let generationTriggered = false;
+        if (!checkOnly) {
+          try {
+            const triggerUrl = new URL("/.netlify/functions/gemini-mcq-prepare-background", event.rawUrl);
+            const trigger = await fetch(triggerUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ secret: getAppsScriptSecret() }),
+              signal: AbortSignal.timeout(2500)
+            });
+            generationTriggered = trigger.status === 202 || trigger.ok;
+          } catch (triggerError) {
+            console.warn("[api] could not trigger Gemini question-bank preparation:", String(triggerError?.message || "").slice(0,180));
+          }
+        }
+        await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"not_ready",questionsSaved:Number(batch.bankCount)||0,detail:`Verified student requested set ${Number(batch.setNumber)||1}. Bank is incomplete; background Gemini preparation ${checkOnly?"is being checked":"was triggered or is already scheduled"}.`}], user);
+        return json(200, { ok:true, ready:false, preparing:true, generationTriggered, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, required:40, message:"The daily question bank is being prepared by Gemini. The website will keep checking until the complete validated bank is available." });
       }
+      await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"served",questionsSaved:Number(batch.bankCount)||0,detail:`A verified student received set ${Number(batch.setNumber)||1}; delivered mix: ${Number(batch.setDifficultyCounts?.["UPSC-level"])||0} UPSC-level, ${Number(batch.setDifficultyCounts?.Easy)||0} Easy, ${Number(batch.setDifficultyCounts?.Hard)||0} Hard.`}], user);
       return json(200, { ok:true, ready:true, date:request.date, day:request.day, subject:request.subject, focus:request.focus, questions:batch.questions, remaining:batch.remaining||0, completed:batch.completed||0, total:40, bankCount:batch.bankCount||40, setDifficultyCounts:batch.setDifficultyCounts||{}, setNumber:batch.setNumber||1 });
     }
 

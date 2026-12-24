@@ -5836,13 +5836,15 @@ async function generateDailyConceptMcqs() {
   const button=document.getElementById('generateDailyMcqButton'),status=document.getElementById('dailyMcqStatus'),host=document.getElementById('dailyMcqQuiz');
   const day=getDailyMcqPlanDay();
   if(!day){status.textContent='Choose a valid date in the 108-day plan first.';return;}
-  button.disabled=true;button.textContent='Loading your questions…';status.textContent='Checking whether today’s 40-question bank is ready.';host.innerHTML='';dailyMcqSession=null;
+  button.disabled=true;button.textContent='Checking question bank…';status.textContent='Checking the shared question bank.';host.innerHTML='';dailyMcqSession=null;
   try {
-    const result=await gas('generateDailyConceptMcqs',{day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')});
+    const request={day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')};
+    const result=await gas('generateDailyConceptMcqs',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.ready!==true){
-      status.textContent=`Today's question bank is being prepared on the server (${Number(result.bankCount)||0}/40 questions saved). You will be able to start when all 40 are ready. Please check again shortly.`;
-      document.getElementById('dailyMcqQuota').textContent='Daily question bank: preparation in progress.';
+      const saved=Math.max(0,Number(result.bankCount)||0);
+      status.textContent=`The complete 40-question bank is not ready yet (${saved}/40 saved). Gemini preparation has been started or is continuing in the background. You can leave this page; the server will keep checking and retrying until the validated bank is saved. Return and press Start 10 questions later.`;
+      const quota=document.getElementById('dailyMcqQuota');if(quota)quota.textContent='Question bank preparation runs automatically on the server. No open page or student waiting session is required.';
       return;
     }
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
@@ -5852,18 +5854,18 @@ async function generateDailyConceptMcqs() {
     renderDailyMcqQuestion();
   } catch(e) {
     const message=e.message||'Unknown error';status.textContent='Could not load the question batch: '+message+'. Your existing question history is unchanged.';
-    if(/no configured gemini model|temporarily unavailable|still being prepared/i.test(message))alert('The shared UPSC question bank is not ready yet. Please retry shortly. No student answers or question history have been changed.');
   } finally {button.disabled=false;button.textContent='Start 10 questions';await refreshDailyMcqQuota();}
 }
 async function loadMoreDailyMcqBatch(){
   const s=dailyMcqSession;if(!s||s.loadingMore||s.answer!==null||s.index<s.questions.length||s.remaining<=0)return;
   s.loadingMore=true;
   const moreButton=document.getElementById('dailyMcqWantMoreButton');if(moreButton)moreButton.disabled=true;
-  const status=document.getElementById('dailyMcqStatus');status.textContent='Loading your next randomized batch…';
+  const status=document.getElementById('dailyMcqStatus');status.textContent='Checking the shared question bank for your next batch…';
   try{
-    const result=await gas('generateDailyConceptMcqs',{day:Number(s.day.day),date:s.day.date,phase:String(s.day.phase||''),subject:String(s.day.subject||''),focus:String(s.day.focus||'')});
+    const request={day:Number(s.day.day),date:s.day.date,phase:String(s.day.phase||''),subject:String(s.day.subject||''),focus:String(s.day.focus||'')};
+    const result=await gas('generateDailyConceptMcqs',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
-    if(result.ready!==true){status.textContent=`Today's complete 40-question bank is still being prepared (${Number(result.bankCount)||0}/40). Please retry shortly.`;return;}
+    if(result.ready!==true){status.textContent=`The next batch is not available yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Server-side Gemini preparation continues independently. Leave this page and return later; no waiting session is needed.`;return;}
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
     s.questions.push(...result.questions);s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;
     const mix=result.setDifficultyCounts||{};
