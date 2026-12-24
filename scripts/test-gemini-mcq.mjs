@@ -105,6 +105,9 @@ assert.match(schedulerSource, /markNotificationSent/);
 assert.match(schedulerSource, /TELEGRAM_NOTIFY_BOT_TOKEN/);
 assert.doesNotMatch(schedulerSource, /TELEGRAM_LOGIN_BOT_TOKEN/);
 assert.match(schedulerSource, /will retry/);
+assert.match(schedulerSource, /sendErrorNotification/);
+assert.match(schedulerSource, /BACKGROUND MCQ ERROR/);
+assert.match(schedulerSource, /REDACTED SECRET/);
 assert.match(netlifyConfig, /\[functions\."gemini-daily-mcq-scheduler"\]/);
 assert.match(apiSource, /action === "generateDailyConceptMcqs"/);
 assert.doesNotMatch(apiSource.slice(apiSource.indexOf('if (action === "generateDailyConceptMcqs")'), apiSource.indexOf('if (action === "googleCalendarStatus")')), /generateDailyConceptMcqs\(/);
@@ -121,4 +124,4 @@ assert.ok(appsScriptSource.includes("function getGeminiMcqLogs_(user,args)") && 
 assert.match(appsScriptSource, /GEMINI_MCQ_LOGS/);
 assert.match(schedulerSource, /appendGeminiMcqLog/);
 assert.match(apiSource, /appendGeminiMcqLog/);
-console.log("Gemini shared question bank, anytime student batches, admin logs, midnight scheduler, retry and Telegram isolation checks passed.");
+console.log("Gemini shared question bank, anytime student batches, admin logs, midnight scheduler, retries, Telegram completion and error alerts checks passed.");

@@ -24,10 +24,40 @@ async function logGeminiEvent(entry){
   try{await appsScript("appendGeminiMcqLog",[entry]);}
   catch(error){console.warn("[gemini-daily-mcq-scheduler] could not persist admin log entry.",String(error?.message||"").slice(0,180));}
 }
-async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
+function safeTelegramError(value){
+  return String(value||"Unknown error")
+    .replace(/(?:AIza[0-9A-Za-z_-]{20,}|Bearer\s+\S+|bot\d+:[A-Za-z0-9_-]+)/gi,"[REDACTED SECRET]")
+    .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi,"$1=[REDACTED]")
+    .replace(/gemini-[a-z0-9.-]+/ig,"[configured model]")
+    .replace(/[\r\n\t]+/g," ")
+    .slice(0,900);
+}
+async function sendTelegramMessage(text){
   const token=String(process.env.TELEGRAM_NOTIFY_BOT_TOKEN||"");
   const chat=String(process.env.TELEGRAM_GROUP_CHAT_ID||"");
-  if(!token||!chat)throw new Error("Daily MCQ Telegram completion notification is not configured.");
+  if(!token||!chat)throw new Error("Telegram group notification is not configured (TELEGRAM_NOTIFY_BOT_TOKEN / TELEGRAM_GROUP_CHAT_ID).");
+  const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true}),
+    signal:AbortSignal.timeout(10000)
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.ok!==true)throw new Error(result.description||`Telegram sendMessage failed (HTTP ${response.status}).`);
+  return {messageId:result.result?.message_id||null};
+}
+async function sendErrorNotification({date,stage,error,bankCount,willRetry=true}){
+  const text=[
+    "🚨 UPSC STUDY WEBSITE · BACKGROUND MCQ ERROR",
+    `Date: ${date}`,
+    `Stage: ${safeTelegramError(stage)}`,
+    `Questions currently saved: ${Number.isFinite(Number(bankCount))?Number(bankCount):"unknown"}/${TARGET_COUNT}`,
+    `Retry: ${willRetry?"scheduled / will be retried":"not confirmed"}`,
+    "",
+    `Error: ${safeTelegramError(error?.message||error)}`
+  ].join("\n");
+  return sendTelegramMessage(text);
+}
+async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
   const text=[
     "✅ UPSC DAILY QUESTION BANK UPDATE COMPLETE",
     "",
@@ -41,19 +71,13 @@ async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
     "Gemini generation, validation and database update are complete.",
     "Students can now open the UPSC Study Website → Daily topic MCQs and practise in sets of 10."
   ].join("\n");
-  const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true}),
-    signal:AbortSignal.timeout(10000)
-  });
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok||result.ok!==true)throw new Error(result.description||`Telegram completion notification failed (HTTP ${response.status}).`);
-  return {messageId:result.result?.message_id||null};
+  return sendTelegramMessage(text);
 }
 export async function runGeminiDailyMcqScheduler(){
   const now=new Date(),parts=indiaParts(now),date=`${parts.year}-${parts.month}-${parts.day}`;
   let checkpoint;
+  let stage="load scheduler checkpoint";
+  let bankCount="unknown";
   try{
     checkpoint=(await appsScript("getGeminiMcqSchedulerState",[date])).state||{};
     // Netlify runs this every five minutes; the first invocation for a new
@@ -65,6 +89,7 @@ export async function runGeminiDailyMcqScheduler(){
     if(checkpoint.notified)return jsonResult(200,{ok:true,ready:true,notified:true,date});
     if(Number(checkpoint.nextAttemptAt||0)>now.getTime())return jsonResult(200,{ok:true,pending:true,retryAt:new Date(checkpoint.nextAttemptAt).toISOString(),date});
 
+    stage="load today's study plan";
     const planResult=await appsScript("getTelegramDailyPlan",[date]);
     const plan=planResult.item;
     if(!plan||!plan.day||!plan.subject||!plan.focus){
@@ -72,31 +97,37 @@ export async function runGeminiDailyMcqScheduler(){
       return jsonResult(200,{ok:true,pending:true,reason:"Today's study-plan topic is not published yet.",date});
     }
     const context={day:Number(plan.day),date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
+    stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
-    const bankCount=Math.max(0,Number(pool.count)||0);
+    bankCount=Math.max(0,Number(pool.count)||0);
     if(bankCount<TARGET_COUNT){
       const fallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
       context.difficultyCounts=getGeminiBankBatchDifficultyCounts(bankCount);
       const attemptStarted=Date.now();
+      stage="Gemini question generation";
       await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
         const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.6-flash",fallbacks);
+        stage="save generated questions to shared Apps Script bank";
         await appsScript("saveGeminiMcqPool",[context,generated.questions]);
         const difficultySummary=generated.questions.reduce((a,q)=>{a[q.difficulty]=(a[q.difficulty]||0)+1;return a;},{Hard:0,Easy:0,"UPSC-level":0});
         await logGeminiEvent({date,event:"generation_batch",status:"success",questionsSaved:Math.min(40,bankCount+generated.questions.length),durationMs:Date.now()-attemptStarted,detail:`Validated batch saved. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
       }catch(error){
         const attempts=Number(checkpoint.attempts||0)+1;
         await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts,nextAttemptAt:Date.now()+RETRY_DELAY_MS,lastAttemptAt:Date.now()}]);
-        // Provider failures are intentionally server-side only: never post Gemini errors to Telegram.
-        const safeError=String(error?.message||"Temporary generation failure").replace(/gemini-[a-z0-9.-]+/ig,"[configured model]").slice(0,350);
-        await logGeminiEvent({date,event:"generation_batch",status:"retry_scheduled",questionsSaved:bankCount,httpStatus:(String(error?.message||"").match(/HTTP\\s*(\\d{3})/i)||[])[1]||"",durationMs:Date.now()-attemptStarted,detail:safeError});
+        const safeError=safeTelegramError(error?.message||"Temporary generation failure");
+        await logGeminiEvent({date,event:"generation_batch",status:"retry_scheduled",questionsSaved:bankCount,httpStatus:(String(error?.message||"").match(/HTTP\s*(\d{3})/i)||[])[1]||"",durationMs:Date.now()-attemptStarted,detail:safeError});
         console.warn("[gemini-daily-mcq-scheduler] generation attempt failed; will retry.",safeError);
+        try{await sendErrorNotification({date,stage,error:safeError,bankCount,willRetry:true});}
+        catch(telegramError){console.error("[gemini-daily-mcq-scheduler] Telegram error alert failed:",safeTelegramError(telegramError?.message));}
         return jsonResult(200,{ok:true,pending:true,bankCount,attempts,retryScheduled:true,date});
       }
     }
 
+    stage="verify saved question bank and difficulty distribution";
     const updated=await appsScript("getGeminiMcqPool",[context]);
     const count=Math.max(0,Number(updated.count)||0);
+    bankCount=count;
     const mix=updated.difficultyCounts||{};
     const mixValid=Number(mix.Hard)===10&&Number(mix.Easy)===10&&Number(mix["UPSC-level"])===20;
     if(count<TARGET_COUNT||!mixValid){
@@ -105,6 +136,7 @@ export async function runGeminiDailyMcqScheduler(){
       return jsonResult(200,{ok:true,pending:true,bankCount:count,required:TARGET_COUNT,date});
     }
 
+    stage="send Telegram completion notification";
     const noticeKey=`gemini_mcq_ready_${date}`;
     const claim=await appsScript("claimNotification",[noticeKey]);
     if(claim.claimed){
@@ -117,11 +149,12 @@ export async function runGeminiDailyMcqScheduler(){
     await logGeminiEvent({date,event:"bank_ready",status:"complete",questionsSaved:count,detail:"All 40 questions stored and validated; Telegram completion notification sent or already recorded. Bank mix: 10 Hard, 10 Easy, 20 UPSC-level."});
     return jsonResult(200,{ok:true,ready:true,notified:true,bankCount:count,date});
   }catch(error){
-    // Scheduler/Apps Script failures are recorded privately; never send Gemini
-    // generation diagnostics to the Telegram group.
-    const safeError=String(error?.message||"Scheduler failure").replace(/gemini-[a-z0-9.-]+/ig,"[configured model]").slice(0,350);
-    await logGeminiEvent({date,event:"scheduler_run",status:"deferred",detail:safeError});
+    const safeError=safeTelegramError(error?.message||"Scheduler failure");
+    try{await logGeminiEvent({date,event:"scheduler_run",status:"deferred",detail:safeError});}
+    catch(logError){console.warn("[gemini-daily-mcq-scheduler] could not persist error log:",safeTelegramError(logError?.message));}
     console.error("[gemini-daily-mcq-scheduler] run deferred:",safeError);
+    try{await sendErrorNotification({date,stage,error:safeError,bankCount,willRetry:true});}
+    catch(telegramError){console.error("[gemini-daily-mcq-scheduler] Telegram error alert failed:",safeTelegramError(telegramError?.message));}
     return jsonResult(200,{ok:false,pending:true,date,error:"Daily MCQ preparation will retry automatically."});
   }
 }
