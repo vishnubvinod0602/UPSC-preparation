@@ -61,6 +61,21 @@ async function sendErrorNotification({date,stage,error,bankCount,willRetry=true}
   ].join("\n");
   return sendTelegramMessage(text,{diagnostic:true});
 }
+async function sendSetOneAvailableNotification(date,plan,mix={}){
+  const text=[
+    "📚 UPSC DAILY MCQ · SET 1 AVAILABLE",
+    "",
+    `Date: ${date}`,
+    `Day ${plan.day}: ${plan.subject}`,
+    `Topic: ${plan.focus}`,
+    "",
+    "The first 10 verified daily MCQs are ready.",
+    `Set 1 mix: ${Number(mix.Hard)||0} Hard · ${Number(mix.Easy)||0} Easy · ${Number(mix["UPSC-level"])||0} UPSC-level`,
+    "Open UPSC Study Website → Daily topic MCQs → Start 10 questions.",
+    "The remaining sets are still being prepared automatically in the background."
+  ].join("\n");
+  return sendTelegramMessage(text);
+}
 async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
   const text=[
     "✅ UPSC DAILY QUESTION BANK UPDATE COMPLETE",
@@ -113,6 +128,25 @@ export async function runGeminiDailyMcqScheduler(){
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
+    // If Set 1 was made ready by an earlier run, announce it before trying the
+    // next Gemini batch. A later provider 503 must not suppress the group notice.
+    if(bankCount>=10){
+      const existingMix=pool.difficultyCounts||{};
+      if(Number(existingMix.Hard)>=3&&Number(existingMix.Easy)>=2&&Number(existingMix["UPSC-level"])>=5){
+        const setOneKey=`gemini_mcq_set1_ready_${planDate}`;
+        try{
+          const setOneClaim=await appsScript("claimNotification",[setOneKey]);
+          if(setOneClaim.claimed){
+            await sendSetOneAvailableNotification(planDate,plan,{Hard:3,Easy:2,"UPSC-level":5});
+            await appsScript("markNotificationSent",[setOneKey]);
+            await logGeminiEvent({date,event:"student_set_ready",status:"published",questionsSaved:bankCount,detail:"Set 1 became available and its Telegram group announcement was sent. Remaining sets continue in the background."});
+          }
+        }catch(notificationError){
+          await logGeminiEvent({date,event:"student_set_ready",status:"notification_retry",questionsSaved:bankCount,detail:safeTelegramError(notificationError?.message||notificationError)});
+          console.warn("[gemini-daily-mcq-scheduler] Set 1 Telegram announcement will be retried:",safeTelegramError(notificationError?.message));
+        }
+      }
+    }
     if(bankCount<TARGET_COUNT){
       const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
       const fallbacks=[...configuredFallbacks,...DEFAULT_FALLBACK_MODELS];
@@ -146,6 +180,22 @@ export async function runGeminiDailyMcqScheduler(){
     const count=Math.max(0,Number(updated.count)||0);
     bankCount=count;
     const mix=updated.difficultyCounts||{};
+    // Publish the group notice as soon as Set 1 is complete; do not wait for all 40.
+    const setOneReady=count>=10&&Number(mix.Hard)>=3&&Number(mix.Easy)>=2&&Number(mix["UPSC-level"])>=5;
+    if(setOneReady){
+      const setOneKey=`gemini_mcq_set1_ready_${planDate}`;
+      try{
+        const setOneClaim=await appsScript("claimNotification",[setOneKey]);
+        if(setOneClaim.claimed){
+          await sendSetOneAvailableNotification(planDate,plan,{Hard:3,Easy:2,"UPSC-level":5});
+          await appsScript("markNotificationSent",[setOneKey]);
+          await logGeminiEvent({date,event:"student_set_ready",status:"published",questionsSaved:count,detail:"Set 1 became available and its Telegram group announcement was sent. Remaining sets continue in the background."});
+        }
+      }catch(notificationError){
+        await logGeminiEvent({date,event:"student_set_ready",status:"notification_retry",questionsSaved:count,detail:safeTelegramError(notificationError?.message||notificationError)});
+        console.warn("[gemini-daily-mcq-scheduler] Set 1 Telegram announcement will be retried:",safeTelegramError(notificationError?.message));
+      }
+    }
     const mixValid=Number(mix.Hard)===10&&Number(mix.Easy)===10&&Number(mix["UPSC-level"])===20;
     if(count<TARGET_COUNT||!mixValid){
       await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts:Number(checkpoint.attempts||0)+1,nextAttemptAt:Date.now()+60*1000,lastAttemptAt:Date.now()}]);

@@ -2677,7 +2677,7 @@ body.is-authenticated #workspace #referenceTopbar .ref-profile-menu[hidden]{
 <p class="muted">Use a shared 40-question server bank for the selected day's 108-day plan topic. Each student receives randomized, non-repeating batches of 10. Wrong answers are automatically saved as private, unresolved Error Lab entries after your answer is checked.</p>
 <div class="grid">
   <label class="field"><span>Study-plan date</span><input id="dailyMcqDate" type="date" onchange="updateDailyMcqPlanContext()"></label>
-  <div class="notice"><b>40-question shared bank</b><br>The server prepares 10 Hard, 10 Easy and 20 UPSC-level questions from 12:00 AM IST. Practise whenever you like after the bank is ready. Each set has 5 UPSC-level, 2 Easy and 3 Hard questions for the first three sets; the final set uses the remaining mix so all 40 questions are used without repeats.</div>
+  <div class="notice"><b>Progressive 40-question shared bank</b><br>The server prepares 10 Hard, 10 Easy and 20 UPSC-level questions from 12:00 AM IST. Each validated set of 10 becomes available immediately while the remaining sets continue preparing in the background. Each student receives randomized, non-repeating sets: the first three contain 5 UPSC-level, 2 Easy and 3 Hard questions; the final set uses the remaining mix so all 40 questions are used.</div>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
 <div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
@@ -5863,7 +5863,7 @@ async function generateDailyConceptMcqs() {
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.ready!==true){
       const saved=Math.max(0,Number(result.bankCount)||0);
-      status.textContent=`The complete 40-question bank is not ready yet (${saved}/40 saved). Gemini preparation has been started or is continuing in the background. You can leave this page; the server will keep checking and retrying until the validated bank is saved. Return and press Start 10 questions later.`;
+      status.textContent=`Set 1 is not ready yet (${saved}/40 questions saved). Each verified set of 10 will become available as soon as it is validated. Gemini preparation continues in the background until all 40 questions are saved. You can leave this page and return later.`;
       const quota=document.getElementById('dailyMcqQuota');if(quota)quota.textContent='Question bank preparation runs automatically on the server. No open page or student waiting session is required.';
       return;
     }
@@ -5885,7 +5885,7 @@ async function loadMoreDailyMcqBatch(){
     const request={day:Number(s.day.day),date:s.day.date,phase:String(s.day.phase||''),subject:String(s.day.subject||''),focus:String(s.day.focus||'')};
     const result=await gas('generateDailyConceptMcqs',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
-    if(result.ready!==true){status.textContent=`The next batch is not available yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Server-side Gemini preparation continues independently. Leave this page and return later; no waiting session is needed.`;return;}
+    if(result.ready!==true){status.textContent=`Set ${Math.max(1,Math.floor(s.completed/10)+1)} is not ready yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions saved). Verified sets become available independently as soon as each 10-question batch is validated. Background preparation continues; return later.`;return;}
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
     s.questions.push(...result.questions);s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;
     const mix=result.setDifficultyCounts||{};

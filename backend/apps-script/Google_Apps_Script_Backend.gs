@@ -1979,16 +1979,20 @@ function claimGeminiMcqBatch_(user,args){
     const pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key):[];
     const bankMix={Hard:0,Easy:0,"UPSC-level":0};
     rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(bankMix,q.difficulty))bankMix[q.difficulty]++;}catch(_){}});
-    // Students can practise at any time, but only after all 40 validated questions exist.
-    if(rows.length!==40||bankMix.Hard!==10||bankMix.Easy!==10||bankMix["UPSC-level"]!==20)return {ok:true,ready:false,needsGeneration:false,bankCount:rows.length,difficultyCounts:bankMix,remaining:0};
+    // Release each validated 10-question set as soon as its own bank slice exists.
+    // The full 40-question mix is still enforced by the final set/bank validator.
     const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow(),allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,4).getValues().filter(r=>String(r[1])===key):[];
     const used=new Set(),globalUse=new Map();
     allClaims.forEach(r=>{try{JSON.parse(String(r[2]||"[]")).forEach(value=>{const index=Number(value);if(!Number.isInteger(index))return;globalUse.set(index,(globalUse.get(index)||0)+1);if(String(r[0])===String(user.id))used.add(index);});}catch(_){}});
     const batchNumber=Math.floor(used.size/10),target=geminiExpectedBatchMix_(batchNumber*10);
     if(used.size>=40)return {ok:true,ready:true,questions:[],bankCount:40,remaining:0,completed:40,difficultyCounts:bankMix};
+    const requiredCount=(batchNumber+1)*10;
+    const expectedAvailable={Hard:0,Easy:0,"UPSC-level":0};
+    rows.slice(0,requiredCount).forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(expectedAvailable,q.difficulty))expectedAvailable[q.difficulty]++;}catch(_){}});
+    if(rows.length<requiredCount||Object.keys(target).some(k=>expectedAvailable[k]<target[k]))return {ok:true,ready:false,needsGeneration:true,bankCount:rows.length,required:requiredCount,setNumber:batchNumber+1,difficultyCounts:bankMix,availableDifficultyCounts:expectedAvailable,remaining:Math.max(0,40-used.size)};
     const selected=[];
     Object.keys(target).forEach(difficulty=>{
-      const candidates=rows.filter(r=>!used.has(Number(r[1]))&&!selected.some(x=>Number(x[1])===Number(r[1]))&&(()=>{try{return JSON.parse(String(r[2]||"{}")).difficulty===difficulty;}catch(_){return false;}})());
+      const candidates=rows.slice(0,requiredCount).filter(r=>!used.has(Number(r[1]))&&!selected.some(x=>Number(x[1])===Number(r[1]))&&(()=>{try{return JSON.parse(String(r[2]||"{}")).difficulty===difficulty;}catch(_){return false;}})());
       const groups=new Map();candidates.forEach(row=>{const n=globalUse.get(Number(row[1]))||0;if(!groups.has(n))groups.set(n,[]);groups.get(n).push(row);});
       const ordered=[];Array.from(groups.keys()).sort((a,b)=>a-b).forEach(n=>{const group=groups.get(n);for(let i=group.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[group[i],group[j]]=[group[j],group[i]];}ordered.push(...group);});
       if(ordered.length<target[difficulty])throw new Error("The daily question bank cannot fill this student's balanced set without repeats.");
@@ -1997,7 +2001,7 @@ function claimGeminiMcqBatch_(user,args){
     for(let i=selected.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[selected[i],selected[j]]=[selected[j],selected[i]];}
     claims.appendRow([String(user.id),key,JSON.stringify(selected.map(r=>Number(r[1]))),new Date()]);
     const deliveredMix={Hard:0,Easy:0,"UPSC-level":0};selected.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));deliveredMix[q.difficulty]++;}catch(_){}});
-    return {ok:true,ready:true,questions:selected.map(r=>JSON.parse(String(r[2]))),remaining:Math.max(0,40-used.size-selected.length),bankCount:40,needsGeneration:false,completed:used.size+selected.length,difficultyCounts:bankMix,setDifficultyCounts:deliveredMix,setNumber:batchNumber+1};
+    return {ok:true,ready:true,questions:selected.map(r=>JSON.parse(String(r[2]))),remaining:Math.max(0,40-used.size-selected.length),bankCount:rows.length,needsGeneration:false,completed:used.size+selected.length,difficultyCounts:bankMix,setDifficultyCounts:deliveredMix,setNumber:batchNumber+1};
   }finally{lock.releaseLock();}
 }
 
