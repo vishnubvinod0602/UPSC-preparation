@@ -114,6 +114,12 @@ export async function runGeminiDailyMcqScheduler(){
       return jsonResult(200,{ok:true,pending:true,reason:"No current or upcoming study plan is published yet.",date});
     }
     const planDate=String(plan.date||date);
+    const plannerText=[plan.subject,plan.focus,plan.phase].filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
+    const isCsatPlan=/\bcsat\b/.test(plannerText)&&((/\bmcq\b/.test(plannerText)&&/\bconcept\b/.test(plannerText))||/\bcsat concept\b/.test(plannerText)||/\bconcept based csat\b/.test(plannerText));
+    if(isCsatPlan){
+      await logGeminiEvent({date,event:"gs_bank_skipped",status:"routed_to_csat_bank",questionsSaved:0,detail:`Planner Day ${Number(plan.day)} is CSAT MCQ Concept. The dedicated shared CSAT bank scheduler owns preparation for this day.`});
+      return jsonResult(200,{ok:true,skipped:true,reason:"CSAT MCQ Concept is prepared by the dedicated shared CSAT bank scheduler.",date,planDate});
+    }
     // A separate revision date creates a fresh daily bank even when the same
     // upcoming planner row remains active for several calendar days.
     const context={day:Number(plan.day),date:planDate,revisionDate:date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};

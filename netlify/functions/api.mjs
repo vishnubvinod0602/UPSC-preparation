@@ -1,7 +1,6 @@
 
 import { adapt } from "./_compat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
-import { generateDailyCsatSet } from "./_gemini-csat.mjs";
 import { jwtVerify, SignJWT } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import {
@@ -763,12 +762,18 @@ async function handler(event) {
 
     const user = await sessionUser(event);
 
-    if (action === "generateDailyCsatSet") {
+    if (action === "getDailyCsatConceptBatch" || action === "generateDailyCsatSet") {
       const request = args[0] || {};
       const date = String(request.date || "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A valid CSAT practice date is required.");
-      const generated = await generateDailyCsatSet(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-3.8-flash", { date, subject:String(request.subject||"CSAT MCQ Concept"), focus:String(request.focus||"Current affairs relevant to UPSC and CSAT") });
-      return json(200, { ok:true, date, conceptTitle:generated.conceptTitle, currentAffairsConcept:generated.currentAffairsConcept, passages:generated.passages, questions:generated.questions, sources:generated.sources, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs · source-grounded current affairs" });
+      const day = Number(request.day);
+      const revisionDate = currentIndiaIsoDate();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isInteger(day) || day < 1 || day > 108) throw new Error("A valid CSAT planner date and day are required.");
+      const context = { date, day, revisionDate, subject:String(request.subject||"CSAT MCQ Concept"), focus:String(request.focus||"Current affairs relevant to UPSC and CSAT"), requestId:String(request.requestId||"") };
+      const batch = await appsScript("readDailyCsatBatch", [context], user);
+      if (!batch || batch.ok !== true) throw new Error("Could not check the shared CSAT question bank.");
+      if (batch.ready !== true) return json(200, { ok:true, ready:false, date, day, bankCount:Number(batch.bankCount)||0, total:40, remaining:Math.max(0,40-(Number(batch.bankCount)||0)*10), message:batch.message||"The shared CSAT bank is being prepared. Please retry shortly; student requests never call Gemini." });
+      const challenge=batch.challenge||{};
+      return json(200, { ok:true, ready:true, date, day, plannerDay:day, conceptTitle:challenge.conceptTitle, currentAffairsConcept:challenge.currentAffairsConcept, passages:challenge.passages, questions:challenge.questions, sources:challenge.sources, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs · source-grounded current affairs", subject:context.subject, focus:context.focus, bankId:batch.bankId, setNumber:batch.setNumber, cycleSetNumber:batch.cycleSetNumber, cycleNumber:batch.cycleNumber, completed:batch.completed, remaining:batch.remaining, total:40 });
     }
 
     if (action === "resetDailyMcqProgress") {

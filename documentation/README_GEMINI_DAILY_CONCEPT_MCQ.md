@@ -87,3 +87,11 @@ concept errors in the student's Error Lab.
 
 ## v197 question-bank taxonomy
 New versioned banks use five balanced categories. Every student batch of 10 contains 2 Easy, 2 Hard, 2 UPSC PYQ Easy, 2 UPSC PYQ Hard and 2 UPSC 2027 Expected Level questions. The complete 40-question bank contains 8 of each category. The v4 pool-key version keeps existing v3 banks and their student claims intact; a v4 bank is activated only after all five category totals validate.
+
+## Shared Daily CSAT Concept bank (v205)
+
+Planner days labelled CSAT MCQ Concept are handled inside the Daily Concept MCQ section through a separate shared 40-question CSAT bank. The bank contains four 10-question sets; each set has two passage-linked comprehension questions (one per passage), five logical-reasoning questions and three quantitative-aptitude questions. Student requests read the already-generated spreadsheet bank and never call Gemini. Each student can cycle through the four sets repeatedly, with idempotent claims and saved attempt history. The dedicated five-minute CSAT scheduler builds the bank in the background. HTTP 429 responses honour `Retry-After` through a date-scoped Apps Script retry deadline instead of immediately hopping through other models.
+
+
+### v205 content-length validation
+CSAT concept notes are validated at a minimum of 180 words. Each of the two comprehension passages is validated at 180–260 words at both the Netlify generation boundary and the Apps Script shared-bank persistence boundary. The validator counts words rather than characters, so short text cannot pass by padding punctuation or character length.

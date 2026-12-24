@@ -15,6 +15,11 @@
 [functions."gemini-daily-mcq-scheduler"]
   schedule = "*/5 * * * *"
 
+# Prepare four shared 10-question CSAT sets on planner days marked CSAT MCQ Concept.
+# Students retrieve from the spreadsheet bank; their requests never call Gemini.
+[functions."gemini-daily-csat-scheduler"]
+  schedule = "*/5 * * * *"
+
 
 
 [[headers]]
