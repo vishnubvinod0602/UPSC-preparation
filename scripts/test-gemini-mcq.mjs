@@ -76,11 +76,17 @@ assert.ok(claimFn.indexOf('if(used.size>=40)') >= 0 && claimFn.indexOf('if(used.
 assert.match(claimFn, /exhausted:true/);
 assert.match(claimFn, /geminiMcqResolvePublishedPoolKey_\(requestedContext,allRows\)/);
 assert.match(appsScriptSource, /function geminiMcqRowsAreComplete_\(rows\)/);
-assert.match(appsScriptSource, /completeKeys.length!==1/);
-assert.match(appsScriptSource, /recoveredLegacy:true/);
+assert.match(appsScriptSource, /GEMINI_MCQ_BANK_REGISTRY/);
+assert.match(appsScriptSource, /function geminiMcqUpsertRegistry_/);
+assert.match(appsScriptSource, /function geminiMcqActivePoolKeyForContext_/);
+assert.match(appsScriptSource, /registryLast<=1&&completeKeys.length===1/);
+assert.match(appsScriptSource, /legacyRecovered:legacy===true/);
+assert.doesNotMatch(appsScriptSource.slice(appsScriptSource.indexOf("function readDailyMcqBatch_"), appsScriptSource.indexOf("function resetDailyMcqProgress_")), /complete.length===1/);
+assert.match(appsScriptSource, /date_day_mapping_missing/);
+assert.match(appsScriptSource, /saved MCQ claim contains invalid or duplicate indexes/);
+assert.match(appsScriptSource, /background scheduler asks for the exact revision it is preparing/);
 assert.match(claimFn, /if\(!key\)return \{ok:true,ready:false,preparing:false,bankCount:0/);
 assert.match(appsScriptSource, /function geminiMcqActivePoolKeyForContext_\(ctx\)/);
-assert.ok(appsScriptSource.includes('String(active.planDate||"")!==String(c.date||"")'));
 assert.match(appsScriptSource, /matching\.forEach\(x=>/);
 assert.doesNotMatch(appsScriptSource, /existingRows\.forEach/);
 assert.match(apiSource, /const completed = Math\.max\(0, Math\.min\(40, Number\(batch\.completed\) \|\| 0\)\)/);
@@ -199,7 +205,8 @@ assert.match(appsScriptSource, /difficulty-bank-v3.*revisionDate/);
 assert.match(apiSource, /revisionDate:currentIndiaIsoDate\(\)/);
 
 // Daily revision handover: students keep using the last complete bank until a new 40-question bank is activated.
-assert.match(appsScriptSource, /GEMINI_MCQ_ACTIVE_POOL/);
+assert.match(appsScriptSource, /GEMINI_MCQ_BANK_REGISTRY/);
+assert.match(appsScriptSource, /BankId.*PoolKey.*PlanDate.*Day/);
 assert.match(appsScriptSource, /function activateGeminiMcqPool_\(args\)/);
 assert.match(appsScriptSource, /stats\.complete/);
 assert.match(apiSource, /appsScript\("readDailyMcqBatch"/);
