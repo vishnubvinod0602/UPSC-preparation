@@ -32,10 +32,14 @@ function safeTelegramError(value){
     .replace(/[\r\n\t]+/g," ")
     .slice(0,900);
 }
-async function sendTelegramMessage(text){
-  const token=String(process.env.TELEGRAM_NOTIFY_BOT_TOKEN||"");
-  const chat=String(process.env.TELEGRAM_GROUP_CHAT_ID||"");
-  if(!token||!chat)throw new Error("Telegram group notification is not configured (TELEGRAM_NOTIFY_BOT_TOKEN / TELEGRAM_GROUP_CHAT_ID).");
+async function sendTelegramMessage(text, { diagnostic = false } = {}){
+  // Diagnostic alerts use the existing login bot and the administrator's private chat.
+  // Completion notices continue to use the existing notification bot/group.
+  const token=String(diagnostic ? process.env.TELEGRAM_LOGIN_BOT_TOKEN : process.env.TELEGRAM_NOTIFY_BOT_TOKEN || "");
+  const chat=String(diagnostic ? (process.env.TELEGRAM_DIAGNOSTIC_CHAT_ID || "6833126904") : process.env.TELEGRAM_GROUP_CHAT_ID || "");
+  if(!token||!chat)throw new Error(diagnostic
+    ? "Private diagnostic chat is not configured: TELEGRAM_LOGIN_BOT_TOKEN / TELEGRAM_DIAGNOSTIC_CHAT_ID."
+    : "Telegram group notification is not configured (TELEGRAM_NOTIFY_BOT_TOKEN / TELEGRAM_GROUP_CHAT_ID).");
   const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
     method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true}),
@@ -55,7 +59,7 @@ async function sendErrorNotification({date,stage,error,bankCount,willRetry=true}
     "",
     `Error: ${safeTelegramError(error?.message||error)}`
   ].join("\n");
-  return sendTelegramMessage(text);
+  return sendTelegramMessage(text,{diagnostic:true});
 }
 async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
   const text=[
@@ -94,6 +98,8 @@ export async function runGeminiDailyMcqScheduler(){
     const plan=planResult.item;
     if(!plan||!plan.day||!plan.subject||!plan.focus){
       await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,nextAttemptAt:now.getTime()+5*60*1000,attempts:Number(checkpoint.attempts||0)+1}]);
+      try{await sendErrorNotification({date,stage:"study plan unavailable",error:"Today's study-plan topic is not published yet.",bankCount,willRetry:true});}
+      catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
       return jsonResult(200,{ok:true,pending:true,reason:"Today's study-plan topic is not published yet.",date});
     }
     const context={day:Number(plan.day),date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
@@ -132,7 +138,10 @@ export async function runGeminiDailyMcqScheduler(){
     const mixValid=Number(mix.Hard)===10&&Number(mix.Easy)===10&&Number(mix["UPSC-level"])===20;
     if(count<TARGET_COUNT||!mixValid){
       await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts:Number(checkpoint.attempts||0)+1,nextAttemptAt:Date.now()+60*1000,lastAttemptAt:Date.now()}]);
-      await logGeminiEvent({date,event:"bank_validation",status:"pending",questionsSaved:count,detail:`Waiting for exact bank mix; Hard ${Number(mix.Hard)||0}/10, Easy ${Number(mix.Easy)||0}/10, UPSC-level ${Number(mix["UPSC-level"])||0}/20.`});
+      const detail=`Waiting for exact bank mix; Hard ${Number(mix.Hard)||0}/10, Easy ${Number(mix.Easy)||0}/10, UPSC-level ${Number(mix["UPSC-level"])||0}/20.`;
+      await logGeminiEvent({date,event:"bank_validation",status:"pending",questionsSaved:count,detail});
+      try{await sendErrorNotification({date,stage:"question-bank validation pending",error:detail,bankCount:count,willRetry:true});}
+      catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
       return jsonResult(200,{ok:true,pending:true,bankCount:count,required:TARGET_COUNT,date});
     }
 

@@ -103,7 +103,9 @@ assert.match(schedulerSource, /Gemini generation, validation and database update
 assert.match(schedulerSource, /Difficulty distribution/);
 assert.match(schedulerSource, /markNotificationSent/);
 assert.match(schedulerSource, /TELEGRAM_NOTIFY_BOT_TOKEN/);
-assert.doesNotMatch(schedulerSource, /TELEGRAM_LOGIN_BOT_TOKEN/);
+assert.match(schedulerSource, /TELEGRAM_LOGIN_BOT_TOKEN/);
+assert.match(schedulerSource, /6833126904/);
+assert.match(schedulerSource, /diagnostic:true/);
 assert.match(schedulerSource, /will retry/);
 assert.match(schedulerSource, /sendErrorNotification/);
 assert.match(schedulerSource, /BACKGROUND MCQ ERROR/);
