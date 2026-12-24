@@ -768,7 +768,7 @@ async function handler(event) {
       const date = String(request.date || "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A valid CSAT practice date is required.");
       const generated = await generateDailyCsatSet(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || "gemini-3.8-flash", { date, subject:String(request.subject||"CSAT MCQ Concept"), focus:String(request.focus||"Current affairs relevant to UPSC and CSAT") });
-      return json(200, { ok:true, date, conceptTitle:generated.conceptTitle, currentAffairsConcept:generated.currentAffairsConcept, passages:generated.passages, questions:generated.questions, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs" });
+      return json(200, { ok:true, date, conceptTitle:generated.conceptTitle, currentAffairsConcept:generated.currentAffairsConcept, passages:generated.passages, questions:generated.questions, sources:generated.sources, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs · source-grounded current affairs" });
     }
 
     if (action === "resetDailyMcqProgress") {
@@ -792,7 +792,7 @@ async function handler(event) {
 
     if (action === "getDailyConceptMcqBatch") {
       const request = args[0] || {};
-      const context = { day:request.day, date:request.date, revisionDate:currentIndiaIsoDate(), phase:request.phase, subject:request.subject, focus:request.focus, count:10 };
+      const context = { day:request.day, date:request.date, revisionDate:currentIndiaIsoDate(), phase:request.phase, subject:request.subject, focus:request.focus, count:10, requestId:request.requestId };
       const batch = await appsScript("readDailyMcqBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
       if (batch.exhausted === true) {

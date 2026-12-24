@@ -1,0 +1,615 @@
+/* UPSC Studio approved design system — adapted from upsc_prelims_preparation_studio.css.
+   Loaded after legacy layers so all screens follow the approved navy / blue / light-blue palette.
+   Layout, breakpoints, component dimensions and feature-specific visibility remain owned by
+   the existing dashboard and Mini App stylesheets. */
+:root {
+  --navy: #071d34;
+  --navy2: #0c3154;
+  --blue: #1675d1;
+  --ink: #111b2d;
+  --muted: #64748b;
+  --line: #dbe4ef;
+  --bg: #edf3fb;
+  --green: #12b86a;
+  --purple: #7746e8;
+  --gold: #e8a20a;
+  --cyan: #12b9c3;
+  --studio-shadow: 0 5px 14px rgba(24,55,91,.08);
+  --studio-radius: 15px;
+}
+
+/* Authenticated website shell */
+html, body.is-authenticated {
+  background: linear-gradient(135deg,#e8effa,#f7f9ff 55%,#eaf2ff) !important;
+  color: var(--ink) !important;
+  font-family: Inter,system-ui,-apple-system,"Segoe UI",sans-serif !important;
+}
+body.is-authenticated #workspace:not(.hidden) {
+  background: transparent !important;
+}
+body.is-authenticated #workspace #referenceTopbar {
+  background: linear-gradient(100deg,#06182d 0%,#071d34 48%,#0c3154 100%) !important;
+  color: #fff !important;
+  border-bottom: 1px solid rgba(219,228,239,.28) !important;
+  box-shadow: 0 5px 18px rgba(16,41,67,.19) !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-brand strong,
+body.is-authenticated #workspace #referenceTopbar .ref-brand strong b,
+body.is-authenticated #workspace #referenceTopbar .ref-topnav button,
+body.is-authenticated #workspace #referenceTopbar .ref-profile button,
+body.is-authenticated #workspace #referenceTopbar .ref-profile-copy strong,
+body.is-authenticated #workspace #referenceTopbar .ref-chevron {
+  color: #fff !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-topnav button:hover {
+  color: #7dd3fc !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-avatar {
+  border-color: #dbeafe !important;
+  color: #17395b !important;
+  background-color: #d7e9ff !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu {
+  border-color: var(--line) !important;
+  background: #fff !important;
+  box-shadow: 0 12px 28px rgba(7,29,52,.18) !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu button {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #referenceTopbar .ref-profile-menu button:hover {
+  background: #eaf2ff !important;
+  color: var(--navy2) !important;
+}
+
+/* Main navigation */
+body.is-authenticated #workspace #workspaceSidebar {
+  background: linear-gradient(180deg,#071c32 0%,#0b2947 100%) !important;
+  border-right-color: #173f63 !important;
+  box-shadow: 3px 5px 18px rgba(7,29,52,.14) !important;
+  scrollbar-color: #45617e transparent !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .nav-group-label {
+  color: #f1f5f9 !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .tab,
+body.is-authenticated #workspace #workspaceSidebar .tab.btn,
+body.is-authenticated #workspace #workspaceSidebar .tab.btn-primary {
+  color: #e4edf7 !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .tab:hover {
+  background: rgba(22,117,209,.22) !important;
+  color: #fff !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .tab.active {
+  background: linear-gradient(100deg,#1769a8,#14538a) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 9px rgba(0,0,0,.16) !important;
+}
+body.is-authenticated #workspace #workspaceSidebar .nav-icon {
+  color: #bfdbfe !important;
+}
+
+/* Dashboard canvas, cards and typography */
+body.is-authenticated #workspace > .tabpane,
+body.is-authenticated #workspace #tab-dashboard.dashboard-reference {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-welcome h1,
+body.is-authenticated #workspace #tab-dashboard .ref-kpi strong,
+body.is-authenticated #workspace #tab-dashboard .ref-card h2,
+body.is-authenticated #workspace #tab-dashboard .ref-bars label,
+body.is-authenticated #workspace #tab-dashboard .ref-insight b {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-welcome p,
+body.is-authenticated #workspace #tab-dashboard .ref-kpi small,
+body.is-authenticated #workspace #tab-dashboard .ref-insight small,
+body.is-authenticated #workspace #tab-dashboard .ref-subtitle {
+  color: #536176 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-card,
+body.is-authenticated #workspace #tab-dashboard .ref-kpi,
+body.is-authenticated #workspace #tab-dashboard .ref-date-card {
+  background: rgba(255,255,255,.94) !important;
+  border-color: #d5deeb !important;
+  box-shadow: var(--studio-shadow) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-card {
+  border-radius: 16px !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-date-card .ref-date {
+  color: var(--ink) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-icon.mint,
+body.is-authenticated #workspace #tab-dashboard .ref-insight > span {
+  background: #e2fff1 !important;
+  color: #087443 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-icon.blue {
+  background: #e3f0ff !important;
+  color: #1675d1 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-icon.lavender {
+  background: #f0eaff !important;
+  color: #7746e8 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-change {
+  background: #d7fbe8 !important;
+  color: #087443 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-heading-icon {
+  color: #1675d1 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-ring {
+  background: conic-gradient(#1675d1 var(--progress),#c9def5 var(--progress),#c9def5 100%) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-ring:before {
+  background: #fff !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-bars i span,
+body.is-authenticated #workspace #tab-dashboard .ref-subject i b {
+  background: linear-gradient(90deg,#1675d1,#12b9c3) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-feature-hub {
+  background: #f6f9ff !important;
+  border-color: var(--line) !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-feature-grid button,
+body.is-authenticated #workspace #tab-dashboard .ref-links button {
+  border-color: var(--line) !important;
+  background: #fff !important;
+  color: #17395b !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-feature-grid button:hover,
+body.is-authenticated #workspace #tab-dashboard .ref-links button:hover {
+  background: #eaf2ff !important;
+  border-color: #9bc4f4 !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-analysis-btn {
+  background: #1675d1 !important;
+  color: #fff !important;
+}
+body.is-authenticated #workspace #tab-dashboard .ref-text-btn {
+  color: #075dc2 !important;
+}
+
+/* Shared website component palette */
+body.is-authenticated #workspace .card,
+body.is-authenticated #workspace .panel,
+body.is-authenticated #workspace .dash-panel,
+body.is-authenticated #workspace .dash-metric,
+body.is-authenticated #workspace .stat {
+  border-color: var(--line) !important;
+}
+body.is-authenticated #workspace button:not(.tab):not(.ref-profile-menu button),
+body.is-authenticated #workspace .btn-primary {
+  accent-color: var(--blue);
+}
+body.is-authenticated #workspace input[type="checkbox"],
+body.is-authenticated #workspace input[type="radio"] {
+  accent-color: var(--blue) !important;
+}
+body.is-authenticated #workspace a {
+  color: #075dc2;
+}
+body.is-authenticated #workspace :where(button,input,select,textarea,a):focus-visible {
+  outline: 3px solid rgba(22,117,209,.28) !important;
+  outline-offset: 2px !important;
+}
+
+/* Telegram Mini App — same approved palette, retaining its compact mobile layout. */
+body.telegram-mini-app {
+  color-scheme: light;
+  --ink: #111b2d;
+  --muted: #64748b;
+  --blue: #1675d1;
+  --navy: #071d34;
+  --navy2: #0c3154;
+  --line: #dbe4ef;
+  --surface: #fff;
+  background: linear-gradient(155deg,#e8effa 0%,#f7f9ff 58%,#eaf2ff 100%) !important;
+  color: var(--ink) !important;
+  font-family: Inter,system-ui,-apple-system,"Segoe UI",sans-serif !important;
+}
+body.telegram-mini-app main { max-width: 760px; }
+body.telegram-mini-app .hero {
+  background: linear-gradient(120deg,#06182d 0%,#071d34 48%,#0c3154 100%) !important;
+  border: 1px solid #173f63 !important;
+  color: #fff !important;
+  box-shadow: 0 12px 32px rgba(7,29,52,.16) !important;
+}
+body.telegram-mini-app .hero h1,
+body.telegram-mini-app .hero p { color: #fff !important; }
+body.telegram-mini-app .hero .eyebrow { color: #bfdbfe !important; }
+body.telegram-mini-app .card {
+  background: rgba(255,255,255,.96) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  color: var(--ink) !important;
+  box-shadow: var(--studio-shadow) !important;
+}
+body.telegram-mini-app .card h2 { color: var(--ink) !important; }
+body.telegram-mini-app .btn,
+body.telegram-mini-app button,
+body.telegram-mini-app .primary {
+  background: var(--blue) !important;
+  color: #fff !important;
+  border-color: var(--blue) !important;
+  border-radius: 10px !important;
+}
+body.telegram-mini-app .btn.alt,
+body.telegram-mini-app button.secondary,
+body.telegram-mini-app .secondary {
+  background: #e8f1fc !important;
+  color: #155b9b !important;
+  border: 1px solid #c7d5e8 !important;
+}
+body.telegram-mini-app .btn.coral { background: #0c3154 !important; }
+body.telegram-mini-app input,
+body.telegram-mini-app select,
+body.telegram-mini-app textarea {
+  background: #fff !important;
+  color: var(--ink) !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 9px !important;
+}
+body.telegram-mini-app .task { border-color: #e5eaf1 !important; }
+body.telegram-mini-app .task input { accent-color: var(--blue) !important; }
+body.telegram-mini-app .task.readonly {
+  cursor: pointer;
+  border: 1px solid #c7d5e8 !important;
+  border-radius: 11px !important;
+  background: #f6f9ff !important;
+  padding: 12px !important;
+}
+body.telegram-mini-app .task.readonly input {
+  accent-color: var(--blue) !important;
+  cursor: pointer;
+}
+body.telegram-mini-app .task.readonly .lock-note { color: var(--muted) !important; }
+body.telegram-mini-app .progress { background: #e5eaf1 !important; }
+body.telegram-mini-app .progress i { background: linear-gradient(90deg,#1675d1,#12b9c3) !important; }
+body.telegram-mini-app .status {
+  background: #eaf2ff !important;
+  border: 1px solid #c7d5e8 !important;
+  color: #17395b !important;
+}
+body.telegram-mini-app .status.error {
+  background: #fff1f0 !important;
+  border-color: #fecaca !important;
+  color: #991b1b !important;
+}
+body.telegram-mini-app a { color: #075dc2 !important; }
+body.telegram-mini-app :where(button,input,select,textarea,a,[role="button"]):focus-visible {
+  outline: 3px solid rgba(22,117,209,.28) !important;
+  outline-offset: 2px !important;
+}
+@media (max-width: 520px) {
+  body.telegram-mini-app { padding-left: 12px; padding-right: 12px; }
+  body.telegram-mini-app .hero { border-radius: 16px !important; }
+  body.telegram-mini-app .card { border-radius: 14px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.telegram-mini-app *, body.telegram-mini-app *::before, body.telegram-mini-app *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+/* v172 responsive repair — mobile header, countdown and compact navigation.
+   Fixes the overlapping profile/countdown controls visible on narrow phone screens. */
+@media (max-width: 700px) {
+  body.is-authenticated #workspace #referenceTopbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas:
+      "brand profile"
+      "countdown countdown" !important;
+    align-items: center !important;
+    justify-content: stretch !important;
+    column-gap: 10px !important;
+    row-gap: 8px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 9px 11px 10px !important;
+    overflow: visible !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-brand {
+    grid-area: brand !important;
+    display: flex !important;
+    min-width: 0 !important;
+    width: auto !important;
+    flex: initial !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-brand strong {
+    display: block !important;
+    max-width: 190px !important;
+    font-size: clamp(13px, 3.6vw, 17px) !important;
+    line-height: 1.08 !important;
+    white-space: normal !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-brand-mark,
+  body.is-authenticated #workspace #referenceTopbar .ref-brand-mark img {
+    width: 36px !important;
+    height: 42px !important;
+    flex: 0 0 36px !important;
+    object-fit: contain !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-profile {
+    grid-area: profile !important;
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 46vw !important;
+    flex: initial !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 5px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-bell {
+    width: 30px !important;
+    height: 34px !important;
+    flex: 0 0 30px !important;
+    margin: 0 !important;
+    font-size: 20px !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-avatar {
+    width: 36px !important;
+    height: 36px !important;
+    flex: 0 0 36px !important;
+    font-size: 14px !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-profile-copy {
+    min-width: 0 !important;
+    max-width: 92px !important;
+    margin: 0 !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-profile-copy small {
+    font-size: 8px !important;
+    line-height: 1.1 !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-profile-copy strong {
+    max-width: 92px !important;
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .ref-chevron {
+    margin: 0 !important;
+    padding: 2px !important;
+    font-size: 16px !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .prelims-countdown {
+    grid-area: countdown !important;
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 7px !important;
+    margin: 0 !important;
+    padding: 7px 9px !important;
+    border: 1px solid #d6b66b !important;
+    border-radius: 11px !important;
+    background: linear-gradient(135deg,#102e4b,#071d34) !important;
+    color: #fff !important;
+    box-sizing: border-box !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .countdown-heading {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    gap: 5px !important;
+    font-size: 8px !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .countdown-heading small {
+    display: none !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .countdown-units {
+    flex: 0 0 auto !important;
+    gap: 3px !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .countdown-units div {
+    min-width: 19px !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .countdown-units b {
+    font-size: 12px !important;
+    line-height: 1 !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .countdown-units small {
+    font-size: 6px !important;
+    margin-top: 2px !important;
+  }
+  body.is-authenticated #workspace #referenceTopbar .countdown-units i {
+    font-size: 8px !important;
+    margin-top: -4px !important;
+  }
+
+  /* Keep the collapsed mobile navigation control visible and legible. */
+  body.is-authenticated #workspace #workspaceSidebar {
+    display: flex !important;
+    min-height: 42px !important;
+    height: auto !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 5px 10px !important;
+    margin: 7px 0 12px !important;
+    background: linear-gradient(100deg,#071d34,#0c3154) !important;
+    border: 1px solid #173f63 !important;
+    border-radius: 12px !important;
+  }
+  body.is-authenticated #workspace #workspaceSidebar .sidebar-heading {
+    display: flex !important;
+    width: 100% !important;
+    min-height: 30px !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    margin: 0 !important;
+  }
+  body.is-authenticated #workspace #workspaceSidebar .sidebar-heading-label {
+    color: #fff !important;
+    font-size: 11px !important;
+    letter-spacing: .08em !important;
+  }
+  body.is-authenticated #workspace #workspaceSidebar .sidebar-toggle {
+    display: inline-flex !important;
+    min-width: 34px !important;
+    min-height: 30px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 3px 8px !important;
+    color: #fff !important;
+    background: #1675d1 !important;
+    border: 1px solid #69a9e8 !important;
+    border-radius: 8px !important;
+  }
+  body.is-authenticated #workspace #workspaceSidebar.menu-open {
+    align-items: stretch !important;
+  }
+
+  /* Prevent dashboard metric values from breaking across lines on phones. */
+  body.is-authenticated #workspace #tab-dashboard .ref-kpi strong {
+    font-size: clamp(17px, 4.8vw, 21px) !important;
+    line-height: 1.12 !important;
+    white-space: nowrap !important;
+  }
+}
+
+
+/* v173 — unified page scrolling for the mobile workspace navigation.
+   The expanded menu participates in normal document flow; it does not create
+   a second independently scrolling panel. */
+@media (max-width: 980px) {
+  body.is-authenticated #workspace #workspaceSidebar {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    z-index: 20 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
+    touch-action: pan-y !important;
+    box-sizing: border-box !important;
+  }
+  body.is-authenticated #workspace #workspaceSidebar.menu-open {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body.is-authenticated #workspace #workspaceNavItems {
+    display: none !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overflow-y: visible !important;
+    overscroll-behavior: auto !important;
+    touch-action: pan-y !important;
+    -webkit-overflow-scrolling: auto !important;
+    contain: none !important;
+  }
+  body.is-authenticated #workspace #workspaceSidebar.menu-open #workspaceNavItems {
+    display: flex !important;
+  }
+}
+
+/* v175 — collapsible, accessible workspace navigation submenus. */
+body.is-authenticated #workspaceNavItems > .nav-submenu-group {
+  display:flex !important;
+  flex-direction:column !important;
+  min-width:0 !important;
+  width:100% !important;
+  gap:4px !important;
+}
+body.is-authenticated #workspaceNavItems > .nav-submenu-group > .nav-submenu-toggle {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  width:100% !important;
+  min-height:40px !important;
+  margin:5px 0 0 !important;
+  padding:9px 11px !important;
+  border:1px solid rgba(191,219,254,.18) !important;
+  border-radius:9px !important;
+  background:rgba(22,117,209,.12) !important;
+  color:#dbeafe !important;
+  font:700 11px/1.25 Inter,system-ui,sans-serif !important;
+  letter-spacing:.075em !important;
+  text-align:left !important;
+  text-transform:uppercase !important;
+  cursor:pointer !important;
+}
+body.is-authenticated #workspaceNavItems > .nav-submenu-group > .nav-submenu-toggle:hover,
+body.is-authenticated #workspaceNavItems > .nav-submenu-group.is-open > .nav-submenu-toggle {
+  background:rgba(22,117,209,.28) !important;
+  border-color:rgba(147,197,253,.48) !important;
+  color:#fff !important;
+}
+body.is-authenticated .nav-submenu-chevron {
+  display:inline-block !important;
+  flex:0 0 auto !important;
+  color:#bfdbfe !important;
+  font-size:17px !important;
+  line-height:1 !important;
+  transition:transform .16s ease !important;
+}
+body.is-authenticated .nav-submenu-group.is-open .nav-submenu-chevron {
+  transform:rotate(180deg) !important;
+}
+body.is-authenticated .nav-submenu-items {
+  display:flex !important;
+  flex-direction:column !important;
+  min-width:0 !important;
+  width:100% !important;
+  gap:3px !important;
+  padding:2px 0 5px 8px !important;
+  border-left:1px solid rgba(147,197,253,.25) !important;
+  box-sizing:border-box !important;
+}
+body.is-authenticated .nav-submenu-items[hidden] { display:none !important; }
+body.is-authenticated .nav-submenu-items > .tab {
+  width:100% !important;
+  min-width:0 !important;
+  justify-content:flex-start !important;
+  box-sizing:border-box !important;
+}
+@media (max-width:980px) {
+  body.is-authenticated #workspaceNavItems > .nav-submenu-group {
+    grid-column:1 / -1 !important;
+  }
+  body.is-authenticated .nav-submenu-items {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:4px 6px !important;
+  }
+  body.is-authenticated .nav-submenu-items[hidden] { display:none !important; }
+  body.is-authenticated .nav-submenu-items > .tab {
+    min-height:40px !important;
+    padding:8px 9px !important;
+    font-size:12px !important;
+  }
+}
+@media (max-width:420px) {
+  body.is-authenticated .nav-submenu-items { grid-template-columns:minmax(0,1fr) !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.is-authenticated .nav-submenu-chevron { transition:none !important; }
+}

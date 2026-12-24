@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+assert.match(html,/function dailyMcqClaimScopeFor\(day\)/,'claim request IDs are scoped to planner date/day');
+assert.match(html,/dailyMcqClaimScope===scope&&dailyMcqClaimRequestId/,'in-memory claim IDs are only reused within the matching scope');
+assert.match(html,/upsc_daily_mcq_claim_v2/,'claim scope storage uses the versioned scoped format');
+assert.match(html,/function dailyMcqAttemptHasPendingSaves\(session\)/,'pending attempt and Error Lab saves are centrally detected');
+assert.match(html,/if\(dailyMcqBlockForPendingAttempt\(\)\)return;/,'new set generation is blocked while prior work is incomplete');
+assert.match(html,/const claimRequestId=request\.requestId;[\s\S]{0,500}dailyMcqPersistSession\(\)[\s\S]{0,300}dailyMcqClearClaimRequestId\(day\)/,'initial claim is durably stored before claim request ID is released');
+assert.match(html,/dailyMcqClearClaimRequestId\(s\.day\)/,'next-set claim is cleared only after the replacement session is persisted');
+assert.match(html,/if\(!dailyMcqPersistSession\(\)\)/,'storage failure prevents claim release');
+assert.match(html,/Save this set before loading more/,'next-set control communicates pending saves');
+assert.match(html,/saved\.day\.date/,'restored sessions retain planner-date identity');
+console.log('Daily MCQ crash-recovery tests passed: scoped claim IDs, pending-save lockout, persist-before-clear ordering and recovery safeguards.');

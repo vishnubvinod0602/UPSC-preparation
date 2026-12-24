@@ -1,0 +1,40 @@
+/* UPSC Study Website v193 design-token foundation.
+   This file intentionally defines variables only: it does not add selectors or alter layout.
+   Existing component styles migrate to these tokens incrementally after visual verification. */
+:root {
+  /* Approved light dashboard palette */
+  --upsc-color-navy: #071d34;
+  --upsc-color-navy-2: #0c3154;
+  --upsc-color-blue: #1675d1;
+  --upsc-color-ink: #111b2d;
+  --upsc-color-muted: #64748b;
+  --upsc-color-line: #dbe4ef;
+  --upsc-color-background: #edf3fb;
+  --upsc-color-white: #ffffff;
+  --upsc-color-success: #12b86a;
+  --upsc-color-purple: #7746e8;
+  --upsc-color-gold: #e8a20a;
+  --upsc-color-cyan: #12b9c3;
+
+  /* Semantic aliases */
+  --upsc-text-primary: var(--upsc-color-ink);
+  --upsc-text-muted: var(--upsc-color-muted);
+  --upsc-border-default: var(--upsc-color-line);
+  --upsc-surface-page: var(--upsc-color-background);
+  --upsc-surface-card: var(--upsc-color-white);
+  --upsc-action-primary: var(--upsc-color-blue);
+  --upsc-status-success: var(--upsc-color-success);
+
+  /* Shared geometry and typography */
+  --upsc-radius-control: 8px;
+  --upsc-radius-card: 15px;
+  --upsc-radius-panel: 16px;
+  --upsc-space-1: 4px;
+  --upsc-space-2: 8px;
+  --upsc-space-3: 12px;
+  --upsc-space-4: 16px;
+  --upsc-space-5: 20px;
+  --upsc-space-6: 24px;
+  --upsc-font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --upsc-shadow-card: 0 5px 14px rgba(24,55,91,.08);
+}

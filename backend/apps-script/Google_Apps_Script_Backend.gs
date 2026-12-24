@@ -243,9 +243,17 @@ function saveRecord(user,args) {
   const record=args[0];validateRecord(record);
   if(String(record.recordType)==="groupstats")throw new Error("Group comparison snapshots must use the dedicated publish action.");
   if(String(record.recordType)==="masterplan")requireAdmin_(user);
-  const now=new Date().toISOString(),id=Utilities.getUuid(),lock=LockService.getScriptLock();lock.waitLock(10000);
-  try{const stored=storeRecordCiphertext_(id,user.id,record.ciphertext);getSheet(RECORDS_SHEET).appendRow([now,now,user.id,record.recordType,id,stored,record.iv]);}
-  finally{lock.releaseLock();}
+  const requestedKey=String(record.idempotencyKey||"").trim();
+  if(requestedKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedKey))throw new Error("Invalid idempotency key.");
+  const now=new Date().toISOString(),id=requestedKey||Utilities.getUuid(),lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const sheet=getSheet(RECORDS_SHEET),rows=getRecordRows();
+    if(requestedKey){
+      const existing=rows.find(row=>String(row[4])===id);
+      if(existing){if(String(existing[2])!==String(user.id)||String(existing[3])!==String(record.recordType))throw new Error("Idempotency key is already assigned to another record.");return {ok:true,recordId:id,duplicate:true};}
+    }
+    const stored=storeRecordCiphertext_(id,user.id,record.ciphertext);sheet.appendRow([now,now,user.id,record.recordType,id,stored,record.iv]);
+  } finally {lock.releaseLock();}
   return {ok:true,recordId:id};
 }
 function updateOrDeleteRecord(user,action,args) {
@@ -1962,7 +1970,13 @@ function geminiMcqPoolKey_(ctx){
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
 function geminiMcqPoolSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_POOL_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_MCQ_POOL_SHEET_);sh.appendRow(["PoolKey","QuestionIndex","QuestionJson","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
-function geminiMcqClaimsSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_CLAIMS_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_MCQ_CLAIMS_SHEET_);sh.appendRow(["UserId","PoolKey","QuestionIndexesJson","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
+function geminiMcqClaimsSheet_(){
+  const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_CLAIMS_SHEET_);
+  if(!sh){sh=ss.insertSheet(GEMINI_MCQ_CLAIMS_SHEET_);sh.appendRow(["UserId","PoolKey","QuestionIndexesJson","CreatedAt","RequestId"]);sh.setFrozenRows(1);}
+  // Backward-compatible schema extension: existing claim rows remain valid.
+  if(sh.getLastColumn()<5)sh.getRange(1,5).setValue("RequestId");
+  return sh;
+}
 function getGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const ctx=args[0]||{},sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
@@ -2138,7 +2152,25 @@ function readDailyMcqBatch_(user,args){
   }
   const rows=selected.rows.slice().sort((a,b)=>Number(a[1])-Number(b[1]));
   const claims=geminiMcqClaimsSheet_(),claimLast=claims.getLastRow();
-  const allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,4).getValues().filter(r=>String(r[1])===key):[];
+  const allClaims=claimLast>1?claims.getRange(2,1,claimLast-1,Math.max(5,claims.getLastColumn())).getValues().filter(r=>String(r[1])===key):[];
+  const requestId=String(ctx.requestId||"").trim();
+  if(requestId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new Error("Invalid MCQ claim request ID.");
+  if(requestId){
+    const prior=allClaims.find(r=>String(r[0])===String(user.id)&&String(r[4]||"")===requestId);
+    if(prior){
+      const indexes=JSON.parse(String(prior[2]||"[]"));
+      if(!Array.isArray(indexes)||indexes.length!==10||indexes.some(n=>!Number.isInteger(Number(n))||Number(n)<0||Number(n)>=40))throw new Error("The saved idempotent MCQ claim is invalid. Ask an administrator to inspect the claim sheet.");
+      const claimed= indexes.map(Number),claimedRows=claimed.map(index=>rows.find(row=>Number(row[1])===index));
+      if(claimedRows.some(row=>!row))throw new Error("The saved MCQ claim references a missing bank question.");
+      const claimedQuestions=claimedRows.map(row=>JSON.parse(String(row[2]||"{}")));
+      const mix={Easy:0,Hard:0,"UPSC-level":0},cats={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
+      claimedQuestions.forEach(q=>{if(Object.prototype.hasOwnProperty.call(mix,q.difficulty))mix[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(cats,q.upscCategory))cats[q.upscCategory]++;});
+      if(mix.Easy!==2||mix.Hard!==2||mix["UPSC-level"]!==6||Object.values(cats).some(n=>n!==2))throw new Error("The saved MCQ claim does not match the required five-category mix.");
+      const priorStudentClaims=allClaims.filter(r=>String(r[0])===String(user.id));
+      const priorPosition=priorStudentClaims.findIndex(r=>String(r[4]||"")===requestId);
+      return {ok:true,ready:true,preparing:false,questions:claimedQuestions,bankCount:40,completed:Math.min(40,((priorPosition%4)+1)*10),remaining:Math.max(0,30-((priorPosition%4)*10)),total:40,setNumber:priorPosition+1,cycleSetNumber:(priorPosition%4)+1,cycleNumber:Math.floor(priorPosition/4)+1,setDifficultyCounts:mix,setCategoryCounts:cats,difficultyCounts:geminiMcqPoolStats_(rows).difficultyCounts,source:"GEMINI_MCQ_POOL",bankId:"mcq_"+key,reusable:true,duplicateClaim:true};
+    }
+  }
   const globalUse=new Map(),studentClaims=[];
   allClaims.forEach(r=>{
     let indexes;try{indexes=JSON.parse(String(r[2]||"[]"));}catch(_){throw new Error("A saved MCQ claim record is unreadable. No new questions were claimed; ask an administrator to inspect the claim sheet.");}
@@ -2170,10 +2202,13 @@ function readDailyMcqBatch_(user,args){
   // Validate payloads before writing the student's claim.
   const questions=selectedRows.map(row=>JSON.parse(String(row[2]||"{}")));
   if(questions.some(q=>!q||typeof q.stem!=="string"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||typeof q.explanation!=="string"))throw new Error("A saved spreadsheet question failed validation; no claim was saved.");
-  claims.appendRow([String(user.id),key,JSON.stringify(selectedRows.map(row=>Number(row[1]))),new Date()]);
   const deliveredMix={Hard:0,Easy:0,"UPSC-level":0},deliveredCategories={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
   questions.forEach(q=>{if(Object.prototype.hasOwnProperty.call(deliveredMix,q.difficulty))deliveredMix[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(deliveredCategories,q.upscCategory))deliveredCategories[q.upscCategory]++;});
   if(deliveredMix.Easy!==2||deliveredMix.Hard!==2||deliveredMix["UPSC-level"]!==6||Object.values(deliveredCategories).some(n=>n!==2))throw new Error("The selected student set failed the exact five-category distribution check. No claim was saved.");
+  // Claim only after every payload and category assertion has passed. RequestId
+  // makes a retry after a lost HTTP response return this exact same batch.
+  claims.appendRow([String(user.id),key,JSON.stringify(selectedRows.map(row=>Number(row[1]))),new Date(),requestId]);
+  SpreadsheetApp.flush();
   const absoluteSetNumber=studentClaims.length+1;
   return {ok:true,ready:true,preparing:false,questions,bankCount:40,completed:used.size+10,remaining:Math.max(0,30-used.size),total:40,setNumber:absoluteSetNumber,cycleSetNumber:batchNumber+1,cycleNumber:Math.floor(studentClaims.length/4)+1,setDifficultyCounts:deliveredMix,setCategoryCounts:deliveredCategories,difficultyCounts:bankMix,source:"GEMINI_MCQ_POOL",bankId:"mcq_"+key,reusable:true};  }finally{lock.releaseLock();}
 }

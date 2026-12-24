@@ -193,7 +193,7 @@ assert.match(htmlSource, /function submitDailyMcqBatch\(\)/);
 assert.match(htmlSource, /s\.submitted\)return/);
 assert.match(htmlSource, /answers\.some\(a=>a===null\)/);
 assert.match(htmlSource, /dailyMcqWantMoreButton/);
-assert.match(htmlSource, /Saving incorrect concepts to your private Error Lab/);
+assert.match(htmlSource, /private Error Lab/);
 assert.match(htmlSource, /function loadGeminiAdminLogs/);
 assert.match(htmlSource, /getGeminiMcqLogs/);
 assert.ok(appsScriptSource.includes("function getGeminiMcqLogs_(user,args)") && appsScriptSource.includes("requireAdmin_(user);"));

@@ -4464,21 +4464,28 @@ async function saveMock() {
 async function saveError() {
   await createRecord('error',{date:document.getElementById('eDate').value,subject:document.getElementById('eSubject').value,topic:document.getElementById('eTopic').value,question:document.getElementById('eQuestion').value,type:document.getElementById('eType').value,revisit:document.getElementById('eRevisit').value,why:document.getElementById('eWhy').value,rule:document.getElementById('eRule').value,resolved:false,resolutionNotes:''},'errorStatus');
 }
-let dailyCsatChallenge=null, dailyCsatTimerHandle=null, dailyCsatDeadline=0, dailyCsatSubmitted=false, dailyCsatTarget='csatTimedWorkspace';
+let dailyCsatChallenge=null, dailyCsatTimerHandle=null, dailyCsatDeadline=0, dailyCsatSubmitted=false, dailyCsatTarget='csatTimedWorkspace', dailyCsatAnswers=[], dailyCsatAttemptPayload=null, dailyCsatIdempotencyKey='';
+const DAILY_CSAT_STATE_KEY='upsc_daily_csat_attempt_v201';
 function formatCsatTime(seconds){const n=Math.max(0,Math.floor(seconds));return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;}
+function newCsatIdempotencyKey(){return (globalThis.crypto&&typeof globalThis.crypto.randomUUID==='function')?globalThis.crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});}
+function persistDailyCsatState(){try{if(!dailyCsatChallenge)return;sessionStorage.setItem(DAILY_CSAT_STATE_KEY,JSON.stringify({challenge:dailyCsatChallenge,deadline:dailyCsatDeadline,target:dailyCsatTarget,submitted:dailyCsatSubmitted,answers:dailyCsatAnswers,idempotencyKey:dailyCsatIdempotencyKey,payload:dailyCsatAttemptPayload}));}catch(e){console.warn('Could not persist CSAT attempt state:',e);}}
+function clearDailyCsatState(){try{sessionStorage.removeItem(DAILY_CSAT_STATE_KEY);}catch(_){}}
 function updateDailyCsatTimer(){const left=Math.max(0,Math.ceil((dailyCsatDeadline-Date.now())/1000));const node=document.getElementById('csatTimedTimer');if(node&&dailyCsatTarget==='csatTimedWorkspace')node.textContent=formatCsatTime(left);const inlineTimer=document.getElementById('dailyCsatInlineTimer');if(inlineTimer&&dailyCsatTarget==='dailyMcqQuiz')inlineTimer.textContent=formatCsatTime(left);if(left<=0&&dailyCsatChallenge&&!dailyCsatSubmitted){clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;submitDailyCsatChallenge(true);}}
+function readDailyCsatAnswers(){return dailyCsatChallenge.questions.map((q,index)=>{const selected=document.querySelector(`input[name="dailyCsatAnswer${index}"]:checked`);return selected?Number(selected.value):(dailyCsatAnswers[index]??null);});}
+function applyDailyCsatAnswers(){dailyCsatAnswers.forEach((answer,index)=>{if(answer===null||answer===undefined)return;const input=document.querySelector(`input[name="dailyCsatAnswer${index}"][value="${Number(answer)}"]`);if(input)input.checked=true;});}
+function addDailyCsatSources(sources){if(!Array.isArray(sources)||!sources.length)return '';return `<div class="entry"><b>Current-affairs source references</b><ul>${sources.map(source=>`<li><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.title||source.url)}</a></li>`).join('')}</ul><p class="muted">Verify important facts against the linked primary sources before treating them as definitive.</p></div>`;}
 async function startDailyCsatChallenge(context={}){
   const button=document.getElementById('csatTimedStart'),status=document.getElementById(context.target==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus'),workspace=document.getElementById(context.target||'csatTimedWorkspace');
-  if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatChallenge=null;dailyCsatSubmitted=false;dailyCsatTarget=context.target||'csatTimedWorkspace';
-  if(dailyCsatTarget==='csatTimedWorkspace'){button.disabled=true;status.textContent='Generating your current-affairs concept and 10-question CSAT set…';}else{status.textContent='Generating the current-affairs concept and your 10-question timed CSAT set…';}
+  if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatChallenge=null;dailyCsatSubmitted=false;dailyCsatAnswers=[];dailyCsatAttemptPayload=null;dailyCsatIdempotencyKey=newCsatIdempotencyKey();dailyCsatTarget=context.target||'csatTimedWorkspace';
+  if(dailyCsatTarget==='csatTimedWorkspace'){button.disabled=true;status.textContent='Generating your source-verified current-affairs concept and 10-question CSAT set…';}else{status.textContent='Generating a source-verified current-affairs concept and your 10-question timed CSAT set…';}
   workspace.innerHTML='';
   try{
     const date=context.date||today();const result=await gas('generateDailyCsatSet',{date,subject:context.subject||'CSAT MCQ Concept',focus:context.focus||'Current affairs relevant to UPSC and CSAT'});
-    if(!result||result.ok!==true||!Array.isArray(result.questions)||result.questions.length!==10||!Array.isArray(result.passages)||result.passages.length!==2)throw new Error('The server did not return the complete validated 10-question set.');
-    dailyCsatChallenge={date,conceptTitle:result.conceptTitle,currentAffairsConcept:result.currentAffairsConcept,passages:result.passages,questions:result.questions,sourceLabel:result.sourceLabel||'UPSC CSAT PYQ-style practice',plannerDay:context.plannerDay||null};
-    renderDailyCsatChallenge();dailyCsatDeadline=Date.now()+30*60*1000;updateDailyCsatTimer();dailyCsatTimerHandle=setInterval(updateDailyCsatTimer,1000);
-    if(dailyCsatTarget==='csatTimedWorkspace'){document.getElementById('csatTimedSubmit').disabled=false;button.disabled=true;status.textContent='Your 30-minute attempt has started. Answers and explanations will be revealed after submission.';button.textContent='Generate a new set';}
-    else status.textContent='Your 30-minute Daily CSAT attempt has started. Submit within the countdown; explanations appear after submission.';
+    if(!result||result.ok!==true||!Array.isArray(result.questions)||result.questions.length!==10||!Array.isArray(result.passages)||result.passages.length!==2||!Array.isArray(result.sources)||!result.sources.length)throw new Error('The server did not return a complete, source-grounded 10-question CSAT set.');
+    dailyCsatChallenge={date,conceptTitle:result.conceptTitle,currentAffairsConcept:result.currentAffairsConcept,passages:result.passages,questions:result.questions,sources:result.sources,sourceLabel:result.sourceLabel||'UPSC CSAT PYQ-style practice',plannerDay:context.plannerDay||null};
+    dailyCsatDeadline=Date.now()+30*60*1000;renderDailyCsatChallenge();persistDailyCsatState();updateDailyCsatTimer();dailyCsatTimerHandle=setInterval(updateDailyCsatTimer,1000);
+    if(dailyCsatTarget==='csatTimedWorkspace'){document.getElementById('csatTimedSubmit').disabled=false;button.disabled=true;status.textContent='Your 30-minute attempt has started. Your progress is preserved if you refresh this page.';button.textContent='Generate a new set';}
+    else status.textContent='Your 30-minute Daily CSAT attempt has started. Your answers and timer will survive a page refresh.';
   }catch(error){status.textContent='Could not start practice: '+(error.message||'Unknown error');}
   finally{if(dailyCsatTarget==='csatTimedWorkspace')button.disabled=!!dailyCsatChallenge&&!dailyCsatSubmitted;}
 }
@@ -4488,21 +4495,29 @@ function renderDailyCsatChallenge(){
   const groups=[['Logical Reasoning','Logical reasoning'],['Quantitative Aptitude','Quantitative aptitude']];
   const remaining=groups.map(([key,label])=>`<h3 style="margin:16px 0 8px">${label}</h3>`+dailyCsatChallenge.questions.map((q,index)=>q.section!==key?'':`<article class="entry" data-csat-question="${index}"><div class="topline"><b>Question ${index+1}</b><span class="muted">${label}</span></div><p>${esc(q.stem)}</p><div>${q.options.map((option,oi)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}" style="margin-top:4px"><span>${String.fromCharCode(65+oi)}. ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></article>`).join('')).join('');
   const controls=dailyCsatTarget==='csatTimedWorkspace'?'':'<span class="pill badge" id="dailyCsatInlineTimer">30:00</span><button class="btn btn-subtle-neutral" type="button" onclick="submitDailyCsatChallenge(false)">Submit answers</button>';
-  host.innerHTML=`<div class="entry"><div class="topline"><div><span class="section-kicker">CURRENT AFFAIRS CONCEPT</span><h3>${esc(dailyCsatChallenge.conceptTitle)}</h3></div>${controls}</div><p style="white-space:pre-wrap">${esc(dailyCsatChallenge.currentAffairsConcept)}</p><p class="muted">10 questions · 2 passage questions · 5 logical reasoning · 3 quantitative aptitude · 30 minutes</p></div>${passageCards}${remaining}`;
+  host.innerHTML=`<div class="entry"><div class="topline"><div><span class="section-kicker">CURRENT AFFAIRS CONCEPT</span><h3>${esc(dailyCsatChallenge.conceptTitle)}</h3></div>${controls}</div><p style="white-space:pre-wrap">${esc(dailyCsatChallenge.currentAffairsConcept)}</p><p class="muted">10 questions · 2 passage questions · 5 logical reasoning · 3 quantitative aptitude · 30 minutes</p></div>${addDailyCsatSources(dailyCsatChallenge.sources)}${passageCards}${remaining}<div class="notice warn" id="dailyCsatSaveStatus" hidden></div>`;
+  applyDailyCsatAnswers();
+  host.querySelectorAll('input[name^="dailyCsatAnswer"]').forEach(input=>input.addEventListener('change',()=>{dailyCsatAnswers=readDailyCsatAnswers();persistDailyCsatState();}));
+  if(dailyCsatSubmitted)showDailyCsatFeedback();
 }
+function showDailyCsatFeedback(){if(!dailyCsatChallenge||!dailyCsatAttemptPayload)return;dailyCsatChallenge.questions.forEach((q,index)=>{const article=document.querySelector(`[data-csat-question="${index}"]`);article?.querySelectorAll('input').forEach(input=>input.disabled=true);const feedback=document.getElementById(`dailyCsatFeedback${index}`);if(feedback)feedback.innerHTML=`<p><b>${dailyCsatAttemptPayload.answers[index]===q.correctIndex?'Correct':'Incorrect / Not attempted'} · Answer: ${String.fromCharCode(65+q.correctIndex)}</b></p><p>${esc(q.explanation)}</p>`;});}
+function showDailyCsatRetry(error){const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');if(status)status.textContent='Your answers are retained on this page, but the server has not confirmed saving. Retry the save; do not regenerate the questions. '+String(error?.message||error||'Save failed');const host=document.getElementById(dailyCsatTarget);if(!host)return;let button=host.querySelector('#dailyCsatRetrySave');if(!button){button=document.createElement('button');button.id='dailyCsatRetrySave';button.type='button';button.className='btn btn-primary';button.textContent='Retry saving this attempt';button.addEventListener('click',retrySaveDailyCsatAttempt);host.appendChild(button);}button.disabled=false;}
+async function persistDailyCsatAttempt(){if(!dailyCsatAttemptPayload)throw new Error('There is no completed CSAT attempt to save.');const encrypted=await encryptPayload(dailyCsatAttemptPayload.record);const saved=await gas('saveRecord',{recordType:'csat',...encrypted,idempotencyKey:dailyCsatIdempotencyKey});if(!saved?.ok||!saved.recordId)throw new Error('The server did not confirm the CSAT attempt record.');return saved;}
+async function retrySaveDailyCsatAttempt(){const button=document.getElementById('dailyCsatRetrySave');if(button){button.disabled=true;button.textContent='Saving…';}try{await persistDailyCsatAttempt();const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');if(status)status.textContent=`Saved securely: ${dailyCsatAttemptPayload.correct}/10 correct · ${dailyCsatAttemptPayload.attempted}/10 attempted.`;button?.remove();if(dailyCsatTarget==='dailyMcqQuiz')await markDailyCsatChecklistComplete();clearDailyCsatState();}catch(error){showDailyCsatRetry(error);}}
+async function markDailyCsatChecklistComplete(){try{const existing=dailyMcqChecklistRecordForToday();const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date:today(),completed:true,task:'Daily Concept MCQ · CSAT',planDate:dailyCsatChallenge.date,planDay:dailyCsatChallenge.plannerDay,subject:'CSAT MCQ Concept',topic:dailyCsatChallenge.conceptTitle,score:dailyCsatAttemptPayload.correct,attempted:10,completedAt:new Date().toISOString()};if(existing)await replaceRecord(existing,data);else{const encrypted=await encryptPayload(data);const saved=await gas('saveRecord',{recordType:'progress',...encrypted});if(!saved?.ok||!saved.recordId)throw new Error('Checklist save was not confirmed.');}await refreshAll({throwOnError:true});renderDailyMcqChecklist();}catch(e){console.warn('Daily CSAT checklist mirror failed; CSAT attempt remains saved:',e);}}
 async function submitDailyCsatChallenge(autoSubmit=false){
   if(!dailyCsatChallenge||dailyCsatSubmitted)return;dailyCsatSubmitted=true;if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;
-  const answers=dailyCsatChallenge.questions.map((q,index)=>{const selected=document.querySelector(`input[name="dailyCsatAnswer${index}"]:checked`);return selected?Number(selected.value):null;});
+  dailyCsatAnswers=readDailyCsatAnswers();const answers=dailyCsatAnswers;
   const correct=answers.reduce((n,a,i)=>n+(a===dailyCsatChallenge.questions[i].correctIndex?1:0),0),attempted=answers.filter(a=>a!==null).length;
-  dailyCsatChallenge.questions.forEach((q,index)=>{const article=document.querySelector(`[data-csat-question="${index}"]`);article?.querySelectorAll('input').forEach(input=>input.disabled=true);const feedback=document.getElementById(`dailyCsatFeedback${index}`);if(feedback)feedback.innerHTML=`<p><b>${answers[index]===q.correctIndex?'Correct':'Incorrect / Not attempted'} · Answer: ${String.fromCharCode(65+q.correctIndex)}</b></p><p>${esc(q.explanation)}</p>`;});
-  const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');if(dailyCsatTarget==='csatTimedWorkspace'){document.getElementById('csatTimedSubmit').disabled=true;document.getElementById('csatTimedStart').disabled=false;document.getElementById('csatTimedTimer').textContent=autoSubmit?'00:00':document.getElementById('csatTimedTimer').textContent;}else{const t=document.getElementById('dailyCsatInlineTimer');if(t&&autoSubmit)t.textContent='00:00';}
-  if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Daily CSAT result: ${correct}/10 correct · ${attempted}/10 attempted · ${30-Math.ceil(Math.max(0,dailyCsatDeadline-Date.now())/60000)} minutes elapsed.`;
   const details=dailyCsatChallenge.questions.map((q,i)=>({section:q.section,passageIndex:q.passageIndex??null,question:q.stem,options:q.options,selectedIndex:answers[i],correctIndex:q.correctIndex,explanation:q.explanation}));
-  const minutes=Math.min(30,Math.max(1,Math.ceil((Date.now()-(dailyCsatDeadline-30*60*1000))/60000)));
-  const attemptSaved=await createRecord('csat',{date:dailyCsatChallenge.date,minutes,area:'Daily planner · Current affairs concept + timed UPSC CSAT',plannerDay:dailyCsatChallenge.plannerDay,conceptTitle:dailyCsatChallenge.conceptTitle,currentAffairsConcept:dailyCsatChallenge.currentAffairsConcept,passages:dailyCsatChallenge.passages.map(p=>p.text),attempted,correct,wrong:attempted-correct,unattempted:10-attempted,sourceLabel:dailyCsatChallenge.sourceLabel,questions:details,autoSubmitted:!!autoSubmit,notes:`30-minute daily CSAT · ${correct}/10 correct`},status?.id||'csatStatus');
-  if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Saved result: ${correct}/10 correct · ${attempted}/10 attempted.`;
-  if(dailyCsatTarget==='dailyMcqQuiz'&&attemptSaved){try{const existing=dailyMcqChecklistRecordForToday();const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date:today(),completed:true,task:'Daily Concept MCQ · CSAT',planDate:dailyCsatChallenge.date,planDay:dailyCsatChallenge.plannerDay,subject:'CSAT MCQ Concept',topic:dailyCsatChallenge.conceptTitle,score:correct,attempted:10,completedAt:new Date().toISOString()};if(existing)await replaceRecord(existing,data);else{const encrypted=await encryptPayload(data);const saved=await gas('saveRecord',{recordType:'progress',...encrypted});if(!saved?.ok||!saved.recordId)throw new Error('Checklist save was not confirmed.');}await refreshAll({throwOnError:true});renderDailyMcqChecklist();}catch(e){console.warn('Daily CSAT checklist mirror failed; CSAT attempt remains saved:',e);}}
+  const elapsed=Math.min(30,Math.max(0,Math.ceil((Date.now()-(dailyCsatDeadline-30*60*1000))/60000)));
+  dailyCsatAttemptPayload={answers,correct,attempted,record:{date:dailyCsatChallenge.date,minutes:Math.max(1,elapsed),area:'Daily planner · Current affairs concept + timed UPSC CSAT',plannerDay:dailyCsatChallenge.plannerDay,conceptTitle:dailyCsatChallenge.conceptTitle,currentAffairsConcept:dailyCsatChallenge.currentAffairsConcept,passages:dailyCsatChallenge.passages.map(p=>p.text),sources:dailyCsatChallenge.sources,attempted,correct,wrong:attempted-correct,unattempted:10-attempted,sourceLabel:dailyCsatChallenge.sourceLabel,questions:details,autoSubmitted:!!autoSubmit,notes:`30-minute daily CSAT · ${correct}/10 correct`,idempotencyKey:dailyCsatIdempotencyKey}};
+  showDailyCsatFeedback();persistDailyCsatState();const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Saving attempt: ${correct}/10 correct · ${attempted}/10 attempted…`;
+  if(dailyCsatTarget==='csatTimedWorkspace'){document.getElementById('csatTimedSubmit').disabled=true;document.getElementById('csatTimedStart').disabled=true;document.getElementById('csatTimedTimer').textContent=autoSubmit?'00:00':document.getElementById('csatTimedTimer').textContent;}else{const t=document.getElementById('dailyCsatInlineTimer');if(t&&autoSubmit)t.textContent='00:00';}
+  try{await persistDailyCsatAttempt();if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Saved securely: ${correct}/10 correct · ${attempted}/10 attempted.`;if(dailyCsatTarget==='dailyMcqQuiz')await markDailyCsatChecklistComplete();clearDailyCsatState();}
+  catch(error){showDailyCsatRetry(error);}
 }
+function restoreDailyCsatChallenge(){try{const raw=sessionStorage.getItem(DAILY_CSAT_STATE_KEY);if(!raw)return;const state=JSON.parse(raw);if(!state?.challenge||!Array.isArray(state.challenge.questions)||state.challenge.questions.length!==10)return;dailyCsatChallenge=state.challenge;dailyCsatDeadline=Number(state.deadline)||0;dailyCsatTarget=state.target==='dailyMcqQuiz'?'dailyMcqQuiz':'csatTimedWorkspace';dailyCsatSubmitted=!!state.submitted;dailyCsatAnswers=Array.isArray(state.answers)?state.answers:[];dailyCsatIdempotencyKey=String(state.idempotencyKey||newCsatIdempotencyKey());dailyCsatAttemptPayload=state.payload||null;renderDailyCsatChallenge();const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');if(dailyCsatSubmitted){showDailyCsatFeedback();if(dailyCsatAttemptPayload)showDailyCsatRetry('Attempt is awaiting server confirmation.');}else if(dailyCsatDeadline>Date.now()){if(status)status.textContent='Resumed your existing 30-minute CSAT attempt. Your previous answers have been restored.';updateDailyCsatTimer();dailyCsatTimerHandle=setInterval(updateDailyCsatTimer,1000);}else{dailyCsatSubmitted=false;submitDailyCsatChallenge(true);}}catch(error){console.warn('Could not restore daily CSAT attempt:',error);}}
 
 async function saveCsat() {
   const attempted=num('cAttempted'),correct=num('cCorrect');
@@ -5979,6 +5994,45 @@ function openDailyMcqFromChecklist(){
   if(!document.getElementById('dailyMcqDate')?.value)initialiseDailyMcqDate();
   document.getElementById('dailyConceptMcqCard')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
+function dailyMcqNewRequestId(){
+  if(window.crypto?.randomUUID)return window.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);});
+}
+const DAILY_MCQ_SESSION_KEY='upsc_daily_mcq_session_v1';
+const DAILY_MCQ_CLAIM_KEY='upsc_daily_mcq_claim_v2';
+let dailyMcqClaimRequestId='';
+let dailyMcqClaimScope='';
+function dailyMcqPersistSession(){try{if(dailyMcqSession)sessionStorage.setItem(DAILY_MCQ_SESSION_KEY,JSON.stringify(dailyMcqSession));return true;}catch(e){console.warn('Daily MCQ session persistence unavailable:',e);return false;}}
+function dailyMcqRestoreSession(){
+  try{const raw=sessionStorage.getItem(DAILY_MCQ_SESSION_KEY);if(!raw)return false;const saved=JSON.parse(raw);
+    if(!saved||!saved.day||!/^\d{4}-\d{2}-\d{2}$/.test(String(saved.day.date||''))||!Number.isInteger(Number(saved.day.day))||Number(saved.day.day)<1||Number(saved.day.day)>108||!Array.isArray(saved.questions)||saved.questions.length!==10||!Array.isArray(saved.answers)||saved.answers.length!==10)return false;
+    if(saved.answers.some(a=>a!==null&&(!Number.isInteger(a)||a<0||a>3)))return false;
+    dailyMcqSession=saved;return true;
+  }catch(e){console.warn('Could not restore Daily MCQ session:',e);return false;}
+}
+function dailyMcqClaimScopeFor(day){return `${String(day?.date||'')}|${Number(day?.day)||0}`;}
+function dailyMcqGetClaimRequestId(day){
+  const scope=dailyMcqClaimScopeFor(day);
+  if(dailyMcqClaimScope===scope&&dailyMcqClaimRequestId)return dailyMcqClaimRequestId;
+  dailyMcqClaimScope=scope;dailyMcqClaimRequestId='';
+  try{const saved=JSON.parse(sessionStorage.getItem(DAILY_MCQ_CLAIM_KEY)||'{}');const entry=saved&&saved[scope];if(entry&&entry.requestId)dailyMcqClaimRequestId=String(entry.requestId);}catch(_){}
+  if(!dailyMcqClaimRequestId)dailyMcqClaimRequestId=dailyMcqNewRequestId();
+  try{const saved=JSON.parse(sessionStorage.getItem(DAILY_MCQ_CLAIM_KEY)||'{}');saved[scope]={date:String(day.date),day:Number(day.day),requestId:dailyMcqClaimRequestId};sessionStorage.setItem(DAILY_MCQ_CLAIM_KEY,JSON.stringify(saved));}catch(_){}
+  return dailyMcqClaimRequestId;
+}
+function dailyMcqClearClaimRequestId(day){
+  const scope=day?dailyMcqClaimScopeFor(day):dailyMcqClaimScope;
+  if(dailyMcqClaimScope===scope){dailyMcqClaimRequestId='';dailyMcqClaimScope='';}
+  try{const saved=JSON.parse(sessionStorage.getItem(DAILY_MCQ_CLAIM_KEY)||'{}');delete saved[scope];sessionStorage.setItem(DAILY_MCQ_CLAIM_KEY,JSON.stringify(saved));}catch(_){}
+}
+function dailyMcqAttemptHasPendingSaves(session){return !!session&&(!session.attemptRecordId||(Array.isArray(session.failedErrorIndexes)&&session.failedErrorIndexes.length>0));}
+function dailyMcqBlockForPendingAttempt(){
+  const s=dailyMcqSession;if(!s)return false;
+  if(!s.submitted){const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Finish and submit your current 10-question set before requesting another set. Your answers are preserved.';return true;}
+  if(dailyMcqAttemptHasPendingSaves(s)){const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Your previous set still has saves awaiting confirmation. Use Retry saving and wait until the attempt and all Error Lab entries are confirmed before loading another set.';renderDailyMcqQuestion();return true;}
+  return false;
+}
+
 async function saveDailyMcqChecklistCompletion(session){
   const date=today();
   // Save the immutable per-set attempt record first. Checklist and Telegram
@@ -5986,16 +6040,20 @@ async function saveDailyMcqChecklistCompletion(session){
   // from being persisted.
   const questionAttempts=session.questions.map((q,i)=>({questionNumber:i+1,stem:String(dailyMcqQuestionStem(q)||''),options:(Array.isArray(q.options)?q.options:[]).map(x=>String(x)),selectedIndex:Number(session.answers[i]),selectedAnswer:String(q.options?.[Number(session.answers[i])]??''),correctIndex:Number(q.correctIndex),correctAnswer:String(q.options?.[Number(q.correctIndex)]??''),isCorrect:Number(session.answers[i])===Number(q.correctIndex),concept:String(q.concept||q.conceptTag||''),difficulty:String(dailyMcqDifficulty(q)||''),upscCategory:String(q.upscCategory||''),explanation:String(q.explanation||'')}));
   const batchData={trackerKind:'dailyMcqBatch',source:'gemini-daily-mcq',date,planDate:session.day.date,planDay:Number(session.day.day),bankId:String(session.bankId||''),setNumber:Number(session.setNumber||1),subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),attempted:Number(session.answered)||10,correct:Number(session.score)||0,wrong:Math.max(0,(Number(session.answered)||10)-(Number(session.score)||0)),score:Number(session.score)||0,questionAttempts,completed:true,completedAt:new Date().toISOString()};
-  const batchEncrypted=await encryptPayload(batchData);
-  const batchSaved=await gas('saveRecord',{recordType:'progress',...batchEncrypted});
-  if(!batchSaved?.ok||!batchSaved.recordId)throw new Error('The daily MCQ attempt was not confirmed by the server. Your history cannot be displayed until the save is confirmed.');
+  if(!session.attemptId)session.attemptId=dailyMcqNewRequestId();if(!session.checklistId)session.checklistId=dailyMcqNewRequestId();dailyMcqPersistSession();
+  if(!session.attemptRecordId){
+    const batchEncrypted=await encryptPayload(batchData);
+    const batchSaved=await gas('saveRecord',{recordType:'progress',idempotencyKey:session.attemptId,...batchEncrypted});
+    if(!batchSaved?.ok||!batchSaved.recordId)throw new Error('The daily MCQ attempt was not confirmed by the server. Your answers remain available; use Retry save.');
+    session.attemptRecordId=batchSaved.recordId;dailyMcqPersistSession();
+  }
 
   // Keep one daily checklist summary separate from the immutable attempt.
   try {
     const existing=dailyMcqChecklistRecordForToday();
     const data={...(existing?.data||{}),trackerKind:'dailyMcqChecklist',date,completed:true,task:'Daily MCQ · Set 1',planDate:session.day.date,subject:String(session.day.subject||'UPSC'),topic:String(session.day.focus||''),score:session.score,attempted:session.answered,completedAt:new Date().toISOString()};
     if(existing)await replaceRecord(existing,data);
-    else {const encrypted=await encryptPayload(data);const result=await gas('saveRecord',{recordType:'progress',...encrypted});if(!result?.ok||!result.recordId)throw new Error('Checklist completion was not confirmed.');}
+    else {if(!session.checklistId)session.checklistId=dailyMcqNewRequestId();dailyMcqPersistSession();const encrypted=await encryptPayload(data);const result=await gas('saveRecord',{recordType:'progress',idempotencyKey:session.checklistId,...encrypted});if(!result?.ok||!result.recordId)throw new Error('Checklist completion was not confirmed.');}
   } catch(e) { console.warn('Daily MCQ checklist mirror failed; the submitted attempt is safely saved:',e); }
 
   // Telegram is only a mirror; its outage must not hide a saved website attempt.
@@ -6003,10 +6061,10 @@ async function saveDailyMcqChecklistCompletion(session){
   catch(e) { console.warn('Telegram Daily MCQ completion mirror failed; website attempt remains saved:',e); }
 
   // Always reload the confirmed record, including all-correct batches.
-  await refreshAll({throwOnError:true});
+  try{await refreshAll({throwOnError:true});}catch(refreshError){console.warn('Attempt is saved, but dashboard refresh failed:',refreshError);session.refreshWarning=String(refreshError.message||refreshError);}
   renderDailyMcqChecklist();
   renderDailyMcqAttemptHistory();
-  return batchSaved.recordId;
+  return session.attemptRecordId;
 }
 
 let dailyMcqSession = null;
@@ -6016,6 +6074,7 @@ function initialiseDailyMcqDate() {
   const defaultDay=plan.find(x=>x.date===today())||plan.find(x=>x.date>=today())||plan[0];
   if(!input.value&&defaultDay)input.value=defaultDay.date;
   updateDailyMcqPlanContext();
+  if(dailyMcqRestoreSession()){const status=document.getElementById('dailyMcqStatus');if(status)status.textContent=dailyMcqSession.submitted?'Restored your submitted Daily MCQ attempt. Pending saves can be retried below.':'Restored your in-progress Daily MCQ answers.';renderDailyMcqQuestion();}
   refreshDailyMcqQuota();
 }
 async function refreshDailyMcqQuota(){
@@ -6023,7 +6082,7 @@ async function refreshDailyMcqQuota(){
   host.className='notice';host.textContent='40 questions are prepared in advance each day. Start or resume whenever you like; attempt 10 at a time and request more after finishing a batch.';
 }
 
-function isCsatMcqConceptDay(day){return /csat\s*mcq\s*concept/i.test([day?.subject,day?.focus,day?.phase].filter(Boolean).join(' '));}
+function isCsatMcqConceptDay(day){const text=[day?.subject,day?.focus,day?.phase].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();return /\bcsat\b/.test(text)&&((/\bmcq\b/.test(text)&&/\bconcept\b/.test(text))||/\bcsat concept\b/.test(text)||/\bconcept based csat\b/.test(text));}
 function getDailyMcqPlanDay() {
   const date=document.getElementById('dailyMcqDate')?.value||'';
   return build108DayPlan().find(item=>item.date===date)||null;
@@ -6048,6 +6107,7 @@ async function generateDailyConceptMcqs() {
   if(status)status.textContent='Starting the daily question-bank check…';
   try {
     if(!button || !status || !host) throw new Error('The Daily MCQ page is missing a required interface element. Please refresh the page.');
+    if(dailyMcqBlockForPendingAttempt())return;
     const day=getDailyMcqPlanDay();
     if(!day) throw new Error('Choose a valid date in the 108-day plan first.');
     if(isCsatMcqConceptDay(day)){await startDailyCsatChallenge({date:day.date,subject:day.subject,focus:day.focus,target:'dailyMcqQuiz',plannerDay:day.day});return;}
@@ -6055,6 +6115,7 @@ async function generateDailyConceptMcqs() {
     host.innerHTML='';
     dailyMcqSession=null;
     const request={day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')};
+    request.requestId=dailyMcqGetClaimRequestId(day);
     const result=await gas('getDailyConceptMcqBatch',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.exhausted===true){status.textContent='You have already completed all 40 questions in today’s MCQ bank. Your progress is saved.';return;}
@@ -6065,7 +6126,11 @@ async function generateDailyConceptMcqs() {
       return;
     }
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
-    dailyMcqSession={day,questions:result.questions,answers:Array(result.questions.length).fill(null),submitted:false,score:0,answered:0,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,bankId:String(result.bankId||''),setNumber:Number(result.setNumber)||1,loadingMore:false,errorSaving:false,errorsLogged:0};
+    const claimRequestId=request.requestId;
+    dailyMcqSession={day,questions:result.questions,answers:Array(result.questions.length).fill(null),submitted:false,score:0,answered:0,remaining:Number(result.remaining)||0,completed:Number(result.completed)||10,bankId:String(result.bankId||''),setNumber:Number(result.setNumber)||1,claimRequestId,loadingMore:false,errorSaving:false,errorsLogged:0,attemptId:dailyMcqNewRequestId(),errorRecordKeys:result.questions.map(()=>dailyMcqNewRequestId()),failedErrorIndexes:[]};
+    if(!dailyMcqPersistSession())throw new Error('The question set was claimed, but this browser could not safely store it. Your claim request is retained; retry without clearing browser data.');
+    // Keep the same request ID until the exact returned questions are durably stored.
+    dailyMcqClearClaimRequestId(day);
     const mix=result.setDifficultyCounts||{};
     const categories=result.setCategoryCounts||{};
     status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard · ${Number(categories["UPSC PYQ EASY"])||0} UPSC PYQ Easy · ${Number(categories["UPSC PYQ HARD"])||0} UPSC PYQ Hard · ${Number(categories["UPSC 2027 EXPECTED LEVEL"])||0} UPSC 2027 Expected Level. You can keep loading batches from this bank.`;
@@ -6083,17 +6148,25 @@ async function generateDailyConceptMcqs() {
 window.generateDailyConceptMcqs=generateDailyConceptMcqs;
 async function loadMoreDailyMcqBatch(){
   const s=dailyMcqSession;if(!s||s.loadingMore||!s.submitted)return;
+  if(dailyMcqBlockForPendingAttempt())return;
   s.loadingMore=true;
   const moreButton=document.getElementById('dailyMcqWantMoreButton');if(moreButton)moreButton.disabled=true;
   const status=document.getElementById('dailyMcqStatus');status.textContent='Checking the shared question bank for your next batch…';
   try{
     const request={day:Number(s.day.day),date:s.day.date,phase:String(s.day.phase||''),subject:String(s.day.subject||''),focus:String(s.day.focus||'')};
+    request.requestId=dailyMcqGetClaimRequestId(s.day);
     const result=await gas('getDailyConceptMcqBatch',request);
     if(!result?.ok)throw new Error('The server could not check the daily question bank.');
     if(result.exhausted===true){status.textContent='You have completed all 40 questions in this daily MCQ bank. Your progress is saved.';s.remaining=0;return;}
     if(result.ready!==true){status.textContent=`The complete 40-question bank is not published yet (${Math.max(0,Number(result.bankCount)||0)}/40 questions currently visible). It becomes available after all five category totals are validated and the bank is activated. Background preparation continues; your progress is unchanged. Return later.`;return;}
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete next batch.');
-    s.questions=result.questions;s.answers=Array(result.questions.length).fill(null);s.submitted=false;s.score=0;s.answered=0;s.errorsLogged=0;s.remaining=Number(result.remaining)||0;s.completed=Number(result.completed)||s.completed+10;s.bankId=String(result.bankId||s.bankId||'');s.setNumber=Number(result.setNumber)||Math.floor(s.completed/10);
+    const claimRequestId=request.requestId;
+    // Replace the completed session atomically in sessionStorage before releasing
+    // the claim key. If storage fails, keep the old session and retryable claim.
+    const nextSession={...s,questions:result.questions,answers:Array(result.questions.length).fill(null),submitted:false,score:0,answered:0,errorsLogged:0,remaining:Number(result.remaining)||0,completed:Number(result.completed)||s.completed+10,bankId:String(result.bankId||s.bankId||''),setNumber:Number(result.setNumber)||Math.floor((Number(result.completed)||s.completed+10)/10),claimRequestId,attemptId:dailyMcqNewRequestId(),checklistId:dailyMcqNewRequestId(),errorRecordKeys:result.questions.map(()=>dailyMcqNewRequestId()),failedErrorIndexes:[],attemptRecordId:'',refreshWarning:''};
+    const previousSession=s;dailyMcqSession=nextSession;
+    if(!dailyMcqPersistSession()){dailyMcqSession=previousSession;throw new Error('The next question set was claimed, but this browser could not safely save it. The previous session is retained; retry this same request without clearing browser session data.');}
+    dailyMcqClearClaimRequestId(s.day);
     const mix=result.setDifficultyCounts||{};
     const categories=result.setCategoryCounts||{};
     status.textContent=`Set ${Number(result.setNumber)||Math.floor(s.completed/10)} loaded: ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard · ${Number(categories["UPSC PYQ EASY"])||0} UPSC PYQ Easy · ${Number(categories["UPSC PYQ HARD"])||0} UPSC PYQ Hard · ${Number(categories["UPSC 2027 EXPECTED LEVEL"])||0} UPSC 2027 Expected Level. Keep practising; the 40-question bank can be reused.`;renderDailyMcqQuestion();
@@ -6175,35 +6248,54 @@ function renderDailyMcqQuestion() {
   }).join('');
   if(s.submitted){
     const pct=s.answered?Math.round(s.score/s.answered*100):0;
-    host.innerHTML=`<div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div>${questions}<div class="entry"><p class="muted">Your answers and explanations are shown above. Incorrect concepts are saved to your private Error Lab.</p><button id="dailyMcqWantMoreButton" class="btn btn-primary" type="button" onclick="loadMoreDailyMcqBatch()">Want more questions? · Load next 10 from the 40-question bank</button><button type="button" class="btn btn-subtle-neutral" onclick="showTab('errors')">Open Error Lab</button></div>`;
+    host.innerHTML=`<div class="grid"><div class="stat"><span>Score</span><strong>${s.score}/${s.answered}</strong></div><div class="stat"><span>Accuracy</span><strong>${pct}%</strong></div><div class="stat"><span>Errors logged</span><strong>${s.errorsLogged||0}</strong></div></div>${questions}<div class="entry"><p class="muted">Your answers and explanations are shown above. Confirm the attempt and all incorrect-answer Error Lab entries are saved before loading another set.</p>${!s.attemptRecordId?'<button type="button" class="btn btn-primary" onclick="retryDailyMcqSaves()">Retry saving this attempt</button>':''}${s.failedErrorIndexes?.length?'<button type="button" class="btn btn-subtle-neutral" onclick="retryDailyMcqSaves()">Retry saving '+s.failedErrorIndexes.length+' Error Lab entr'+(s.failedErrorIndexes.length===1?'y':'ies')+'</button>':''}${s.refreshWarning?'<p class="notice warn">Attempt saved. Dashboard refresh needs retry; reload the page to refresh your history.</p>':''}<button id="dailyMcqWantMoreButton" class="btn btn-primary" type="button" onclick="loadMoreDailyMcqBatch()" ${dailyMcqAttemptHasPendingSaves(s)?'disabled aria-disabled="true"':''}>${dailyMcqAttemptHasPendingSaves(s)?'Save this set before loading more':'Want more questions? · Load next 10 from the 40-question bank'}</button><button type="button" class="btn btn-subtle-neutral" onclick="showTab('errors')">Open Error Lab</button></div>`;
   } else {
     host.innerHTML=`<div class="entry"><div class="topline"><b>Answer all 10 questions</b><span class="muted">${answered}/${s.questions.length} answered</span></div><div class="progressbar"><i style="width:${answered/s.questions.length*100}%"></i></div><p class="muted">Select one answer for each question, then submit the set to see explanations and your score.</p></div>${questions}<div class="entry"><button id="dailyMcqSubmitButton" class="btn btn-primary" type="button" onclick="submitDailyMcqBatch()" ${answered!==s.questions.length?'disabled':''}>Submit all 10 answers</button></div>`;
   }
 }
 function selectDailyMcqOption(questionIndex,optionIndex){
   const s=dailyMcqSession;if(!s||s.submitted||!Number.isInteger(questionIndex)||!Number.isInteger(optionIndex)||questionIndex<0||questionIndex>=s.questions.length||optionIndex<0||optionIndex>3)return;
-  s.answers[questionIndex]=optionIndex;renderDailyMcqQuestion();
+  s.answers[questionIndex]=optionIndex;dailyMcqPersistSession();renderDailyMcqQuestion();
 }
-async function submitDailyMcqBatch(){
-  const s=dailyMcqSession;if(!s||s.submitted)return;
-  if(s.answers.length!==s.questions.length||s.answers.some(a=>a===null)){const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Please answer all 10 questions before submitting.';return;}
-  s.submitted=true;s.answered=s.questions.length;s.score=s.questions.reduce((n,q,i)=>n+(s.answers[i]===Number(q.correctIndex)?1:0),0);renderDailyMcqQuestion();
-  let checklistSaveWarning='';
-  try{await saveDailyMcqChecklistCompletion(s);}catch(checklistError){console.error('Daily MCQ checklist save failed:',checklistError);checklistSaveWarning=' Daily Checklist update failed: '+(checklistError.message||'Please refresh and retry.');}
-  const status=document.getElementById('dailyMcqStatus');if(status)status.textContent=`Set submitted: ${s.score}/${s.answered}. Saving incorrect concepts to your private Error Lab…${checklistSaveWarning}`;
-  let saved=0,failed=0;
-  for(let i=0;i<s.questions.length;i++){
-    const q=s.questions[i],choice=s.answers[i];if(choice===Number(q.correctIndex))continue;
+async function saveDailyMcqIncorrectAnswers(session){
+  let saved=0;const failed=[];
+  const pending=Array.isArray(session.failedErrorIndexes)&&session.failedErrorIndexes.length?session.failedErrorIndexes:session.questions.map((q,i)=>Number(session.answers[i])!==Number(q.correctIndex)?i:-1).filter(i=>i>=0);
+  for(const i of pending){
+    const q=session.questions[i],choice=session.answers[i];if(choice===null||choice===undefined||choice===Number(q.correctIndex))continue;
     const insight=Array.isArray(q.distractorMisconceptions)?q.distractorMisconceptions[choice]:'';
     try{
-      const payload={date:s.day.date,subject:String(s.day.subject||'UPSC'),topic:String(q.conceptTag||q.concept||s.day.focus||'Daily plan topic').slice(0,240),question:`${dailyMcqQuestionStem(q)}\nSelected answer: ${q.options[choice]}\nCorrect answer: ${q.options[Number(q.correctIndex)]}`,type:'Gemini MCQ — concept identification',revisit:s.day.date,why:`Conceptual misconception diagnosed: ${insight||'Selected distractor indicates a gap in the tested concept.'}`,rule:`${q.concept}. ${q.explanation}`,resolved:false,resolutionNotes:''};
-      const encrypted=await encryptPayload(payload);const result=await gas('saveRecord',{recordType:'error',...encrypted});
+      const payload={date:session.day.date,subject:String(session.day.subject||'UPSC'),topic:String(q.conceptTag||q.concept||session.day.focus||'Daily plan topic').slice(0,240),question:`${dailyMcqQuestionStem(q)}\nSelected answer: ${q.options[choice]}\nCorrect answer: ${q.options[Number(q.correctIndex)]}`,type:'Gemini MCQ — concept identification',revisit:session.day.date,why:`Conceptual misconception diagnosed: ${insight||'Selected distractor indicates a gap in the tested concept.'}`,rule:`${q.concept}. ${q.explanation}`,resolved:false,resolutionNotes:''};
+      const encrypted=await encryptPayload(payload);const result=await gas('saveRecord',{recordType:'error',idempotencyKey:session.errorRecordKeys?.[i]||dailyMcqNewRequestId(),...encrypted});
       if(!result?.ok||!result.recordId)throw new Error('Error Lab did not confirm the record ID.');saved++;
-    }catch(e){failed++;console.error('Daily MCQ error-log save failed for question',i+1,e);}
+    }catch(e){failed.push(i);console.error('Daily MCQ Error Lab save failed for question',i+1,e);}
   }
-  s.errorsLogged=saved;renderDailyMcqQuestion();
-  if(status)status.textContent=`Set complete: ${s.score}/${s.answered}. ${saved} incorrect concept(s) saved to Error Lab${failed?`; ${failed} could not be saved — retry from the displayed error details is not yet available.`:'.'}`;
-  if(saved){try{await refreshAll();scheduleGoogleCalendarAutoSync();}catch(e){console.warn('Dashboard refresh after MCQ submission failed',e);}}
+  session.errorsLogged=(Number(session.errorsLogged)||0)+saved;session.failedErrorIndexes=failed;dailyMcqPersistSession();
+  if(saved){try{await refreshAll();}catch(e){console.warn('Dashboard refresh after Error Lab save failed:',e);}}
+  return {saved,failed};
+}
+async function retryDailyMcqSaves(){
+  const s=dailyMcqSession;if(!s||!s.submitted||s.errorSaving)return;
+  s.errorSaving=true;const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Retrying the pending Daily MCQ saves…';
+  try{
+    if(!s.attemptRecordId){await saveDailyMcqChecklistCompletion(s);}
+    const errors=await saveDailyMcqIncorrectAnswers(s);
+    if(status)status.textContent=`Attempt saved${s.attemptRecordId?'':' — awaiting confirmation'}. ${s.errorsLogged||0} incorrect concept(s) saved to Error Lab${errors.failed.length?`; ${errors.failed.length} still need retry.`:'.'}`;
+    dailyMcqPersistSession();renderDailyMcqQuestion();
+  }catch(e){if(status)status.textContent='Save is still pending: '+(e.message||'Please retry. Your answers have been retained.');renderDailyMcqQuestion();}
+  finally{s.errorSaving=false;}
+}
+async function submitDailyMcqBatch(){
+  const s=dailyMcqSession;if(!s||s.submitted||s.errorSaving)return;
+  if(s.answers.length!==s.questions.length||s.answers.some(a=>a===null)){const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Please answer all 10 questions before submitting.';return;}
+  s.submitted=true;s.answered=s.questions.length;s.score=s.questions.reduce((n,q,i)=>n+(s.answers[i]===Number(q.correctIndex)?1:0),0);s.attemptId=s.attemptId||dailyMcqNewRequestId();dailyMcqPersistSession();renderDailyMcqQuestion();
+  const status=document.getElementById('dailyMcqStatus');if(status)status.textContent='Saving your attempt and incorrect concepts to your private Error Lab…';
+  try{await saveDailyMcqChecklistCompletion(s);}catch(e){console.error('Daily MCQ attempt save pending:',e);if(status)status.textContent='Your answers are retained, but the attempt save was not confirmed. Use Retry saving this attempt.';renderDailyMcqQuestion();return;}
+  try{
+    const errors=await saveDailyMcqIncorrectAnswers(s);
+    if(status)status.textContent=`Set complete: ${s.score}/${s.answered}. Attempt saved. ${s.errorsLogged||0} incorrect concept(s) saved to Error Lab${errors.failed.length?`; ${errors.failed.length} could not be saved — use Retry.`:'.'}`;
+    if(s.errorsLogged){try{scheduleGoogleCalendarAutoSync();}catch(e){console.warn('Calendar sync after MCQ submission failed:',e);}}
+  }catch(e){if(status)status.textContent='Attempt saved. Error Lab synchronization is pending; use Retry.';console.error(e);}
+  renderDailyMcqQuestion();
 }
 
 function scheduleSpacedRevisions(subject,topic,baseDate) {
@@ -6973,7 +7065,7 @@ async function sendTelegramTest() {
 
 ['cmCorrect','cmWrong','cmUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateCsatMockPreview();}));
 ['mAttempted','mCorrect','mWrong','mUnattempted'].forEach(id=>document.addEventListener('input',e=>{if(e.target.id===id)updateMockPreview();}));
-window.addEventListener('load',()=>{updatePrelimsCountdown();setInterval(updatePrelimsCountdown,1000);checkExistingSession();document.getElementById('pDate').value=today();document.getElementById('mDate').value=today();document.getElementById('eDate').value=today();document.getElementById('cDate').value=today();document.getElementById('cmDate').value=today();document.getElementById('qDate').value=today();document.getElementById('vDate').value=today();document.getElementById('calendarMonth').value=today().slice(0,7);updateMockPreview();});
+window.addEventListener('load',()=>{updatePrelimsCountdown();setInterval(updatePrelimsCountdown,1000);checkExistingSession();restoreDailyCsatChallenge();document.getElementById('pDate').value=today();document.getElementById('mDate').value=today();document.getElementById('eDate').value=today();document.getElementById('cDate').value=today();document.getElementById('cmDate').value=today();document.getElementById('qDate').value=today();document.getElementById('vDate').value=today();document.getElementById('calendarMonth').value=today().slice(0,7);updateMockPreview();});
 
 const FORTUNE_PTS = [
 ['MOCK','2026-10-18','Comprehensive mock','GS'],
