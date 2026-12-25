@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+const css=fs.readFileSync('public/dashdark/upsc-v239-feature-navigation.css','utf8');
+const sw=fs.readFileSync('public/sw.js','utf8');
+assert.match(html,/<section class="tabpane dashboard-reference" id="tab-dashboard">/);
+assert.match(html,/id="v240-dashboard-preservation"/);
+assert.doesNotMatch(html,/workspace-feature-launcher/);
+assert.match(html,/Back to website dashboard/);
+assert.match(css,/workspace-feature-focus #workspaceSidebar\{display:none!important\}/);
+assert.doesNotMatch(css,/^#workspaceSidebar\{display:none!important\}/m);
+assert.doesNotMatch(css,/^#workspace\{display:block!important/m);
+assert.match(sw,/upsc-studio-shell-v241/);
+assert.match(sw,/upsc-v239-feature-navigation\.css\?v=240/);
+console.log('PASS: original dashboard preserved; feature focus/back navigation enabled; cache version v240.');

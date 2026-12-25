@@ -2383,9 +2383,10 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </style>
 <link href="/dashdark/upsc-approved-design.css?v=193" rel="stylesheet"/>
 <link href="/dashdark/upsc-v229-responsive-quality.css?v=231" rel="stylesheet"/>
-<link rel="stylesheet" href="/dashdark/upsc-admin-command-centre-v235.css?v=237">
+<link rel="stylesheet" href="/dashdark/upsc-admin-command-centre-v235.css?v=238">
 
 <link rel="stylesheet" href="/dashdark/upsc-v236-render-recovery.css?v=236">
+<link rel="stylesheet" href="/dashdark/upsc-v239-feature-navigation.css?v=239">
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -3184,12 +3185,8 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminMasterPlanAnchor')"><span class="admin-feature-icon">☷</span><span><strong>Academic structure</strong><small>Shared syllabus and 108-day plan</small></span><span class="admin-feature-arrow">›</span></button>
   </div>
 </section>
-<nav class="admin-command-nav" aria-label="Admin command centre sections">
-  <a href="#adminOperationsCard"><span>01</span> Overview</a>
-  <a href="#geminiAdminLogsCard"><span>02</span> AI activity</a>
-  <a href="#adminDailyMcqResetCard"><span>03</span> Student tools</a>
-  <a href="#adminPasskeySettingsCard"><span>04</span> Security</a>
-</nav>
+<div class="admin-feature-view" hidden data-admin-view="overview" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <section class="card admin-operations-panel" id="adminOperationsCard" style="margin:16px 0;border:1px solid #cbd8e8">
   <div class="topline">
     <div><span class="admin-section-tag">OPERATIONS</span><h3 style="margin:8px 0 4px">Administrator system overview</h3>
@@ -3204,19 +3201,28 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   </div>
   <div class="actions admin-ops-actions">
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminStorageDiagnostic()">Check spreadsheet structure</button>
-    <button class="secondary btn btn-subtle-neutral" type="button" onclick="loadGeminiAdminLogs()">Open Gemini logs</button>
+    <button class="secondary btn btn-subtle-neutral" type="button" onclick="adminGoTo('geminiAdminLogsCard')">Open Gemini logs</button>
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="loadAdminMockSummary()">Refresh mock summary</button>
   </div>
   <div class="notice" id="adminOperationsStatus" role="status" aria-live="polite" style="margin-top:12px">Refresh to check database structure, PYQ counts and mock activity.</div>
   <pre id="adminOperationsReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto"></pre>
-  <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px">
-    <span id="adminQuestionBankAnchor" class="admin-jump-anchor"></span>
-    <h4 style="margin:0 0 6px">Drive PYQ import — manual only</h4>
-    <p class="muted" style="margin:0 0 10px">The folder is not scanned during dashboard refresh. Import reads source files and appends validated questions; it does not edit or delete Drive files.</p>
-    <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminPyqImport()">Review and start read-only Drive import</button>
-    <span class="muted" id="adminPyqImportStatus" role="status" aria-live="polite"></span>
-  </div>
+
 </section>
+
+</div>
+<div class="admin-feature-view" hidden data-admin-view="questionbank" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
+<section class="card" id="adminQuestionBankCard" style="margin:16px 0;border:1px solid #cbd8e8">
+  <span class="admin-section-tag">QUESTION BANK &amp; AUTHENTIC PYQs</span>
+  <h3 style="margin:8px 0 6px">Drive PYQ import — manual only</h3>
+  <p class="muted" style="margin:0 0 12px">The folder is not scanned during dashboard refresh. Import reads source files and appends validated questions; it does not edit or delete Drive files.</p>
+  <span id="adminQuestionBankAnchor" class="admin-jump-anchor"></span>
+  <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminPyqImport()">Review and start read-only Drive import</button>
+  <span class="muted" id="adminPyqImportStatus" role="status" aria-live="polite"></span>
+</section>
+</div>
+<div class="admin-feature-view" hidden data-admin-view="ai" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">01 / AI QUESTION GENERATION</div><h2>Gemini activity logs</h2><p>Private operational history for daily MCQ generation, retries, question-bank readiness and student batch requests.</p></div>
 <span class="admin-section-tag">ADMIN ONLY</span>
@@ -3226,6 +3232,10 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="notice" id="geminiAdminLogsStatus" role="status" aria-live="polite" style="margin-top:12px">Open this section or refresh to load recent logs.</div>
 <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Plan date</th><th>Event</th><th>Status</th><th>Questions</th><th>HTTP</th><th>Duration</th><th>Details</th><th>Gemini model used</th></tr></thead><tbody id="geminiAdminLogsRows"><tr><td colspan="9">No logs loaded.</td></tr></tbody></table></div>
 </section>
+
+</div>
+<div class="admin-feature-view" hidden data-admin-view="students" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <span id="adminStudentToolsAnchor" class="admin-jump-anchor"></span>
 <section class="card" id="adminDailyMcqResetCard" style="margin:16px 0;border:1px solid #d7a35a">
   <div class="topline"><div><h3 style="margin:0">Reset a student’s daily MCQ completion</h3><p class="muted" style="margin:5px 0 0">Admin-only. Clears only the selected student’s 10-question claims for the selected planner bank. The 40 shared questions and other students’ progress remain untouched.</p></div><span class="admin-section-tag gold">ADMIN RESET</span></div>
@@ -3237,6 +3247,10 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   <div class="actions" style="margin-top:12px"><button class="btn btn-primary" id="adminMcqResetButton" type="button" onclick="resetAdminDailyMcqProgress()">Reset selected student’s completion</button></div>
   <div class="notice" id="adminMcqResetStatus" role="status" aria-live="polite" style="margin-top:10px">This action does not delete questions, scores, Error Lab entries or another student’s progress.</div>
 </section>
+
+</div>
+<div class="admin-feature-view" hidden data-admin-view="passkeys" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">03 / SECURITY &amp; ACCESS</div><h2>Passkey administration</h2><p>Review and approve one-time student recovery requests, and manage passkey access.</p></div>
 <span class="admin-section-tag">STUDENT 1 · ADMIN ONLY</span>
@@ -3255,6 +3269,10 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="muted" id="adminRecoveryRequests"></div>
 </div>
 </div>
+
+</div>
+<div class="admin-feature-view" hidden data-admin-view="diagnostics" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">04 / SECURITY DIAGNOSTICS</div><h2>Encryption migration diagnostics</h2><p>Administrator-only, read-only checks for record isolation and passkey migration readiness.</p></div>
 <span class="admin-section-tag">ADMIN ONLY</span>
@@ -3273,6 +3291,10 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="admin-overview-card"><span class="admin-overview-label">TIME ZONE</span><strong>IST</strong><small>Asia / Kolkata</small></div>
 <div class="admin-overview-card admin-overview-status"><span class="admin-overview-label">SYSTEM STATUS</span><strong>Admin tools</strong><small>Restricted to administrator account</small></div>
 </div>
+
+</div>
+<div class="admin-feature-view" hidden data-admin-view="communications" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">01 / COMMUNICATION</div><h2>Notification controls</h2><p>Configure when the study group receives reminders.</p></div>
 <span class="admin-section-tag">TELEGRAM</span>
@@ -3290,6 +3312,10 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="admin-actionbar"><div><strong>Apply notification settings</strong><small>Changes are shared by both students.</small></div><div class="actions"><button class="btn btn-primary" onclick="saveTelegramSchedule()">Save schedule</button><button class="secondary btn btn-subtle-neutral" onclick="sendTelegramTest()">Send test message</button><button class="secondary btn btn-subtle-neutral" onclick="loadAdminSettings()">Reload</button></div></div>
 <p class="admin-security-note">Bot credentials and group destination remain stored securely in Netlify environment variables.</p>
 </div>
+
+</div>
+<div class="admin-feature-view" hidden data-admin-view="examinations" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">02 / EXAM MILESTONES</div><h2>Prelims application dates</h2><p>Add official application and examination milestones to the shared study calendar. These dates do not alter the 108-day plan.</p></div>
 <span class="admin-section-tag gold">ADMIN EDITABLE</span>
@@ -3306,6 +3332,10 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div aria-live="polite" class="notice" id="importantDatesStatus" role="status">Important dates are shared with both students and appear in the monthly calendar.</div>
 <div id="adminImportantDatesList"></div>
 </div>
+
+</div>
+<div class="admin-feature-view" hidden data-admin-view="academic" aria-hidden="true">
+<button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <div class="admin-section-heading admin-master-heading">
 <div><div class="admin-eyebrow dark">02 / ACADEMIC STRUCTURE</div><h2>Shared master plan</h2><p>Changes here update the common syllabus and schedule for both students.</p></div>
 <span class="admin-section-tag gold">ADMIN EDITABLE</span>
@@ -3340,6 +3370,8 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="admin-footer-note"><span>⌑</span><p><strong>Data protection</strong> · Admin controls change the shared syllabus and schedule only. Student progress records and private MRI reflections are not removed by these edits.</p></div>
 </section>
 </div>
+</div>
+
 </section>
 <div class="muted" style="text-align:center;padding:10px">Encrypted in the browser · Telegram sign-in · One private shared spreadsheet</div>
 </main>
@@ -8387,15 +8419,168 @@ body.is-authenticated #workspace .dashboard-reference .ref-card h3 {margin-top:0
 })();
 </script>
 <script>
-function adminGoTo(targetId){
-  if(!window.isAdmin){return;}
-  const target=document.getElementById(targetId);
-  if(!target)return;
-  target.scrollIntoView({behavior:'smooth',block:'start'});
-  target.classList.remove('admin-feature-target');
-  requestAnimationFrame(()=>target.classList.add('admin-feature-target'));
-  window.setTimeout(()=>target.classList.remove('admin-feature-target'),1500);
-}
+(function(){
+  const targetViews={
+    adminOperationsCard:'overview',
+    adminQuestionBankAnchor:'questionbank',
+    adminQuestionBankCard:'questionbank',
+    adminStudentToolsAnchor:'students',
+    adminDailyMcqResetCard:'students',
+    geminiAdminLogsCard:'ai',
+    adminPasskeySettingsCard:'passkeys',
+    migrationPreflightCard:'diagnostics',
+    adminCommunicationAnchor:'communications',
+    adminCommunicationCard:'communications',
+    adminExaminationAnchor:'examinations',
+    adminImportantDatesCard:'examinations',
+    adminMasterPlanAnchor:'academic',
+    adminMasterPlanCard:'academic'
+  };
+  function setAdminView(view){
+    if(!window.isAdmin)return;
+    const dashboard=document.querySelector('#tab-admin .admin-dashboard-home');
+    if(!dashboard)return;
+    const valid=['overview','questionbank','ai','students','passkeys','diagnostics','communications','examinations','academic'];
+    const selected=valid.includes(view)?view:'dashboard';
+    dashboard.hidden=selected!=='dashboard';
+    document.querySelectorAll('#tab-admin .admin-feature-view').forEach(panel=>{
+      const active=panel.dataset.adminView===selected;
+      panel.classList.toggle('is-active',active);
+      panel.setAttribute('aria-hidden',active?'false':'true');
+      panel.hidden=!active;
+    });
+    if(selected==='dashboard'){
+      dashboard.scrollIntoView({behavior:'smooth',block:'start'});
+    }else{
+      const panel=document.querySelector('#tab-admin .admin-feature-view[data-admin-view="'+selected+'"]');
+      if(panel){panel.scrollIntoView({behavior:'smooth',block:'start'});}
+    }
+  }
+  window.adminShowDashboard=function(){setAdminView('dashboard');};
+  window.adminGoTo=function(targetId){
+    if(!window.isAdmin)return;
+    const view=targetViews[targetId];
+    if(!view)return;
+    setAdminView(view);
+    if(targetId==='adminOperationsCard')window.setTimeout(()=>{if(typeof refreshAdminOperations==='function')refreshAdminOperations();},0);
+    if(targetId==='geminiAdminLogsCard')window.setTimeout(()=>{if(typeof loadGeminiAdminLogs==='function')loadGeminiAdminLogs();},0);
+    if(targetId==='adminPasskeySettingsCard')window.setTimeout(()=>{if(typeof loadRecoveryRequests==='function')loadRecoveryRequests();},0);
+  };
+  document.addEventListener('DOMContentLoaded',()=>setAdminView('dashboard'));
+  // Admin tab navigation always returns to the dashboard rather than reopening a prior feature.
+  const originalShowTab=window.showTab;
+  if(typeof originalShowTab==='function'){
+    window.showTab=function(tab){
+      const result=originalShowTab.apply(this,arguments);
+      if(tab==='admin')setAdminView('dashboard');
+      return result;
+    };
+  }
+  setAdminView('dashboard');
+})();
 </script>
+
+<script id="v240-dashboard-preservation">
+(function(){
+  const labels={
+    syllabus:'Syllabus',subjectTracker:'Subject Tracker',plan108:'108-day Study Plan',
+    mcq:'Daily Concept MCQ',resources:'Resources',progress:'Daily Study Log',timer:'Study Timer',
+    mri:'MRI Evaluator',mocks:'GS Mock Analyser',csatmock:'CSAT Mock Analyser',errors:'Error Lab',
+    csat:'CSAT Daily Practice',pyq:'PYQ Tracker',revision:'Revision Planner',questionBank:'Question Bank',
+    calendar:'Calendar',analytics:'Insights & Analytics',weeklyReport:'Weekly Report',records:'Records & Backups',
+    settings:'Settings & Profile',help:'Help & Support',admin:'Admin Command Centre'
+  };
+  function addBackButtons(){
+    document.querySelectorAll('#workspace > .tabpane').forEach(pane=>{
+      if(pane.id==='tab-dashboard'||pane.querySelector('.workspace-back-dashboard'))return;
+      const key=pane.id.replace('tab-','');
+      const back=document.createElement('button');
+      back.type='button';
+      back.className='workspace-back-dashboard';
+      back.textContent='← Back to website dashboard';
+      back.addEventListener('click',()=>window.showTab('dashboard'));
+      pane.insertBefore(back,pane.firstChild);
+      const title=document.createElement('h2');
+      title.className='workspace-page-title';
+      title.textContent=labels[key]||'Workspace';
+      pane.insertBefore(title,back.nextSibling);
+    });
+  }
+  function setFocus(tab){
+    const workspace=document.getElementById('workspace');
+    if(!workspace)return;
+    workspace.classList.toggle('workspace-feature-focus',tab!=='dashboard');
+  }
+  const original=window.showTab;
+  if(typeof original==='function'&&!original.__v240Wrapped){
+    const wrapped=function(tab){
+      const result=original.apply(this,arguments);
+      setFocus(tab);
+      return result;
+    };
+    wrapped.__v240Wrapped=true;
+    window.showTab=wrapped;
+  }
+  function init(){
+    addBackButtons();
+    const active=document.querySelector('#workspace > .tabpane:not(.hidden)');
+    setFocus(active&&active.id!=='tab-dashboard'?(active.id||'').replace('tab-',''):'dashboard');
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
+<link rel="stylesheet" href="/dashdark/upsc-v241-login-loader.css?v=241">
+
+<script id="v241-interactive-loader">
+(function(){
+ 'use strict';
+ if(window.__v241LoaderReady)return;window.__v241LoaderReady=true;
+ var stageInfo=[
+  ['PRELIMS','Build the base','Strengthen concepts and practise with purpose.'],
+  ['MAINS','Develop depth','Connect ideas, analyse evidence and write clearly.'],
+  ['INTERVIEW','Find your voice','Build balance, awareness and confidence.'],
+  ['LBSNAA','Serve with purpose','Let consistent preparation shape public service.']
+ ];
+ function init(){
+  var loader=document.getElementById('examLoader');
+  var stations=loader&&loader.querySelector('.exam-stations');
+  if(!loader||!stations||loader.querySelector('.v241-loader-interaction'))return;
+  var wrap=document.createElement('div');wrap.className='v241-loader-interaction';
+  var prompt=document.createElement('span');prompt.className='v241-loader-prompt';prompt.setAttribute('aria-live','polite');
+  prompt.textContent='Your journey, one focused step at a time.';
+  var controls=document.createElement('div');controls.className='v241-loader-stages';controls.setAttribute('role','group');controls.setAttribute('aria-label','Explore preparation journey stages');
+  function selectStage(index){
+   Array.prototype.forEach.call(stations.querySelectorAll('.exam-station'),function(node,i){
+    node.classList.toggle('v241-stage-selected',i===index);
+    var mark=node.querySelector('.exam-station-mark');
+    if(mark)mark.style.background=i===index?'#245b52':'#b8cabe';
+   });
+   Array.prototype.forEach.call(controls.querySelectorAll('button'),function(btn,i){btn.setAttribute('aria-pressed',i===index?'true':'false');});
+   prompt.textContent=stageInfo[index][0]+' · '+stageInfo[index][2];
+  }
+  stageInfo.forEach(function(stage,index){
+   var b=document.createElement('button');b.type='button';b.textContent=String(index+1);
+   b.setAttribute('aria-label','Explore '+stage[0]+': '+stage[1]);b.setAttribute('aria-pressed',index===0?'true':'false');
+   b.addEventListener('click',function(){selectStage(index);});
+   controls.appendChild(b);
+  });
+  wrap.appendChild(prompt);wrap.appendChild(controls);stations.insertAdjacentElement('afterend',wrap);
+  selectStage(0);
+  var tips=['A clear mind learns faster.','Small, consistent sessions build lasting recall.','Understand the why, not only the fact.','Take a steady breath. Your next step is enough.'];
+  var tipIndex=0,lastTip=Date.now();
+  window.setInterval(function(){
+   if(loader.classList.contains('hidden'))return;
+   if(Date.now()-lastTip<5200)return;
+   lastTip=Date.now();tipIndex=(tipIndex+1)%tips.length;
+   var motivation=document.getElementById('examLoaderMotivation');
+   if(motivation){motivation.style.opacity='0';window.setTimeout(function(){if(!loader.classList.contains('hidden')){motivation.textContent=tips[tipIndex];motivation.style.opacity='1';}},180);}
+  },1000);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+
 </body>
 </html>

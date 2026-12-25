@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+const css=fs.readFileSync('public/dashdark/upsc-v241-login-loader.css','utf8');
+const sw=fs.readFileSync('public/sw.js','utf8');
+assert.match(html,/id="v241-interactive-loader"/);
+assert.match(html,/upsc-v241-login-loader\.css\?v=241/);
+assert.match(html,/id="loginCard"/);
+assert.match(html,/id="examLoader"/);
+assert.match(html,/id="examLoaderMotivation"/);
+assert.match(css,/body\.login-screen #loginCard/);
+assert.match(css,/\.v241-loader-stages button/);
+assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+assert.match(sw,/upsc-studio-shell-v241/);
+assert.match(sw,/upsc-v241-login-loader\.css\?v=241/);
+console.log('PASS: login refresh, interactive loader, accessibility and service-worker precache.');

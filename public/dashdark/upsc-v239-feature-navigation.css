@@ -1,0 +1,8 @@
+/* v240: preserve the original student dashboard and its analytics layout. */
+#workspace > .tabpane{min-width:0}
+.workspace-feature-focus#workspace{display:block!important;max-width:none!important}
+.workspace-feature-focus #workspaceSidebar{display:none!important}
+.workspace-feature-focus > .tabpane{width:100%;min-width:0}
+.workspace-back-dashboard{display:inline-flex;align-items:center;gap:8px;margin:0 0 18px;padding:9px 14px;border:1px solid #d6e2dc;border-radius:10px;background:#fff;color:#14524c;font-weight:800;cursor:pointer}
+.workspace-back-dashboard:hover{background:#eff7f2}
+.workspace-page-title{margin:0 0 16px;color:#143f3d;font-size:clamp(20px,2vw,27px);font-weight:850}
