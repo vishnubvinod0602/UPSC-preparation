@@ -1977,14 +1977,41 @@ function geminiCsatClaimsSheet_(){const ss=getDatabase();let sh=ss.getSheetByNam
 function geminiCsatWordCount_(value){return (String(value||"").match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*/g)||[]).length;}
 function geminiCsatChallengeIsValid_(c,miniMode){
   const mini=miniMode===true;
-  if(!c||typeof c!=="object"||!String(c.conceptTitle||"").trim()||geminiCsatWordCount_(c.currentAffairsConcept)<180||!Array.isArray(c.passages)||c.passages.length!==2||!Array.isArray(c.questions)||c.questions.length!==(mini?2:6)||!Array.isArray(c.sources)||!c.sources.length||c.sources.some(x=>!x||!String(x.title||"").trim()||!/^https:\/\//i.test(String(x.url||""))))return false;
-  if(c.passages.some(p=>!p||geminiCsatWordCount_(p.text)<180||geminiCsatWordCount_(p.text)>260||!Array.isArray(p.questions)||p.questions.length!==(mini?1:2)||p.questions.some(q=>!q||q.section!=="Passage Comprehension")))return false;
+  if(!c||typeof c!=="object"||!String(c.conceptTitle||"").trim()||geminiCsatWordCount_(c.currentAffairsConcept)<180||!Array.isArray(c.passages)||c.passages.length!==2||!Array.isArray(c.questions)||!Array.isArray(c.sources)||!c.sources.length||c.sources.some(x=>!x||!String(x.title||"").trim()||!/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(String(x.url||""))))return false;
+  if(c.bankMode&&String(c.bankMode)!==(mini?"mini":"full"))return false;
+  const passageQuestions=[];
+  for(let i=0;i<c.passages.length;i++){
+    const p=c.passages[i];
+    if(!p||geminiCsatWordCount_(p.text)<180||geminiCsatWordCount_(p.text)>260||!Array.isArray(p.questions)||p.questions.length!==(mini?1:2))return false;
+    for(const q of p.questions){
+      if(!q||q.section!=="Passage Comprehension"||Number(q.passageIndex)!==i)return false;
+      passageQuestions.push(q);
+    }
+  }
+  const expectedTotal=mini?4:10,expectedNonPassage=mini?2:6;
+  const flattened=c.questions.length===expectedTotal;
+  const partitioned=c.questions.length===expectedNonPassage;
+  if(!flattened&&!partitioned)return false;
+  const topLevel=c.questions;
+  const nonPassage=flattened?topLevel.filter(q=>q&&q.section!=="Passage Comprehension"):topLevel;
+  if(nonPassage.length!==expectedNonPassage)return false;
   const sections={"Logical Reasoning":0,"Quantitative Aptitude":0,"Decision Making":0};
-  for(const q of c.questions){if(!q||!Object.prototype.hasOwnProperty.call(sections,q.section)||!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim())return false;sections[q.section]++;}
-  const passageQuestions=c.passages.flatMap(p=>p.questions);
+  for(const q of nonPassage){
+    if(!q||!Object.prototype.hasOwnProperty.call(sections,q.section)||!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim())return false;
+    sections[q.section]++;
+  }
+  if(flattened){
+    const topPassage=topLevel.filter(q=>q&&q.section==="Passage Comprehension");
+    if(topPassage.length!==passageQuestions.length)return false;
+    const nestedKeys=passageQuestions.map(q=>String(q.id||"")+"|"+String(q.stem||""));
+    const flatKeys=topPassage.map(q=>String(q.id||"")+"|"+String(q.stem||""));
+    if(nestedKeys.some(k=>!flatKeys.includes(k))||flatKeys.some(k=>!nestedKeys.includes(k)))return false;
+    for(const q of topPassage)if(!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim())return false;
+  }
+  const all=flattened?topLevel:passageQuestions.concat(nonPassage);
+  if(all.length!==expectedTotal||new Set(all.map(q=>String(q.id||""))).size!==expectedTotal||all.some(q=>!q||!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim()))return false;
   const expected=mini?{logical:1,quant:1,decision:0}:{logical:2,quant:2,decision:2};
-  const all=[...passageQuestions,...c.questions];
-  return all.length===(mini?4:10)&&new Set(all.map(q=>String(q.id||""))).size===(mini?4:10)&&sections["Logical Reasoning"]===expected.logical&&sections["Quantitative Aptitude"]===expected.quant&&sections["Decision Making"]===expected.decision&&c.passages.every((p,i)=>p.questions.every(q=>q.passageIndex===i&&all.some(x=>x.id===q.id)));
+  return sections["Logical Reasoning"]===expected.logical&&sections["Quantitative Aptitude"]===expected.quant&&sections["Decision Making"]===expected.decision&&passageQuestions.length===(mini?2:4);
 }
 function getGeminiCsatRetryState_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const date=String(args&&args[0]||"");if(!isRealIsoDate_(date))throw new Error("A valid retry-state date is required.");return {ok:true,nextAttemptAt:Number(PropertiesService.getScriptProperties().getProperty("GEMINI_CSAT_NEXT_RETRY_"+date)||0)};}
 function saveGeminiCsatRetryState_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const date=String(args&&args[0]||""),next=Number(args&&args[1]||0);if(!isRealIsoDate_(date)||!Number.isFinite(next)||next<0)throw new Error("Invalid CSAT retry state.");const props=PropertiesService.getScriptProperties(),key="GEMINI_CSAT_NEXT_RETRY_"+date;if(next===0)props.deleteProperty(key);else props.setProperty(key,String(Math.floor(next)));return {ok:true,nextAttemptAt:next};}
@@ -2358,11 +2385,44 @@ function releaseGeminiMcqQuota_(user,reservationId,date){
   try{const props=PropertiesService.getScriptProperties(),currentDate=geminiMcqQuotaDate_(),state=readGeminiMcqQuotaState_(props,key,currentDate),id=String(reservationId||"");if(String(date)===currentDate&&Object.prototype.hasOwnProperty.call(state.pending,id))delete state.pending[id];props.setProperty(key,JSON.stringify(state));return geminiMcqQuotaResult_(state);}finally{lock.releaseLock();}
 }
 
+
+function auditCsePrelimsStoredContent_(user) {
+  requireAdmin_(user);
+  const ss=getDatabase();
+  const report={ok:true,standard:"UPSC CSE Prelims 2027",generatedAt:new Date().toISOString(),gs:{total:0,withGsSyllabusSignals:0,withoutGsSyllabusSignals:0,pibTagged:0,nonPibCurrentAffairsTagged:0},csat:{total:0,valid:0,needsReview:0},notes:[]};
+  const gs=ss.getSheetByName(GEMINI_MCQ_POOL_SHEET_);
+  if(gs&&gs.getLastRow()>1){
+    const rows=gs.getRange(2,1,gs.getLastRow()-1,4).getValues();
+    const signals=/history|geograph|polity|constitution|parliament|governance|econom|bank|inflation|environment|ecolog|biodivers|climate|science|technology|space|international|current affair|freedom|monsoon|ecosystem/i;
+    rows.forEach((r)=>{report.gs.total++;let q={};try{q=JSON.parse(String(r[2]||"{}"));}catch(_){}
+      const body=[q.stem,q.concept,q.conceptTag,q.explanation].join(" ");
+      if(signals.test(body))report.gs.withGsSyllabusSignals++;else report.gs.withoutGsSyllabusSignals++;
+      if(/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(String(q.sourceUrl||"")))report.gs.pibTagged++;
+      else if(/current affair|current events/i.test(body))report.gs.nonPibCurrentAffairsTagged++;
+    });
+  }
+  const cs=ss.getSheetByName(GEMINI_CSAT_POOL_SHEET_);
+  if(cs&&cs.getLastRow()>1){
+    const rows=cs.getRange(2,1,cs.getLastRow()-1,4).getValues();
+    rows.forEach((r)=>{report.csat.total++;let c={};try{c=JSON.parse(String(r[2]||"{}"));}catch(_){}
+      const nestedPassageCount=Array.isArray(c.passages)?c.passages.reduce((n,p)=>n+(Array.isArray(p&&p.questions)?p.questions.length:0),0):0;
+      const inferredMini=String(c.bankMode||"")==="mini"||c.miniMode===true||(nestedPassageCount===2&&(Array.isArray(c.questions)&&c.questions.length===2||Array.isArray(c.questions)&&c.questions.length===4));
+      if(geminiCsatChallengeIsValid_(c,inferredMini))report.csat.valid++;else report.csat.needsReview++;
+    });
+  }
+  if(report.gs.withoutGsSyllabusSignals)report.notes.push("Some stored GS questions lack obvious GS syllabus keywords; manually review before reuse.");
+  if(report.gs.nonPibCurrentAffairsTagged)report.notes.push("Some stored current-affairs GS questions lack a PIB source URL; verify provenance before reuse.");
+  if(report.csat.needsReview)report.notes.push("Some stored CSAT challenges fail the current structure/content validator; regenerate or review them.");
+  report.notes.push("This is a conservative automated screening report, not a human fact-check. No stored rows were changed.");
+  return report;
+}
+
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getTelegramDailyPlan")return getTelegramDailyPlan_(args);
+  if(action==="auditCsePrelimsStoredContent")return auditCsePrelimsStoredContent_(getUser(data));
   if(action==="getNextTelegramDailyPlan")return getNextTelegramDailyPlan_(args);
   if(action==="getTelegramDailyMcqStatus")return getTelegramDailyMcqStatus_(getUser(data),args);
   if(action==="setTelegramDailyMcqCompletion")return setTelegramDailyMcqCompletion_(getUser(data),args);

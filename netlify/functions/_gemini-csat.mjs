@@ -1,4 +1,4 @@
-import { CSE_PRELIMS_2027_CONTENT_POLICY } from "./_cse-prelims-2027.mjs";
+import { CSE_PRELIMS_2027_CONTENT_POLICY, validateCsePrelimsCsatQuestionScope } from "./_cse-prelims-2027.mjs";
 import { safePibUrl } from "./_pib-current-affairs.mjs";
 const DEFAULT_MODEL = "gemini-3.8-flash";
 const FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
@@ -21,7 +21,9 @@ export function validateCsatSet(value) {
   const stems=[...passageQuestions.map(q=>q.stem),...questions.map(q=>q.stem)].map(x=>x.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim());if(new Set(stems).size!==10)throw new Error('CSAT questions must have distinct question stems.');
   const count=s=>questions.filter(q=>q.section===s).length;
   if(passageQuestions.length!==4||count('Logical Reasoning')!==2||count('Quantitative Aptitude')!==2||count('Decision Making')!==2||questions.some(q=>!['Logical Reasoning','Quantitative Aptitude','Decision Making'].includes(q.section))) throw new Error('CSAT mix must contain 4 passage questions, 2 logical reasoning, 2 quantitative aptitude and 2 decision-making questions.');
-  return {conceptTitle,currentAffairsConcept,passages,questions:[...passageQuestions,...questions]};
+  const validatedQuestions=[...passageQuestions,...questions];
+  validateCsePrelimsCsatQuestionScope(validatedQuestions);
+  return {conceptTitle,currentAffairsConcept,passages,questions:validatedQuestions,bankMode:"full"};
 }
 
 export function validateCsatMiniSet(value) {
@@ -34,7 +36,8 @@ export function validateCsatMiniSet(value) {
   const all=[...passages.flatMap(p=>p.questions),...questions];
   if(new Set(all.map(q=>q.stem.toLowerCase().replace(/[^a-z0-9]+/g," ").trim())).size!==4)throw new Error("CSAT mini questions must have distinct stems.");
   const words=passages.map(p=>new Set((p.text.toLowerCase().match(/[a-z0-9]{4,}/g)||[])));const overlap=words[0].size&&words[1].size?[...words[0]].filter(w=>words[1].has(w)).length/Math.min(words[0].size,words[1].size):1;if(overlap>0.96)throw new Error("The two reading passages are not sufficiently distinct.");
-  return {conceptTitle,currentAffairsConcept,passages,questions:all};
+  validateCsePrelimsCsatQuestionScope(all);
+  return {conceptTitle,currentAffairsConcept,passages,questions:all,bankMode:"mini"};
 }
 
 

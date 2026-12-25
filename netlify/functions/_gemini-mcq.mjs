@@ -1,4 +1,4 @@
-import { CSE_PRELIMS_2027_CONTENT_POLICY } from "./_cse-prelims-2027.mjs";
+import { CSE_PRELIMS_2027_CONTENT_POLICY, classifyCsePrelimsGsArea, validateCsePrelimsGsQuestionScope } from "./_cse-prelims-2027.mjs";
 
 const MODEL_DEFAULT = "gemini-3.8-flash";
 export const DEFAULT_FALLBACK_MODELS = Object.freeze(["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
@@ -15,6 +15,7 @@ const RESPONSE_SCHEMA = {
           correctIndex: { type: "INTEGER" },
           concept: { type: "STRING" },
           conceptTag: { type: "STRING" },
+          syllabusArea: { type: "STRING", enum: ["History and Indian National Movement", "Indian and World Geography", "Indian Polity and Governance", "Economic and Social Development", "Environment, Ecology, Biodiversity and Climate Change", "General Science and Science & Technology", "Current events of national and international importance"] },
           difficulty: { type: "STRING", enum: ["Hard", "Easy", "UPSC-level"] },
           upscCategory: { type: "STRING", enum: ["UPSC PYQ HARD", "UPSC PYQ EASY", "UPSC 2027 EXPECTED LEVEL", "Not applicable"] },
           explanation: { type: "STRING" },
@@ -23,7 +24,7 @@ const RESPONSE_SCHEMA = {
           sourceDate: { type: "STRING" },
           sourceUrl: { type: "STRING" }
         },
-        required: ["stem", "options", "correctIndex", "concept", "conceptTag", "difficulty", "upscCategory", "explanation", "distractorMisconceptions"]
+        required: ["stem", "options", "correctIndex", "concept", "conceptTag", "syllabusArea", "difficulty", "upscCategory", "explanation", "distractorMisconceptions"]
       }
     }
   },
@@ -40,8 +41,9 @@ export function validateDailyPlanContext(input) {
   if (!Number.isInteger(day) || day < 1 || day > 108) throw new Error("Select a valid day from the 108-day plan.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0,10) !== date) throw new Error("A valid plan date is required.");
   if (!subject || subject.length > 120 || !focus || focus.length > 1000 || phase.length > 100) throw new Error("The selected plan day is missing a valid subject or focus.");
+  classifyCsePrelimsGsArea(subject, focus);
   if (count !== 10) throw new Error("The shared question bank is generated in batches of 10 questions.");
-  return { day, date, subject, focus, phase, count };
+  return { day, date, subject, focus, phase, count, syllabusAreas: classifyCsePrelimsGsArea(subject, focus) };
 }
 
 function cleanQuestion(q, index) {
@@ -51,6 +53,7 @@ function cleanQuestion(q, index) {
   const correctIndex = q.correctIndex;
   const concept = String(q.concept || "").trim();
   const conceptTag = String(q.conceptTag || "").trim();
+  const syllabusArea = String(q.syllabusArea || "").trim();
   const difficulty = String(q.difficulty || "").trim();
   const upscCategory = String(q.upscCategory || "Not applicable").trim();
   const explanation = String(q.explanation || "").trim();
@@ -58,10 +61,10 @@ function cleanQuestion(q, index) {
   const sourceTitle = String(q.sourceTitle || "").trim();
   const sourceDate = String(q.sourceDate || "").trim();
   const sourceUrl = String(q.sourceUrl || "").trim();
-  if (stem.length < 25 || stem.length > 1800 || options.length !== 4 || options.some(x => !x || x.length > 500) || new Set(options.map(x => x.toLowerCase())).size !== 4 || typeof correctIndex !== "number" || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3 || !concept || concept.length > 240 || !conceptTag || conceptTag.length > 100 || !["Hard", "Easy", "UPSC-level"].includes(difficulty) || !explanation || explanation.length > 1600 || distractorMisconceptions.length !== 4) {
+  if (stem.length < 25 || stem.length > 1800 || options.length !== 4 || options.some(x => !x || x.length > 500) || new Set(options.map(x => x.toLowerCase())).size !== 4 || typeof correctIndex !== "number" || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3 || !concept || concept.length > 240 || !conceptTag || conceptTag.length > 100 || !["History and Indian National Movement", "Indian and World Geography", "Indian Polity and Governance", "Economic and Social Development", "Environment, Ecology, Biodiversity and Climate Change", "General Science and Science & Technology", "Current events of national and international importance"].includes(syllabusArea) || !["Hard", "Easy", "UPSC-level"].includes(difficulty) || !explanation || explanation.length > 1600 || distractorMisconceptions.length !== 4) {
     throw new Error(`Gemini returned an incomplete or malformed question (${index + 1}). Please generate again.`);
   }
-  return { stem, options, correctIndex, concept, conceptTag, difficulty, upscCategory, explanation, distractorMisconceptions, ...(sourceTitle?{sourceTitle}:{}), ...(sourceDate?{sourceDate}:{}), ...(sourceUrl?{sourceUrl}:{}) };
+  return { stem, options, correctIndex, concept, conceptTag, syllabusArea, difficulty, upscCategory, explanation, distractorMisconceptions, ...(sourceTitle?{sourceTitle}:{}), ...(sourceDate?{sourceDate}:{}), ...(sourceUrl?{sourceUrl}:{}) };
 }
 
 
@@ -186,6 +189,8 @@ Date: ${plan.date}
 Phase: ${plan.phase}
 Subject: ${plan.subject}
 Today's focus: ${plan.focus}
+Allowed syllabusArea values for this planner entry: ${JSON.stringify(plan.syllabusAreas)}.
+Every question MUST include exactly one syllabusArea field selected from those allowed values. The tag must describe the tested concept, not merely repeat a keyword.
 
 DIFFICULTY DISTRIBUTION REQUIRED FOR THIS BATCH (exact counts):
 - Easy: exactly 2
@@ -240,6 +245,7 @@ Return JSON matching the supplied schema only.`;
   let parsed;try{parsed=JSON.parse(output);}catch{throw Object.assign(new Error('Gemini returned invalid structured output.'),{status:502,model});}
   try {
     const questions=validateGeneratedQuestions(parsed,plan.count,plan.difficultyCounts);
+    validateCsePrelimsGsQuestionScope(questions, plan.subject, plan.focus);
     if (Array.isArray(plan.pibSources)&&plan.pibSources.length) validatePibQuestionGrounding(output,questions,payload?.candidates?.[0]?.groundingMetadata);
     return {model,questions};
   }

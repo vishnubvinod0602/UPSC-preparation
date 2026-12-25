@@ -763,6 +763,11 @@ async function handler(event) {
 
     const user = await sessionUser(event);
 
+    if (action === "auditCsePrelimsStoredContent") {
+      const admin = await requireAdmin(event);
+      return json(200, await appsScript("auditCsePrelimsStoredContent", [], admin));
+    }
+
     if (action === "getDailyCsatConceptBatch" || action === "generateDailyCsatSet") {
       const request = args[0] || {};
       const date = String(request.date || "");

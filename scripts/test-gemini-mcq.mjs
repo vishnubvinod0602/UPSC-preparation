@@ -7,7 +7,7 @@ assert.equal(isModelUnavailable(403, "This model is not enabled for this project
 assert.equal(isModelUnavailable(403, "API key is invalid"), false);
 
 const context = { day: 12, date: "2027-01-08", phase: "First coverage", subject: "Polity", focus: "Parliamentary system and executive accountability", count: 10 };
-assert.deepEqual(validateDailyPlanContext(context), context);
+assert.deepEqual(validateDailyPlanContext(context), { ...context, syllabusAreas: ["Indian Polity and Governance"] });
 assert.throws(() => validateDailyPlanContext({ ...context, day: 109 }), /valid day/);
 assert.throws(() => validateDailyPlanContext({ ...context, date: "not-a-date" }), /valid plan date/);
 assert.throws(() => validateDailyPlanContext({ ...context, count: 7 }), /batches of 10/);
@@ -17,6 +17,7 @@ const q = {
   correctIndex: 1,
   concept: "Collective responsibility",
   conceptTag: "Parliamentary accountability",
+  syllabusArea: "Indian Polity and Governance",
   difficulty: "UPSC-level",
   upscCategory: "UPSC HARD",
   explanation: "The Council of Ministers is collectively responsible to the Lok Sabha.",

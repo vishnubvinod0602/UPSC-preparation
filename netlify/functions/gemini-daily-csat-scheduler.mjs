@@ -1,3 +1,4 @@
+import { validateCsatBankStorageContract } from "./_csat-bank-contract.mjs";
 import { adapt } from "./_compat.mjs";
 import { generateDailyCsatSet } from "./_gemini-csat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
@@ -31,6 +32,7 @@ export async function runGeminiDailyCsatScheduler(){
     const started=Date.now();
     try{
       const generated=await generateDailyCsatSet(process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count});
+      validateCsatBankStorageContract(generated,bankMode);
       const saved=await appsScript("saveGeminiCsatPool",[context,generated,count,count]);
       await appsScript("saveGeminiCsatRetryState",[revisionDate,0]);
       await log({date:revisionDate,event:"csat_generation_batch",status:saved.created===false?"stale_batch":"success",questionsSaved:Math.min(fullMode?40:4,(Number(saved.count)||count)*(fullMode?10:4)),durationMs:Date.now()-started,detail:`CSAT ${bankMode} batch ${count+1}/${requiredSets} ${saved.created===false?"was not appended because another scheduler advanced the bank":"validated and saved"}; model ${generated.model}.`});
