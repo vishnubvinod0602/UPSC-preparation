@@ -83,7 +83,7 @@ function validateCsatPibGrounding(output, value, groundingMetadata) {
 }
 
 export async function generateDailyCsatSet(apiKey, model = DEFAULT_MODEL, context = {}) {
-  if(!String(apiKey||'').trim()) throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');
+  if(!String(apiKey||'').trim()) throw new Error('CSAT Gemini is not configured. Add GEMINI_CSAT_API_KEY to Netlify environment variables; the GS key is not used for CSAT.');
   const date=String(context.date||new Date().toISOString().slice(0,10));
   const planFocus=String(context.focus||'').slice(0,1200), planSubject=String(context.subject||'').slice(0,500);
   const models=[...new Set([model,...FALLBACK_MODELS].map(x=>String(x||'').trim()).filter(x=>/^[A-Za-z0-9._-]{3,80}$/.test(x)))];

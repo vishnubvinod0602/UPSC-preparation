@@ -95,3 +95,8 @@ Planner days labelled CSAT MCQ Concept are handled inside the Daily Concept MCQ 
 
 ### v205 content-length validation
 CSAT concept notes are validated at a minimum of 180 words. Each of the two comprehension passages is validated at 180–260 words at both the Netlify generation boundary and the Apps Script shared-bank persistence boundary. The validator counts words rather than characters, so short text cannot pass by padding punctuation or character length.
+
+
+## Separate Gemini credentials for GS and CSAT
+
+Keep the existing `GEMINI_API_KEY` unchanged for GS question generation and PIB current-affairs grounding. Create a second Google AI Studio API key dedicated to CSAT and add it to Netlify as `GEMINI_CSAT_API_KEY`. CSAT generation uses only this separate key and never falls back to the GS key. Optionally set `GEMINI_CSAT_MODEL`; if omitted, CSAT uses the existing `GEMINI_MODEL` selection while retaining its separate API key. Both keys remain server-side and must never be added to frontend files or Apps Script source.

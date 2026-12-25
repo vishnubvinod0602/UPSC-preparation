@@ -31,7 +31,7 @@ export async function runGeminiDailyCsatScheduler(){
     if(Number(retryState.nextAttemptAt||0)>Date.now())return json(200,{ok:true,pending:true,rateLimited:true,retryAt:new Date(Number(retryState.nextAttemptAt)).toISOString(),revisionDate});
     const started=Date.now();
     try{
-      const generated=await generateDailyCsatSet(process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count});
+      const generated=await generateDailyCsatSet(process.env.GEMINI_CSAT_API_KEY,process.env.GEMINI_CSAT_MODEL||process.env.GEMINI_MODEL||"gemini-3.8-flash",{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count});
       validateCsatBankStorageContract(generated,bankMode);
       const saved=await appsScript("saveGeminiCsatPool",[context,generated,count,count]);
       await appsScript("saveGeminiCsatRetryState",[revisionDate,0]);
