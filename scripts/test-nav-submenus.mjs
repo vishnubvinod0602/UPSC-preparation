@@ -13,7 +13,7 @@ const checks=[
   [html.includes("panel.hidden=true") && html.includes("panel.hidden=false"),"Submenu collapsed/expanded state handling is missing."],
   [html.includes("openContainingGroup(active)"),"Active navigation group is not restored on load."],
   [css.includes(".nav-submenu-toggle") && css.includes(".nav-submenu-items[hidden]"),"Submenu design or hidden-state CSS is missing."],
-  [(sw.includes("upsc-studio-shell-v231") || sw.includes("upsc-studio-shell-v232") || sw.includes("upsc-studio-shell-v235") || sw.includes("upsc-studio-shell-v236") || sw.includes("upsc-studio-shell-v241")) && sw.includes("upsc-approved-design.css?v=193"),"Service worker cache was not advanced for v193."],
+  [(sw.includes("upsc-studio-shell-v231") || sw.includes("upsc-studio-shell-v232") || sw.includes("upsc-studio-shell-v235") || sw.includes("upsc-studio-shell-v236") || sw.includes("upsc-studio-shell-v243")) && sw.includes("upsc-approved-design.css?v=193"),"Service worker cache was not advanced for v193."],
   [html.includes("upsc-approved-design.css?v=193"),"Website approved CSS version is stale."]
 ];
 const failures=checks.filter(([ok])=>!ok).map(([,message])=>message);

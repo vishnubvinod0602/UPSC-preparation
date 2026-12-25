@@ -25,6 +25,18 @@ export async function runGeminiDailyCsatScheduler(){
     if(!plan||!plan.day||!plan.subject||!plan.focus){const upcoming=await appsScript("getNextTelegramDailyPlan",[revisionDate]);plan=upcoming.item||null;}
     if(!plan||!plan.day||!plan.subject||!plan.focus)return json(200,{ok:true,skipped:true,reason:"No planner item is available for the selected date.",revisionDate});
     const fullMode=isCsatPlan(plan);const bankMode=fullMode?"full":"mini";const context={date:String(plan.date),day:Number(plan.day),revisionDate,subject:String(plan.subject),focus:String(plan.focus),bankMode};
+
+    // Strict sequencing: never start CSAT generation until the matching day's
+    // shared GS bank has been completely generated and saved (all 40 questions).
+    // This is checked on every cron invocation, so GS retries naturally delay CSAT.
+    const gsContext={day:context.day,date:context.date,revisionDate,phase:String(plan.phase||""),subject:context.subject,focus:context.focus,count:40};
+    const gsPool=await appsScript("getGeminiMcqPool",[gsContext]);
+    const gsCount=Math.max(0,Number(gsPool.count)||0);
+    if(gsCount<40){
+      await log({date:revisionDate,event:"csat_generation_gate",status:"waiting_for_gs",questionsSaved:gsCount,detail:`CSAT generation is blocked until the matching GS bank reaches 40/40 validated questions. Current GS bank: ${gsCount}/40.`});
+      return json(200,{ok:true,pending:true,blocked:true,reason:"Waiting for the complete GS question bank before starting CSAT generation.",gsQuestionsSaved:gsCount,gsQuestionsRequired:40,revisionDate});
+    }
+
     const pool=await appsScript("getGeminiCsatPool",[context]);const count=Math.max(0,Number(pool.count)||0);
     const requiredSets=1;if(count>=requiredSets){await appsScript("saveGeminiCsatRetryState",[revisionDate,0]);await log({date:revisionDate,event:"csat_bank_ready",status:"complete",questionsSaved:fullMode?40:4,detail:`${fullMode?"One validated 40-question bank generated in a single Gemini request":"One validated shared mini-practice bank (4 delivered questions)"} is available for planner Day ${context.day}.`});const noticeKey=`gemini_csat_ready_${bankMode}_${revisionDate}_${context.date}_${context.day}`;const claim=await appsScript("claimNotification",[noticeKey]);if(claim.claimed){try{await notifyReady(plan);await appsScript("markNotificationSent",[noticeKey]);}catch(e){console.warn("CSAT completion notification failed:",String(e?.message||e));}}return json(200,{ok:true,ready:true,count:fullMode?40:4,bankMode,revisionDate});}
     const retryState=await appsScript("getGeminiCsatRetryState",[revisionDate]);

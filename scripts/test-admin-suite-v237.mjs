@@ -12,5 +12,5 @@ assert.match(api,/consumeApprovedPasskeyRecovery/);
 assert.match(gas,/function approvePasskeyRecoveryRequest/);
 assert.match(html,/upsc-admin-command-centre-v235\.css\?v=238/);
 assert.match(css,/\.student-settings-nav/);
-assert.match(sw,/upsc-studio-shell-v241/);
+assert.match(sw,/upsc-studio-shell-v243/);
 console.log('v237 admin and individual student settings checks passed.');

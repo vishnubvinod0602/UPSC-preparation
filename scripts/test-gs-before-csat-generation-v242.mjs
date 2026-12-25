@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const source=fs.readFileSync('netlify/functions/gemini-daily-csat-scheduler.mjs','utf8');
+const gate=source.indexOf('if(gsCount<40)');
+const generator=source.indexOf('await generateDailyCsatSet');
+assert.ok(gate>=0,'CSAT scheduler must contain a GS completion gate.');
+assert.ok(generator>gate,'CSAT generation must occur after the GS completion gate.');
+assert.match(source,/getGeminiMcqPool\",\[gsContext\]/,'CSAT scheduler must inspect the matching GS bank.');
+assert.match(source,/gsQuestionsSaved:gsCount/,'Waiting response must report GS progress.');
+console.log('PASS: CSAT generation is strictly gated on the complete 40-question GS bank.');

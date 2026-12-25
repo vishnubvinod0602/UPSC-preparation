@@ -1,0 +1,81 @@
+
+/* v241 login and loader visual refresh — presentation only; auth and dashboard logic untouched */
+:root{--v243-bg:#0b1020;--v243-panel:#151d35;--v243-panel2:#202b49;--v243-purple:#cb3cff;--v243-purple-light:#db7bff;--v243-blue:#00c2ff;--v243-text:#f4f1ff;--v243-muted:#b8bfd7}
+body.login-screen{background:#0b1020!important}
+body.login-screen>main{background:transparent!important}
+body.login-screen #loginCard.login-shell{
+  position:relative;isolation:isolate;grid-template-columns:minmax(0,1.12fr) minmax(390px,.88fr)!important;
+  background:linear-gradient(135deg,#0b1020 0%,#111a31 55%,#17152d 100%)!important
+}
+body.login-screen .login-story{
+  position:relative;isolation:isolate;overflow:hidden!important;
+  background:
+    radial-gradient(ellipse at 18% 18%,rgba(203,60,255,.25),transparent 32%),
+    radial-gradient(ellipse at 92% 82%,rgba(0,194,255,.20),transparent 34%),
+    linear-gradient(145deg,#0b1020 0%,#171d3b 55%,#25204a 100%)!important;
+  padding:clamp(28px,5vw,76px)!important
+}
+body.login-screen .login-story:before{width:740px;height:740px;right:-390px;top:4%;border:1px solid rgba(203,60,255,.24);box-shadow:0 0 0 42px rgba(0,194,255,.035),0 0 0 90px rgba(203,60,255,.025);animation:v241-orbit 34s linear infinite}
+body.login-screen .login-story:after{width:500px;height:500px;right:-265px;top:19%;border-color:rgba(0,194,255,.18);animation:v241-orbit 25s linear infinite reverse}
+body.login-screen .login-brand-mark{width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#db7bff,#cb3cff)!important;box-shadow:0 10px 30px #071f2444}
+body.login-screen .login-message{max-width:650px!important}
+body.login-screen .login-eyebrow{color:#db7bff!important}
+body.login-screen .login-message h2{font-size:clamp(48px,6.2vw,84px)!important;line-height:.98!important;letter-spacing:-.065em!important}
+body.login-screen .login-message h2 em{color:#db7bff!important;text-shadow:0 8px 32px #db7bff22}
+body.login-screen .login-message p{color:#c5cbe0!important;max-width:48ch!important}
+body.login-screen .login-journey-note{padding:15px 17px;border:1px solid #ffffff22;border-radius:14px;background:#ffffff0b;backdrop-filter:blur(8px)}
+body.login-screen .login-journey-steps b{color:#f4e5c6}
+body.login-screen .login-countdown-panel{border:1px solid #ffffff25!important;background:linear-gradient(135deg,#111a32ee,#29204bee)!important;box-shadow:0 18px 50px #061d2330;backdrop-filter:blur(12px)}
+body.login-screen .login-countdown-main strong{color:#db7bff!important;text-shadow:0 5px 24px #db7bff33}
+body.login-screen .login-access{background:linear-gradient(145deg,#111a32,#151d35)!important;padding:clamp(22px,4vw,66px)!important}
+body.login-screen .login-access-inner{
+  width:min(100%,440px)!important;max-width:440px!important;padding:clamp(26px,3.4vw,42px)!important;
+  border:1px solid #343d60!important;border-radius:22px!important;background:linear-gradient(155deg,#202944,#151d35)!important;color:#f4f1ff!important;
+  box-shadow:0 24px 70px rgba(0,0,0,.38),0 3px 10px rgba(0,0,0,.18)!important;
+  position:relative;overflow:hidden
+}
+body.login-screen .login-access-inner:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#cb3cff,#00c2ff,#cb3cff)}
+body.login-screen .login-access-icon{width:50px;height:50px;border-radius:15px!important;background:#cb3cff22!important;color:#db7bff}
+body.login-screen .login-access h1,body.login-screen .login-access h2{letter-spacing:-.045em}
+body.login-screen .login-access input{min-height:48px;border-radius:10px!important}
+body.login-screen .login-access button,.login-telegram-button{min-height:46px;border-radius:10px!important;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+body.login-screen .login-access button:hover,.login-telegram-button:hover{transform:translateY(-1px);box-shadow:0 9px 22px rgba(28,83,66,.13)}
+body.login-screen .login-access-foot{color:#84928a!important}
+@keyframes v241-orbit{to{transform:rotate(360deg)}}
+/* Loader: a living route map, gentle motion, and accessible stage selector */
+.exam-loader{background:rgba(8,25,30,.78)!important;backdrop-filter:blur(16px) saturate(125%)!important}
+.exam-loader-panel{width:min(540px,100%)!important;border:1px solid #ffffffb8!important;border-radius:25px!important;background:linear-gradient(145deg,#202944 0%,#151d35 58%,#17152d 100%)!important;box-shadow:0 34px 110px rgba(0,0,0,.38)!important}
+.exam-loader-panel:after{content:"";position:absolute;inset:auto -60px -120px auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#d9b77d33,transparent 68%);pointer-events:none}
+.exam-loader-title{font-size:clamp(23px,4vw,30px)!important;color:#f4f1ff!important}
+.exam-loader-brand{color:#db7bff!important}
+.exam-loader-count{background:#e4eee6!important;color:#db7bff!important}
+.exam-journey{margin-top:64px!important}
+.exam-journey-track{height:9px!important;background:#303b5d!important;box-shadow:inset 0 1px 3px #173c3b18!important}
+.exam-journey-track:after{background:linear-gradient(90deg,#cb3cff,#00c2ff,#cb3cff)!important;box-shadow:0 0 12px #b88d5166}
+.exam-walker{filter:drop-shadow(0 5px 5px #173c3b2c)!important}
+.exam-walker svg circle{fill:#d1a86c!important}
+.exam-walker svg path{stroke:#245b52!important}
+.exam-station-mark{background:#465174!important;box-shadow:0 0 0 3px #397b681c!important}
+.exam-station strong{color:#e8e5ff!important}
+.exam-station small{color:#aeb8d4!important}
+.exam-loader-status{position:relative;display:flex;align-items:center;gap:10px;margin-top:19px;padding:12px 14px;border-radius:12px;background:#202b49;color:#e0e5ff;font-size:11px;font-weight:750}
+.exam-loader-spinner{border-color:#465174!important;border-top-color:#cb3cff!important}
+.v241-loader-interaction{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:15px;padding-top:13px;border-top:1px solid #343d60}
+.v241-loader-prompt{color:#b8bfd7;font-size:10px;line-height:1.45}
+.v241-loader-stages{display:flex;gap:5px;flex-shrink:0}
+.v241-loader-stages button{width:25px;height:25px;border:1px solid #465174;border-radius:50%;background:#202b49;color:#c5cbe0;font-size:10px;font-weight:800;cursor:pointer}
+.v241-loader-stages button[aria-pressed=true]{background:#cb3cff;color:#fff;border-color:#cb3cff;box-shadow:0 0 0 3px #cb3cff33}
+.v241-loader-stages button:focus-visible{outline:3px solid #00c2ff;outline-offset:2px}
+@media(max-width:760px){
+ body.login-screen #loginCard.login-shell{grid-template-columns:minmax(0,1fr)!important}
+ body.login-screen .login-story{min-height:auto!important;padding:26px 22px 24px!important}
+ body.login-screen .login-message{margin:36px 0 22px!important}
+ body.login-screen .login-message h2{font-size:clamp(43px,11vw,60px)!important}
+ body.login-screen .login-access{min-height:auto!important;padding:24px 18px 32px!important}
+ body.login-screen .login-access-inner{padding:27px 23px!important}
+ .exam-loader-panel{padding:24px 20px 20px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ body.login-screen .login-story:before,body.login-screen .login-story:after{animation:none!important}
+ .exam-journey-track:after,.exam-walker,.exam-walker *,.exam-station-mark{animation:none!important}
+}
