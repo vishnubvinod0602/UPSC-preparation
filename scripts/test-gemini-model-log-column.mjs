@@ -1,0 +1,14 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const backend=fs.readFileSync("backend/apps-script/Google_Apps_Script_Backend.gs","utf8");
+const gsScheduler=fs.readFileSync("netlify/functions/gemini-daily-mcq-scheduler.mjs","utf8");
+const csatScheduler=fs.readFileSync("netlify/functions/gemini-daily-csat-scheduler.mjs","utf8");
+const html=fs.readFileSync("public/index.html","utf8");
+assert.match(backend,/GeminiModelUsed/,"Apps Script log sheet must add the Gemini model column.");
+assert.match(backend,/geminiModel:String\(r\[8\]\|\|""\)/,"Log retrieval must return the model field.");
+assert.match(backend,/getRange\(start,1,last-start\+1,9\)/,"Log retrieval must read the ninth model column.");
+assert.match(gsScheduler,/geminiModel:generated\.model\|\|process\.env\.GEMINI_MODEL/,"GS success logs must record the actual model.");
+assert.match(csatScheduler,/geminiModel:generated\.model\|\|process\.env\.GEMINI_CSAT_MODEL/,"CSAT success logs must record the actual model.");
+assert.match(html,/Gemini model used/,"Admin table must expose the model column.");
+assert.match(html,/x\.geminiModel/,"Admin table must render the model value.");
+console.log("Gemini model log column regression tests passed.");

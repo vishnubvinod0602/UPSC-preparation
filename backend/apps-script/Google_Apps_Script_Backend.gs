@@ -2306,13 +2306,20 @@ function claimGeminiMcqBatch_(user,args){
 const GEMINI_MCQ_LOG_SHEET_ = "GEMINI_MCQ_LOGS";
 function geminiMcqLogSheet_(){
   const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_LOG_SHEET_);
-  if(!sh){sh=ss.insertSheet(GEMINI_MCQ_LOG_SHEET_);sh.appendRow(["Timestamp","PlanDate","Event","Status","QuestionsSaved","HttpStatus","DurationMs","Detail"]);sh.setFrozenRows(1);}
+  const headers=["Timestamp","PlanDate","Event","Status","QuestionsSaved","HttpStatus","DurationMs","Detail","GeminiModelUsed"];
+  if(!sh){sh=ss.insertSheet(GEMINI_MCQ_LOG_SHEET_);sh.appendRow(headers);sh.setFrozenRows(1);}
+  else {
+    const width=Math.max(8,sh.getLastColumn());
+    const existing=sh.getRange(1,1,1,width).getValues()[0].map(v=>String(v||"").trim());
+    if(!existing.includes("GeminiModelUsed")){sh.getRange(1,width+1).setValue("GeminiModelUsed");}
+    if(sh.getFrozenRows()<1)sh.setFrozenRows(1);
+  }
   return sh;
 }
 function appendGeminiMcqLog_(args){
   const x=args&&args[0]||{},sh=geminiMcqLogSheet_();
   const clean=(v,n)=>String(v==null?"":v).replace(/[\\r\\n\\t]/g," ").slice(0,n);
-  sh.appendRow([new Date(),clean(x.date,10),clean(x.event,60),clean(x.status,30),Math.max(0,Number(x.questionsSaved)||0),clean(x.httpStatus,12),Math.max(0,Number(x.durationMs)||0),clean(x.detail,500)]);
+  sh.appendRow([new Date(),clean(x.date,10),clean(x.event,60),clean(x.status,30),Math.max(0,Number(x.questionsSaved)||0),clean(x.httpStatus,12),Math.max(0,Number(x.durationMs)||0),clean(x.detail,500),clean(x.geminiModel||x.model,100)]);
   const last=sh.getLastRow();if(last>2001)sh.deleteRows(2,last-2000);
   return {ok:true};
 }
@@ -2320,8 +2327,8 @@ function getGeminiMcqLogs_(user,args){
   requireAdmin_(user);
   const sh=geminiMcqLogSheet_(),last=sh.getLastRow();if(last<2)return {ok:true,logs:[]};
   const limit=Math.min(200,Math.max(1,Number(args&&args[0])||100));
-  const start=Math.max(2,last-limit+1),values=sh.getRange(start,1,last-start+1,8).getValues();
-  return {ok:true,logs:values.reverse().map(r=>({timestamp:r[0] instanceof Date?r[0].toISOString():String(r[0]),date:String(r[1]||""),event:String(r[2]||""),status:String(r[3]||""),questionsSaved:Number(r[4])||0,httpStatus:String(r[5]||""),durationMs:Number(r[6])||0,detail:String(r[7]||"")}))};
+  const start=Math.max(2,last-limit+1),values=sh.getRange(start,1,last-start+1,9).getValues();
+  return {ok:true,logs:values.reverse().map(r=>({timestamp:r[0] instanceof Date?r[0].toISOString():String(r[0]),date:String(r[1]||""),event:String(r[2]||""),status:String(r[3]||""),questionsSaved:Number(r[4])||0,httpStatus:String(r[5]||""),durationMs:Number(r[6])||0,detail:String(r[7]||""),geminiModel:String(r[8]||"")}))};
 }
 
 function geminiMcqSchedulerState_(args){

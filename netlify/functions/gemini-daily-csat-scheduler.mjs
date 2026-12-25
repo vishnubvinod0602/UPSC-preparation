@@ -37,13 +37,13 @@ export async function runGeminiDailyCsatScheduler(){
       validateCsatBankStorageContract(generated,bankMode);
       const saved=await appsScript("saveGeminiCsatPool",[context,generated,count,count]);
       await appsScript("saveGeminiCsatRetryState",[revisionDate,0]);
-      await log({date:revisionDate,event:"csat_generation_batch",status:saved.created===false?"stale_batch":"success",questionsSaved:Math.min(fullMode?40:4,(Number(saved.count)||count)*(fullMode?10:4)),durationMs:Date.now()-started,detail:`CSAT ${bankMode} batch ${count+1}/${requiredSets} ${saved.created===false?"was not appended because another scheduler advanced the bank":"validated and saved"}; model ${generated.model}.`});
+      await log({date:revisionDate,event:"csat_generation_batch",status:saved.created===false?"stale_batch":"success",geminiModel:generated.model||process.env.GEMINI_CSAT_MODEL||"unknown",questionsSaved:Math.min(fullMode?40:4,(Number(saved.count)||count)*(fullMode?10:4)),durationMs:Date.now()-started,detail:`CSAT ${bankMode} batch ${count+1}/${requiredSets} ${saved.created===false?"was not appended because another scheduler advanced the bank":"validated and saved"}; model ${generated.model}.`});
       return json(200,{ok:true,pending:Number(saved.count)<requiredSets,count:Number(saved.count)||count,requiredSets,bankMode,revisionDate});
     }catch(error){
       const retryMs=Math.max(RETRY_DELAY_MS,Number(error.retryAfterMs)||RETRY_DELAY_MS);
       const retryAt=Date.now()+Math.min(24*60*60*1000,retryMs);
       await appsScript("saveGeminiCsatRetryState",[revisionDate,retryAt]);
-      await log({date:revisionDate,event:"csat_generation_batch",status:"retry_scheduled",httpStatus:error.code==="GEMINI_RATE_LIMITED"?429:"",questionsSaved:count*(fullMode?10:4),detail:`${String(error.message||error).slice(0,800)} Retry after approximately ${Math.ceil(retryMs/60000)} minute(s).`});
+      await log({date:revisionDate,event:"csat_generation_batch",status:"retry_scheduled",geminiModel:process.env.GEMINI_CSAT_MODEL||"unknown",httpStatus:error.code==="GEMINI_RATE_LIMITED"?429:"",questionsSaved:count*(fullMode?10:4),detail:`${String(error.message||error).slice(0,800)} Retry after approximately ${Math.ceil(retryMs/60000)} minute(s).`});
       console.warn("CSAT bank preparation deferred:",String(error.message||error));
       return json(200,{ok:true,pending:true,rateLimited:error.code==="GEMINI_RATE_LIMITED",retryAfterMs:retryMs,count:count*(fullMode?10:4),total:fullMode?40:4,bankMode,revisionDate});
     }

@@ -155,12 +155,12 @@ export async function runGeminiDailyMcqScheduler(){
           await logGeminiEvent({date,event:"generation_batch",status:"stale_batch_discarded",questionsSaved:Number(saved.count)||bankCount,detail:"Another scheduler invocation advanced the shared bank; this generated batch was discarded safely."});
         }
         const difficultySummary=generated.questions.reduce((a,q)=>{a[q.difficulty]=(a[q.difficulty]||0)+1;return a;},{Hard:0,Easy:0,"UPSC-level":0});
-        await logGeminiEvent({date,event:"generation_batch",status:"success",questionsSaved:Math.min(40,bankCount+generated.questions.length),durationMs:Date.now()-attemptStarted,detail:`Validated batch saved. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
+        await logGeminiEvent({date,event:"generation_batch",status:"success",geminiModel:generated.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:Math.min(40,bankCount+generated.questions.length),durationMs:Date.now()-attemptStarted,detail:`Validated batch saved. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
       }catch(error){
         const attempts=Number(checkpoint.attempts||0)+1;
         await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts,nextAttemptAt:Date.now()+RETRY_DELAY_MS,lastAttemptAt:Date.now()}]);
         const safeError=safeTelegramError(error?.message||"Temporary generation failure");
-        await logGeminiEvent({date,event:"generation_batch",status:"retry_scheduled",questionsSaved:bankCount,httpStatus:(String(error?.message||"").match(/HTTP\s*(\d{3})/i)||[])[1]||"",durationMs:Date.now()-attemptStarted,detail:safeError});
+        await logGeminiEvent({date,event:"generation_batch",status:"retry_scheduled",geminiModel:error?.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:bankCount,httpStatus:(String(error?.message||"").match(/HTTP\s*(\d{3})/i)||[])[1]||"",durationMs:Date.now()-attemptStarted,detail:safeError});
         console.warn("[gemini-daily-mcq-scheduler] generation attempt failed; will retry.",safeError);
         try{await sendErrorNotification({date,stage,error:safeError,bankCount,willRetry:true});}
         catch(telegramError){console.error("[gemini-daily-mcq-scheduler] Telegram error alert failed:",safeTelegramError(telegramError?.message));}

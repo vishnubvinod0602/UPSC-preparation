@@ -3156,7 +3156,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <section class="card" id="geminiAdminLogsCard" style="margin:16px 0">
 <div class="topline"><div><h3 style="margin:0">Gemini generation &amp; delivery history</h3><p class="muted" style="margin:5px 0 0">Logs are stored in the website database and visible only to administrators.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="loadGeminiAdminLogs()">Refresh logs</button></div>
 <div class="notice" id="geminiAdminLogsStatus" role="status" aria-live="polite" style="margin-top:12px">Open this section or refresh to load recent logs.</div>
-<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Plan date</th><th>Event</th><th>Status</th><th>Questions</th><th>HTTP</th><th>Duration</th><th>Details</th></tr></thead><tbody id="geminiAdminLogsRows"><tr><td colspan="8">No logs loaded.</td></tr></tbody></table></div>
+<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Plan date</th><th>Event</th><th>Status</th><th>Questions</th><th>HTTP</th><th>Duration</th><th>Details</th><th>Gemini model used</th></tr></thead><tbody id="geminiAdminLogsRows"><tr><td colspan="9">No logs loaded.</td></tr></tbody></table></div>
 </section>
 <section class="card" id="adminDailyMcqResetCard" style="margin:16px 0;border:1px solid #d7a35a">
   <div class="topline"><div><h3 style="margin:0">Reset a student’s daily MCQ completion</h3><p class="muted" style="margin:5px 0 0">Admin-only. Clears only the selected student’s 10-question claims for the selected planner bank. The 40 shared questions and other students’ progress remain untouched.</p></div><span class="admin-section-tag gold">ADMIN RESET</span></div>
@@ -6939,8 +6939,8 @@ async function loadGeminiAdminLogs(){
   try{
     const result=await gas('getGeminiMcqLogs',100);
     if(!result?.ok||!Array.isArray(result.logs))throw new Error('The server did not return the Gemini log list.');
-    if(!result.logs.length){body.innerHTML='<tr><td colspan="8">No Gemini activity has been recorded yet.</td></tr>';status.textContent='No log entries yet.';return;}
-    body.innerHTML=result.logs.map(x=>`<tr><td>${esc(x.timestamp||'')}</td><td>${esc(x.date||'')}</td><td>${esc(x.event||'')}</td><td>${esc(x.status||'')}</td><td>${Number(x.questionsSaved)||0}/40</td><td>${esc(x.httpStatus||'—')}</td><td>${Number(x.durationMs)||0} ms</td><td style="white-space:normal;min-width:220px">${esc(x.detail||'')}</td></tr>`).join('');
+    if(!result.logs.length){body.innerHTML='<tr><td colspan="9">No Gemini activity has been recorded yet.</td></tr>';status.textContent='No log entries yet.';return;}
+    body.innerHTML=result.logs.map(x=>`<tr><td>${esc(x.timestamp||'')}</td><td>${esc(x.date||'')}</td><td>${esc(x.event||'')}</td><td>${esc(x.status||'')}</td><td>${Number(x.questionsSaved)||0}/40</td><td>${esc(x.httpStatus||'—')}</td><td>${Number(x.durationMs)||0} ms</td><td style="white-space:normal;min-width:220px">${esc(x.detail||'')}</td><td>${esc(x.geminiModel||'—')}</td></tr>`).join('');
     status.textContent=`Showing ${result.logs.length} most recent Gemini activity entries.`;
   }catch(error){status.textContent='Could not load Gemini logs: '+(error.message||'Unknown error');}
 }
