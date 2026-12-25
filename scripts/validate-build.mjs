@@ -80,6 +80,8 @@ if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distract
 if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDailyMcqBatch()") || !html.includes("submitDailyMcqBatch()") || !html.includes("selectDailyMcqOption(") || !html.includes("recordType:'error'")) failures.push("Daily MCQ all-at-once UI or automatic private error logging is missing.");
 if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
 if (!envExample.includes("GEMINI_API_KEY=") || !envExample.includes("GEMINI_CSAT_API_KEY=")) failures.push("Separate GS and CSAT Gemini API keys must be documented as server-side environment variables.");
+if (!envExample.includes("GEMINI_MODEL=") || !envExample.includes("GEMINI_CSAT_MODEL=")) failures.push("Separate GS and CSAT Gemini model variables must be documented.");
+if (!api.includes('"GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_CSAT_API_KEY", "GEMINI_CSAT_MODEL"')) failures.push("API health checks must report missing GS/CSAT API keys and model settings.");
 
 const callbackAckAt = telegramTimer.indexOf('await acknowledge("Processing your request…")');
 const adminResetAt = telegramTimer.indexOf('appsScript("adminReset"');

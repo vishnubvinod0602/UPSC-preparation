@@ -25,8 +25,11 @@ assert.match(api,/bankMode:csatBankMode\(plan\)/,'CSAT mode must be derived from
 assert.doesNotMatch(api,/bankMode:request\.miniMode/,'Client-provided miniMode must never control the bank mode.');
 assert.match(api,/readDailyCsatBatch/);
 assert.match(scheduler,/generateDailyCsatSet\(/);
-assert.match(scheduler,/generateDailyCsatSet\(process\.env\.GEMINI_CSAT_API_KEY,process\.env\.GEMINI_CSAT_MODEL\|\|process\.env\.GEMINI_MODEL/,"CSAT generation must use the dedicated CSAT key and optional model.");
+assert.match(scheduler,/generateDailyCsatSet\(process\.env\.GEMINI_CSAT_API_KEY,csatModel/,"CSAT generation must use the dedicated CSAT key and model.");
 assert.doesNotMatch(scheduler,/generateDailyCsatSet\(process\.env\.GEMINI_API_KEY/,"CSAT generation must never fall back to the GS API key.");
+assert.match(scheduler,/const csatModel=String\(process\.env\.GEMINI_CSAT_MODEL\|\|""\)\.trim\(\)/,"CSAT must read its own model setting.");
+assert.match(scheduler,/generateDailyCsatSet\(process\.env\.GEMINI_CSAT_API_KEY,csatModel/,"CSAT generation must use the dedicated CSAT model.");
+assert.doesNotMatch(scheduler,/GEMINI_CSAT_MODEL\|\|process\.env\.GEMINI_MODEL/,"CSAT must never fall back to the GS model.");
 assert.match(scheduler,/GEMINI_RATE_LIMITED/);
 assert.match(scheduler,/count:count\*\(fullMode\?10:4\)/,'Mini retry progress must report delivered four-question units, not ten-question sets.');
 assert.match(scheduler,/getGeminiCsatRetryState/);
