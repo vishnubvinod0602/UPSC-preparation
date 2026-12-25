@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const css=fs.readFileSync(new URL('../public/dashdark/upsc-admin-command-centre-v235.css',import.meta.url),'utf8');
+const sw=fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+const api=fs.readFileSync(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');
+const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+for(const id of ['adminOperationsCard','adminDailyMcqResetCard','geminiAdminLogsCard','adminPasskeySettingsCard','tab-settings','profilePhotoSettingsCard','displayNameSettingsCard','calendarSyncLockAdminCard','passkeyManagementCard','studentPersonalControlsCard'])assert.ok(html.includes(`id="${id}"`),`missing ${id}`);
+for(const label of ['Administrator system overview','Gemini activity logs','Reset a student','Additional passkey approval queue','Your settings, your account','Request admin approval to add passkey','Register approved passkey'])assert.ok(html.includes(label),`missing ${label}`);
+assert.match(html,/createPasskeyRecoveryRequest/);
+assert.match(api,/consumeApprovedPasskeyRecovery/);
+assert.match(gas,/function approvePasskeyRecoveryRequest/);
+assert.match(html,/upsc-admin-command-centre-v235\.css\?v=237/);
+assert.match(css,/\.student-settings-nav/);
+assert.match(sw,/upsc-studio-shell-v237/);
+console.log('v237 admin and individual student settings checks passed.');

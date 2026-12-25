@@ -2383,7 +2383,9 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </style>
 <link href="/dashdark/upsc-approved-design.css?v=193" rel="stylesheet"/>
 <link href="/dashdark/upsc-v229-responsive-quality.css?v=231" rel="stylesheet"/>
-<link rel="stylesheet" href="/dashdark/upsc-admin-command-centre-v235.css?v=235">
+<link rel="stylesheet" href="/dashdark/upsc-admin-command-centre-v235.css?v=237">
+
+<link rel="stylesheet" href="/dashdark/upsc-v236-render-recovery.css?v=236">
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -3039,9 +3041,19 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </section>
 <section class="tabpane hidden" id="tab-settings">
 <div class="workspace-intro">
-<div><span class="section-kicker">ACCOUNT &amp; SECURITY</span><h2>Settings</h2></div>
-<p>Manage the passkeys registered to your Telegram account and review device access.</p>
+<div><span class="section-kicker">YOUR PERSONAL SPACE</span><h2>Profile &amp; Settings</h2></div>
+<p>Manage your own profile, devices and secure access. These controls apply only to your verified student account.</p>
 </div>
+<nav class="student-settings-nav" aria-label="Your settings sections">
+  <a href="#profilePhotoSettingsCard">Profile</a>
+  <a href="#studentPersonalControlsCard">Personal controls</a>
+  <a href="#calendarSyncLockAdminCard">Calendar sync</a>
+  <a href="#passkeyManagementCard">Passkey devices</a>
+</nav>
+<section class="card student-settings-intro" id="studentPersonalControlsCard" style="margin-bottom:16px">
+  <div class="topline"><div><span class="section-kicker">ACCOUNT CONTROLS</span><h3 style="margin:5px 0">Your settings, your account</h3><p class="muted" style="margin:0">Profile changes, calendar sync controls and passkey management are scoped to the signed-in student. They do not change another student's settings or shared study records.</p></div><span class="admin-section-tag">PERSONAL</span></div>
+  <div class="student-settings-shortcuts"><a href="#displayNameSettingsCard">Edit display name</a><a href="#profilePhotoSettingsCard">Manage profile photo</a><a href="#passkeyManagementCard">Manage passkeys</a></div>
+</section>
 <div class="card" id="profilePhotoSettingsCard" style="margin-bottom:16px">
 <h3>Profile photo</h3>
 <p class="muted">Upload a square or portrait photo. It is resized on this device and saved to your verified student profile, then shown in the signed-in header.</p>
@@ -3068,15 +3080,15 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div class="card" id="passkeyManagementCard" style="margin-bottom:16px">
 <h3>Passkey devices</h3>
-<p class="muted">Add a PRF-enabled passkey for this Telegram account. The passkey unlocks the existing encrypted study-record key on this device.</p>
-<div class="actions"><button class="secondary btn btn-subtle-neutral" id="registerPasskeyButton" onclick="registerPasskey()">Register new passkey</button><button class="secondary btn btn-subtle-neutral" id="linkPasskeyButton" onclick="linkPasskeyToStudyKey()">Link existing passkey to records</button><button class="secondary btn btn-subtle-neutral" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey</button></div>
+<p class="muted">Manage the passkeys registered to your account. Adding an additional passkey requires approval from an administrator. You must first unlock your existing encrypted study records with a currently registered passkey.</p>
+<div class="actions"><button class="secondary btn btn-subtle-neutral" id="registerPasskeyButton" onclick="registerPasskey()">Register approved passkey</button><button class="secondary btn btn-subtle-neutral" id="linkPasskeyButton" onclick="linkPasskeyToStudyKey()">Link existing passkey to records</button><button class="secondary btn btn-subtle-neutral" id="testPasskeyButton" onclick="testPasskeyAuthentication()">Test passkey</button></div>
 <div aria-live="polite" class="muted" id="passkeySetupStatus" role="status"></div>
 <div class="divider" style="margin:12px 0"></div>
 <h4>Registered devices</h4>
 <div class="muted" id="passkeyDeviceList">Load registered devices to manage them.</div>
-<div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="loadPasskeyDevices()">Refresh devices</button><button class="secondary btn btn-subtle-neutral" onclick="startPasskeyRecovery()">Start recovery (QR)</button><button class="secondary btn btn-subtle-neutral" onclick="checkPasskeyRecovery()">Check recovery approval</button></div>
+<div class="actions"><button class="secondary btn btn-subtle-neutral" onclick="loadPasskeyDevices()">Refresh devices</button><button class="btn btn-primary" id="requestAdditionalPasskeyButton" onclick="startPasskeyRecovery()" type="button">Request admin approval to add passkey</button><button class="secondary btn btn-subtle-neutral" onclick="checkPasskeyRecovery()">Check recovery approval</button></div>
 <div class="hidden" id="passkeyRecoveryPanel" style="margin-top:12px">
-<p class="muted">This one-time QR request expires in five minutes. Show it only to the authorised administrator. Approval only authorises passkey registration; it does not reveal or decrypt study data.</p>
+<p class="muted">Your one-time approval request expires in five minutes. Show this QR or token only to the authorised administrator. After approval, return here and check the request status, then choose “Register approved passkey”. Approval authorises registration only; it does not reveal or decrypt your study data.</p>
 <div id="passkeyRecoveryQr" style="background:#fff;padding:12px;display:inline-block"></div>
 <p><code id="passkeyRecoveryTokenText"></code></p>
 <div aria-live="polite" class="muted" id="passkeyRecoveryStatus" role="status"></div>
@@ -3158,6 +3170,20 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div aria-hidden="true" class="admin-hero-mark">✦</div>
 </div>
+<section class="admin-dashboard-home" aria-label="Administration dashboard">
+  <div class="admin-dashboard-heading"><div><span class="admin-section-tag">ADMIN DASHBOARD</span><h3>Administration workspace</h3><p>Choose a feature to open its controls. Each tool is accessible from this dashboard.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="adminGoTo('adminOperationsCard')">System overview</button></div>
+  <div class="admin-feature-grid">
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminOperationsCard')"><span class="admin-feature-icon">◫</span><span><strong>System overview</strong><small>Database, PYQ repository and mock activity</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminStudentToolsAnchor')"><span class="admin-feature-icon">♙</span><span><strong>Student management</strong><small>Daily MCQ reset and student-specific controls</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminQuestionBankAnchor')"><span class="admin-feature-icon">▤</span><span><strong>Question bank &amp; PYQs</strong><small>Authentic PYQ repository and manual import</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminExaminationAnchor')"><span class="admin-feature-icon">▣</span><span><strong>Examinations &amp; milestones</strong><small>Important dates and mock operations</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('geminiAdminLogsCard')"><span class="admin-feature-icon">✦</span><span><strong>AI generation activity</strong><small>Gemini generation and delivery logs</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminPasskeySettingsCard')"><span class="admin-feature-icon">⌑</span><span><strong>Security &amp; passkeys</strong><small>Review additional passkey approval requests</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('migrationPreflightCard')"><span class="admin-feature-icon">⛨</span><span><strong>Security diagnostics</strong><small>Encryption and storage checks</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminCommunicationAnchor')"><span class="admin-feature-icon">◉</span><span><strong>Communications</strong><small>Telegram reminders and delivery schedule</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminMasterPlanAnchor')"><span class="admin-feature-icon">☷</span><span><strong>Academic structure</strong><small>Shared syllabus and 108-day plan</small></span><span class="admin-feature-arrow">›</span></button>
+  </div>
+</section>
 <nav class="admin-command-nav" aria-label="Admin command centre sections">
   <a href="#adminOperationsCard"><span>01</span> Overview</a>
   <a href="#geminiAdminLogsCard"><span>02</span> AI activity</a>
@@ -3184,6 +3210,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   <div class="notice" id="adminOperationsStatus" role="status" aria-live="polite" style="margin-top:12px">Refresh to check database structure, PYQ counts and mock activity.</div>
   <pre id="adminOperationsReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto"></pre>
   <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px">
+    <span id="adminQuestionBankAnchor" class="admin-jump-anchor"></span>
     <h4 style="margin:0 0 6px">Drive PYQ import — manual only</h4>
     <p class="muted" style="margin:0 0 10px">The folder is not scanned during dashboard refresh. Import reads source files and appends validated questions; it does not edit or delete Drive files.</p>
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminPyqImport()">Review and start read-only Drive import</button>
@@ -3199,6 +3226,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="notice" id="geminiAdminLogsStatus" role="status" aria-live="polite" style="margin-top:12px">Open this section or refresh to load recent logs.</div>
 <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Plan date</th><th>Event</th><th>Status</th><th>Questions</th><th>HTTP</th><th>Duration</th><th>Details</th><th>Gemini model used</th></tr></thead><tbody id="geminiAdminLogsRows"><tr><td colspan="9">No logs loaded.</td></tr></tbody></table></div>
 </section>
+<span id="adminStudentToolsAnchor" class="admin-jump-anchor"></span>
 <section class="card" id="adminDailyMcqResetCard" style="margin:16px 0;border:1px solid #d7a35a">
   <div class="topline"><div><h3 style="margin:0">Reset a student’s daily MCQ completion</h3><p class="muted" style="margin:5px 0 0">Admin-only. Clears only the selected student’s 10-question claims for the selected planner bank. The 40 shared questions and other students’ progress remain untouched.</p></div><span class="admin-section-tag gold">ADMIN RESET</span></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px">
@@ -3214,8 +3242,8 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <span class="admin-section-tag">STUDENT 1 · ADMIN ONLY</span>
 </div>
 <div class="card" id="adminPasskeySettingsCard" style="margin:16px 0">
-<h3>Passkey recovery approvals</h3>
-<p class="muted">Scan or paste a student's one-time recovery QR token. Verify the student's identity independently before approving. Approval authorises passkey registration; it does not decrypt or disclose study records.</p>
+<h3>Additional passkey approval queue</h3>
+<p class="muted">Students use Profile &amp; Settings → Passkey devices → “Request admin approval to add passkey”. Scan or paste their one-time QR token, verify identity independently, then approve. Approval permits one additional passkey registration; it never decrypts or discloses study records.</p>
 <div class="hidden" id="adminPasskeyRecovery" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
 <h4>Administrator recovery approvals</h4>
 <p class="muted">Scan the student's one-time QR, or paste its token. Confirm the student identity before approving.</p>
@@ -3249,7 +3277,8 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div><div class="admin-eyebrow dark">01 / COMMUNICATION</div><h2>Notification controls</h2><p>Configure when the study group receives reminders.</p></div>
 <span class="admin-section-tag">TELEGRAM</span>
 </div>
-<div class="card admin-card">
+<span id="adminCommunicationAnchor" class="admin-jump-anchor"></span>
+<div class="card admin-card" id="adminCommunicationCard">
 <div class="notice admin-status" id="adminStatus">Loading admin settings…</div>
 <div class="admin-reminder-grid">
 <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◷</span><span class="admin-tile-type">DAILY</span></div><h3>Daily study checklist</h3><label class="checkline admin-check"><input id="sDailyEnabled" type="checkbox"/> Enabled</label><label>Delivery time · IST</label><input aria-label="Delivery time · IST" id="sDailyTime" type="time" value="07:00"/></div>
@@ -3265,6 +3294,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div><div class="admin-eyebrow dark">02 / EXAM MILESTONES</div><h2>Prelims application dates</h2><p>Add official application and examination milestones to the shared study calendar. These dates do not alter the 108-day plan.</p></div>
 <span class="admin-section-tag gold">ADMIN EDITABLE</span>
 </div>
+<span id="adminExaminationAnchor" class="admin-jump-anchor"></span>
 <div class="card admin-card" id="adminImportantDatesCard">
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
 <div><label for="importantDateTitle">Event title</label><input class="form-control" id="importantDateTitle" maxlength="120" placeholder="e.g. UPSC Prelims application opens"/></div>
@@ -3280,7 +3310,8 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div><div class="admin-eyebrow dark">02 / ACADEMIC STRUCTURE</div><h2>Shared master plan</h2><p>Changes here update the common syllabus and schedule for both students.</p></div>
 <span class="admin-section-tag gold">ADMIN EDITABLE</span>
 </div>
-<div class="card admin-card admin-master-card">
+<span id="adminMasterPlanAnchor" class="admin-jump-anchor"></span>
+<div class="card admin-card admin-master-card" id="adminMasterPlanCard">
 <div class="admin-master-intro"><div><h3>Master syllabus &amp; preparation phases</h3><p>Each student's completion history remains separate. Updating the master syllabus does not delete historical progress.</p></div><span class="admin-lock">⌑   Shared structure</span></div>
 <section aria-labelledby="adminJsonImportTitle" class="admin-json-import" style="margin:18px 0;padding:17px;border:1px solid #dfe9e3;border-radius:14px;background:#f8fbf9">
 <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
@@ -4018,10 +4049,10 @@ async function startPasskeyRecovery(){
     const QRRenderer=await ensureQrRenderer();
     const canvas=document.createElement('canvas');host.appendChild(canvas);
     new QRRenderer({element:canvas,value:activeRecoveryToken,size:220,level:'H'});
-    status.textContent='Recovery request created. It expires in five minutes. Ask the authorised administrator to scan and approve it.';
+    status.textContent='Approval request created. It expires in five minutes. Ask the authorised administrator to scan and approve it. Your existing passkey remains active.';
   }catch(e){status.textContent=e.message||'Could not create recovery request.';}
 }
-async function checkPasskeyRecovery(){const el=document.getElementById('passkeyRecoveryStatus');if(!activeRecoveryToken){el.textContent='Create a recovery QR request first.';return;}try{const r=await gas('getPasskeyRecoveryStatus',{token:activeRecoveryToken});el.textContent=r.status==='APPROVED'?'Approved. Register the replacement/additional passkey now; approval is single-use.':r.status==='PENDING'?'Awaiting administrator approval.':`Recovery request status: ${r.status}. Create a new request if expired.`;}catch(e){el.textContent=e.message;}}
+async function checkPasskeyRecovery(){const el=document.getElementById('passkeyRecoveryStatus');if(!activeRecoveryToken){el.textContent='Create a recovery QR request first.';return;}try{const r=await gas('getPasskeyRecoveryStatus',{token:activeRecoveryToken});el.textContent=r.status==='APPROVED'?'Approved. Select “Register approved passkey” to add this device. Approval is single-use.':r.status==='PENDING'?'Awaiting administrator approval. Your current passkey remains active.':`Request status: ${r.status}. Create a new request if it has expired.`;}catch(e){el.textContent=e.message;}}
 async function loadPasskeyDevices(){const host=document.getElementById('passkeyDeviceList');try{const r=await gas('listPasskeys');host.innerHTML='';const items=r.credentials||[];if(!items.length){host.textContent='No passkeys registered.';return;}items.forEach((c,i)=>{const row=document.createElement('div');row.className='entry';const label=document.createElement('span');label.textContent=`Device ${i+1} · ${c.deviceType||'passkey'} · ${c.backedUp?'synced':'device-bound'}`;const btn=document.createElement('button');btn.className='btn btn-danger';btn.textContent='Revoke';btn.onclick=()=>revokePasskeyDevice(c.credentialId,btn);row.append(label,btn);host.appendChild(row);});}catch(e){host.textContent=e.message||'Could not load passkeys.';}}
 async function revokePasskeyDevice(id,button){if(!cryptoKey)return alert('Unlock records with another registered passkey before revoking a device.');if(!confirm('Revoke this passkey and delete its encrypted study-key wrapper? This device will no longer unlock records.'))return;button.disabled=true;try{await gas('revokePasskey',{credentialId:id});await loadPasskeyDevices();document.getElementById('passkeySetupStatus').textContent='Passkey revoked. Its encrypted key wrapper was deleted.';}catch(e){button.disabled=false;alert(e.message||'Could not revoke passkey.');}}
 async function loadRecoveryRequests(){const host=document.getElementById('adminRecoveryRequests');if(!window.isAdmin){host.textContent='Administrator access only.';return;}try{const r=await gas('listPasskeyRecoveryRequests');host.textContent=(r.requests||[]).length?`${r.requests.length} pending request(s). Verify the student's identity out-of-band before approving.`:'No pending recovery requests.';}catch(e){host.textContent=e.message;}}
@@ -8302,5 +8333,69 @@ body.is-authenticated #workspace .dashboard-reference .ref-card h3 {margin-top:0
 }
 </style>
 
+
+<script id="v236-render-recovery">
+(function(){
+  'use strict';
+  function recover(){
+    var body=document.body;
+    var login=document.getElementById('loginCard');
+    var signed=document.getElementById('signedIn');
+    if(!body||!login||!signed)return;
+    var authenticated=body.classList.contains('is-authenticated');
+    if(!authenticated){
+      body.classList.add('login-screen');
+      body.classList.remove('study-locked');
+      login.hidden=false;
+      login.inert=false;
+      login.classList.remove('hidden');
+      login.setAttribute('aria-hidden','false');
+      signed.hidden=true;
+      signed.inert=true;
+      signed.classList.add('hidden');
+      signed.setAttribute('aria-hidden','true');
+      // The login card is the safe, non-sensitive recovery surface.
+      if(getComputedStyle(login).display==='none'){
+        login.style.setProperty('display','grid','important');
+        login.style.setProperty('visibility','visible','important');
+        login.style.setProperty('opacity','1','important');
+      }
+      document.documentElement.setAttribute('data-render-recovery','login-fallback');
+    } else if(body.classList.contains('study-locked')){
+      signed.hidden=false;
+      signed.inert=false;
+      signed.classList.remove('hidden');
+      signed.setAttribute('aria-hidden','false');
+      var unlock=document.getElementById('unlockCard');
+      if(unlock){
+        unlock.hidden=false;
+        unlock.style.setProperty('display','block','important');
+        unlock.style.setProperty('visibility','visible','important');
+      }
+      document.documentElement.setAttribute('data-render-recovery','unlock-fallback');
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',recover,{once:true});
+  else recover();
+  // Recover only a blank unauthenticated shell; never reveal protected workspace data.
+  window.setTimeout(recover,1200);
+  window.setTimeout(function(){
+    var body=document.body;
+    if(body&&!body.classList.contains('is-authenticated'))recover();
+  },4500);
+  window.addEventListener('pageshow',function(){window.setTimeout(recover,0);});
+})();
+</script>
+<script>
+function adminGoTo(targetId){
+  if(!window.isAdmin){return;}
+  const target=document.getElementById(targetId);
+  if(!target)return;
+  target.scrollIntoView({behavior:'smooth',block:'start'});
+  target.classList.remove('admin-feature-target');
+  requestAnimationFrame(()=>target.classList.add('admin-feature-target'));
+  window.setTimeout(()=>target.classList.remove('admin-feature-target'),1500);
+}
+</script>
 </body>
 </html>

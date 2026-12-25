@@ -1,0 +1,36 @@
+/*
+ * v236 render recovery.
+ * Final, narrowly scoped visibility contract:
+ * - logged-out visitors always see the sign-in surface;
+ * - authenticated, locked visitors see only the unlock surface;
+ * - authenticated workspace visibility remains owned by the auth controller.
+ */
+html,body{min-height:100%;background:#f4f7fb}
+body.login-screen #loginCard:not([hidden]){
+  display:grid!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:relative!important;
+  z-index:1!important;
+}
+body.login-screen #loginCard:not([hidden]) .login-story,
+body.login-screen #loginCard:not([hidden]) .login-access{
+  visibility:visible!important;
+  opacity:1!important;
+}
+body.login-screen #signedIn{display:none!important}
+body.is-authenticated #loginCard{display:none!important}
+body.is-authenticated.study-locked #signedIn:not([hidden]){
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+body.is-authenticated.study-locked #unlockCard{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+body.is-authenticated:not(.study-locked) #workspace:not(.hidden){
+  visibility:visible!important;
+  opacity:1!important;
+}

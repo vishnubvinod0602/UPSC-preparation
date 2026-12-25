@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const css=fs.readFileSync(new URL('../public/dashdark/upsc-v236-render-recovery.css',import.meta.url),'utf8');
+const sw=fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+assert.match(html,/upsc-v236-render-recovery\.css\?v=236/);
+assert.match(html,/id="v236-render-recovery"/);
+assert.match(html,/document\.documentElement\.setAttribute\('data-render-recovery'/);
+assert.match(css,/body\.login-screen #loginCard:not\(\[hidden\]\)/);
+assert.match(css,/body\.is-authenticated #loginCard/);
+assert.match(css,/body\.is-authenticated\.study-locked #unlockCard/);
+assert.match(sw,/upsc-studio-shell-v237/);
+assert.match(sw,/upsc-v236-render-recovery\.css\?v=236/);
+console.log('v236 render recovery checks passed.');
