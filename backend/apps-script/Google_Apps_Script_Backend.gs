@@ -2421,12 +2421,162 @@ function auditCsePrelimsStoredContent_(user) {
   return report;
 }
 
+
+
+/* AUTHENTIC PYQ REPOSITORY + DETERMINISTIC MOCK ENGINE (v232)
+ * Drive is read-only. Import runs only after an administrator explicitly
+ * invokes syncPyqDriveRepository. Supported source files are JSON exports with
+ * {"questions":[{id,paper,year,subject,topic,question,options,answer,explanation?,source?}]}.
+ * No AI calls are made by these functions. Existing EncryptedRecords are untouched.
+ */
+const PYQ_DRIVE_FOLDER_ID_ = "16gly0KZXDEk67xD9kJLjOxOXx3Ch8vKu";
+const PYQ_REPOSITORY_SHEET_ = "PYQRepositoryV1";
+const PYQ_MOCKS_SHEET_ = "PYQMockAttemptsV1";
+const PYQ_REPO_HEADERS_ = ["QuestionId","Paper","Year","Subject","Topic","QuestionJSON","SourceFileId","SourceFileName","ImportedAt","Active"];
+const PYQ_MOCK_HEADERS_ = ["AttemptId","OwnerId","Paper","StartedAt","SubmittedAt","QuestionIdsJSON","AnswersJSON","ResultJSON"];
+function pyqEnsureSheet_(name, headers) {
+  const ss=getDatabase(); let sh=ss.getSheetByName(name);
+  if(!sh){sh=ss.insertSheet(name);sh.appendRow(headers);}
+  if(sh.getLastRow()===0)sh.appendRow(headers);
+  return sh;
+}
+function pyqText_(v,max){const s=String(v==null?"":v).trim();if(!s||s.length>max)throw new Error("Invalid PYQ field.");return s;}
+function pyqValidateQuestion_(q){
+  if(!q||typeof q!=="object")throw new Error("Invalid question object.");
+  const id=pyqText_(q.id,120),paper=String(q.paper||"GS").toUpperCase();
+  if(!["GS","CSAT"].includes(paper))throw new Error("Paper must be GS or CSAT.");
+  const year=Number(q.year);if(!Number.isInteger(year)||year<1995||year>2027)throw new Error("Invalid PYQ year.");
+  const question=pyqText_(q.question,12000),subject=pyqText_(q.subject||"Unclassified",120),topic=pyqText_(q.topic||"Unclassified",180);
+  if(!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>typeof x!=="string"||!x.trim()||x.length>2000))throw new Error("Each PYQ must have exactly four text options.");
+  const answer=String(q.answer||"").toUpperCase();if(!["A","B","C","D"].includes(answer))throw new Error("Answer must be A, B, C or D.");
+  return {id,paper,year,subject,topic,question,options:q.options.map(x=>String(x).trim()),answer,explanation:String(q.explanation||"").slice(0,5000),source:String(q.source||"").slice(0,500)};
+}
+function syncPyqDriveRepository_(user,args){
+  requireAdmin_(user); const requested=String(args[0]&&args[0].folderId||PYQ_DRIVE_FOLDER_ID_);
+  if(requested!==PYQ_DRIVE_FOLDER_ID_)throw new Error("Only the configured PYQ source folder is permitted.");
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error("Another PYQ import or submission is running. Please retry shortly.");
+  try{
+    const folder=DriveApp.getFolderById(PYQ_DRIVE_FOLDER_ID_);
+    const sh=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_);
+    const existing=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,10).getValues():[];
+    const seen=new Set(existing.map(r=>String(r[0])));
+    let scanned=0,added=0,skipped=0,errors=[],pending=[];
+    const files=folder.getFiles();
+    while(files.hasNext()){
+      const f=files.next();scanned++;
+      if(f.getMimeType()!==MimeType.PLAIN_TEXT&&f.getName().toLowerCase().slice(-5)!==".json"){skipped++;continue;}
+      try{
+        const parsed=JSON.parse(f.getBlob().getDataAsString("UTF-8"));
+        const list=Array.isArray(parsed)?parsed:parsed.questions;
+        if(!Array.isArray(list))throw new Error("Expected a questions array.");
+        const fileRows=[],fileIds=new Set();
+        list.forEach(raw=>{
+          const q=pyqValidateQuestion_(raw);
+          if(seen.has(q.id)||fileIds.has(q.id)){skipped++;return;}
+          fileIds.add(q.id);
+          fileRows.push([q.id,q.paper,q.year,q.subject,q.topic,JSON.stringify(q),f.getId(),f.getName(),new Date().toISOString(),true]);
+        });
+        // A source file is committed only after every question in it validates.
+        pending=pending.concat(fileRows);fileIds.forEach(id=>seen.add(id));added+=fileRows.length;
+      }catch(e){errors.push({file:f.getName(),error:String(e.message||e).slice(0,180)});}
+    }
+    if(pending.length){
+      const first=sh.getLastRow()+1;
+      sh.getRange(first,1,pending.length,PYQ_REPO_HEADERS_.length).setValues(pending);
+    }
+    return {ok:true,readOnly:true,folderId:PYQ_DRIVE_FOLDER_ID_,scanned,added,skipped,errors:errors.slice(0,30),repositoryCount:Math.max(0,sh.getLastRow()-1)};
+  }finally{lock.releaseLock();}
+}
+function getPyqRepositoryStatus_(user){const sh=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_);const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,10).getValues():[];return {ok:true,repositoryCount:rows.filter(r=>r[9]===true||String(r[9]).toLowerCase()==="true").length,gsCount:rows.filter(r=>String(r[1])==="GS"&&(r[9]===true||String(r[9]).toLowerCase()==="true")).length,csatCount:rows.filter(r=>String(r[1])==="CSAT"&&(r[9]===true||String(r[9]).toLowerCase()==="true")).length,sourceFolderConfigured:true,driveScanned:false};}
+function createPyqMock_(user,args){
+  const req=args[0]||{},paper=String(req.paper||"GS").toUpperCase();
+  if(!["GS","CSAT"].includes(paper))throw new Error("Paper must be GS or CSAT.");
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error("The mock service is busy. Please retry.");
+  try{
+    const count=paper==="GS"?100:80,durationMinutes=120;
+    const sh=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_),last=sh.getLastRow();
+    if(last<2)throw new Error("PYQ repository is empty. An administrator must import the authorised source files first.");
+    const rows=sh.getRange(2,1,last-1,10).getValues().filter(r=>String(r[1])===paper&&(r[9]===true||String(r[9]).toLowerCase()==="true"));
+    if(rows.length<count)throw new Error("Insufficient authentic "+paper+" PYQs: "+rows.length+" available; "+count+" required. No generated questions will be substituted.");
+    const pool=rows.slice();
+    for(let i=pool.length-1;i>0;i--){const n=parseInt(Utilities.getUuid().replace(/-/g,"").slice(0,8),16)%(i+1);[pool[i],pool[n]]=[pool[n],pool[i]];}
+    const chosen=pool.slice(0,count),id=Utilities.getUuid(),started=Date.now(),mockSh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_);
+    mockSh.appendRow([id,String(user.id),paper,new Date(started).toISOString(),"",JSON.stringify(chosen.map(r=>String(r[0]))),"",""]);
+    const questions=chosen.map(r=>{const q=JSON.parse(r[5]);return {id:q.id,year:q.year,subject:q.subject,topic:q.topic,question:q.question,options:q.options};});
+    return {ok:true,attemptId:id,paper,total:count,startedAt:started,deadlineAt:started+durationMinutes*60000,durationMinutes,marking:paper==="GS"?{correct:2,incorrect:-2/3,unattempted:0}:{correct:2.5,incorrect:-5/6,unattempted:0},questions};
+  }finally{lock.releaseLock();}
+}
+function submitPyqMock_(user,args){
+  const req=args[0]||{},id=pyqText_(req.attemptId,80),answers=req.answers||{};
+  if(!answers||typeof answers!=="object"||Array.isArray(answers))throw new Error("Answers must be an object.");
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))throw new Error("The mock service is busy. Please retry.");
+  try{
+    const sh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_),last=sh.getLastRow();
+    if(last<2)throw new Error("Mock attempt not found.");
+    const rows=sh.getRange(2,1,last-1,8).getValues(),idx=rows.findIndex(r=>String(r[0])===id);
+    if(idx<0)throw new Error("Mock attempt not found.");
+    const row=rows[idx];
+    if(String(row[1])!==String(user.id))throw new Error("This mock belongs to another student.");
+    if(String(row[4])||String(row[7])==="SUBMITTED")throw new Error("This mock has already been submitted.");
+    const started=Date.parse(row[3]),durationMs=120*60000;
+    if(!Number.isFinite(started))throw new Error("Invalid mock start time; contact support.");
+    if(Date.now()>started+durationMs+30000)throw new Error("The examination time has expired. Your answers can no longer be submitted.");
+    const ids=JSON.parse(row[5]);
+    const allowed=new Set(ids);
+    Object.keys(answers).forEach(k=>{if(!allowed.has(k))throw new Error("Unexpected question ID in submitted answers.");const v=String(answers[k]).toUpperCase();if(!["A","B","C","D"].includes(v))throw new Error("Invalid answer option.");});
+    const repo=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_),all=repo.getLastRow()>1?repo.getRange(2,1,repo.getLastRow()-1,10).getValues():[];
+    const map=new Map(all.map(r=>[String(r[0]),JSON.parse(r[5])]));
+    const paper=String(row[2]),correctMark=paper==="GS"?2:2.5,wrongMark=paper==="GS"?-2/3:-5/6;
+    let correct=0,wrong=0,unattempted=0;const topics={};
+    ids.forEach(qid=>{
+      const q=map.get(qid);if(!q||q.paper!==paper)throw new Error("A source question is missing or mismatched; submission was not saved.");
+      const a=String(answers[qid]||"").toUpperCase();let result="unattempted";
+      if(!a)unattempted++;else if(a===q.answer){correct++;result="correct";}else{wrong++;result="wrong";}
+      const t=q.topic||"Unclassified";topics[t]=topics[t]||{correct:0,wrong:0,unattempted:0};topics[t][result]++;
+    });
+    const score=correct*correctMark+wrong*wrongMark,result={total:ids.length,correct,wrong,unattempted,score:Number(score.toFixed(2)),maxMarks:ids.length*correctMark,accuracy:correct+wrong?Number((correct/(correct+wrong)*100).toFixed(1)):0,topicBreakdown:topics};
+    sh.getRange(idx+2,5,1,4).setValues([[new Date().toISOString(),JSON.stringify(answers),JSON.stringify(result),"SUBMITTED"]]);
+    return {ok:true,result};
+  }finally{lock.releaseLock();}
+}
+function getPyqMockHistory_(user){const sh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_),last=sh.getLastRow();const rows=last>1?sh.getRange(2,1,last-1,8).getValues():[];return {ok:true,attempts:rows.filter(r=>String(r[1])===String(user.id)&&String(r[7])==="SUBMITTED").map(r=>({attemptId:r[0],paper:r[2],startedAt:r[3],submittedAt:r[4],result:JSON.parse(r[6]||"{}") }))};}
+
+
+function getAdminOperationsOverview_(user){
+  requireAdmin_(user);
+  const ss=getDatabase();
+  const sheetSummary={};
+  [RECORDS_SHEET,META_SHEET,SENT_SHEET,PASSKEY_SHEET,PYQ_REPOSITORY_SHEET_,PYQ_MOCKS_SHEET_].forEach(name=>{
+    const sh=ss.getSheetByName(name);
+    sheetSummary[name]={exists:!!sh,lastRow:sh?sh.getLastRow():0,dataRows:sh?Math.max(0,sh.getLastRow()-1):0};
+  });
+  const pyq=getPyqRepositoryStatus_(user);
+  const mockSheet=ss.getSheetByName(PYQ_MOCKS_SHEET_);
+  let submitted=0,active=0;
+  if(mockSheet&&mockSheet.getLastRow()>1){
+    const rows=mockSheet.getRange(2,1,mockSheet.getLastRow()-1,8).getValues();
+    rows.forEach(r=>{if(String(r[4]||"").trim())submitted++;else active++;});
+  }
+  return {ok:true,generatedAt:new Date().toISOString(),timezone:Session.getScriptTimeZone(),
+    sheets:sheetSummary,pyq:{repositoryCount:pyq.repositoryCount,gsCount:pyq.gsCount,csatCount:pyq.csatCount,driveScanned:false},
+    mocks:{submitted,active},drive:{folderConfigured:!!PYQ_DRIVE_FOLDER_ID_,scanned:false,mode:"read-only-on-explicit-admin-import"}};
+}
+
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
+  if(action==="getAdminOperationsOverview")return getAdminOperationsOverview_(getUser(data));
   if(action==="getSchedule")return {ok:true,schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE"))};
   if(action==="getTelegramDailyPlan")return getTelegramDailyPlan_(args);
   if(action==="auditCsePrelimsStoredContent")return auditCsePrelimsStoredContent_(getUser(data));
+  if(action==="getPyqRepositoryStatus")return getPyqRepositoryStatus_(getUser(data));
+  if(action==="syncPyqDriveRepository")return syncPyqDriveRepository_(getUser(data),args);
+  if(action==="createPyqMock")return createPyqMock_(getUser(data),args);
+  if(action==="submitPyqMock")return submitPyqMock_(getUser(data),args);
+  if(action==="getPyqMockHistory")return getPyqMockHistory_(getUser(data));
   if(action==="getNextTelegramDailyPlan")return getNextTelegramDailyPlan_(args);
   if(action==="getTelegramDailyMcqStatus")return getTelegramDailyMcqStatus_(getUser(data),args);
   if(action==="setTelegramDailyMcqCompletion")return setTelegramDailyMcqCompletion_(getUser(data),args);

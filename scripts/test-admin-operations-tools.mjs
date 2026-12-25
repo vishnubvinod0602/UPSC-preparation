@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+const api=fs.readFileSync(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');
+assert.match(html,/id="adminOperationsCard"/);
+assert.match(html,/function refreshAdminOperations\(\)/);
+assert.match(html,/function runAdminStorageDiagnostic\(\)/);
+assert.match(html,/function runAdminPyqImport\(\)/);
+assert.match(html,/confirm\('Start a read-only scan/);
+assert.match(gas,/function getAdminOperationsOverview_\(user\)/);
+assert.match(gas,/requireAdmin_\(user\)/);
+assert.match(gas,/if\(action==="getAdminOperationsOverview"\)/);
+assert.match(api,/action === "getAdminOperationsOverview"/);
+assert.match(api,/const admin = await requireAdmin\(event\)/);
+assert.match(gas,/driveScanned:false/);
+console.log('Admin operations tools checks passed.');

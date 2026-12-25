@@ -770,25 +770,40 @@ async function handler(event) {
 
     if (action === "getDailyCsatConceptBatch" || action === "generateDailyCsatSet") {
       const request = args[0] || {};
-      const date = String(request.date || "");
-      const day = Number(request.day);
+      const date = String(request.date || currentIndiaIsoDate());
+      const requestedDay = Number(request.day) || 0;
       const revisionDate = currentIndiaIsoDate();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isInteger(day) || day < 1 || day > 108) throw new Error("A valid CSAT planner date and day are required.");
-      // Never trust the browser's miniMode, subject, or focus. Resolve the
-      // authoritative planner row for this date and derive the bank mode here.
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (requestedDay && (!Number.isInteger(requestedDay) || requestedDay < 1 || requestedDay > 108))) throw new Error("A valid CSAT planner date is required; planner day is optional.");
+      // Never trust the browser's miniMode, subject, focus, or inferred day.
+      // Resolve the authoritative planner row for this date and derive both
+      // the actual day number and full/mini bank mode on the server.
       const planner = await appsScript("getTelegramDailyPlan", [date], user);
       const plan = planner?.item;
-      if (!plan || Number(plan.day) !== day || String(plan.date || date) !== date || !String(plan.subject || "").trim() || !String(plan.focus || "").trim()) {
+      const day = Number(plan?.day);
+      if (!plan || !Number.isInteger(day) || day < 1 || day > 108 || (requestedDay && day !== requestedDay) || String(plan.date || date) !== date || !String(plan.subject || "").trim() || !String(plan.focus || "").trim()) {
         throw new Error("The selected date does not have a matching published planner entry. Refresh the planner and try again.");
       }
       const context = { date, day, revisionDate, subject:String(plan.subject), focus:String(plan.focus), phase:String(plan.phase||""), requestId:String(request.requestId||""), bankMode:csatBankMode(plan) };
       const expectedTotal = context.bankMode === "mini" ? 4 : 40;
       const batch = await appsScript("readDailyCsatBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared CSAT question bank.");
-      if (batch.ready !== true) return json(200, { ok:true, ready:false, date, day, bankCount:Number(batch.bankCount)||0, total:expectedTotal, remaining:Math.max(0,expectedTotal-(Number(batch.bankCount)||0)*(context.bankMode==="mini"?4:10)), message:batch.message||"The shared CSAT bank is being prepared. Please retry shortly; student requests never call Gemini." });
+      if (batch.ready !== true) return json(200, { ok:true, ready:false, date, day, miniMode:context.bankMode==="mini", bankMode:context.bankMode, bankCount:Number(batch.bankCount)||0, total:expectedTotal, remaining:Math.max(0,expectedTotal-(Number(batch.bankCount)||0)*(context.bankMode==="mini"?4:10)), message:batch.message||"The shared CSAT bank is being prepared. Please retry shortly; student requests never call Gemini." });
       const challenge=batch.challenge||{};
       return json(200, { ok:true, ready:true, date, day, plannerDay:day, conceptTitle:challenge.conceptTitle, currentAffairsConcept:challenge.currentAffairsConcept, passages:challenge.passages, questions:challenge.questions, sources:challenge.sources, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs · PIB-grounded current-affairs context", subject:context.subject, focus:context.focus, bankId:batch.bankId, setNumber:batch.setNumber, cycleSetNumber:batch.cycleSetNumber, cycleNumber:batch.cycleNumber, completed:batch.completed, remaining:batch.remaining, total:expectedTotal, miniMode:context.bankMode==="mini" });
     }
+
+    if (action === "getAdminOperationsOverview") {
+      const admin = await requireAdmin(event);
+      return json(200, await appsScript("getAdminOperationsOverview", [], admin));
+    }
+    if (action === "getPyqRepositoryStatus") return json(200, await appsScript("getPyqRepositoryStatus", [], user));
+    if (action === "syncPyqDriveRepository") {
+      if (!user.isAdmin) throw new Error("Administrator access only.");
+      return json(200, await appsScript("syncPyqDriveRepository", [args[0] || {}], user));
+    }
+    if (action === "createPyqMock") return json(200, await appsScript("createPyqMock", [args[0] || {}], user));
+    if (action === "submitPyqMock") return json(200, await appsScript("submitPyqMock", [args[0] || {}], user));
+    if (action === "getPyqMockHistory") return json(200, await appsScript("getPyqMockHistory", [], user));
 
     if (action === "resetDailyMcqProgress") {
       const admin = await requireAdmin(event);

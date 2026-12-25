@@ -2382,6 +2382,8 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 }
 </style>
 <link href="/dashdark/upsc-approved-design.css?v=193" rel="stylesheet"/>
+<link href="/dashdark/upsc-v229-responsive-quality.css?v=231" rel="stylesheet"/>
+<link rel="stylesheet" href="/dashdark/upsc-admin-command-centre-v235.css?v=235">
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -2425,8 +2427,8 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
     return new Promise(function(resolve){queue.push({message:String(message||''),title:title||'Please confirm',confirm:true,confirmLabel:confirmLabel||'Continue',cancelLabel:cancelLabel||'Cancel',resolve:resolve});show();});
   };
   window.alert=function(message){notify(message,'Message');};
-  window.addEventListener('error',function(e){if(e&&e.message)notify(e.message,'Unexpected website error',e.filename?e.filename+':'+(e.lineno||'')+(e.colno?':'+e.colno:''):'');});
-  window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,msg=r&&(r.message||r);notify(msg||'An asynchronous operation failed.','Unexpected website error',r&&r.stack?r.stack:'');});
+  window.addEventListener('error',function(e){if(e&&e.message)notify(e.message,'Unexpected website error',e.error&&e.error.stack?e.error.stack:(e.filename?e.filename+':'+(e.lineno||'')+(e.colno?':'+e.colno:''):'The browser did not expose a script source location. Check Admin operational logs for the captured diagnostic.'));});
+  window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,msg=r&&(r.message||r);notify(msg||'An asynchronous operation failed.','Unexpected website error',r&&r.stack?r.stack:'The browser did not expose a rejection stack. Check Admin operational logs for the captured diagnostic.');});
   var originalShow=show;
   // Resolve each queued confirmation when its own dialog is dismissed.
   var rawClose=close;
@@ -2886,9 +2888,9 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <p class="muted">Target: 30 minutes every day throughout the preparation period, including the full-length test phase.</p>
 <div class="card" id="csatTimedPractice" style="border:1px solid #d9e5f4;background:#f8fbff;margin:14px 0">
   <div class="topline" style="align-items:center;gap:12px;flex-wrap:wrap"><div><span class="section-kicker">30-MINUTE DAILY CHALLENGE</span><h3 style="margin:4px 0">UPSC CSAT timed practice</h3></div><span class="pill badge" id="csatTimedTimer" aria-live="off">30:00</span></div>
-  <p class="muted">Two current-affairs-linked reading passages with one question each · 5 logical reasoning questions · 3 quantitative aptitude questions. Ten questions in 30 minutes.</p>
-  <p class="muted">Questions are AI-generated in the style of UPSC CSAT previous-year questions; they are not presented as verbatim official PYQs.</p>
-  <div class="actions"><button class="btn btn-primary" id="csatTimedStart" onclick="startDailyCsatChallenge()" type="button">Generate today's 30-minute · 10-question set</button><button class="btn btn-subtle-neutral" id="csatTimedSubmit" onclick="submitDailyCsatChallenge(false)" type="button" disabled>Submit answers</button></div>
+  <p class="muted" id="csatTimedDescription">Question count and category mix follow the published Daily Planner: CSAT concept days provide 10-question sets; other planner days provide a 4-question CSAT follow-up.</p>
+  <p class="muted">Questions are AI-generated in the style of UPSC CSAT previous-year questions; they are not presented as verbatim official PYQs. The complete shared bank is prepared in the background; this button retrieves your next set.</p>
+  <div class="actions"><button class="btn btn-primary" id="csatTimedStart" onclick="startDailyCsatChallenge()" type="button">Start today's CSAT practice</button><button class="btn btn-subtle-neutral" id="csatTimedSubmit" onclick="submitDailyCsatChallenge(false)" type="button" disabled>Submit answers</button></div>
   <div id="csatTimedStatus" class="muted" role="status" aria-live="polite"></div>
   <div id="csatTimedWorkspace"></div>
 </div>
@@ -2921,6 +2923,13 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <label>Topic / chapter</label><input aria-label="Topic / chapter" class="form-control" id="qTopic" placeholder="Topic or chapter"/>
 <label>Notes / mistakes to revisit</label><textarea aria-label="Notes / mistakes to revisit" class="form-control" id="qNotes"></textarea>
 <div class="actions"><button class="btn btn-primary" onclick="savePyq()">Save PYQ progress</button></div><div class="muted" id="pyqStatus"></div>
+</div>
+<div class="card" id="authenticPyqEngine">
+<h2>Authentic PYQ repository &amp; full-length mock engine</h2>
+<p class="muted">Mocks use only questions imported from the authorised Google Drive source. No AI-generated question is substituted. Drive import is read-only and starts only when an administrator explicitly runs it.</p>
+<div class="two"><div><label>Mock paper</label><select id="repoMockPaper" class="form-control"><option value="GS">GS Paper I · 100 questions</option><option value="CSAT">CSAT Paper II · 80 questions</option></select></div><div><label>Repository status</label><div id="pyqRepositoryStatus" class="notice">Not checked yet.</div></div></div>
+<div class="actions"><button class="btn btn-secondary" onclick="refreshPyqRepositoryStatus()">Check repository</button><button class="btn btn-secondary" onclick="loadAuthenticPyqHistory()">Refresh mock history</button><button class="btn btn-primary hidden" id="pyqDriveSyncButton" onclick="syncPyqRepository()">Import from Drive (read-only)</button><button class="btn btn-primary" onclick="startAuthenticPyqMock()">Start full-length PYQ mock</button></div>
+<div id="authenticPyqMockStatus" class="muted" aria-live="polite"></div><div id="authenticPyqMockQuestions"></div>
 </div>
 <div class="card"><h2>PYQ coverage summary</h2><div id="pyqSummary"></div></div>
 <div class="card"><h2>PYQ history</h2><div id="pyqList"></div></div>
@@ -3149,6 +3158,38 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div aria-hidden="true" class="admin-hero-mark">✦</div>
 </div>
+<nav class="admin-command-nav" aria-label="Admin command centre sections">
+  <a href="#adminOperationsCard"><span>01</span> Overview</a>
+  <a href="#geminiAdminLogsCard"><span>02</span> AI activity</a>
+  <a href="#adminDailyMcqResetCard"><span>03</span> Student tools</a>
+  <a href="#adminPasskeySettingsCard"><span>04</span> Security</a>
+</nav>
+<section class="card admin-operations-panel" id="adminOperationsCard" style="margin:16px 0;border:1px solid #cbd8e8">
+  <div class="topline">
+    <div><span class="admin-section-tag">OPERATIONS</span><h3 style="margin:8px 0 4px">Administrator system overview</h3>
+    <p class="muted" style="margin:0">Read-only operational checks. No student answers, private keys or Drive file contents are displayed.</p></div>
+    <button class="btn btn-primary" type="button" onclick="refreshAdminOperations()">Refresh overview</button>
+  </div>
+  <div class="admin-overview-grid">
+    <div class="admin-overview-card"><span class="admin-overview-label">PYQ REPOSITORY</span><strong id="adminOpsPyqTotal">—</strong><small id="adminOpsPyqBreakdown">Not checked</small></div>
+    <div class="admin-overview-card"><span class="admin-overview-label">MOCK ATTEMPTS</span><strong id="adminOpsMockTotal">—</strong><small id="adminOpsMockBreakdown">Not checked</small></div>
+    <div class="admin-overview-card"><span class="admin-overview-label">DATABASE SHEETS</span><strong id="adminOpsSheetTotal">—</strong><small id="adminOpsSheetBreakdown">Not checked</small></div>
+    <div class="admin-overview-card"><span class="admin-overview-label">DRIVE ACCESS</span><strong id="adminOpsDriveStatus">Not checked</strong><small id="adminOpsDriveNote">No scan is performed by refresh</small></div>
+  </div>
+  <div class="actions admin-ops-actions">
+    <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminStorageDiagnostic()">Check spreadsheet structure</button>
+    <button class="secondary btn btn-subtle-neutral" type="button" onclick="loadGeminiAdminLogs()">Open Gemini logs</button>
+    <button class="secondary btn btn-subtle-neutral" type="button" onclick="loadAdminMockSummary()">Refresh mock summary</button>
+  </div>
+  <div class="notice" id="adminOperationsStatus" role="status" aria-live="polite" style="margin-top:12px">Refresh to check database structure, PYQ counts and mock activity.</div>
+  <pre id="adminOperationsReport" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto"></pre>
+  <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px">
+    <h4 style="margin:0 0 6px">Drive PYQ import — manual only</h4>
+    <p class="muted" style="margin:0 0 10px">The folder is not scanned during dashboard refresh. Import reads source files and appends validated questions; it does not edit or delete Drive files.</p>
+    <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminPyqImport()">Review and start read-only Drive import</button>
+    <span class="muted" id="adminPyqImportStatus" role="status" aria-live="polite"></span>
+  </div>
+</section>
 <div class="admin-section-heading">
 <div><div class="admin-eyebrow dark">01 / AI QUESTION GENERATION</div><h2>Gemini activity logs</h2><p>Private operational history for daily MCQ generation, retries, question-bank readiness and student batch requests.</p></div>
 <span class="admin-section-tag">ADMIN ONLY</span>
@@ -3429,11 +3470,16 @@ async function reportSiteOperationalEvent(kind,title,detail,stage=''){
 window.addEventListener('error',event=>{
   const target=event.target;
   if(target&&target!==window){reportSiteOperationalEvent('error','Website resource error',`${target.tagName||'Resource'} failed to load: ${target.src||target.href||'unknown resource'}`,'Client runtime');return;}
-  reportSiteOperationalEvent('error','Website JavaScript error',`${event.message||'Unknown JavaScript error'} · ${event.filename||'unknown file'}:${event.lineno||0}:${event.colno||0}`,'Client runtime');
+  const stack=event.error&&event.error.stack?String(event.error.stack):'';
+  const location=event.filename?`${event.filename}:${event.lineno||0}:${event.colno||0}`:'browser source location unavailable';
+  const message=event.message==='Script error.'?'A script error was reported without a source location (often caused by a blocked or cross-origin script).':String(event.message||'Unknown JavaScript error');
+  reportSiteOperationalEvent('error','Website JavaScript error',`${message} · ${location}${stack?' · '+stack.slice(0,500):''}`,'Client runtime');
 });
 window.addEventListener('unhandledrejection',event=>{
   const reason=event.reason;
-  reportSiteOperationalEvent('error','Unhandled website promise rejection',String(reason&&reason.message||reason||'Unknown rejection'),'Client runtime');
+  const message=String(reason&&reason.message||reason||'Unknown rejection');
+  const stack=reason&&reason.stack?String(reason.stack).slice(0,500):'';
+  reportSiteOperationalEvent('error','Unhandled website promise rejection',`${message}${stack?' · '+stack:''}`,'Client runtime');
 });
 
 async function gas(fn,...args) {
@@ -3639,6 +3685,7 @@ async function onTelegramSession(auth,options={}) {
   scheduleSessionExpiry(activeSessionExpiresAt);
   window.kdfSalt=auth.kdfSalt; window.allowedOrder=auth.allowedIds;
   applyRoleVisibility(auth.isAdmin === true);
+  refreshPyqRepositoryStatus().catch(()=>{});
   if(window.isAdmin) refreshCalendarSyncLockStatus();
   if(!options.deferView) setAuthenticationView(true);
   // The auth endpoint's name is a role placeholder (e.g. "Student 1"), not
@@ -4484,30 +4531,44 @@ async function startDailyCsatChallenge(context={}){
   if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);
   dailyCsatChallenge=null;dailyCsatSubmitted=false;dailyCsatSaved=false;dailyCsatAnswers=[];dailyCsatAttemptPayload=null;dailyCsatIdempotencyKey=newCsatIdempotencyKey();dailyCsatTarget=context.target||'csatTimedWorkspace';
   let plan=context;
-  if(!plan.day){const selected=getDailyMcqPlanDay();if(selected&&isCsatMcqConceptDay(selected))plan={...selected,...context,day:selected.day,date:context.date||selected.date};}
-  if(!plan.day||!plan.date){if(status)status.textContent='Choose a valid CSAT MCQ Concept day in the Daily Planner first. The shared CSAT bank is organised by planner date and day.';return;}
-  const miniMode=!!context.miniMode;
-  const requestContext={date:plan.date,day:Number(plan.day),subject:plan.subject||'CSAT MCQ Concept',focus:plan.focus||'Current affairs relevant to UPSC and CSAT',miniMode};
+  // The standalone CSAT workspace works on both GS and CSAT planner days. Use
+  // the selected planner row when present; otherwise default to today's row.
+  if(!plan.date){const selected=getDailyMcqPlanDay();if(selected)plan={...selected,...context,date:context.date||selected.date,day:context.day||selected.day};}
+  if(!plan.date)plan={...plan,date:today()};
+  if(!plan.date){if(status)status.textContent='Choose a valid date with a published study-plan entry to start CSAT practice.';return;}
+  // Match the authoritative planner routing used by the server. Full CSAT days
+  // receive 10-question sets; all other planner days receive the 4-question
+  // CSAT follow-up. Previously this defaulted to full mode even on GS days,
+  // so the server returned four questions and the browser rejected them as an
+  // invalid 10-question batch.
+  let miniMode=false; // The API returns the authoritative mode from the published planner row.
+  const requestContext={date:plan.date,day:Number(plan.day)||0,subject:plan.subject||'CSAT MCQ Concept',focus:plan.focus||'Current affairs relevant to UPSC and CSAT'};
   const requestId=getDailyCsatClaimRequestId(requestContext);
   if(button&&dailyCsatTarget==='csatTimedWorkspace')button.disabled=true;
-  if(status)status.textContent='Checking the shared CSAT question bank. Student requests do not use Gemini generation.';
+  const description=document.getElementById('csatTimedDescription');
+  if(status)status.textContent='Checking the shared CSAT question bank. Student requests retrieve saved questions and never call Gemini directly.';
   if(workspace)workspace.innerHTML='';
   try{
-    const result=await gas('getDailyCsatConceptBatch',{...requestContext,requestId,miniMode});
+    const result=await gas('getDailyCsatConceptBatch',{...requestContext,requestId});
     if(!result||result.ok!==true)throw new Error('The server could not check the shared CSAT bank.');
-    if(result.ready!==true){if(status)status.textContent=miniMode?`The shared four-question CSAT mini bank is being prepared (${Math.max(0,Number(result.bankCount)||0)}/1 bank ready). This request did not consume a set or call Gemini.`:`The shared CSAT bank is being prepared (${Math.max(0,Number(result.bankCount)||0)}/4 sets ready). This request did not consume a set or call Gemini.`;return;}
+    // Never infer the bank type from UI labels: the server's published planner
+    // record is authoritative and supplies miniMode on both ready/pending paths.
+    miniMode=result.miniMode===true;
+    if(description)description.textContent=miniMode?'Today is a GS planner day: your CSAT follow-up contains 4 questions (2 comprehension, 1 logical reasoning and 1 quantitative aptitude) with a 10-minute timer.':'Today is a CSAT planner day: your shared 40-question bank is delivered as four balanced 10-question sets with a 30-minute timer.';
+    if(button&&dailyCsatTarget==='csatTimedWorkspace')button.textContent=miniMode?'Start 10-minute CSAT follow-up · 4 questions':'Start 30-minute CSAT practice · 10 questions';
+    if(result.ready!==true){if(status)status.textContent=miniMode?'Today’s four-question CSAT follow-up bank is not ready yet. The background scheduler retries automatically every five minutes. Tap Start again to check; no attempt was consumed.':'Today’s 40-question CSAT bank is not ready yet. The background scheduler retries automatically every five minutes. Tap Start again to check; no attempt was consumed.';return;}
     if(!Array.isArray(result.questions)||result.questions.length!==(miniMode?4:10)||!Array.isArray(result.passages)||result.passages.length!==2||!Array.isArray(result.sources)||!result.sources.length)throw new Error(miniMode?'The published CSAT mini bank failed its four-question integrity check.':'The published CSAT batch failed its 10-question integrity check.');
     let passages=result.passages, questions=result.questions;
     if(miniMode){
       if(questions.filter(q=>q.section==='Passage Comprehension').length!==2||questions.filter(q=>q.section==='Logical Reasoning').length!==1||questions.filter(q=>q.section==='Quantitative Aptitude').length!==1||passages.some(p=>(p.questions||[]).length!==1))throw new Error('The dedicated shared mini bank does not contain exactly 2 passage, 1 logical and 1 quantitative question.');
     }
-    dailyCsatChallenge={date:requestContext.date,conceptTitle:result.conceptTitle,currentAffairsConcept:result.currentAffairsConcept,passages,questions,sources:result.sources,sourceLabel:result.sourceLabel||'UPSC CSAT PYQ-style practice',plannerDay:requestContext.day,subject:requestContext.subject,focus:requestContext.focus,bankId:result.bankId||'',setNumber:Number(result.setNumber)||1,cycleNumber:Number(result.cycleNumber)||1,miniMode};
+    dailyCsatChallenge={date:requestContext.date,conceptTitle:result.conceptTitle,currentAffairsConcept:result.currentAffairsConcept,passages,questions,sources:result.sources,sourceLabel:result.sourceLabel||'UPSC CSAT PYQ-style practice',plannerDay:Number(result.day)||requestContext.day,subject:result.subject||requestContext.subject,focus:result.focus||requestContext.focus,bankId:result.bankId||'',setNumber:Number(result.setNumber)||1,cycleNumber:Number(result.cycleNumber)||1,miniMode};
     dailyCsatDeadline=Date.now()+(miniMode?10:30)*60*1000;renderDailyCsatChallenge();
     if(!persistDailyCsatState()){dailyCsatChallenge=null;if(workspace)workspace.innerHTML='';throw new Error('The CSAT set was claimed but this browser could not persist it. Retry loading; the same claim ID will recover the same set.');}
     clearDailyCsatClaimRequestId(requestContext);
     updateDailyCsatTimer();dailyCsatTimerHandle=setInterval(updateDailyCsatTimer,1000);
-    if(dailyCsatTarget==='csatTimedWorkspace'){const submit=document.getElementById('csatTimedSubmit');if(submit)submit.disabled=false;if(button)button.disabled=true;if(status)status.textContent=`Shared CSAT set ${dailyCsatChallenge.setNumber} · 30-minute attempt started. Your answers and timer survive a refresh.`;if(button)button.textContent='Generate a new set';}
-    else if(status)status.textContent=miniMode?'GS bank completed · 10-minute CSAT follow-up started: 2 passage questions, 1 logical reasoning and 1 quantitative aptitude.':`Shared CSAT set ${dailyCsatChallenge.setNumber} · 30-minute Daily Concept MCQ attempt started. Four sets are shared; request another after saving this attempt.`;
+    if(dailyCsatTarget==='csatTimedWorkspace'){const submit=document.getElementById('csatTimedSubmit');if(submit)submit.disabled=false;if(button)button.disabled=true;if(status)status.textContent=miniMode?'Four-question CSAT follow-up · 10-minute attempt started. Your answers and timer survive a refresh.':`Shared CSAT set ${dailyCsatChallenge.setNumber} · 30-minute attempt started. Your answers and timer survive a refresh.`;if(button)button.textContent='Start another CSAT set';}
+    else if(status)status.textContent=miniMode?'10-minute CSAT follow-up started: 2 passage questions, 1 logical reasoning and 1 quantitative aptitude.':`Shared CSAT set ${dailyCsatChallenge.setNumber} · 30-minute attempt started. Four sets are shared; request another after saving this attempt.`;
   }catch(error){if(status)status.textContent='Could not start CSAT practice: '+(error.message||'Unknown error')+'. Your existing saved attempts are unchanged.';}
   finally{if(dailyCsatTarget==='csatTimedWorkspace'&&button)button.disabled=!!dailyCsatChallenge&&!dailyCsatSubmitted;}
 }
@@ -4552,7 +4613,7 @@ async function submitDailyCsatChallenge(autoSubmit=false){
   const details=dailyCsatChallenge.questions.map((q,i)=>({section:q.section,passageIndex:q.passageIndex??null,question:q.stem,options:q.options,selectedIndex:answers[i],correctIndex:q.correctIndex,explanation:q.explanation}));
   const durationMinutes=dailyCsatChallenge.miniMode?10:30;const elapsed=Math.min(durationMinutes,Math.max(0,Math.ceil((Date.now()-(dailyCsatDeadline-durationMinutes*60*1000))/60000)));
   dailyCsatAttemptPayload={answers,correct,attempted,record:{date:dailyCsatChallenge.date,bankId:dailyCsatChallenge.bankId,setNumber:dailyCsatChallenge.setNumber,cycleNumber:dailyCsatChallenge.cycleNumber,minutes:Math.max(1,elapsed),area:'Daily planner · Current affairs concept + timed UPSC CSAT',plannerDay:dailyCsatChallenge.plannerDay,conceptTitle:dailyCsatChallenge.conceptTitle,currentAffairsConcept:dailyCsatChallenge.currentAffairsConcept,passages:dailyCsatChallenge.passages.map(p=>p.text),sources:dailyCsatChallenge.sources,attempted,correct,wrong:attempted-correct,unattempted:dailyCsatChallenge.questions.length-attempted,sourceLabel:dailyCsatChallenge.sourceLabel,questions:details,autoSubmitted:!!autoSubmit,notes:`${dailyCsatChallenge.miniMode?'10-minute CSAT follow-up':'30-minute daily CSAT'} · ${correct}/${dailyCsatChallenge.questions.length} correct`,idempotencyKey:dailyCsatIdempotencyKey}};
-  showDailyCsatFeedback();persistDailyCsatState();const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Saving attempt: ${correct}/10 correct · ${attempted}/10 attempted…`;
+  showDailyCsatFeedback();persistDailyCsatState();const status=document.getElementById(dailyCsatTarget==='dailyMcqQuiz'?'dailyMcqStatus':'csatTimedStatus');const total=dailyCsatChallenge.questions.length;if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Saving attempt: ${correct}/${total} correct · ${attempted}/${total} attempted…`;
   if(dailyCsatTarget==='csatTimedWorkspace'){document.getElementById('csatTimedSubmit').disabled=true;document.getElementById('csatTimedStart').disabled=true;document.getElementById('csatTimedTimer').textContent=autoSubmit?'00:00':document.getElementById('csatTimedTimer').textContent;}else{const t=document.getElementById('dailyCsatInlineTimer');if(t&&autoSubmit)t.textContent='00:00';}
   try{await persistDailyCsatAttempt();dailyCsatSaved=true;if(status)status.textContent=`${autoSubmit?'Time is up. ':''}Saved securely: ${correct}/${dailyCsatChallenge.questions.length} correct · ${attempted}/${dailyCsatChallenge.questions.length} attempted.`;if(dailyCsatTarget==='dailyMcqQuiz'){if(dailyCsatChallenge.miniMode)await markDailyGsCsatFollowupComplete();else await markDailyCsatChecklistComplete();}clearDailyCsatState();if(!dailyCsatChallenge.miniMode)showDailyCsatNextBatchButton();}
   catch(error){showDailyCsatRetry(error);}
@@ -4563,6 +4624,52 @@ async function saveCsat() {
   const attempted=num('cAttempted'),correct=num('cCorrect');
   if(correct>attempted) return setText('csatStatus','Correct cannot exceed attempted.');
   await createRecord('csat',{date:document.getElementById('cDate').value,minutes:num('cMinutes'),area:document.getElementById('cArea').value,attempted,correct,notes:document.getElementById('cNotes').value},'csatStatus');
+}
+
+
+let activeAuthenticPyqMock=null;let authenticPyqTimer=null;
+function pyqEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function refreshPyqRepositoryStatus(){const el=document.getElementById('pyqRepositoryStatus');try{const r=await gas('getPyqRepositoryStatus');el.textContent=`${r.repositoryCount||0} total · ${r.gsCount||0} GS · ${r.csatCount||0} CSAT questions. Drive folder has not been scanned.`;document.getElementById('pyqDriveSyncButton').classList.toggle('hidden',!window.isAdmin);}catch(e){el.textContent=e.message;}}
+async function syncPyqRepository(){if(!window.isAdmin)return;const el=document.getElementById('authenticPyqMockStatus');if(!confirm('Read files from the configured Drive folder and add valid JSON PYQs to the separate repository sheet? No Drive files will be changed.'))return;el.textContent='Importing source files read-only…';try{const r=await gas('syncPyqDriveRepository',{});el.textContent=`Import complete · scanned ${r.scanned}, added ${r.added}, skipped ${r.skipped}. ${r.errors&&r.errors.length?'Some files need review; see documentation.':''}`;await refreshPyqRepositoryStatus();}catch(e){el.textContent=e.message;}}
+function updateAuthenticPyqClock(){
+  const clock=document.getElementById('authenticPyqClock');
+  if(!clock||!activeAuthenticPyqMock)return;
+  const left=Math.max(0,Number(activeAuthenticPyqMock.deadlineAt)-Date.now());
+  const mins=Math.floor(left/60000),secs=Math.floor((left%60000)/1000);
+  clock.textContent=`Time remaining: ${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+  const submit=document.getElementById('authenticPyqSubmit');
+  if(left<=0){if(submit)submit.disabled=true;document.getElementById('authenticPyqMockStatus').textContent='Time expired. The server will reject late submissions.';}
+}
+async function startAuthenticPyqMock(){
+  const host=document.getElementById('authenticPyqMockQuestions'),status=document.getElementById('authenticPyqMockStatus');
+  if(authenticPyqTimer){clearInterval(authenticPyqTimer);authenticPyqTimer=null;}
+  host.innerHTML='';status.textContent='Preparing mock from authentic source questions…';
+  try{
+    const r=await gas('createPyqMock',{paper:document.getElementById('repoMockPaper').value});activeAuthenticPyqMock=r;
+    status.textContent=`${r.paper} mock · ${r.total} questions · ${r.durationMinutes} minutes. Your answers are not submitted until you press Submit.`;
+    host.innerHTML=`<p id="authenticPyqClock" role="timer" aria-live="off" class="notice"></p>`+(r.questions||[]).map((q,i)=>`<fieldset class="card" style="margin:12px 0"><legend><strong>Q${i+1} · ${pyqEsc(q.year)} · ${pyqEsc(q.subject)} / ${pyqEsc(q.topic)}</strong></legend><p>${pyqEsc(q.question)}</p>${q.options.map((o,j)=>`<label class="checkline" style="display:block;margin:8px 0"><input type="radio" name="pyq_${pyqEsc(q.id)}" value="${'ABCD'[j]}"> ${'ABCD'[j]}. ${pyqEsc(o)}</label>`).join('')}</fieldset>`).join('')+`<button id="authenticPyqSubmit" class="btn btn-primary" onclick="submitAuthenticPyqMock()">Submit mock for scoring</button>`;
+    updateAuthenticPyqClock();authenticPyqTimer=setInterval(updateAuthenticPyqClock,1000);host.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){status.textContent=e.message;}
+}
+async function submitAuthenticPyqMock(){
+  if(!activeAuthenticPyqMock)return;
+  if(Date.now()>Number(activeAuthenticPyqMock.deadlineAt)){updateAuthenticPyqClock();return;}
+  const answers={};(activeAuthenticPyqMock.questions||[]).forEach(q=>{const selected=document.querySelector(`input[name="pyq_${CSS.escape(q.id)}"]:checked`);if(selected)answers[q.id]=selected.value;});
+  const status=document.getElementById('authenticPyqMockStatus');
+  try{
+    const r=await gas('submitPyqMock',{attemptId:activeAuthenticPyqMock.attemptId,answers});const x=r.result;
+    const topicText=Object.entries(x.topicBreakdown||{}).map(([k,v])=>`${pyqEsc(k)}: ${v.correct} correct, ${v.wrong} wrong, ${v.unattempted} unattempted`).join(' | ');status.textContent=`Submitted · Score ${x.score}/${x.maxMarks} · Correct ${x.correct} · Wrong ${x.wrong} · Unattempted ${x.unattempted} · Accuracy ${x.accuracy}%. Topic results: ${topicText||'No topic data'}`;await loadAuthenticPyqHistory();
+    if(authenticPyqTimer){clearInterval(authenticPyqTimer);authenticPyqTimer=null;}
+    document.getElementById('authenticPyqMockQuestions').innerHTML='';activeAuthenticPyqMock=null;
+  }catch(e){status.textContent=e.message;}
+}
+
+async function loadAuthenticPyqHistory(){
+  const host=document.getElementById('pyqList');if(!host)return;
+  try{
+    const r=await gas('getPyqMockHistory');
+    host.innerHTML=(r.attempts||[]).length?(r.attempts||[]).map(a=>`<div class="notice" style="margin:8px 0"><strong>${pyqEsc(a.paper)} · ${pyqEsc(a.submittedAt)}</strong><br>Score ${pyqEsc(a.result.score)}/${pyqEsc(a.result.maxMarks)} · Accuracy ${pyqEsc(a.result.accuracy)}% · Correct ${pyqEsc(a.result.correct)} · Wrong ${pyqEsc(a.result.wrong)}</div>`).join(''):'No submitted authentic PYQ mocks yet.';
+  }catch(e){host.textContent=e.message;}
 }
 
 async function savePyq() {
@@ -6931,6 +7038,53 @@ async function resetAdminDailyMcqProgress(){
   finally{if(button)button.disabled=false;}
 }
 
+async function refreshAdminOperations(){
+  if(window.isAdmin!==true)return;
+  const status=document.getElementById('adminOperationsStatus'),report=document.getElementById('adminOperationsReport');
+  if(!status)return;
+  status.textContent='Checking admin operational status…';
+  try{
+    const r=await gas('getAdminOperationsOverview');
+    if(!r?.ok)throw new Error('The server did not return an operations summary.');
+    const pyq=r.pyq||{},m=r.mocks||{},sheets=r.sheets||{},names=Object.keys(sheets);
+    const existing=names.filter(k=>sheets[k].exists).length;
+    document.getElementById('adminOpsPyqTotal').textContent=Number(pyq.repositoryCount||0).toLocaleString();
+    document.getElementById('adminOpsPyqBreakdown').textContent=`GS ${Number(pyq.gsCount||0)} · CSAT ${Number(pyq.csatCount||0)}`;
+    document.getElementById('adminOpsMockTotal').textContent=Number(m.submitted||0).toLocaleString();
+    document.getElementById('adminOpsMockBreakdown').textContent=`${Number(m.active||0)} in progress`;
+    document.getElementById('adminOpsSheetTotal').textContent=`${existing}/${names.length}`;
+    document.getElementById('adminOpsSheetBreakdown').textContent='Required sheets present';
+    document.getElementById('adminOpsDriveStatus').textContent=r.drive?.folderConfigured?'Configured':'Not configured';
+    document.getElementById('adminOpsDriveNote').textContent='Not scanned · '+String(r.drive?.mode||'read-only');
+    if(report)report.textContent=JSON.stringify({generatedAt:r.generatedAt,timezone:r.timezone,sheets,pyq,mocks:m,drive:r.drive},null,2);
+    status.textContent='Operational overview loaded. This check did not scan the Drive folder or read student answer contents.';
+  }catch(e){status.textContent='Could not load overview: '+(e.message||'Unknown error');}
+}
+async function runAdminStorageDiagnostic(){
+  if(window.isAdmin!==true)return;
+  const status=document.getElementById('adminOperationsStatus'),report=document.getElementById('adminOperationsReport');
+  status.textContent='Running read-only spreadsheet structure diagnostic…';
+  try{const r=await gas('storageDiagnostics');if(!r?.ok)throw new Error('Diagnostic failed.');if(report)report.textContent=JSON.stringify(r,null,2);status.textContent='Read-only spreadsheet diagnostic completed.';}
+  catch(e){status.textContent='Diagnostic failed: '+(e.message||'Unknown error');}
+}
+async function loadAdminMockSummary(){
+  if(window.isAdmin!==true)return;
+  const status=document.getElementById('adminOperationsStatus');
+  try{await refreshAdminOperations();status.textContent+=' Mock summary refreshed.';}
+  catch(e){status.textContent='Mock summary failed: '+(e.message||'Unknown error');}
+}
+async function runAdminPyqImport(){
+  if(window.isAdmin!==true)return;
+  const status=document.getElementById('adminPyqImportStatus');
+  if(!confirm('Start a read-only scan of the configured Drive PYQ folder and import validated JSON question files into the website database? No Drive files will be changed.'))return;
+  status.textContent='Import running…';
+  try{
+    const r=await gas('syncPyqDriveRepository',{});
+    if(!r?.ok)throw new Error(r?.error||'Import failed.');
+    status.textContent=`Scanned ${Number(r.scanned||0)} files · imported ${Number(r.added||0)} · skipped ${Number(r.skipped||0)}.`;
+    await refreshAdminOperations();
+  }catch(e){status.textContent='Import failed: '+(e.message||'Unknown error');}
+}
 async function loadGeminiAdminLogs(){
   if(window.isAdmin!==true)return;
   const status=document.getElementById('geminiAdminLogsStatus'),body=document.getElementById('geminiAdminLogsRows');
@@ -6952,6 +7106,7 @@ function showTab(name) {
   target.classList.remove('hidden');
   document.querySelectorAll('#workspaceSidebar .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
   setWorkspaceMenuOpen(false);
+  if(name==='admin' && window.isAdmin===true) refreshAdminOperations();
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'admin') loadGeminiAdminLogs();
@@ -8118,6 +8273,32 @@ body.is-authenticated [data-netlify-badge] {display:none!important}
   body.is-authenticated #referenceTopbar .countdown-heading {font-size:7px!important}
   body.is-authenticated #referenceTopbar .countdown-units div {min-width:19px!important}
   body.is-authenticated #referenceTopbar .countdown-units b {font-size:10px!important}
+}
+</style>
+
+
+<style id="v228-csat-runtime-and-dashboard-compact">
+/* v228: compact dashboard density; remove legacy fixed card heights that leave
+   large empty blocks when a student's dashboard has only a few records. */
+body.is-authenticated #workspace>.tabpane,
+body.is-authenticated #workspace #tab-dashboard {min-height:0!important;height:auto!important}
+body.is-authenticated #workspace .dashboard-reference {min-height:0!important;padding-bottom:18px!important}
+body.is-authenticated #workspace .dashboard-reference .ref-welcome {margin-bottom:12px!important;gap:12px!important}
+body.is-authenticated #workspace .dashboard-reference .ref-kpis {gap:12px!important;margin:0 0 14px!important}
+body.is-authenticated #workspace .dashboard-reference .ref-kpi {min-height:82px!important;padding:11px 13px!important}
+body.is-authenticated #workspace .dashboard-reference .ref-top-grid,
+body.is-authenticated #workspace .dashboard-reference .ref-bottom-grid,
+body.is-authenticated #workspace .dashboard-reference .ref-lower-grid {gap:12px!important;margin-bottom:12px!important}
+body.is-authenticated #workspace .dashboard-reference .ref-top-grid>.ref-card,
+body.is-authenticated #workspace .dashboard-reference .ref-bottom-grid>.ref-card,
+body.is-authenticated #workspace .dashboard-reference .ref-lower-grid>.ref-card {min-height:0!important;height:auto!important}
+body.is-authenticated #workspace .dashboard-reference .ref-card {padding:14px!important}
+body.is-authenticated #workspace .dashboard-reference .ref-card h2,
+body.is-authenticated #workspace .dashboard-reference .ref-card h3 {margin-top:0!important}
+@media(max-width:760px){
+  body.is-authenticated #workspace .dashboard-reference .ref-kpis {gap:8px!important}
+  body.is-authenticated #workspace .dashboard-reference .ref-kpi {min-height:74px!important;padding:9px!important}
+  body.is-authenticated #workspace .dashboard-reference .ref-card {padding:12px!important}
 }
 </style>
 

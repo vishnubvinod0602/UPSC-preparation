@@ -1,0 +1,55 @@
+/* UPSC Study Studio — Admin Command Centre v235 */
+.admin-console{--admin-ink:#12243b;--admin-muted:#68798d;--admin-line:#e1e9f2;--admin-blue:#1769c2;--admin-soft:#f3f7fc;color:var(--admin-ink)}
+.admin-console .admin-hero{
+ position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;
+ min-height:190px;padding:30px 34px;border-radius:24px;
+ background:radial-gradient(circle at 85% 15%,rgba(90,166,255,.25),transparent 30%),linear-gradient(120deg,#071d34 0%,#103b68 58%,#1769a9 100%);
+ color:#fff;box-shadow:0 18px 42px rgba(11,39,72,.16);isolation:isolate
+}
+.admin-console .admin-hero:after{content:"";position:absolute;width:300px;height:300px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:8%;top:-170px;box-shadow:0 0 0 34px rgba(255,255,255,.035),0 0 0 70px rgba(255,255,255,.025);z-index:-1}
+.admin-console .admin-hero-copy{max-width:700px}
+.admin-console .admin-hero .admin-eyebrow{color:#9bc9ff;font-size:11px;font-weight:800;letter-spacing:.18em}
+.admin-console .admin-hero h2{color:#fff;font-size:clamp(27px,3vw,38px);letter-spacing:-.035em;margin:10px 0}
+.admin-console .admin-hero p{color:#d5e6f8;max-width:600px;line-height:1.6;margin:0}
+.admin-console .admin-hero-mark{font-size:78px;color:rgba(255,255,255,.2);padding:0 28px}
+.admin-command-nav{position:sticky;top:8px;z-index:20;display:flex;gap:8px;flex-wrap:wrap;padding:10px;margin:14px 0 20px;border:1px solid var(--admin-line);border-radius:16px;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(18,45,76,.07)}
+.admin-command-nav a{display:inline-flex;align-items:center;gap:9px;padding:10px 14px;border-radius:11px;text-decoration:none;color:#31465f;font-size:13px;font-weight:750;transition:background .18s,color .18s}
+.admin-command-nav a:hover,.admin-command-nav a:focus-visible{background:#eaf3ff;color:#125ca9;outline:2px solid transparent}
+.admin-command-nav a span{display:grid;place-items:center;width:23px;height:23px;border-radius:7px;background:#edf3fa;color:#54708f;font-size:10px;font-weight:850}
+.admin-console .admin-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:30px 2px 12px;padding-top:12px}
+.admin-console .admin-section-heading h2{font-size:clamp(21px,2vw,27px);letter-spacing:-.025em;margin:6px 0}
+.admin-console .admin-section-heading p{color:var(--admin-muted);margin:0;max-width:680px;line-height:1.55}
+.admin-console .admin-section-tag{display:inline-flex;align-items:center;border:1px solid #dce7f3;background:#f4f8fd;color:#41617f;border-radius:999px;padding:7px 11px;font-size:10px;font-weight:850;letter-spacing:.1em;white-space:nowrap}
+.admin-console .card.admin-operations-panel,.admin-console #geminiAdminLogsCard,.admin-console #adminDailyMcqResetCard,.admin-console #adminPasskeySettingsCard{
+ border:1px solid var(--admin-line)!important;border-radius:19px!important;background:#fff;
+ box-shadow:0 8px 28px rgba(18,45,76,.055);padding:22px
+}
+.admin-console .admin-operations-panel .topline{align-items:center;gap:18px}
+.admin-console .admin-operations-panel h3,.admin-console #geminiAdminLogsCard h3,.admin-console #adminDailyMcqResetCard h3{font-size:18px;letter-spacing:-.02em;color:#142b45}
+.admin-console .admin-operations-panel .muted,.admin-console #geminiAdminLogsCard .muted{color:var(--admin-muted);line-height:1.55}
+.admin-console .admin-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.admin-console .admin-overview-card{position:relative;min-height:118px;padding:17px;border:1px solid #e1eaf4;border-radius:15px;background:linear-gradient(155deg,#fff,#f7faff);display:flex;flex-direction:column;justify-content:space-between;gap:10px;overflow:hidden}
+.admin-console .admin-overview-card:after{content:"";position:absolute;width:70px;height:70px;right:-34px;bottom:-35px;border-radius:50%;background:#e7f1fc}
+.admin-console .admin-overview-label{font-size:10px;font-weight:850;letter-spacing:.12em;color:#69809a}
+.admin-console .admin-overview-card strong{font-size:clamp(25px,3vw,34px);letter-spacing:-.045em;line-height:1;color:#153b63;font-variant-numeric:tabular-nums}
+.admin-console .admin-overview-card small{font-size:11px;color:#708198;line-height:1.35}
+.admin-console .admin-ops-actions{display:flex;gap:9px;flex-wrap:wrap}
+.admin-console .admin-ops-actions button,.admin-console .admin-operations-panel>.topline button{border-radius:10px;min-height:40px;font-weight:750}
+.admin-console .admin-operations-panel .notice{border-radius:12px;padding:12px 14px;background:#f2f7fd;border:1px solid #e0eaf5;color:#435d79}
+.admin-console #adminOperationsReport{border-radius:12px;background:#f8fafd;padding:12px;color:#425a74}
+.admin-console .admin-operations-panel>div:last-child{border-top:1px solid var(--admin-line)!important}
+.admin-console .admin-operations-panel>div:last-child h4{font-size:15px;color:#183b60}
+.admin-console .admin-console .tablewrap,.admin-console .tablewrap{border:1px solid var(--admin-line);border-radius:13px;overflow:auto}
+.admin-console table{min-width:760px}
+.admin-console th{background:#f3f7fc;color:#526981;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.admin-console td,.admin-console th{padding:11px 12px;border-bottom:1px solid #edf1f6}
+.admin-console #adminDailyMcqResetCard{background:linear-gradient(135deg,#fff,#fffaf2);border-color:#ead8b7!important}
+.admin-console #adminDailyMcqResetCard .admin-section-tag.gold{background:#fff3d9;color:#865b13;border-color:#f0d9a8}
+.admin-console #adminPasskeySettingsCard{background:linear-gradient(140deg,#fff,#f8fbff)}
+.admin-console input,.admin-console select,.admin-console textarea{border-radius:10px}
+.admin-console button{transition:transform .16s ease,box-shadow .16s ease}
+.admin-console button:hover{transform:translateY(-1px)}
+.admin-console button:focus-visible,.admin-command-nav a:focus-visible{outline:3px solid rgba(35,125,220,.35);outline-offset:2px}
+@media(max-width:900px){.admin-console .admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-console .admin-hero{padding:25px}.admin-console .admin-hero-mark{font-size:56px;padding:0 8px}}
+@media(max-width:600px){.admin-console .admin-hero{min-height:0;padding:23px 20px;border-radius:18px}.admin-console .admin-hero-mark{display:none}.admin-command-nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px}.admin-command-nav a{padding:9px 8px;font-size:12px}.admin-console .admin-overview-grid{gap:8px}.admin-console .admin-overview-card{min-height:106px;padding:13px}.admin-console .admin-overview-card strong{font-size:25px}.admin-console .admin-section-heading{align-items:flex-start;flex-direction:column}.admin-console .card.admin-operations-panel,.admin-console #geminiAdminLogsCard,.admin-console #adminDailyMcqResetCard,.admin-console #adminPasskeySettingsCard{padding:15px;border-radius:15px!important}.admin-console .admin-operations-panel .topline{align-items:flex-start;flex-direction:column}.admin-console .admin-ops-actions{display:grid;grid-template-columns:1fr}.admin-console .admin-ops-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.admin-console button{transition:none}.admin-console button:hover{transform:none}}
