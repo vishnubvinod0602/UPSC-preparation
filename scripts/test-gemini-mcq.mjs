@@ -6,11 +6,11 @@ assert.deepEqual(buildGeminiModelCandidates("primary", ["fallback-a", "primary",
 assert.equal(isModelUnavailable(403, "This model is not enabled for this project"), true);
 assert.equal(isModelUnavailable(403, "API key is invalid"), false);
 
-const context = { day: 12, date: "2027-01-08", phase: "First coverage", subject: "Polity", focus: "Parliamentary system and executive accountability", count: 10 };
+const context = { day: 12, date: "2027-01-08", phase: "First coverage", subject: "Polity", focus: "Parliamentary system and executive accountability", count: 40 };
 assert.deepEqual(validateDailyPlanContext(context), { ...context, syllabusAreas: ["Indian Polity and Governance"] });
 assert.throws(() => validateDailyPlanContext({ ...context, day: 109 }), /valid day/);
 assert.throws(() => validateDailyPlanContext({ ...context, date: "not-a-date" }), /valid plan date/);
-assert.throws(() => validateDailyPlanContext({ ...context, count: 7 }), /batches of 10/);
+assert.throws(() => validateDailyPlanContext({ ...context, count: 7 }), /40-question/);
 const q = {
   stem: "Which statement best explains the relationship between collective responsibility and the survival of the Council of Ministers?",
   options: ["A", "B", "C", "D"],
@@ -23,19 +23,21 @@ const q = {
   explanation: "The Council of Ministers is collectively responsible to the Lok Sabha.",
   distractorMisconceptions: ["Misconception A", "Correct concept.", "Misconception C", "Misconception D"]
 };
-assert.equal(validateGeneratedQuestions({ questions: Array.from({length:10},(_,i)=>({...q,stem:q.stem+" Variant "+i,upscCategory:["UPSC PYQ EASY","UPSC PYQ HARD","UPSC 2027 EXPECTED LEVEL"][i%5]})) }, 10).length, 10);
-assert.deepEqual(getGeminiBankBatchDifficultyCounts(0), {Hard:2,Easy:2,"UPSC-level":6});
-assert.deepEqual(getGeminiBankBatchDifficultyCounts(10), {Hard:2,Easy:2,"UPSC-level":6});
-assert.deepEqual(getGeminiBankBatchDifficultyCounts(20), {Hard:2,Easy:2,"UPSC-level":6});
-assert.deepEqual(getGeminiBankBatchDifficultyCounts(30), {Hard:2,Easy:2,"UPSC-level":6});
-const totalMix=[0,10,20,30].map(getGeminiBankBatchDifficultyCounts).reduce((a,b)=>{Object.keys(a).forEach(k=>a[k]+=b[k]);return a;},{Hard:0,Easy:0,"UPSC-level":0});
-assert.deepEqual(totalMix,{Hard:8,Easy:8,"UPSC-level":24});
-const mixedQuestions=[...Array.from({length:2},(_,i)=>({...q,stem:q.stem+" Hard "+i,difficulty:"Hard",upscCategory:"Not applicable"})),...Array.from({length:2},(_,i)=>({...q,stem:q.stem+" Easy "+i,difficulty:"Easy",upscCategory:"Not applicable"})),...["UPSC PYQ EASY","UPSC PYQ EASY","UPSC PYQ HARD","UPSC PYQ HARD","UPSC 2027 EXPECTED LEVEL","UPSC 2027 EXPECTED LEVEL"].map((category,i)=>({...q,stem:q.stem+" UPSC "+i,difficulty:"UPSC-level",upscCategory:category}))];
-assert.equal(validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:2,Easy:2,"UPSC-level":6}).length,10);
-assert.throws(()=>validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:3,Easy:1,"UPSC-level":6}),/difficulty distribution mismatch/);
-assert.throws(()=>validateGeneratedQuestions({questions:mixedQuestions.slice(0,9).concat({...q,difficulty:"UPSC-level",upscCategory:"UPSC PYQ EASY"})},10,{Hard:2,Easy:2,"UPSC-level":6}),/UPSC subtype distribution mismatch/);
-assert.throws(()=>getGeminiBankBatchDifficultyCounts(5),/four validated batches/);
-assert.throws(() => validateGeneratedQuestions({ questions: [q] }, 10), /requested number/);
+const categoryLabels=["UPSC PYQ EASY","UPSC PYQ HARD","UPSC 2027 EXPECTED LEVEL"];
+const fullQuestions=[
+  ...Array.from({length:8},(_,i)=>({...q,stem:q.stem+" Easy "+i,difficulty:"Easy",upscCategory:"Not applicable"})),
+  ...Array.from({length:8},(_,i)=>({...q,stem:q.stem+" Hard "+i,difficulty:"Hard",upscCategory:"Not applicable"})),
+  ...categoryLabels.flatMap((category,c)=>Array.from({length:8},(_,i)=>({...q,stem:q.stem+" UPSC "+c+" "+i,difficulty:"UPSC-level",upscCategory:category})))
+];
+assert.equal(validateGeneratedQuestions({questions:fullQuestions},40,{Hard:8,Easy:8,"UPSC-level":24}).length,40);
+assert.deepEqual(getGeminiBankBatchDifficultyCounts(0),{Hard:8,Easy:8,"UPSC-level":24});
+assert.deepEqual(getGeminiBankBatchDifficultyCounts(10),{Hard:8,Easy:8,"UPSC-level":24});
+assert.deepEqual(getGeminiBankBatchDifficultyCounts(30),{Hard:8,Easy:8,"UPSC-level":24});
+assert.throws(()=>validateGeneratedQuestions({questions:fullQuestions},40,{Hard:7,Easy:9,"UPSC-level":24}),/difficulty distribution mismatch/);
+const badCategory=fullQuestions.map(x=>({...x}));badCategory[16].upscCategory="UPSC PYQ HARD";
+assert.throws(()=>validateGeneratedQuestions({questions:badCategory},40,{Hard:8,Easy:8,"UPSC-level":24}),/UPSC subtype distribution mismatch/);
+assert.throws(()=>getGeminiBankBatchDifficultyCounts(41),/Invalid existing/);
+assert.throws(() => validateGeneratedQuestions({ questions: [q] }, 40), /requested number/);
 assert.throws(() => validateGeneratedQuestions({ questions: [{ ...q, options: ["A", "A", "C", "D"] }] }, 1), /malformed/);
 assert.throws(() => validateGeneratedQuestions({ questions: [{ ...q }, { ...q, stem: q.stem.toUpperCase() }] }, 2), /Duplicate question stem/);
 console.log("Gemini daily concept MCQ validation tests passed.");
@@ -63,8 +65,8 @@ assert.match(geminiSource, /isTemporaryGeminiFailure/);
 assert.match(geminiSource, /MODEL_ATTEMPTS = 1/);
 assert.match(geminiSource, /MODEL_DEFAULT = "gemini-3\.8-flash"/);
 assert.match(geminiSource, /DEFAULT_FALLBACK_MODELS.*gemini-3\.6-flash.*gemini-3\.5-flash.*gemini-3\.5-flash-lite/);
-assert.match(geminiSource, /GENERATION_BUDGET_MS = 26000/);
-assert.match(geminiSource, /REQUEST_TIMEOUT_MS = 16000/);
+assert.match(geminiSource, /GENERATION_BUDGET_MS = 28000/);
+assert.match(geminiSource, /REQUEST_TIMEOUT_MS = 24000/);
 assert.match(geminiSource, /slice\(0, 4\)/);
 assert.match(geminiSource, /up to three independently configured fallbacks/);
 assert.doesNotMatch(geminiSource, /AbortSignal\.timeout\(35000\)/);
@@ -87,7 +89,7 @@ assert.match(appsScriptSource, /date_day_mapping_missing/);
 assert.match(appsScriptSource, /saved MCQ claim contains invalid or duplicate indexes/);
 assert.match(appsScriptSource, /background scheduler asks for the exact revision it is preparing/);
 assert.match(appsScriptSource, /function geminiMcqActivePoolKeyForContext_\(ctx\)/);
-assert.match(appsScriptSource, /matching\.forEach\(x=>/);
+assert.match(appsScriptSource, /matching\.map\(x=>x\.sheetRow\)/);
 assert.doesNotMatch(appsScriptSource, /existingRows\.forEach/);
 assert.match(apiSource, /const completed = Math\.max\(0, Math\.min\(40, Number\(batch\.completed\) \|\| 0\)\)/);
 assert.doesNotMatch(apiSource.slice(apiSource.indexOf('if (batch.exhausted === true)'), apiSource.indexOf('if (batch.ready !== true')), /completed:40/);
@@ -97,7 +99,7 @@ assert.match(appsScriptSource.slice(appsScriptSource.indexOf("function readDaily
 assert.match(appsScriptSource.slice(appsScriptSource.indexOf("function readDailyMcqBatch_"), appsScriptSource.indexOf("function resetDailyMcqProgress_")), /reusable:true/);
 assert.match(htmlSource, /Want more questions\? · Load next 10 from the 40-question bank/);
 assert.doesNotMatch(htmlSource.slice(htmlSource.indexOf('async function loadMoreDailyMcqBatch'), htmlSource.indexOf('function dailyMcqQuestionStem')), /s\.remaining<=0/);
-assert.match(appsScriptSource, /Hard:2,Easy:2,"UPSC-level":6/);
+assert.match(appsScriptSource, /Hard:8,Easy:8,"UPSC-level":24/);
 assert.match(appsScriptSource, /UPSC PYQ EASY/);
 assert.doesNotMatch(appsScriptSource, /if\(rows\.length!==40\|\|bankMix\.Hard!==10/);
 assert.match(appsScriptSource, /globalUse.set\(index,\(globalUse.get\(index\)\|\|0\)\+1\)/);
@@ -122,7 +124,7 @@ assert.match(htmlSource, /setCategoryCounts/);
 assert.doesNotMatch(htmlSource, /first three sets contain 5 UPSC-level/);
 assert.match(apiSource, /setCategoryCounts:batch\.setCategoryCounts/);
 assert.match(apiSource, /UPSC 2027 Expected Level/);
-assert.match(appsScriptSource, /questions.length!==10/);
+assert.match(appsScriptSource, /questions.length!==40/);
 assert.match(appsScriptSource, /expectedExisting!==existing/);
 assert.match(appsScriptSource, /used\.has\(Number\(row\[1\]\)\)/);
 assert.match(appsScriptSource, /PropertiesService\.getScriptProperties\(\)/);
@@ -148,7 +150,9 @@ assert.match(schedulerSource, /stale_batch_discarded/);
 const netlifyConfig = await readFile(new URL("../netlify.toml", import.meta.url), "utf8");
 assert.match(schedulerSource, /Asia\/Kolkata/);
 assert.match(schedulerSource, /TARGET_COUNT = 40/);
-assert.match(schedulerSource, /BATCH_SIZE = 10/);
+assert.doesNotMatch(schedulerSource, /BATCH_SIZE/);
+assert.match(schedulerSource, /count:TARGET_COUNT/);
+assert.match(schedulerSource, /generation_full_bank/);
 assert.match(schedulerSource, /generateDailyConceptMcqs\(/);
 assert.match(schedulerSource, /getGeminiBankBatchDifficultyCounts/);
 assert.match(schedulerSource, /UPSC DAILY QUESTION BANK UPDATE COMPLETE/);
@@ -221,7 +225,7 @@ console.log("Gemini shared question bank, anytime student batches, admin logs, m
 // A new bank identity is created each IST date, even if the planner date is unchanged.
 assert.match(appsScriptSource, /difficulty-bank-v4.*revisionDate/);
 assert.match(appsScriptSource, /const categoryActual=\{"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0\}/);
-assert.match(appsScriptSource, /if\(categoryActual\[k\]!==2\)/);
+assert.match(appsScriptSource, /categoryActual\[k\]!==8/);
 assert.match(appsScriptSource, /counts\.Hard===8&&counts\.Easy===8&&counts\["UPSC-level"\]===24&&categoryComplete/);
 
 assert.match(apiSource, /revisionDate:currentIndiaIsoDate\(\)/);
@@ -236,11 +240,10 @@ assert.match(schedulerSource, /activateGeminiMcqPool/);
 assert.match(schedulerSource, /bank_activation/);
 
 // Regression: interrupted staging batches are trimmed back to the last complete
-// 10-question boundary before resolving the next expected batch mix.
-assert.match(appsScriptSource, /if\(existing%10!==0\)/);
-assert.match(appsScriptSource, /const keepCount=Math\.floor\(existing\/10\)\*10/);
-assert.match(appsScriptSource, /recovered:true/);
-assert.match(appsScriptSource, /const indexes=matching\.map\(x=>Number\(x\.row\[1\]\)\)\.sort/);
+// complete-bank boundary before resolving the next expected batch mix.
+assert.match(appsScriptSource, /questions\.length!==40/);
+assert.match(appsScriptSource, /replacedIncompleteRows/);
+assert.match(appsScriptSource, /String\(row\[0\]\)===key\)return/);
 
 // Daily MCQ submissions are saved as independent readiness evidence; incomplete batches are excluded.
 assert.match(htmlSource, /trackerKind:'dailyMcqBatch'/);
@@ -257,7 +260,7 @@ assert.match(apiSource, /bankId:String\(batch\.bankId\|\|''\)/);
 // Each PIB-mode question must have grounding support overlapping its own JSON
 // object and tied to the exact official PIB URL it cites.
 const pibUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=900001";
-const pibQuestions = Array.from({length:10},(_,i)=>({...mixedQuestions[i],sourceTitle:"PIB release",sourceDate:"2026-12-15",sourceUrl:pibUrl}));
+const pibQuestions = Array.from({length:40},(_,i)=>({...fullQuestions[i],sourceTitle:"PIB release",sourceDate:"2026-12-15",sourceUrl:pibUrl}));
 const groundedOutput = JSON.stringify({questions:pibQuestions});
 const qStart = groundedOutput.indexOf('"questions":[') + '"questions":['.length;
 let cursor = qStart;

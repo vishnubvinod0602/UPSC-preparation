@@ -56,6 +56,6 @@ Scheduled group reminders remain separate messages sent with `TELEGRAM_NOTIFY_BO
 Add `GEMINI_API_KEY` in Netlify environment variables. Optional `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. The key is used only by the Netlify server function and must never be placed in frontend files or Apps Script source. See `README_GEMINI_DAILY_CONCEPT_MCQ.md`.
 
 
-## Separate Gemini credentials for GS and CSAT
+## One shared Gemini API key for GS and CSAT
 
-Keep the existing `GEMINI_API_KEY` unchanged for GS question generation and PIB current-affairs grounding. Create a second Google AI Studio API key dedicated to CSAT and add it to Netlify as `GEMINI_CSAT_API_KEY`. CSAT generation uses only this separate key and never falls back to the GS key. Optionally set `GEMINI_CSAT_MODEL`; if omitted, CSAT uses the existing `GEMINI_MODEL` selection while retaining its separate API key. Both keys remain server-side and must never be added to frontend files or Apps Script source.
+Use exactly one server-side Gemini API key: `GEMINI_API_KEY`. Both GS and CSAT generation read this same key. Do not create or configure `GEMINI_CSAT_API_KEY`. GS uses `GEMINI_MODEL`; CSAT uses the optional `GEMINI_CSAT_MODEL` override when set, otherwise it automatically uses `GEMINI_MODEL`. Therefore only `GEMINI_API_KEY` and `GEMINI_MODEL` are required for Gemini configuration. Keep the key in Netlify environment variables only; never add it to frontend files, Apps Script source, or committed files.

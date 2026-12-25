@@ -1960,64 +1960,62 @@ function toggleTelegramChecklist_(user,args) {
 
 
 
-// Shared, pre-generated CSAT concept bank: four validated 10-question sets per
-// planner date/day. Each student claims from the same immutable bank; student
-// retrieval never invokes Gemini.
+// Shared, pre-generated CSAT concept bank: one validated 40-question record per
+// planner date/day, generated in one Gemini request and split into four student sets.
+// Each student claims from the same immutable bank; retrieval never invokes Gemini.
 const GEMINI_CSAT_POOL_SHEET_="GEMINI_CSAT_POOL";
 const GEMINI_CSAT_CLAIMS_SHEET_="GEMINI_CSAT_CLAIMS";
 function geminiCsatPoolKey_(ctx){
   const c=ctx||{},date=String(c.date||""),day=String(c.day||""),revision=String(c.revisionDate||date),subject=String(c.subject||"CSAT MCQ Concept"),focus=String(c.focus||"Current affairs relevant to UPSC and CSAT");
   if(!isRealIsoDate_(date)||!/^[0-9]+$/.test(day)||Number(day)<1||Number(day)>108||!isRealIsoDate_(revision))throw new Error("Valid CSAT planner date, day and revision date are required.");
-  const bankMode=String(c.bankMode||"full")==="mini"?"mini":"full";const raw=["csat-shared-bank-v3",bankMode,revision,date,day,subject,focus].join("|");
+  const bankMode=String(c.bankMode||"full")==="mini"?"mini":"full";const raw=["csat-shared-bank-v4-single-generation",bankMode,revision,date,day,subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
 function geminiCsatPoolSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_CSAT_POOL_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_CSAT_POOL_SHEET_);sh.appendRow(["PoolKey","BatchIndex","ChallengeJson","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
 function geminiCsatClaimsSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_CSAT_CLAIMS_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_CSAT_CLAIMS_SHEET_);sh.appendRow(["UserId","PoolKey","BatchIndex","CreatedAt","RequestId"]);sh.setFrozenRows(1);}return sh;}
 function geminiCsatWordCount_(value){return (String(value||"").match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*/g)||[]).length;}
+function geminiCsatNormalizeStem_(value){return String(value||"").normalize?String(value||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g," ").trim():String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();}
+function geminiCsatAllQuestionStems_(challenge){if(!challenge||typeof challenge!=="object")return [];const out=[];if(Array.isArray(challenge.questions))challenge.questions.forEach(q=>{if(q&&q.stem)out.push(geminiCsatNormalizeStem_(q.stem));});if(Array.isArray(challenge.passages))challenge.passages.forEach(p=>{if(Array.isArray(p&&p.questions))p.questions.forEach(q=>{if(q&&q.stem)out.push(geminiCsatNormalizeStem_(q.stem));});});return Array.from(new Set(out.filter(Boolean)));}
 function geminiCsatChallengeIsValid_(c,miniMode){
-  const mini=miniMode===true;
-  if(!c||typeof c!=="object"||!String(c.conceptTitle||"").trim()||geminiCsatWordCount_(c.currentAffairsConcept)<180||!Array.isArray(c.passages)||c.passages.length!==2||!Array.isArray(c.questions)||!Array.isArray(c.sources)||!c.sources.length||c.sources.some(x=>!x||!String(x.title||"").trim()||!/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(String(x.url||""))))return false;
+  const mini=miniMode===true,passageCount=mini?2:8,passageQuestionsExpected=mini?1:2,total=mini?4:40,nonPassageExpected=mini?2:24;
+  if(!c||typeof c!=="object"||!String(c.conceptTitle||"").trim()||geminiCsatWordCount_(c.currentAffairsConcept)<180||!Array.isArray(c.passages)||c.passages.length!==passageCount||!Array.isArray(c.questions)||c.questions.length!==total||!Array.isArray(c.sources)||!c.sources.length||c.sources.some(x=>!x||!String(x.title||"").trim()||!/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(String(x.url||""))))return false;
   if(c.bankMode&&String(c.bankMode)!==(mini?"mini":"full"))return false;
   const passageQuestions=[];
   for(let i=0;i<c.passages.length;i++){
-    const p=c.passages[i];
-    if(!p||geminiCsatWordCount_(p.text)<180||geminiCsatWordCount_(p.text)>260||!Array.isArray(p.questions)||p.questions.length!==(mini?1:2))return false;
-    for(const q of p.questions){
-      if(!q||q.section!=="Passage Comprehension"||Number(q.passageIndex)!==i)return false;
-      passageQuestions.push(q);
-    }
+    const p=c.passages[i];if(!p||geminiCsatWordCount_(p.text)<180||geminiCsatWordCount_(p.text)>260||!Array.isArray(p.questions)||p.questions.length!==passageQuestionsExpected)return false;
+    for(const q of p.questions){if(!q||q.section!=="Passage Comprehension"||Number(q.passageIndex)!==i)return false;passageQuestions.push(q);}
   }
-  const expectedTotal=mini?4:10,expectedNonPassage=mini?2:6;
-  const flattened=c.questions.length===expectedTotal;
-  const partitioned=c.questions.length===expectedNonPassage;
-  if(!flattened&&!partitioned)return false;
-  const topLevel=c.questions;
-  const nonPassage=flattened?topLevel.filter(q=>q&&q.section!=="Passage Comprehension"):topLevel;
-  if(nonPassage.length!==expectedNonPassage)return false;
+  const flat=c.questions,flatPassage=flat.filter(q=>q&&q.section==="Passage Comprehension"),nonPassage=flat.filter(q=>q&&q.section!=="Passage Comprehension");
+  if(flatPassage.length!==passageQuestions.length||nonPassage.length!==nonPassageExpected)return false;
+  const nestedKeys=passageQuestions.map(q=>String(q.id||"")+"|"+String(q.stem||"")),flatKeys=flatPassage.map(q=>String(q.id||"")+"|"+String(q.stem||""));
+  if(nestedKeys.some(k=>!flatKeys.includes(k))||flatKeys.some(k=>!nestedKeys.includes(k)))return false;
   const sections={"Logical Reasoning":0,"Quantitative Aptitude":0,"Decision Making":0};
-  for(const q of nonPassage){
-    if(!q||!Object.prototype.hasOwnProperty.call(sections,q.section)||!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim())return false;
-    sections[q.section]++;
+  for(const q of flat){if(!q||!Object.prototype.hasOwnProperty.call(sections,q.section)&&q.section!=="Passage Comprehension"||!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim())return false;if(q.section!=="Passage Comprehension")sections[q.section]++;}
+  if(geminiCsatAllQuestionStems_(c).length!==total)return false;
+  if(mini)return sections["Logical Reasoning"]===1&&sections["Quantitative Aptitude"]===1&&sections["Decision Making"]===0;
+  if(sections["Logical Reasoning"]!==8||sections["Quantitative Aptitude"]!==8||sections["Decision Making"]!==8)return false;
+  // Every 10-question student set is two passages plus 2 questions from each remaining category.
+  for(let set=0;set<4;set++){
+    const passageSlice=c.passages.slice(set*2,set*2+2).flatMap(p=>p.questions),otherSlice=nonPassage.slice(set*6,set*6+6);
+    if(passageSlice.length!==4||otherSlice.filter(q=>q.section==="Logical Reasoning").length!==2||otherSlice.filter(q=>q.section==="Quantitative Aptitude").length!==2||otherSlice.filter(q=>q.section==="Decision Making").length!==2)return false;
   }
-  if(flattened){
-    const topPassage=topLevel.filter(q=>q&&q.section==="Passage Comprehension");
-    if(topPassage.length!==passageQuestions.length)return false;
-    const nestedKeys=passageQuestions.map(q=>String(q.id||"")+"|"+String(q.stem||""));
-    const flatKeys=topPassage.map(q=>String(q.id||"")+"|"+String(q.stem||""));
-    if(nestedKeys.some(k=>!flatKeys.includes(k))||flatKeys.some(k=>!nestedKeys.includes(k)))return false;
-    for(const q of topPassage)if(!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim())return false;
-  }
-  const all=flattened?topLevel:passageQuestions.concat(nonPassage);
-  if(all.length!==expectedTotal||new Set(all.map(q=>String(q.id||""))).size!==expectedTotal||all.some(q=>!q||!String(q.stem||"").trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(String)).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!String(q.explanation||"").trim()))return false;
-  const expected=mini?{logical:1,quant:1,decision:0}:{logical:2,quant:2,decision:2};
-  return sections["Logical Reasoning"]===expected.logical&&sections["Quantitative Aptitude"]===expected.quant&&sections["Decision Making"]===expected.decision&&passageQuestions.length===(mini?2:4);
+  return true;
 }
+function geminiCsatStudentSet_(bank,setIndex){const start=Math.max(0,Math.min(3,Number(setIndex)||0)),passages=bank.passages.slice(start*2,start*2+2),passageQuestions=passages.flatMap(p=>p.questions),nonPassage=bank.questions.filter(q=>q.section!=="Passage Comprehension").slice(start*6,start*6+6),questions=passageQuestions.concat(nonPassage);return {conceptTitle:bank.conceptTitle,currentAffairsConcept:bank.currentAffairsConcept,passages,questions,sources:bank.sources,bankMode:"full",setIndex:start};}
+
 function getGeminiCsatRetryState_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const date=String(args&&args[0]||"");if(!isRealIsoDate_(date))throw new Error("A valid retry-state date is required.");return {ok:true,nextAttemptAt:Number(PropertiesService.getScriptProperties().getProperty("GEMINI_CSAT_NEXT_RETRY_"+date)||0)};}
 function saveGeminiCsatRetryState_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const date=String(args&&args[0]||""),next=Number(args&&args[1]||0);if(!isRealIsoDate_(date)||!Number.isFinite(next)||next<0)throw new Error("Invalid CSAT retry state.");const props=PropertiesService.getScriptProperties(),key="GEMINI_CSAT_NEXT_RETRY_"+date;if(next===0)props.deleteProperty(key);else props.setProperty(key,String(Math.floor(next)));return {ok:true,nextAttemptAt:next};}
-function getGeminiCsatPool_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const ctx=args&&args[0]||{},key=geminiCsatPoolKey_(ctx),required=String(ctx.bankMode||"full")==="mini"?1:4,sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];let sharedConcept=null;if(rows.length){try{const first=JSON.parse(String(rows[0][2]||"{}"));sharedConcept={conceptTitle:String(first.conceptTitle||""),currentAffairsConcept:String(first.currentAffairsConcept||""),sources:Array.isArray(first.sources)?first.sources:[]};}catch(_){}}return {ok:true,count:rows.length,ready:rows.length===required,complete:rows.length===required,required,sharedConcept};}
-function saveGeminiCsatPool_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const ctx=args&&args[0]||{},challenge=args&&args[1],expected=Number(args&&args[2]),batchIndex=Number(args&&args[3]),key=geminiCsatPoolKey_(ctx),required=String(ctx.bankMode||"full")==="mini"?1:4;if(!Number.isInteger(batchIndex)||batchIndex<0||batchIndex>=required||!geminiCsatChallengeIsValid_(challenge,String(ctx.bankMode||"full")==="mini"))throw new Error("The CSAT batch failed the required question distribution or content validation.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues():[],matching=rows.filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1]));if(matching.length>=required)return {ok:true,created:false,count:matching.length};if(expected!==matching.length||batchIndex!==matching.length)return {ok:true,created:false,stale:true,count:matching.length};if(matching.some((r,i)=>Number(r[1])!==i))throw new Error("Existing CSAT bank has a missing or duplicate batch index; no new batch was saved.");sh.appendRow([key,batchIndex,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();return {ok:true,created:true,count:matching.length+1};}finally{lock.releaseLock();}}
-function readDailyCsatBatch_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");const ctx=args&&args[0]||{},key=geminiCsatPoolKey_(ctx),miniMode=String(ctx.bankMode||"full")==="mini",required=miniMode?1:4,requestId=String(ctx.requestId||"").trim();if(requestId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new Error("Invalid CSAT claim request ID.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const pool=geminiCsatPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];if(rows.length!==required||rows.some((r,i)=>Number(r[1])!==i))return {ok:true,ready:false,bankCount:rows.length,required:miniMode?4:40,remaining:Math.max(0,(required-rows.length)*(miniMode?4:10)),message:miniMode?"The shared four-question CSAT mini bank is being prepared. Student retrieval does not call Gemini.":"The shared CSAT 40-question bank is being prepared. Student retrieval does not call Gemini."};const claims=geminiCsatClaimsSheet_(),claimLast=claims.getLastRow(),all=claimLast>1?claims.getRange(2,1,claimLast-1,5).getValues():[];let prior=null;if(requestId)prior=all.find(r=>String(r[0])===String(user.id)&&String(r[1])===key&&String(r[4])===requestId)||null;let batchIndex;if(prior)batchIndex=Number(prior[2]);else{const own=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);batchIndex=miniMode?0:own.length%4;claims.appendRow([String(user.id),key,batchIndex,new Date(),requestId||Utilities.getUuid()]);SpreadsheetApp.flush();}if(!Number.isInteger(batchIndex)||batchIndex<0||batchIndex>=required)throw new Error("Saved CSAT claim is invalid.");const challenge=JSON.parse(String(rows[batchIndex][2]||"{}"));if(!geminiCsatChallengeIsValid_(challenge,miniMode))throw new Error("The published CSAT batch failed integrity validation.");const ownClaims=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);const setNumber=prior?Math.max(1,ownClaims.findIndex(r=>String(r[4])===requestId)+1):ownClaims.length+1;return {ok:true,ready:true,challenge,bankCount:miniMode?4:40,total:miniMode?4:40,setNumber,cycleSetNumber:batchIndex+1,cycleNumber:miniMode?1:Math.floor((setNumber-1)/4)+1,remaining:miniMode?0:Math.max(0,40-(batchIndex+1)*10),completed:miniMode?4:(batchIndex+1)*10,bankId:"csat_"+key,miniMode,duplicateClaim:!!prior};}finally{lock.releaseLock();}}
+function getGeminiCsatPool_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const ctx=args&&args[0]||{},key=geminiCsatPoolKey_(ctx),required=1,sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];let sharedConcept=null;if(rows.length){try{const first=JSON.parse(String(rows[0][2]||"{}"));sharedConcept={conceptTitle:String(first.conceptTitle||""),currentAffairsConcept:String(first.currentAffairsConcept||""),sources:Array.isArray(first.sources)?first.sources:[]};}catch(_){}}return {ok:true,count:rows.length,ready:rows.length===required,complete:rows.length===required,required,sharedConcept};}
+function saveGeminiCsatPool_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const ctx=args&&args[0]||{},challenge=args&&args[1],expected=Number(args&&args[2]),batchIndex=Number(args&&args[3]),key=geminiCsatPoolKey_(ctx),mini=String(ctx.bankMode||"full")==="mini",required=1;if(batchIndex!==0||!geminiCsatChallengeIsValid_(challenge,mini))throw new Error("The complete CSAT bank failed the required question distribution or content validation.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues():[],matching=rows.filter(r=>String(r[0])===key);if(matching.length>=required)return {ok:true,created:false,count:matching.length};if(expected!==matching.length) return {ok:true,created:false,stale:true,count:matching.length};
+  // Reject duplicate normalized stems against every earlier CSAT bank, including legacy 4×10 banks.
+  const candidate=geminiCsatAllQuestionStems_(challenge),candidateSet=new Set(candidate),historical=new Set();
+  rows.forEach(r=>{if(String(r[0])===key)return;try{geminiCsatAllQuestionStems_(JSON.parse(String(r[2]||"{}"))).forEach(stem=>historical.add(stem));}catch(_){}});
+  const duplicates=candidate.filter(stem=>historical.has(stem));if(duplicates.length)throw new Error("CSAT bank rejected: "+duplicates.length+" question stem(s) duplicate previously published CSAT questions. Generate a fresh bank before publishing.");
+  const own=new Set();for(const stem of candidate){if(own.has(stem))throw new Error("CSAT bank rejected: duplicate question stems inside the 40-question bank.");own.add(stem);}
+  sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();return {ok:true,created:true,count:1};}finally{lock.releaseLock();}}
+function readDailyCsatBatch_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");const ctx=args&&args[0]||{},key=geminiCsatPoolKey_(ctx),miniMode=String(ctx.bankMode||"full")==="mini",requestId=String(ctx.requestId||"").trim(),required=1;if(requestId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new Error("Invalid CSAT claim request ID.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const pool=geminiCsatPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];if(rows.length!==required||Number(rows[0]&&rows[0][1])!==0)return {ok:true,ready:false,bankCount:0,required:miniMode?4:40,remaining:miniMode?4:40,message:miniMode?"The shared four-question CSAT mini bank is being prepared. Student retrieval does not call Gemini.":"The shared CSAT 40-question bank is being prepared. Student retrieval does not call Gemini."};const claims=geminiCsatClaimsSheet_(),claimLast=claims.getLastRow(),all=claimLast>1?claims.getRange(2,1,claimLast-1,5).getValues():[];let prior=null;if(requestId)prior=all.find(r=>String(r[0])===String(user.id)&&String(r[1])===key&&String(r[4])===requestId)||null;let batchIndex;if(miniMode)batchIndex=0;else if(prior)batchIndex=Number(prior[2]);else{const own=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);batchIndex=own.length%4;claims.appendRow([String(user.id),key,batchIndex,new Date(),requestId||Utilities.getUuid()]);SpreadsheetApp.flush();}if(!Number.isInteger(batchIndex)||batchIndex<0||batchIndex>=(miniMode?1:4))throw new Error("Saved CSAT claim is invalid.");const stored=JSON.parse(String(rows[0][2]||"{}"));if(!geminiCsatChallengeIsValid_(stored,miniMode))throw new Error("The published CSAT bank failed integrity validation.");const challenge=miniMode?stored:geminiCsatStudentSet_(stored,batchIndex);const ownClaims=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);const setNumber=prior?Math.max(1,ownClaims.findIndex(r=>String(r[4])===requestId)+1):ownClaims.length+1;return {ok:true,ready:true,challenge,bankCount:miniMode?4:40,total:miniMode?4:40,setNumber,cycleSetNumber:batchIndex+1,cycleNumber:miniMode?1:Math.floor((setNumber-1)/4)+1,remaining:miniMode?0:Math.max(0,40-(batchIndex+1)*10),completed:miniMode?4:(batchIndex+1)*10,bankId:"csat_"+key,miniMode,duplicateClaim:!!prior};}finally{lock.releaseLock();}}
+
 
 // Shared server-side daily concept MCQ bank. Forty questions are stored once per
 // plan date/day/topic; each student receives randomized, non-repeating batches.
@@ -2059,72 +2057,54 @@ function geminiMcqQuestionFingerprint_(question){
 function saveGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const ctx=args[0]||{},questions=args[1],expectedExisting=Number(args[2]),key=geminiMcqPoolKey_(ctx);
-  if(!Array.isArray(questions)||questions.length!==10)throw new Error("Each shared question-bank append must contain exactly 10 questions.");
+  if(!Array.isArray(questions)||questions.length!==40)throw new Error("A complete daily question bank must contain exactly 40 questions from one Gemini generation request.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
-    let sheetRows=last>1?sh.getRange(2,1,last-1,4).getValues():[];
-    let matching=sheetRows.map((row,index)=>({row,sheetRow:index+2})).filter(x=>String(x.row[0])===key);
-    let existing=matching.length;
+    const sheetRows=last>1?sh.getRange(2,1,last-1,4).getValues():[];
+    const matching=sheetRows.map((row,index)=>({row,sheetRow:index+2})).filter(x=>String(x.row[0])===key);
+    const existing=matching.length;
     if(existing>=40)return {ok:true,created:false,count:existing};
-    // Recover an interrupted/legacy staging bank whose saved row count is not
-    // aligned to a complete 10-question batch. This key is not active until all
-    // 40 questions validate, so only its incomplete trailing batch is removed.
-    // Previously completed 10-question batches and every other bank are retained.
-    if(existing%10!==0){
-      const keepCount=Math.floor(existing/10)*10;
-      const discard=matching.filter(x=>Number(x.row[1])>=keepCount).map(x=>x.sheetRow).sort((a,b)=>b-a);
-      discard.forEach(rowNumber=>sh.deleteRow(rowNumber));
-      SpreadsheetApp.flush();
-      return {ok:true,created:false,stale:true,recovered:true,count:keepCount,discarded:discard.length};
-    }
-    // Validate the per-bank sequence as well as the count; a duplicate or gap
-    // must not move the next generator position forward.
-    const indexes=matching.map(x=>Number(x.row[1])).sort((a,b)=>a-b);
-    if(indexes.some((value,index)=>!Number.isInteger(value)||value!==index)){
-      const firstBad=indexes.findIndex((value,index)=>!Number.isInteger(value)||value!==index);
-      const keepCount=Math.floor(Math.max(0,firstBad)/10)*10;
-      const discard=matching.filter(x=>Number(x.row[1])>=keepCount).map(x=>x.sheetRow).sort((a,b)=>b-a);
-      discard.forEach(rowNumber=>sh.deleteRow(rowNumber));
-      SpreadsheetApp.flush();
-      return {ok:true,created:false,stale:true,recovered:true,count:keepCount,discarded:discard.length};
-    }
     if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing};
-    if(![0,10,20,30].includes(existing))return {ok:true,created:false,stale:true,count:existing};
-    // Enforce global stem uniqueness across every saved daily bank, not merely
-    // within the current planner date. A repeated question must never enter the pool.
+
+    // Keep the existing five-category question taxonomy and all previously
+    // published daily banks. Only the incomplete staging rows for THIS exact
+    // bank key are replaced after the new 40-question payload passes validation.
     const seenFingerprints=new Set();
     sheetRows.forEach(row=>{
+      if(String(row[0])===key)return;
       try{const q=JSON.parse(String(row[2]||"{}"));const fp=geminiMcqQuestionFingerprint_(q);if(fp)seenFingerprints.add(fp);}catch(_){}
     });
+    const actual={Hard:0,Easy:0,"UPSC-level":0};
+    const categoryActual={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
     questions.forEach((q,index)=>{
+      if(!q||typeof q!=="object"||typeof q.stem!=="string"||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(x=>String(x).trim().toLowerCase())).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Object.prototype.hasOwnProperty.call(actual,q.difficulty)||!String(q.explanation||"").trim())throw new Error("Invalid or unclassified question "+(index+1)+" in the shared bank.");
       const fp=geminiMcqQuestionFingerprint_(q);
       if(!fp)throw new Error("Question "+(index+1)+" has an empty stem.");
       if(seenFingerprints.has(fp))throw new Error("Duplicate daily MCQ rejected: question "+(index+1)+" repeats a previously saved question stem. Generate a genuinely new question.");
       seenFingerprints.add(fp);
-    });
-    const expected=geminiExpectedBatchMix_(existing),actual={Hard:0,Easy:0,"UPSC-level":0};
-    const categoryActual={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
-    questions.forEach(q=>{
-      if(!q||typeof q!=="object"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Object.prototype.hasOwnProperty.call(actual,q.difficulty))throw new Error("Invalid or unclassified question in shared bank.");
       actual[q.difficulty]++;
       if(q.difficulty==="UPSC-level"){
         if(!Object.prototype.hasOwnProperty.call(categoryActual,q.upscCategory))throw new Error("Invalid UPSC question category in shared bank.");
         categoryActual[q.upscCategory]++;
       }else if(q.upscCategory!=="Not applicable")throw new Error("Generic Easy/Hard questions must use Not applicable category.");
     });
-    Object.keys(expected).forEach(k=>{if(actual[k]!==expected[k])throw new Error("Question difficulty mix is invalid for this bank batch ("+k+").");});
-    Object.keys(categoryActual).forEach(k=>{if(categoryActual[k]!==2)throw new Error("Question category mix is invalid for this bank batch ("+k+").");});
-    const rows=questions.map((q,i)=>[key,existing+i,JSON.stringify(q),new Date()]);
-    sh.getRange(sh.getLastRow()+1,1,rows.length,4).setValues(rows);SpreadsheetApp.flush();
-    const total={Hard:0,Easy:0,"UPSC-level":0};matching.forEach(x=>{try{const q=JSON.parse(String(x.row[2]||"{}"));if(Object.prototype.hasOwnProperty.call(total,q.difficulty))total[q.difficulty]++;}catch(_){}});Object.keys(actual).forEach(k=>total[k]+=actual[k]);
-    return {ok:true,created:true,count:existing+rows.length,difficultyCounts:total};
+    if(actual.Hard!==8||actual.Easy!==8||actual["UPSC-level"]!==24)throw new Error("The complete bank must contain exactly 8 Easy, 8 Hard and 24 UPSC-level questions.");
+    Object.keys(categoryActual).forEach(k=>{if(categoryActual[k]!==8)throw new Error("Question category mix is invalid for the complete bank ("+k+"): exactly 8 are required.");});
+
+    // Validation is complete. Replace only this unpublished staging key; all
+    // earlier date banks and their historical question categories remain intact.
+    matching.map(x=>x.sheetRow).sort((a,b)=>b-a).forEach(rowNumber=>sh.deleteRow(rowNumber));
+    const rows=questions.map((q,i)=>[key,i,JSON.stringify(q),new Date()]);
+    sh.getRange(sh.getLastRow()+1,1,rows.length,4).setValues(rows);
+    SpreadsheetApp.flush();
+    return {ok:true,created:true,count:40,difficultyCounts:actual,categoryCounts:categoryActual,replacedIncompleteRows:existing};
   }finally{lock.releaseLock();}
 }
 function geminiExpectedBatchMix_(existingCount){
   const position=Number(existingCount);
-  if(!Number.isInteger(position)||![0,10,20,30].includes(position))throw new Error("Invalid daily MCQ batch position. Expected the start of batch 1, 2, 3 or 4.");
-  return {Hard:2,Easy:2,"UPSC-level":6};
+  if(!Number.isInteger(position)||position<0||position>40)throw new Error("Invalid daily MCQ bank position.");
+  return {Hard:8,Easy:8,"UPSC-level":24};
 }
 function geminiMcqPoolStats_(rows){
   const counts={Hard:0,Easy:0,"UPSC-level":0},categories={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};

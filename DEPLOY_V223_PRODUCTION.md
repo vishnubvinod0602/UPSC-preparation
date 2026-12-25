@@ -29,3 +29,8 @@
 
 ## Validation performed for this package
 `npm run build` passed, including JavaScript and Apps Script syntax checks and the full repository regression suite. No live Netlify, Gemini, Telegram, or Apps Script requests were made from this build environment. Production deployment and live credentials still need to be configured in the user's accounts.
+
+
+## v224 update — single-request 40-question daily bank
+
+For the v224 release, deploy the full project and replace the Apps Script backend with the supplied `backend/apps-script/Google_Apps_Script_Backend.gs`. Gemini now generates one complete 40-question bank per successful generation request; student delivery remains four sets of 10. Preserve all existing Netlify environment variables. Verify the admin generation log reports `generation_full_bank` and that bank activation confirms all 40 questions and the existing five-category mix. See `RELEASE_NOTES_v224_SINGLE_REQUEST_40_DAILY_MCQ.md`.

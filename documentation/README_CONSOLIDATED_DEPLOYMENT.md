@@ -34,6 +34,6 @@ Add `GEMINI_API_KEY` to Netlify environment variables before using the daily con
 **Generation reliability (v142):** The MCQ endpoint uses one 22-second overall generation budget, a 4.5-second per-model request timeout, and up to four models total (one primary plus up to three fallbacks). Each model is tried once in sequence so all configured models get an opportunity within the shared time budget. All models share one quota reservation; failed generation releases it.
 
 
-## Separate Gemini credentials for GS and CSAT
+## One shared Gemini API key for GS and CSAT
 
-Keep the existing `GEMINI_API_KEY` unchanged for GS question generation and PIB current-affairs grounding. Create a second Google AI Studio API key dedicated to CSAT and add it to Netlify as `GEMINI_CSAT_API_KEY`. CSAT generation uses only this separate key and never falls back to the GS key. Optionally set `GEMINI_CSAT_MODEL`; if omitted, CSAT uses the existing `GEMINI_MODEL` selection while retaining its separate API key. Both keys remain server-side and must never be added to frontend files or Apps Script source.
+Use exactly one server-side Gemini API key: `GEMINI_API_KEY`. Both GS and CSAT generation read this same key. Do not create or configure `GEMINI_CSAT_API_KEY`. GS uses `GEMINI_MODEL`; CSAT uses the optional `GEMINI_CSAT_MODEL` override when set, otherwise it automatically uses `GEMINI_MODEL`. Therefore only `GEMINI_API_KEY` and `GEMINI_MODEL` are required for Gemini configuration. Keep the key in Netlify environment variables only; never add it to frontend files, Apps Script source, or committed files.

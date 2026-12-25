@@ -90,13 +90,13 @@ New versioned banks use five balanced categories. Every student batch of 10 cont
 
 ## Shared Daily CSAT Concept bank (v205)
 
-Planner days labelled CSAT MCQ Concept are handled inside the Daily Concept MCQ section through a separate shared 40-question CSAT bank. The bank contains four 10-question sets; each set has two passage-linked comprehension questions (one per passage), five logical-reasoning questions and three quantitative-aptitude questions. Student requests read the already-generated spreadsheet bank and never call Gemini. Each student can cycle through the four sets repeatedly, with idempotent claims and saved attempt history. The dedicated five-minute CSAT scheduler builds the bank in the background. HTTP 429 responses honour `Retry-After` through a date-scoped Apps Script retry deadline instead of immediately hopping through other models.
+Planner days labelled CSAT MCQ Concept are handled inside the Daily Concept MCQ section through a separate shared 40-question CSAT bank. The complete bank is generated in one Gemini request and contains four 10-question sets; each set has four passage-comprehension questions (two per passage), two logical-reasoning questions, two quantitative-aptitude questions and two decision-making questions. Student requests read the already-generated spreadsheet bank and never call Gemini. Each student can cycle through the four sets repeatedly, with idempotent claims and saved attempt history. The dedicated five-minute CSAT scheduler builds the bank in the background. HTTP 429 responses honour `Retry-After` through a date-scoped Apps Script retry deadline instead of immediately hopping through other models.
 
 
 ### v205 content-length validation
 CSAT concept notes are validated at a minimum of 180 words. Each of the two comprehension passages is validated at 180–260 words at both the Netlify generation boundary and the Apps Script shared-bank persistence boundary. The validator counts words rather than characters, so short text cannot pass by padding punctuation or character length.
 
 
-## Separate Gemini credentials for GS and CSAT
+## One shared Gemini API key for GS and CSAT
 
-Keep the existing `GEMINI_API_KEY` unchanged for GS question generation and PIB current-affairs grounding. Create a second Google AI Studio API key dedicated to CSAT and add it to Netlify as `GEMINI_CSAT_API_KEY`. CSAT generation uses only this separate key and never falls back to the GS key. Optionally set `GEMINI_CSAT_MODEL`; if omitted, CSAT uses the existing `GEMINI_MODEL` selection while retaining its separate API key. Both keys remain server-side and must never be added to frontend files or Apps Script source.
+Use exactly one server-side Gemini API key: `GEMINI_API_KEY`. Both GS and CSAT generation read this same key. Do not create or configure `GEMINI_CSAT_API_KEY`. GS uses `GEMINI_MODEL`; CSAT uses the optional `GEMINI_CSAT_MODEL` override when set, otherwise it automatically uses `GEMINI_MODEL`. Therefore only `GEMINI_API_KEY` and `GEMINI_MODEL` are required for Gemini configuration. Keep the key in Netlify environment variables only; never add it to frontend files, Apps Script source, or committed files.

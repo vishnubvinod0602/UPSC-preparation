@@ -6,7 +6,6 @@ import { isCsatPlannerDay } from "./_planner-routing.mjs";
 
 const SYSTEM_USER = { id:"0", name:"UPSC Daily MCQ Scheduler", username:"scheduler", isAdmin:false };
 const TARGET_COUNT = 40;
-const BATCH_SIZE = 10;
 const RETRY_DELAY_MS = 5 * 60 * 1000;
 // Apps Script can occasionally take longer during Google cold starts or transient
 // Sheets/Properties latency. The previous 9-second client abort was too aggressive
@@ -79,7 +78,7 @@ async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
     `Difficulty distribution / bank mix: 8 Easy · 8 Hard · 8 newly authored UPSC PYQ-style Easy · 8 newly authored UPSC PYQ-style Hard · 8 UPSC 2027 expected-level`,
     "",
     "Gemini generation, validation and database update are complete.",
-    "Students can now open the UPSC Study Website → Daily topic MCQs and practise in sets of 10."
+    "Gemini generated and validated all 40 questions in one request. Students can practise in four sets of 10."
   ].join("\n");
   return sendTelegramMessage(text);
 }
@@ -123,12 +122,12 @@ export async function runGeminiDailyMcqScheduler(){
     // selected GS subject and focus.
     // A separate revision date creates a fresh daily bank even when the same
     // upcoming planner row remains active for several calendar days.
-    const context={day:Number(plan.day),date:planDate,revisionDate:date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
+    const context={day:Number(plan.day),date:planDate,revisionDate:date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:TARGET_COUNT};
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
     // Student retrieval resolves only an activated, complete 40-question bank.
-    // Therefore no Set 1 availability notice is sent while generation is partial.
+    // Gemini is asked for all 40 questions in one request; no partial bank is published.
     // Hard stop: once today's shared bank contains 40 questions, never call
     // Gemini again for this IST date. The next IST date uses a different pool
     // key and checkpoint, so generation automatically starts fresh at midnight.
@@ -146,21 +145,21 @@ export async function runGeminiDailyMcqScheduler(){
       }
       const attemptStarted=Date.now();
       stage="Gemini question generation";
-      await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} study plan dated ${planDate}${isCsatPlan?"; GS bank restricted to official PIB current affairs":"; GS bank follows the planned subject"}. Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
+      await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} study plan dated ${planDate}${isCsatPlan?"; GS bank restricted to official PIB current affairs":"; GS bank follows the planned subject"}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
         const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
         stage="save generated questions to shared Apps Script bank";
         const saved=await appsScript("saveGeminiMcqPool",[context,generated.questions,bankCount]);
         if(saved.created===false){
-          await logGeminiEvent({date,event:"generation_batch",status:"stale_batch_discarded",questionsSaved:Number(saved.count)||bankCount,detail:"Another scheduler invocation advanced the shared bank; this generated batch was discarded safely."});
+          await logGeminiEvent({date,event:"generation_full_bank",status:"stale_batch_discarded",questionsSaved:Number(saved.count)||bankCount,detail:"Another scheduler invocation advanced the shared bank; this generated batch was discarded safely."});
         }
         const difficultySummary=generated.questions.reduce((a,q)=>{a[q.difficulty]=(a[q.difficulty]||0)+1;return a;},{Hard:0,Easy:0,"UPSC-level":0});
-        await logGeminiEvent({date,event:"generation_batch",status:"success",geminiModel:generated.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:Math.min(40,bankCount+generated.questions.length),durationMs:Date.now()-attemptStarted,detail:`Validated batch saved. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
+        await logGeminiEvent({date,event:"generation_full_bank",status:"success",geminiModel:generated.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:generated.questions.length,durationMs:Date.now()-attemptStarted,detail:`Validated complete 40-question response saved in one operation. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
       }catch(error){
         const attempts=Number(checkpoint.attempts||0)+1;
         await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts,nextAttemptAt:Date.now()+RETRY_DELAY_MS,lastAttemptAt:Date.now()}]);
         const safeError=safeTelegramError(error?.message||"Temporary generation failure");
-        await logGeminiEvent({date,event:"generation_batch",status:"retry_scheduled",geminiModel:error?.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:bankCount,httpStatus:(String(error?.message||"").match(/HTTP\s*(\d{3})/i)||[])[1]||"",durationMs:Date.now()-attemptStarted,detail:safeError});
+        await logGeminiEvent({date,event:"generation_full_bank",status:"retry_scheduled",geminiModel:error?.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:bankCount,httpStatus:(String(error?.message||"").match(/HTTP\s*(\d{3})/i)||[])[1]||"",durationMs:Date.now()-attemptStarted,detail:safeError});
         console.warn("[gemini-daily-mcq-scheduler] generation attempt failed; will retry.",safeError);
         try{await sendErrorNotification({date,stage,error:safeError,bankCount,willRetry:true});}
         catch(telegramError){console.error("[gemini-daily-mcq-scheduler] Telegram error alert failed:",safeTelegramError(telegramError?.message));}

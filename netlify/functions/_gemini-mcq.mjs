@@ -42,7 +42,7 @@ export function validateDailyPlanContext(input) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0,10) !== date) throw new Error("A valid plan date is required.");
   if (!subject || subject.length > 120 || !focus || focus.length > 1000 || phase.length > 100) throw new Error("The selected plan day is missing a valid subject or focus.");
   classifyCsePrelimsGsArea(subject, focus);
-  if (count !== 10) throw new Error("The shared question bank is generated in batches of 10 questions.");
+  if (count !== 40) throw new Error("The shared daily question bank must be generated as one complete 40-question request.");
   return { day, date, subject, focus, phase, count, syllabusAreas: classifyCsePrelimsGsArea(subject, focus) };
 }
 
@@ -139,7 +139,7 @@ export function validateGeneratedQuestions(data, expectedCount, expectedDifficul
     for (const key of ["Hard", "Easy", "UPSC-level"]) if (actual[key] !== Number(expectedDifficultyCounts[key] || 0)) throw new Error(`Gemini difficulty distribution mismatch for ${key}: expected ${Number(expectedDifficultyCounts[key] || 0)}, received ${actual[key]}.`);
     const required = ["UPSC PYQ EASY", "UPSC PYQ HARD", "UPSC 2027 EXPECTED LEVEL"];
     const categoryCounts = Object.fromEntries(required.map(label => [label, cleaned.filter(q => q.difficulty === "UPSC-level" && q.upscCategory === label).length]));
-    for (const label of required) if (categoryCounts[label] !== 2) throw new Error(`UPSC subtype distribution mismatch for ${label}: expected 2, received ${categoryCounts[label]}.`);
+    for (const label of required) if (categoryCounts[label] !== 8) throw new Error(`UPSC subtype distribution mismatch for ${label}: expected 8, received ${categoryCounts[label]}.`);
     if (cleaned.some(q => q.difficulty !== "UPSC-level" && q.upscCategory !== "Not applicable")) throw new Error("Generic Easy/Hard questions must use upscCategory Not applicable.");
   }
   if (Array.isArray(expectedDifficultyCounts?.pibSources) && expectedDifficultyCounts.pibSources.length) {
@@ -155,10 +155,10 @@ export function validateGeneratedQuestions(data, expectedCount, expectedDifficul
   return cleaned;
 }
 
-export function getGeminiBankBatchDifficultyCounts(existingCount) {
+export function getGeminiBankBatchDifficultyCounts(existingCount = 0) {
   const count = Number(existingCount);
-  if (![0, 10, 20, 30].includes(count)) throw new Error("Daily question bank must be generated in four validated batches of ten.");
-  return { Hard: 2, Easy: 2, "UPSC-level": 6 };
+  if (!Number.isInteger(count) || count < 0 || count > 40) throw new Error("Invalid existing daily question-bank count.");
+  return { Hard: 8, Easy: 8, "UPSC-level": 24 };
 }
 
 function isTemporaryGeminiFailure(status, message) {
@@ -183,14 +183,14 @@ export function buildGeminiModelCandidates(primary, fallbackModels = []) {
 
 // Keep the scheduled invocation bounded while allowing a primary model and fallbacks.
 // Each candidate receives the remaining shared budget, rather than a fresh full timeout.
-const GENERATION_BUDGET_MS = 26000;
+const GENERATION_BUDGET_MS = 28000;
 const MODEL_ATTEMPTS = 1;
-const REQUEST_TIMEOUT_MS = 16000;
+const REQUEST_TIMEOUT_MS = 24000;
 async function requestModel(plan,apiKey,model,deadline){
   const prompt = `${CSE_PRELIMS_2027_CONTENT_POLICY}
 
 You are an expert UPSC Civil Services Prelims 2027 question setter and concept-diagnosis tutor.
-Create exactly ${plan.count} high-quality four-option MCQs for the following scheduled study-plan entry.
+Create exactly ${plan.count} high-quality four-option MCQs in ONE complete generation response for the following scheduled study-plan entry. Do not split this task into batches or return a partial set.
 Plan day: ${plan.day}/108
 Date: ${plan.date}
 Phase: ${plan.phase}
@@ -199,12 +199,12 @@ Today's focus: ${plan.focus}
 Allowed syllabusArea values for this planner entry: ${JSON.stringify(plan.syllabusAreas)}.
 Every question MUST include exactly one syllabusArea field selected from those allowed values. The tag must describe the tested concept, not merely repeat a keyword.
 
-DIFFICULTY DISTRIBUTION REQUIRED FOR THIS BATCH (exact counts):
-- Easy: exactly 2
-- Hard: exactly 2
-- UPSC-level: exactly 6 (2 UPSC PYQ EASY, 2 UPSC PYQ HARD, 2 UPSC 2027 EXPECTED LEVEL)
-Every question must include its difficulty field using exactly one of: Hard, Easy, UPSC-level. Do not substitute one category for another.
-For the exactly 6 questions whose difficulty is UPSC-level, assign upscCategory with exactly TWO each of these labels. These are newly authored PYQ-STYLE practice questions, NOT actual UPSC previous-year questions. Never claim a generated question is an official PYQ or attach a fabricated PYQ year. Labels: "UPSC PYQ EASY", "UPSC PYQ HARD", and "UPSC 2027 EXPECTED LEVEL". Do not use any other category labels. For generic Hard and Easy questions, set upscCategory to "Not applicable".
+DIFFICULTY DISTRIBUTION REQUIRED FOR THE COMPLETE 40-QUESTION DAILY BANK (exact counts):
+- Easy: exactly 8
+- Hard: exactly 8
+- UPSC-level: exactly 24 (8 UPSC PYQ EASY, 8 UPSC PYQ HARD, 8 UPSC 2027 EXPECTED LEVEL)
+Every question must include its difficulty field using exactly one of: Hard, Easy, UPSC-level. Do not substitute one category for another. Keep explanations and misconception notes focused and concise so all 40 complete questions fit in one response.
+For the exactly 24 questions whose difficulty is UPSC-level, assign upscCategory with exactly EIGHT each of these labels. These are newly authored PYQ-STYLE practice questions, NOT actual UPSC previous-year questions. Never claim a generated question is an official PYQ or attach a fabricated PYQ year. Labels: "UPSC PYQ EASY", "UPSC PYQ HARD", and "UPSC 2027 EXPECTED LEVEL". Do not use any other category labels. For generic Hard and Easy questions, set upscCategory to "Not applicable".
 
 ASSESSMENT PURPOSE:
 - Questions must diagnose conceptual understanding and distinguish closely related concepts, not reward keyword memorisation or trivial fact recall.
@@ -227,7 +227,7 @@ Return JSON matching the supplied schema only.`;
     try{
       response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(apiKey).trim()},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],...(Array.isArray(plan.pibSources)&&plan.pibSources.length?{tools:[{google_search:{}}]}:{}),generationConfig:{temperature:0.35,responseMimeType:'application/json',responseSchema:RESPONSE_SCHEMA,maxOutputTokens:6000}}),
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],...(Array.isArray(plan.pibSources)&&plan.pibSources.length?{tools:[{google_search:{}}]}:{}),generationConfig:{temperature:0.35,responseMimeType:'application/json',responseSchema:RESPONSE_SCHEMA,maxOutputTokens:16000}}),
         signal:AbortSignal.timeout(Math.max(500,Math.min(REQUEST_TIMEOUT_MS,remaining-200)))
       });
       payload=await response.json().catch(()=>({}));
@@ -259,9 +259,9 @@ Return JSON matching the supplied schema only.`;
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error('Gemini returned malformed questions.'), {status:502,model}); }
 }
 export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = DEFAULT_FALLBACK_MODELS) {
-  const plan=validateDailyPlanContext({...context,count:10});
+  const plan=validateDailyPlanContext({...context,count:40});
   const difficultyCounts = context?.difficultyCounts;
-  if (!difficultyCounts || ["Hard", "Easy", "UPSC-level"].some(k => !Number.isInteger(Number(difficultyCounts[k])) || Number(difficultyCounts[k]) < 0) || ["Hard", "Easy", "UPSC-level"].reduce((n,k)=>n+Number(difficultyCounts[k]),0)!==10) throw new Error("A valid 10-question difficulty distribution is required.");
+  if (!difficultyCounts || ["Hard", "Easy", "UPSC-level"].some(k => !Number.isInteger(Number(difficultyCounts[k])) || Number(difficultyCounts[k]) < 0) || ["Hard", "Easy", "UPSC-level"].reduce((n,k)=>n+Number(difficultyCounts[k]),0)!==40) throw new Error("A valid 40-question difficulty distribution is required.");
   plan.difficultyCounts = { Hard:Number(difficultyCounts.Hard), Easy:Number(difficultyCounts.Easy), "UPSC-level":Number(difficultyCounts["UPSC-level"]) };
   if (Array.isArray(context?.pibSources) && context.pibSources.length) { plan.pibSources=context.pibSources; plan.currentDate=String(context.currentDate||""); plan.difficultyCounts.pibSources=context.pibSources; plan.difficultyCounts.currentDate=plan.currentDate; }
   if(!String(apiKey||'').trim())throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');

@@ -10,7 +10,7 @@ const requiredEnv = [
   "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
   "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_DIAGNOSTIC_CHAT_ID", "TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_NOTIFY_BOT_TOKEN",
   "TELEGRAM_OIDC_CLIENT_ID", "TELEGRAM_OIDC_CLIENT_SECRET", "TELEGRAM_REDIRECT_URI",
-  "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID", "GEMINI_API_KEY", "GEMINI_CSAT_API_KEY"
+  "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID", "GEMINI_API_KEY"
 ];
 
 async function walk(dir) {
@@ -59,7 +59,7 @@ for (const asset of new Set(localAssetRefs)) {
 }
 if (!html.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Dashboard runtime visibility stylesheet is not linked.");
 const cacheVersion = serviceWorker.match(/upsc-studio-shell-v(\d+)/)?.[1];
-if (!cacheVersion || Number(cacheVersion) < 223) failures.push("Service worker cache version must be v223 or newer for the unique-MCQ/readiness release.");
+if (!cacheVersion || Number(cacheVersion) < 225) failures.push("Service worker cache version must be v225 or newer for the single-request CSAT release.");
 if (!serviceWorker.includes("upsc-v132-runtime-visibility.css?v=134")) failures.push("Service worker app shell does not precache the dashboard visibility repair.");
 
 
@@ -74,15 +74,15 @@ if (!html.includes("function gas(")) failures.push("Frontend API request helper 
 if (!html.includes("function toggleProfileMenu()") || !html.includes("initProfileMenuAccessibility") || !html.includes("event.key==='ArrowDown'") || !html.includes("ref-profile-menu[hidden]")) failures.push("Profile dropdown arrow and keyboard navigation implementation is missing.");
 const geminiModule = await readFile(join(root, "netlify/functions/_gemini-mcq.mjs"), "utf8");
 const csatScheduler = await readFile(join(root, "netlify/functions/gemini-daily-csat-scheduler.mjs"), "utf8");
-if (!csatScheduler.includes("process.env.GEMINI_CSAT_API_KEY") || csatScheduler.includes("generateDailyCsatSet(process.env.GEMINI_API_KEY")) failures.push("CSAT generation must use its dedicated Gemini key, never the GS key.");
-if (!api.includes("GEMINI_CSAT_API_KEY")) failures.push("API health checks must report missing dedicated CSAT Gemini credentials.");
+if (!csatScheduler.includes("generateDailyCsatSet(sharedApiKey,csatModel") || !csatScheduler.includes("process.env.GEMINI_API_KEY") || csatScheduler.includes("GEMINI_CSAT_API_KEY")) failures.push("GS and CSAT generation must share GEMINI_API_KEY; no separate CSAT key is allowed.");
+if (api.includes("GEMINI_CSAT_API_KEY")) failures.push("API health checks must not require a separate CSAT Gemini API key.");
 if (!api.includes('action === "getDailyConceptMcqBatch"') || !api.includes('appsScript("readDailyMcqBatch"')) failures.push("Authenticated spreadsheet-only daily MCQ retrieval API action is missing.");
 if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distractorMisconceptions")) failures.push("Gemini MCQ structured concept-diagnostic output schema is missing.");
 if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDailyMcqBatch()") || !html.includes("submitDailyMcqBatch()") || !html.includes("selectDailyMcqOption(") || !html.includes("recordType:'error'")) failures.push("Daily MCQ all-at-once UI or automatic private error logging is missing.");
 if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
-if (!envExample.includes("GEMINI_API_KEY=") || !envExample.includes("GEMINI_CSAT_API_KEY=")) failures.push("Separate GS and CSAT Gemini API keys must be documented as server-side environment variables.");
+if (!envExample.includes("GEMINI_API_KEY=") || envExample.includes("GEMINI_CSAT_API_KEY=")) failures.push("A single shared GEMINI_API_KEY must be documented; no separate CSAT key may be configured.");
 if (!envExample.includes("GEMINI_MODEL=") || !envExample.includes("GEMINI_CSAT_MODEL=")) failures.push("Separate GS and CSAT Gemini model variables must be documented.");
-if (!api.includes('"GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_CSAT_API_KEY", "GEMINI_CSAT_MODEL"')) failures.push("API health checks must report missing GS/CSAT API keys and model settings.");
+if (!api.includes('"GEMINI_API_KEY", "GEMINI_MODEL"') || api.includes('"GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_CSAT_MODEL"')) failures.push("API health checks must require only the shared Gemini API key and default model.");
 
 const callbackAckAt = telegramTimer.indexOf('await acknowledge("Processing your request…")');
 const adminResetAt = telegramTimer.indexOf('appsScript("adminReset"');

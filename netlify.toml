@@ -10,13 +10,13 @@
 
 # Prepare the full daily 40-question Gemini bank from midnight India time.
 # The function runs independently of student sessions, checks the shared bank,
-# generates one batch per run, and retries transient failures every five minutes
-# until all 40 validated questions are saved.
+# generates the complete 40-question bank in one Gemini request, validates it,
+# and retries transient failures every five minutes without publishing partial banks.
 [functions."gemini-daily-mcq-scheduler"]
   schedule = "*/5 * * * *"
 
-# Prepare four shared 10-question CSAT sets on planner days marked CSAT MCQ Concept.
-# Students retrieve from the spreadsheet bank; their requests never call Gemini.
+# Generate one complete shared 40-question CSAT bank in a single Gemini request on planner days marked CSAT MCQ Concept.
+# Students retrieve four balanced 10-question sets from the spreadsheet bank; student requests never call Gemini.
 [functions."gemini-daily-csat-scheduler"]
   schedule = "*/5 * * * *"
 
