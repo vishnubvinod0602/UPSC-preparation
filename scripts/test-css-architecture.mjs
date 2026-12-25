@@ -16,7 +16,7 @@ const dashboardLink = html.indexOf('/dashdark/upsc-dashboard.bundle.css?v=193');
 const approvedLink = html.indexOf('/dashdark/upsc-approved-design.css?v=193');
 const checks = [
   [tokenLink >= 0 && tokenLink < foundationLink && foundationLink < dashboardLink && dashboardLink < approvedLink, 'CSS layer order must be tokens → foundation → dashboard → approved design.'],
-  [sw.includes('upsc-studio-shell-v218') && sw.includes('/dashdark/upsc-design-tokens.css?v=193'), 'Service worker must precache the v193 token layer.'],
+  [sw.includes('upsc-studio-shell-v223') && sw.includes('/dashdark/upsc-design-tokens.css?v=193'), 'Service worker must precache the v193 token layer.'],
   [tokens.includes('--upsc-color-navy: #071d34') && tokens.includes('--upsc-color-blue: #1675d1') && tokens.includes('--upsc-color-background: #edf3fb'), 'Canonical approved palette tokens are missing.'],
   [tokens.includes('--upsc-radius-card') && tokens.includes('--upsc-space-4') && tokens.includes('--upsc-font-sans'), 'Shared geometry, spacing or typography tokens are missing.'],
   [!tokens.includes('!important') && tokens.includes(':root'), 'Token layer must remain declarative and must not introduce forced overrides.'],

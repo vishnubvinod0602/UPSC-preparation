@@ -127,6 +127,13 @@ export function validateGeneratedQuestions(data, expectedCount, expectedDifficul
   const questions = data?.questions;
   if (!Array.isArray(questions) || questions.length !== expectedCount) throw new Error("Gemini did not return the requested number of questions.");
   const cleaned = questions.map(cleanQuestion);
+  const stemFingerprints = new Set();
+  for (const [index, question] of cleaned.entries()) {
+    const fingerprint = String(question.stem || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+    if (!fingerprint) throw new Error(`Question ${index + 1} has an empty stem.`);
+    if (stemFingerprints.has(fingerprint)) throw new Error(`Duplicate question stem detected within the generated batch at question ${index + 1}.`);
+    stemFingerprints.add(fingerprint);
+  }
   if (expectedDifficultyCounts) {
     const actual = cleaned.reduce((counts, q) => { counts[q.difficulty] = (counts[q.difficulty] || 0) + 1; return counts; }, { Hard: 0, Easy: 0, "UPSC-level": 0 });
     for (const key of ["Hard", "Easy", "UPSC-level"]) if (actual[key] !== Number(expectedDifficultyCounts[key] || 0)) throw new Error(`Gemini difficulty distribution mismatch for ${key}: expected ${Number(expectedDifficultyCounts[key] || 0)}, received ${actual[key]}.`);

@@ -2051,6 +2051,11 @@ function getGeminiMcqPool_(user,args){
   rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(categoryCounts,q.upscCategory))categoryCounts[q.upscCategory]++;}catch(_){}});
   return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts,categoryCounts};
 }
+function geminiMcqQuestionFingerprint_(question){
+  const stem=String(question&&question.stem||"").normalize("NFKC").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
+  return stem;
+}
 function saveGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const ctx=args[0]||{},questions=args[1],expectedExisting=Number(args[2]),key=geminiMcqPoolKey_(ctx);
@@ -2086,6 +2091,18 @@ function saveGeminiMcqPool_(user,args){
     }
     if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing};
     if(![0,10,20,30].includes(existing))return {ok:true,created:false,stale:true,count:existing};
+    // Enforce global stem uniqueness across every saved daily bank, not merely
+    // within the current planner date. A repeated question must never enter the pool.
+    const seenFingerprints=new Set();
+    sheetRows.forEach(row=>{
+      try{const q=JSON.parse(String(row[2]||"{}"));const fp=geminiMcqQuestionFingerprint_(q);if(fp)seenFingerprints.add(fp);}catch(_){}
+    });
+    questions.forEach((q,index)=>{
+      const fp=geminiMcqQuestionFingerprint_(q);
+      if(!fp)throw new Error("Question "+(index+1)+" has an empty stem.");
+      if(seenFingerprints.has(fp))throw new Error("Duplicate daily MCQ rejected: question "+(index+1)+" repeats a previously saved question stem. Generate a genuinely new question.");
+      seenFingerprints.add(fp);
+    });
     const expected=geminiExpectedBatchMix_(existing),actual={Hard:0,Easy:0,"UPSC-level":0};
     const categoryActual={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
     questions.forEach(q=>{

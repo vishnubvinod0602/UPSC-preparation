@@ -23,20 +23,21 @@ const q = {
   explanation: "The Council of Ministers is collectively responsible to the Lok Sabha.",
   distractorMisconceptions: ["Misconception A", "Correct concept.", "Misconception C", "Misconception D"]
 };
-assert.equal(validateGeneratedQuestions({ questions: Array.from({length:10},(_,i)=>({...q,upscCategory:["UPSC PYQ EASY","UPSC PYQ HARD","UPSC 2027 EXPECTED LEVEL"][i%5]})) }, 10).length, 10);
+assert.equal(validateGeneratedQuestions({ questions: Array.from({length:10},(_,i)=>({...q,stem:q.stem+" Variant "+i,upscCategory:["UPSC PYQ EASY","UPSC PYQ HARD","UPSC 2027 EXPECTED LEVEL"][i%5]})) }, 10).length, 10);
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(0), {Hard:2,Easy:2,"UPSC-level":6});
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(10), {Hard:2,Easy:2,"UPSC-level":6});
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(20), {Hard:2,Easy:2,"UPSC-level":6});
 assert.deepEqual(getGeminiBankBatchDifficultyCounts(30), {Hard:2,Easy:2,"UPSC-level":6});
 const totalMix=[0,10,20,30].map(getGeminiBankBatchDifficultyCounts).reduce((a,b)=>{Object.keys(a).forEach(k=>a[k]+=b[k]);return a;},{Hard:0,Easy:0,"UPSC-level":0});
 assert.deepEqual(totalMix,{Hard:8,Easy:8,"UPSC-level":24});
-const mixedQuestions=[...Array.from({length:2},()=>({...q,difficulty:"Hard",upscCategory:"Not applicable"})),...Array.from({length:2},()=>({...q,difficulty:"Easy",upscCategory:"Not applicable"})),...["UPSC PYQ EASY","UPSC PYQ EASY","UPSC PYQ HARD","UPSC PYQ HARD","UPSC 2027 EXPECTED LEVEL","UPSC 2027 EXPECTED LEVEL"].map(category=>({...q,difficulty:"UPSC-level",upscCategory:category}))];
+const mixedQuestions=[...Array.from({length:2},(_,i)=>({...q,stem:q.stem+" Hard "+i,difficulty:"Hard",upscCategory:"Not applicable"})),...Array.from({length:2},(_,i)=>({...q,stem:q.stem+" Easy "+i,difficulty:"Easy",upscCategory:"Not applicable"})),...["UPSC PYQ EASY","UPSC PYQ EASY","UPSC PYQ HARD","UPSC PYQ HARD","UPSC 2027 EXPECTED LEVEL","UPSC 2027 EXPECTED LEVEL"].map((category,i)=>({...q,stem:q.stem+" UPSC "+i,difficulty:"UPSC-level",upscCategory:category}))];
 assert.equal(validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:2,Easy:2,"UPSC-level":6}).length,10);
 assert.throws(()=>validateGeneratedQuestions({questions:mixedQuestions},10,{Hard:3,Easy:1,"UPSC-level":6}),/difficulty distribution mismatch/);
 assert.throws(()=>validateGeneratedQuestions({questions:mixedQuestions.slice(0,9).concat({...q,difficulty:"UPSC-level",upscCategory:"UPSC PYQ EASY"})},10,{Hard:2,Easy:2,"UPSC-level":6}),/UPSC subtype distribution mismatch/);
 assert.throws(()=>getGeminiBankBatchDifficultyCounts(5),/four validated batches/);
 assert.throws(() => validateGeneratedQuestions({ questions: [q] }, 10), /requested number/);
 assert.throws(() => validateGeneratedQuestions({ questions: [{ ...q, options: ["A", "A", "C", "D"] }] }, 1), /malformed/);
+assert.throws(() => validateGeneratedQuestions({ questions: [{ ...q }, { ...q, stem: q.stem.toUpperCase() }] }, 2), /Duplicate question stem/);
 console.log("Gemini daily concept MCQ validation tests passed.");
 
 // Shared pool and per-student non-repeat claims are authoritative in Apps Script, not browser storage.
