@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildGeminiModelCandidates, getGeminiBankBatchDifficultyCounts, isModelUnavailable, validateDailyPlanContext, validateGeneratedQuestions } from "../netlify/functions/_gemini-mcq.mjs";
+import { buildGeminiModelCandidates, getGeminiBankBatchDifficultyCounts, isModelUnavailable, validateDailyPlanContext, validateGeneratedQuestions, validatePibQuestionGrounding } from "../netlify/functions/_gemini-mcq.mjs";
 
 assert.deepEqual(buildGeminiModelCandidates("primary", ["fallback-a", "fallback-b", "fallback-c", "fallback-d"]), ["primary", "fallback-a", "fallback-b", "fallback-c"]);
 assert.deepEqual(buildGeminiModelCandidates("primary", ["fallback-a", "primary", "fallback-b"]), ["primary", "fallback-a", "fallback-b"]);
@@ -111,7 +111,11 @@ assert.match(deliverySource, /categoryTargets=\{\"Easy\":2,\"Hard\":2,\"UPSC PYQ
 assert.match(deliverySource, /setCategoryCounts:deliveredCategories/);
 assert.match(deliverySource, /deliveredMix\.Easy!==2\|\|deliveredMix\.Hard!==2/);
 assert.match(deliverySource, /bankStats\.complete/);
-assert.match(htmlSource, /Every 10-question set contains exactly 2 Easy, 2 Hard, 2 UPSC PYQ Easy, 2 UPSC PYQ Hard and 2 UPSC 2027 Expected Level/);
+assert.match(htmlSource, /Every 10-question set contains exactly 2 Easy, 2 Hard, 2 newly authored UPSC PYQ-style Easy, 2 newly authored UPSC PYQ-style Hard and 2 UPSC 2027 Expected Level/);
+assert.match(htmlSource, /id=\"dailyMcqDate\" type=\"date\"/);
+assert.match(htmlSource, /choose today or a previous plan day/i);
+assert.match(htmlSource, /function clearDailyMcqVisibleBankForDateChange/);
+assert.match(htmlSource, /input\.min=plan\[0\]\.date;input\.max=plan\[plan\.length-1\]\.date/);
 assert.match(htmlSource, /setCategoryCounts/);
 assert.doesNotMatch(htmlSource, /first three sets contain 5 UPSC-level/);
 assert.match(apiSource, /setCategoryCounts:batch\.setCategoryCounts/);
@@ -133,8 +137,8 @@ assert.ok(mcqStart > planEnd, 'MCQ must be a separate tab after the study plan.'
 assert.ok(htmlSource.indexOf('id="dailyConceptMcqCard"') > mcqStart);
 assert.match(htmlSource, /Want more questions/);
 const schedulerSource = await readFile(new URL("../netlify/functions/gemini-daily-mcq-scheduler.mjs", import.meta.url), "utf8");
-assert.match(schedulerSource, /UPSC PYQ Easy/);
-assert.match(schedulerSource, /UPSC PYQ Hard/);
+assert.match(schedulerSource, /newly authored UPSC PYQ-style Easy/);
+assert.match(schedulerSource, /newly authored UPSC PYQ-style Hard/);
 assert.match(schedulerSource, /UPSC 2027 expected-level/);
 
 assert.match(schedulerSource, /GEMINI_MODEL\|\|"gemini-3\.8-flash"/);
@@ -148,7 +152,7 @@ assert.match(schedulerSource, /getGeminiBankBatchDifficultyCounts/);
 assert.match(schedulerSource, /UPSC DAILY QUESTION BANK UPDATE COMPLETE/);
 assert.match(schedulerSource, /mixValid/);
 assert.match(schedulerSource, /UPSC DAILY QUESTION BANK UPDATE COMPLETE/);
-assert.match(geminiSource, /UPSC CSE Prelims 2026 paper/);
+assert.match(geminiSource, /UPSC CSE Prelims question style and is calibrated for the 2027 examination/);
 assert.match(geminiSource, /difficulty: \{ type: "STRING", enum: \["Hard", "Easy", "UPSC-level"\] \}/);
 assert.match(geminiSource, /upscCategory/);
 assert.match(htmlSource, /upscCategory/);
@@ -247,3 +251,27 @@ assert.match(htmlSource, /question-by-question history/);
 assert.match(htmlSource, /source:'gemini-daily-mcq'/);
 assert.match(htmlSource, /bankId:String\(session\.bankId\|\|''\)/);
 assert.match(apiSource, /bankId:String\(batch\.bankId\|\|''\)/);
+
+// Each PIB-mode question must have grounding support overlapping its own JSON
+// object and tied to the exact official PIB URL it cites.
+const pibUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=900001";
+const pibQuestions = Array.from({length:10},(_,i)=>({...mixedQuestions[i],sourceTitle:"PIB release",sourceDate:"2026-12-15",sourceUrl:pibUrl}));
+const groundedOutput = JSON.stringify({questions:pibQuestions});
+const qStart = groundedOutput.indexOf('"questions":[') + '"questions":['.length;
+let cursor = qStart;
+const supports = [];
+for (const question of pibQuestions) {
+  const marker = JSON.stringify(question.stem);
+  const stemAt = groundedOutput.indexOf(marker, cursor);
+  const objectStart = groundedOutput.lastIndexOf('{', stemAt);
+  let depth = 0, inString = false, escaped = false, objectEnd = -1;
+  for (let i=objectStart;i<groundedOutput.length;i++) {
+    const ch=groundedOutput[i];
+    if(inString){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch==='"')inString=false;continue;}
+    if(ch==='"'){inString=true;continue;} if(ch==='{')depth++; else if(ch==='}'&&--depth===0){objectEnd=i+1;break;}
+  }
+  supports.push({segment:{startIndex:objectStart,endIndex:objectEnd},groundingChunkIndices:[0]}); cursor=objectEnd;
+}
+assert.equal(validatePibQuestionGrounding(groundedOutput,pibQuestions,{groundingChunks:[{web:{uri:pibUrl,title:"PIB release"}}],groundingSupports:supports}),true);
+assert.throws(()=>validatePibQuestionGrounding(groundedOutput,pibQuestions,{groundingChunks:[{web:{uri:"https://example.com/not-pib",title:"Other"}}],groundingSupports:supports}),/does not cite a PIB source/);
+assert.throws(()=>validatePibQuestionGrounding(groundedOutput,pibQuestions,{groundingChunks:[{web:{uri:pibUrl,title:"PIB release"}}],groundingSupports:[]}),/no Gemini grounding support/);

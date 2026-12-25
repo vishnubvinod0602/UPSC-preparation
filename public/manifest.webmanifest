@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "UPSC CSE Preparation Studio",
+  "name": "UPSC CSE Prelims 2027 Preparation Studio",
   "short_name": "UPSC Studio",
-  "description": "Private two-student UPSC CSE Prelims study and progress dashboard.",
+  "description": "Dedicated UPSC CSE Prelims 2027 preparation for GS Paper I and CSAT Paper II, with syllabus tracking, verified PYQs, mocks, current affairs and performance analysis.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

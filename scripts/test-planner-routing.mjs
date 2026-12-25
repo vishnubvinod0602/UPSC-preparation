@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { isCsatPlannerDay, csatBankMode } from '../netlify/functions/_planner-routing.mjs';
+for (const subject of ['CSAT','CSAT MCQ Concept','CSAT — Quantitative Aptitude','CSAT Paper II','CSAT Paper 2','General Studies Paper II','Civil Services Aptitude Test','UPSC Civil Services Aptitude Test','CSAT Comprehension and Reasoning']) assert.equal(isCsatPlannerDay({subject,focus:'Economy current affairs'}),true,subject);
+for (const subject of ['Polity','History','CSAT + Economy','Economy and CSAT practice','General Studies Paper I','Integrated GS / CSAT','Integrated GS and CSAT','GS + CSAT revision']) assert.equal(isCsatPlannerDay({subject,focus:'CSAT concept and practice'}),false,subject);
+assert.equal(isCsatPlannerDay({subject:'Economy',subjectCode:'CSAT_PAPER_II'}),true,'canonical CSAT code takes precedence');
+assert.equal(isCsatPlannerDay({subject:'CSAT',subjectCode:'GS_POLITY'}),false,'explicit non-CSAT code takes precedence over display label');
+assert.equal(isCsatPlannerDay({subject:'CSAT',subjectId:'upsc-csat'}),true);
+assert.equal(isCsatPlannerDay({subject:'Economy',canonicalSubject:'GS_ECONOMY'}),false);
+assert.equal(csatBankMode({subject:'CSAT'}),'full');
+assert.equal(csatBankMode({subject:'Economy'}),'mini');
+console.log('Canonical planner subject IDs, explicit aliases, mixed labels and CSAT bank-mode routing tests passed.');

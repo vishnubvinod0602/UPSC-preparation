@@ -1,3 +1,5 @@
+import { CSE_PRELIMS_2027_CONTENT_POLICY } from "./_cse-prelims-2027.mjs";
+
 const MODEL_DEFAULT = "gemini-3.8-flash";
 export const DEFAULT_FALLBACK_MODELS = Object.freeze(["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
 const RESPONSE_SCHEMA = {
@@ -16,7 +18,10 @@ const RESPONSE_SCHEMA = {
           difficulty: { type: "STRING", enum: ["Hard", "Easy", "UPSC-level"] },
           upscCategory: { type: "STRING", enum: ["UPSC PYQ HARD", "UPSC PYQ EASY", "UPSC 2027 EXPECTED LEVEL", "Not applicable"] },
           explanation: { type: "STRING" },
-          distractorMisconceptions: { type: "ARRAY", items: { type: "STRING" } }
+          distractorMisconceptions: { type: "ARRAY", items: { type: "STRING" } },
+          sourceTitle: { type: "STRING" },
+          sourceDate: { type: "STRING" },
+          sourceUrl: { type: "STRING" }
         },
         required: ["stem", "options", "correctIndex", "concept", "conceptTag", "difficulty", "upscCategory", "explanation", "distractorMisconceptions"]
       }
@@ -50,10 +55,69 @@ function cleanQuestion(q, index) {
   const upscCategory = String(q.upscCategory || "Not applicable").trim();
   const explanation = String(q.explanation || "").trim();
   const distractorMisconceptions = Array.isArray(q.distractorMisconceptions) ? q.distractorMisconceptions.map(x => String(x || "").trim()) : [];
+  const sourceTitle = String(q.sourceTitle || "").trim();
+  const sourceDate = String(q.sourceDate || "").trim();
+  const sourceUrl = String(q.sourceUrl || "").trim();
   if (stem.length < 25 || stem.length > 1800 || options.length !== 4 || options.some(x => !x || x.length > 500) || new Set(options.map(x => x.toLowerCase())).size !== 4 || typeof correctIndex !== "number" || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3 || !concept || concept.length > 240 || !conceptTag || conceptTag.length > 100 || !["Hard", "Easy", "UPSC-level"].includes(difficulty) || !explanation || explanation.length > 1600 || distractorMisconceptions.length !== 4) {
     throw new Error(`Gemini returned an incomplete or malformed question (${index + 1}). Please generate again.`);
   }
-  return { stem, options, correctIndex, concept, conceptTag, difficulty, upscCategory, explanation, distractorMisconceptions };
+  return { stem, options, correctIndex, concept, conceptTag, difficulty, upscCategory, explanation, distractorMisconceptions, ...(sourceTitle?{sourceTitle}:{}), ...(sourceDate?{sourceDate}:{}), ...(sourceUrl?{sourceUrl}:{}) };
+}
+
+
+function questionObjectRanges(output) {
+  const key = /"questions"\s*:\s*\[/g;
+  const match = key.exec(output);
+  if (!match) return [];
+  const arrayStart = output.indexOf("[", match.index);
+  const ranges = [];
+  let square = 1, curly = 0, inString = false, escaped = false, itemStart = -1;
+  for (let i = arrayStart + 1; i < output.length; i++) {
+    const ch = output[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; continue; }
+    if (ch === "{") {
+      if (square === 1 && curly === 0) itemStart = i;
+      curly++;
+    } else if (ch === "}") {
+      curly--;
+      if (curly === 0 && itemStart >= 0) { ranges.push({ start: itemStart, end: i + 1 }); itemStart = -1; }
+    } else if (ch === "[") square++;
+    else if (ch === "]") { square--; if (square === 0) break; }
+  }
+  return ranges;
+}
+
+export function validatePibQuestionGrounding(output, questions, groundingMetadata) {
+  const chunks = groundingMetadata?.groundingChunks || [];
+  const supports = groundingMetadata?.groundingSupports || [];
+  const ranges = questionObjectRanges(String(output || ""));
+  if (ranges.length !== questions.length) throw new Error("PIB grounding could not map every generated question to its evidence segment.");
+  const pibChunkIndexes = new Map();
+  chunks.forEach((chunk, index) => {
+    const uri = String(chunk?.web?.uri || "");
+    if (/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(uri)) pibChunkIndexes.set(uri, index);
+  });
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    const chunkIndex = pibChunkIndexes.get(String(q.sourceUrl || ""));
+    if (chunkIndex === undefined) throw new Error(`Question ${i + 1} does not cite a PIB source present in Gemini grounding metadata.`);
+    const range = ranges[i];
+    const supported = supports.some((support) => {
+      const segment = support?.segment || {};
+      const start = Number(segment.startIndex), end = Number(segment.endIndex);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= range.start || start >= range.end) return false;
+      const indexes = Array.isArray(support.groundingChunkIndices) ? support.groundingChunkIndices : [];
+      return indexes.includes(chunkIndex);
+    });
+    if (!supported) throw new Error(`Question ${i + 1} has no Gemini grounding support tied to its cited PIB release.`);
+  }
+  return true;
 }
 
 export function validateGeneratedQuestions(data, expectedCount, expectedDifficultyCounts = null) {
@@ -67,6 +131,16 @@ export function validateGeneratedQuestions(data, expectedCount, expectedDifficul
     const categoryCounts = Object.fromEntries(required.map(label => [label, cleaned.filter(q => q.difficulty === "UPSC-level" && q.upscCategory === label).length]));
     for (const label of required) if (categoryCounts[label] !== 2) throw new Error(`UPSC subtype distribution mismatch for ${label}: expected 2, received ${categoryCounts[label]}.`);
     if (cleaned.some(q => q.difficulty !== "UPSC-level" && q.upscCategory !== "Not applicable")) throw new Error("Generic Easy/Hard questions must use upscCategory Not applicable.");
+  }
+  if (Array.isArray(expectedDifficultyCounts?.pibSources) && expectedDifficultyCounts.pibSources.length) {
+    const allowed = new Map(expectedDifficultyCounts.pibSources.map(x => [String(x.url), x]));
+    for (const [i, q] of cleaned.entries()) {
+      const source = allowed.get(q.sourceUrl);
+      if (!source || !/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(q.sourceUrl) || q.sourceDate !== String(source.date) || q.sourceTitle !== String(source.title)) {
+        throw new Error(`Question ${i + 1} is missing an exact, approved PIB source reference.`);
+      }
+      if (q.sourceDate < "2026-01-01" || q.sourceDate > String(expectedDifficultyCounts.currentDate || "")) throw new Error(`Question ${i + 1} uses a PIB source outside the required current-affairs date range.`);
+    }
   }
   return cleaned;
 }
@@ -103,7 +177,9 @@ const GENERATION_BUDGET_MS = 26000;
 const MODEL_ATTEMPTS = 1;
 const REQUEST_TIMEOUT_MS = 16000;
 async function requestModel(plan,apiKey,model,deadline){
-  const prompt = `You are an expert UPSC Civil Services Prelims question setter and concept-diagnosis tutor.
+  const prompt = `${CSE_PRELIMS_2027_CONTENT_POLICY}
+
+You are an expert UPSC Civil Services Prelims 2027 question setter and concept-diagnosis tutor.
 Create exactly ${plan.count} high-quality four-option MCQs for the following scheduled study-plan entry.
 Plan day: ${plan.day}/108
 Date: ${plan.date}
@@ -116,17 +192,19 @@ DIFFICULTY DISTRIBUTION REQUIRED FOR THIS BATCH (exact counts):
 - Hard: exactly 2
 - UPSC-level: exactly 6 (2 UPSC PYQ EASY, 2 UPSC PYQ HARD, 2 UPSC 2027 EXPECTED LEVEL)
 Every question must include its difficulty field using exactly one of: Hard, Easy, UPSC-level. Do not substitute one category for another.
-For the exactly 6 questions whose difficulty is UPSC-level, assign upscCategory with exactly TWO each of these labels: "UPSC PYQ EASY", "UPSC PYQ HARD", and "UPSC 2027 EXPECTED LEVEL". Do not use any other category labels. For generic Hard and Easy questions, set upscCategory to "Not applicable".
+For the exactly 6 questions whose difficulty is UPSC-level, assign upscCategory with exactly TWO each of these labels. These are newly authored PYQ-STYLE practice questions, NOT actual UPSC previous-year questions. Never claim a generated question is an official PYQ or attach a fabricated PYQ year. Labels: "UPSC PYQ EASY", "UPSC PYQ HARD", and "UPSC 2027 EXPECTED LEVEL". Do not use any other category labels. For generic Hard and Easy questions, set upscCategory to "Not applicable".
 
 ASSESSMENT PURPOSE:
 - Questions must diagnose conceptual understanding and distinguish closely related concepts, not reward keyword memorisation or trivial fact recall.
-- Difficulty definitions are strict: Easy tests an essential foundational concept without obscure traps; Hard tests layered reasoning, close distinctions, multiple statements or non-obvious application; UPSC-level matches the style and difficulty benchmark of the UPSC CSE Prelims 2026 paper (including statement evaluation, pairs/matching, conceptual elimination and applied understanding), without copying its questions.
+- Difficulty definitions are strict: Easy tests an essential foundational concept without obscure traps; Hard tests layered reasoning, close distinctions, multiple statements or non-obvious application; UPSC-level matches the established UPSC CSE Prelims question style and is calibrated for the 2027 examination (including statement evaluation, pairs/matching, conceptual elimination and applied understanding), without copying its questions.
 - Build each question around a clear concept, relationship, mechanism, constitutional distinction, cause/effect, application, or common UPSC misconception that follows from today's focus.
+- When the planner subject/focus includes Current Affairs, explicitly connect every question to a verifiable current-affairs development and its relevant GS paper (I, II, III or IV); test the underlying static concept and implications, not a news headline alone. Identify the GS paper connection in the concept/explanation. Do not invent current facts or citations; use supplied grounded source context only.
+- PIB-ONLY MODE: ${Array.isArray(plan.pibSources) && plan.pibSources.length ? `This is a CSAT-planner day GS Current Affairs bank, NOT a CSAT aptitude bank. Build questions from GS Paper I syllabus areas illuminated by the PIB releases (Polity/Governance, Economy, Environment, Science & Technology, Geography, History/Culture and International Relations as relevant). Use ONLY the following official PIB press releases dated 1 January 2026 through ${plan.currentDate}. Every question MUST include sourceTitle, sourceDate and sourceUrl copied exactly from one supplied PIB source. Use Google Search grounding while drafting; every question's factual assertion must be directly supported by grounding metadata that cites that exact PIB release. Never cite or rely on non-PIB sources, even if returned by Search. Do not use any other website, publication, source, or unsupported fact. Approved PIB source material: ${JSON.stringify(plan.pibSources).slice(0,18000)}` : "This is not a PIB Current Affairs bank; follow the selected GS planner subject and focus."}
 - Use varied formats: statement-based, application/scenario, pair/matching logic, cause-effect, and conceptual distinction where suitable.
 - All four options must be plausible and mutually exclusive; exactly one must be defensibly correct.
 - Each distractorMisconceptions entry must correspond to the option at the same index. For the correct option, write "Correct concept." For each incorrect option, explain the specific misconception or conceptual confusion that option diagnoses.
 - Explanation must teach the governing concept and why the correct option is right; do not merely repeat the answer.
-- Use established, stable UPSC-level knowledge. Avoid volatile current affairs unless the daily focus explicitly requires them. Do not invent facts, constitutional articles, committees, dates, quotations, or source references. If the focus is too broad, narrow the question to well-established core concepts within it.
+- Use established, stable UPSC-level knowledge. Where current-affairs linkage is required, anchor it in verified source context and explain the stable GS concept. Avoid unsupported volatile claims. Do not invent facts, constitutional articles, committees, dates, quotations, or source references. If the focus is too broad, narrow the question to a well-established core concept and make the current-affairs linkage explicit only when supported.
 - Do not reveal the correct answer in the stem or options.
 - No duplicate concepts or near-duplicate questions in this set.
 Return JSON matching the supplied schema only.`;
@@ -137,7 +215,7 @@ Return JSON matching the supplied schema only.`;
     try{
       response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(apiKey).trim()},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.35,responseMimeType:'application/json',responseSchema:RESPONSE_SCHEMA,maxOutputTokens:6000}}),
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],...(Array.isArray(plan.pibSources)&&plan.pibSources.length?{tools:[{google_search:{}}]}:{}),generationConfig:{temperature:0.35,responseMimeType:'application/json',responseSchema:RESPONSE_SCHEMA,maxOutputTokens:6000}}),
         signal:AbortSignal.timeout(Math.max(500,Math.min(REQUEST_TIMEOUT_MS,remaining-200)))
       });
       payload=await response.json().catch(()=>({}));
@@ -160,7 +238,11 @@ Return JSON matching the supplied schema only.`;
   const output=payload?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
   if(!output)throw Object.assign(new Error('Gemini returned an empty question set.'),{status:502,model});
   let parsed;try{parsed=JSON.parse(output);}catch{throw Object.assign(new Error('Gemini returned invalid structured output.'),{status:502,model});}
-  try { return {model,questions:validateGeneratedQuestions(parsed,plan.count,plan.difficultyCounts)}; }
+  try {
+    const questions=validateGeneratedQuestions(parsed,plan.count,plan.difficultyCounts);
+    if (Array.isArray(plan.pibSources)&&plan.pibSources.length) validatePibQuestionGrounding(output,questions,payload?.candidates?.[0]?.groundingMetadata);
+    return {model,questions};
+  }
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error('Gemini returned malformed questions.'), {status:502,model}); }
 }
 export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = DEFAULT_FALLBACK_MODELS) {
@@ -168,6 +250,7 @@ export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DE
   const difficultyCounts = context?.difficultyCounts;
   if (!difficultyCounts || ["Hard", "Easy", "UPSC-level"].some(k => !Number.isInteger(Number(difficultyCounts[k])) || Number(difficultyCounts[k]) < 0) || ["Hard", "Easy", "UPSC-level"].reduce((n,k)=>n+Number(difficultyCounts[k]),0)!==10) throw new Error("A valid 10-question difficulty distribution is required.");
   plan.difficultyCounts = { Hard:Number(difficultyCounts.Hard), Easy:Number(difficultyCounts.Easy), "UPSC-level":Number(difficultyCounts["UPSC-level"]) };
+  if (Array.isArray(context?.pibSources) && context.pibSources.length) { plan.pibSources=context.pibSources; plan.currentDate=String(context.currentDate||""); plan.difficultyCounts.pibSources=context.pibSources; plan.difficultyCounts.currentDate=plan.currentDate; }
   if(!String(apiKey||'').trim())throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');
   const primary=String(model||MODEL_DEFAULT).trim();
   // One primary plus up to three independently configured fallbacks. Four bounded

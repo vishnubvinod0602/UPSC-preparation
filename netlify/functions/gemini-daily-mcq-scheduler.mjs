@@ -1,6 +1,8 @@
 import { adapt } from "./_compat.mjs";
 import { generateDailyConceptMcqs, getGeminiBankBatchDifficultyCounts, DEFAULT_FALLBACK_MODELS } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
+import { fetchPibCurrentAffairs } from "./_pib-current-affairs.mjs";
+import { isCsatPlannerDay } from "./_planner-routing.mjs";
 
 const SYSTEM_USER = { id:"0", name:"UPSC Daily MCQ Scheduler", username:"scheduler", isAdmin:false };
 const TARGET_COUNT = 40;
@@ -74,7 +76,7 @@ async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
     `Topic: ${plan.focus}`,
     "",
     `Verified questions saved: ${bankCount}/${TARGET_COUNT}`,
-    `Difficulty distribution / bank mix: 8 Easy · 8 Hard · 8 UPSC PYQ Easy · 8 UPSC PYQ Hard · 8 UPSC 2027 expected-level`,
+    `Difficulty distribution / bank mix: 8 Easy · 8 Hard · 8 newly authored UPSC PYQ-style Easy · 8 newly authored UPSC PYQ-style Hard · 8 UPSC 2027 expected-level`,
     "",
     "Gemini generation, validation and database update are complete.",
     "Students can now open the UPSC Study Website → Daily topic MCQs and practise in sets of 10."
@@ -115,11 +117,10 @@ export async function runGeminiDailyMcqScheduler(){
     }
     const planDate=String(plan.date||date);
     const plannerText=[plan.subject,plan.focus,plan.phase].filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
-    const isCsatPlan=/\bcsat\b/.test(plannerText)&&((/\bmcq\b/.test(plannerText)&&/\bconcept\b/.test(plannerText))||/\bcsat concept\b/.test(plannerText)||/\bconcept based csat\b/.test(plannerText));
-    if(isCsatPlan){
-      await logGeminiEvent({date,event:"gs_bank_skipped",status:"routed_to_csat_bank",questionsSaved:0,detail:`Planner Day ${Number(plan.day)} is CSAT MCQ Concept. The dedicated shared CSAT bank scheduler owns preparation for this day.`});
-      return jsonResult(200,{ok:true,skipped:true,reason:"CSAT MCQ Concept is prepared by the dedicated shared CSAT bank scheduler.",date,planDate});
-    }
+    const isCsatPlan=isCsatPlannerDay(plan);
+    // Both banks exist on every planner date. On CSAT planner days the GS bank
+    // is specifically PIB-only current affairs; on other days it follows the
+    // selected GS subject and focus.
     // A separate revision date creates a fresh daily bank even when the same
     // upcoming planner row remains active for several calendar days.
     const context={day:Number(plan.day),date:planDate,revisionDate:date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:BATCH_SIZE};
@@ -138,9 +139,14 @@ export async function runGeminiDailyMcqScheduler(){
       const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
       const fallbacks=[...configuredFallbacks,...DEFAULT_FALLBACK_MODELS];
       context.difficultyCounts=getGeminiBankBatchDifficultyCounts(bankCount);
+      if(isCsatPlan){
+        stage="discover PIB current-affairs with Gemini Google Search grounding";
+        context.currentDate=date;
+        context.pibSources=await fetchPibCurrentAffairs({startDate:"2026-01-01",endDate:date,apiKey:process.env.GEMINI_API_KEY,model:process.env.GEMINI_MODEL||"gemini-3.8-flash"});
+      }
       const attemptStarted=Date.now();
       stage="Gemini question generation";
-      await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} study plan dated ${planDate}. Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
+      await logGeminiEvent({date,event:"generation_batch",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} study plan dated ${planDate}${isCsatPlan?"; GS bank restricted to official PIB current affairs":"; GS bank follows the planned subject"}. Background batch target: Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
         const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
         stage="save generated questions to shared Apps Script bank";
@@ -174,7 +180,7 @@ export async function runGeminiDailyMcqScheduler(){
       &&Number(categoryCounts["UPSC PYQ EASY"])===8&&Number(categoryCounts["UPSC PYQ HARD"])===8&&Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])===8;
     if(count<TARGET_COUNT||!mixValid){
       await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts:Number(checkpoint.attempts||0)+1,nextAttemptAt:Date.now()+60*1000,lastAttemptAt:Date.now()}]);
-      const detail=`Waiting for exact bank mix; Easy ${Number(mix.Easy)||0}/8, Hard ${Number(mix.Hard)||0}/8, UPSC PYQ Easy ${Number(categoryCounts["UPSC PYQ EASY"])||0}/8, UPSC PYQ Hard ${Number(categoryCounts["UPSC PYQ HARD"])||0}/8, UPSC 2027 expected-level ${Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])||0}/8.`;
+      const detail=`Waiting for exact bank mix; Easy ${Number(mix.Easy)||0}/8, Hard ${Number(mix.Hard)||0}/8, UPSC PYQ-style Easy (new) ${Number(categoryCounts["UPSC PYQ EASY"])||0}/8, UPSC PYQ-style Hard (new) ${Number(categoryCounts["UPSC PYQ HARD"])||0}/8, UPSC 2027 expected-level ${Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])||0}/8.`;
       await logGeminiEvent({date,event:"bank_validation",status:"pending",questionsSaved:count,detail});
       try{await sendErrorNotification({date,stage:"question-bank validation pending",error:detail,bankCount:count,willRetry:true});}
       catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
@@ -196,10 +202,11 @@ export async function runGeminiDailyMcqScheduler(){
       return jsonResult(200,{ok:true,ready:true,notificationPending:true,bankCount:count,date});
     }
     await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,notified:true,bankCount:count,completedAt:Date.now(),nextAttemptAt:0}]);
-    await logGeminiEvent({date,event:"bank_ready",status:"complete",questionsSaved:count,detail:`All 40 questions stored, validated and activated; Telegram completion notification sent or already recorded. Bank mix: Easy ${Number(mix.Easy)||0}/8, Hard ${Number(mix.Hard)||0}/8, UPSC PYQ Easy ${Number(categoryCounts["UPSC PYQ EASY"])||0}/8, UPSC PYQ Hard ${Number(categoryCounts["UPSC PYQ HARD"])||0}/8, UPSC 2027 Expected Level ${Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])||0}/8.`});
+    await logGeminiEvent({date,event:"bank_ready",status:"complete",questionsSaved:count,detail:`All 40 questions stored, validated and activated; Telegram completion notification sent or already recorded. Bank mix: Easy ${Number(mix.Easy)||0}/8, Hard ${Number(mix.Hard)||0}/8, UPSC PYQ-style Easy (new) ${Number(categoryCounts["UPSC PYQ EASY"])||0}/8, UPSC PYQ-style Hard (new) ${Number(categoryCounts["UPSC PYQ HARD"])||0}/8, UPSC 2027 Expected Level ${Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])||0}/8.`});
     return jsonResult(200,{ok:true,ready:true,notified:true,bankCount:count,date});
   }catch(error){
     const safeError=safeTelegramError(error?.message||"Scheduler failure");
+    try{await appsScript("saveGeminiMcqSchedulerState",[date,{...(checkpoint||{}),attempts:Number(checkpoint?.attempts||0)+1,nextAttemptAt:Date.now()+RETRY_DELAY_MS,lastAttemptAt:Date.now()}]);}catch(stateError){console.warn("[gemini-daily-mcq-scheduler] retry checkpoint could not be saved:",safeTelegramError(stateError?.message));}
     try{await logGeminiEvent({date,event:"scheduler_run",status:"deferred",detail:safeError});}
     catch(logError){console.warn("[gemini-daily-mcq-scheduler] could not persist error log:",safeTelegramError(logError?.message));}
     console.error("[gemini-daily-mcq-scheduler] run deferred:",safeError);
