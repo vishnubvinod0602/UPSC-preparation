@@ -1,3 +1,4 @@
+import { getGeminiApiKeys, withGeminiApiKey } from "./_gemini-api-keys.mjs";
 import { adapt } from "./_compat.mjs";
 import { generateDailyConceptMcqs, getGeminiBankBatchDifficultyCounts, DEFAULT_FALLBACK_MODELS } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
@@ -143,13 +144,13 @@ export async function runGeminiDailyMcqScheduler(){
         context.currentDate=date;
         const coverage=currentAffairsCoverageForGenerationDate(date);
         context.pibCoverage=coverage;
-        context.pibSources=await fetchPibCurrentAffairs({startDate:coverage.startDate,endDate:coverage.endDate,apiKey:process.env.GEMINI_API_KEY,model:process.env.GEMINI_MODEL||"gemini-3.8-flash"});
+        context.pibSources=(await withGeminiApiKey(apiKey=>fetchPibCurrentAffairs({startDate:coverage.startDate,endDate:coverage.endDate,apiKey,model:process.env.GEMINI_MODEL||"gemini-3.8-flash"}),{keys:getGeminiApiKeys(),label:"Gemini PIB grounding"})).value;
       }
       const attemptStarted=Date.now();
       stage="Gemini question generation";
       await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} ${hasTodayPlan?"study plan":"daily bank"} dated ${planDate}${isCsatPlan||isCurrentAffairsFallback?`; GS bank restricted to official PIB current affairs (${context.pibCoverage?.startDate||""} to ${context.pibCoverage?.endDate||""})`:"; GS bank follows today's planned subject"}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
-        const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
+        const generated=(await withGeminiApiKey(apiKey=>generateDailyConceptMcqs(context,apiKey,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks),{keys:getGeminiApiKeys(),label:"Gemini GS question generation"})).value;
         stage="save generated questions to shared Apps Script bank";
         const saved=await appsScript("saveGeminiMcqPool",[context,generated.questions,bankCount]);
         if(saved.created!==true){

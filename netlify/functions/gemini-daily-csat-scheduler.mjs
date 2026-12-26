@@ -1,3 +1,4 @@
+import { getGeminiApiKeys, withGeminiApiKey } from "./_gemini-api-keys.mjs";
 import { validateCsatBankStorageContract } from "./_csat-bank-contract.mjs";
 import { adapt } from "./_compat.mjs";
 import { generateDailyCsatSet } from "./_gemini-csat.mjs";
@@ -45,9 +46,7 @@ export async function runGeminiDailyCsatScheduler(){
     const started=Date.now();
     try{
       const csatModel=String(process.env.GEMINI_CSAT_MODEL||process.env.GEMINI_MODEL||"gemini-3.8-flash").trim();
-      const sharedApiKey=String(process.env.GEMINI_API_KEY||"").trim();
-      if(!sharedApiKey) throw new Error("Gemini is not configured. Add the shared GEMINI_API_KEY in Netlify environment variables for both GS and CSAT.");
-      const generated=await generateDailyCsatSet(sharedApiKey,csatModel,{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count});
+      const generated=(await withGeminiApiKey(apiKey=>generateDailyCsatSet(apiKey,csatModel,{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count}),{keys:getGeminiApiKeys(),label:"Gemini CSAT generation"})).value;
       validateCsatBankStorageContract(generated,bankMode);
       const saved=await appsScript("saveGeminiCsatPool",[context,generated,count,count]);
       await appsScript("saveGeminiCsatRetryState",[revisionDate,0]);

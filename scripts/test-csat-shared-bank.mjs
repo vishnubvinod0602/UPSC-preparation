@@ -15,9 +15,9 @@ assert.match(backend,/function geminiCsatStudentSet_/,'Apps Script must split th
 assert.match(backend,/duplicate normalized stems against every earlier CSAT bank/i,'Historical CSAT question stems must be checked before saving.');
 assert.match(backend,/required=1/,'The full CSAT pool must be persisted as one bank record.');
 assert.match(scheduler,/const requiredSets=1/,'Full CSAT bank must be generated in one scheduled Gemini request.');
-assert.match(scheduler,/generateDailyCsatSet\(sharedApiKey,csatModel/);
 assert.doesNotMatch(scheduler,/GEMINI_CSAT_API_KEY/);
-assert.match(scheduler,/const sharedApiKey=String\(process\.env\.GEMINI_API_KEY/);
+assert.match(scheduler,/withGeminiApiKey\(apiKey=>generateDailyCsatSet\(apiKey,csatModel/);
+assert.match(scheduler,/getGeminiApiKeys\(\)/);
 assert.match(scheduler,/process\.env\.GEMINI_CSAT_MODEL\|\|process\.env\.GEMINI_MODEL/);
 assert.match(scheduler,/const csatModel=String\(process\.env\.GEMINI_CSAT_MODEL\|\|process\.env\.GEMINI_MODEL/);
 assert.match(api,/appsScript\("readDailyCsatBatch"/);

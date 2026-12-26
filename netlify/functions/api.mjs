@@ -1,3 +1,4 @@
+import { getGeminiApiKeys } from "./_gemini-api-keys.mjs";
 
 import { adapt } from "./_compat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
@@ -649,9 +650,10 @@ async function handler(event) {
         "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
         "SESSION_SECRET", "TELEGRAM_GROUP_CHAT_ID", "TELEGRAM_LOGIN_BOT_TOKEN", "TELEGRAM_NOTIFY_BOT_TOKEN",
         "TELEGRAM_OIDC_CLIENT_ID", "TELEGRAM_OIDC_CLIENT_SECRET", "TELEGRAM_REDIRECT_URI",
-        "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID", "GEMINI_API_KEY", "GEMINI_MODEL"
+        "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID", "GEMINI_MODEL"
       ];
       const missingVariables = requiredVariables.filter(name => !String(process.env[name] || "").trim());
+      if (getGeminiApiKeys().length === 0) missingVariables.push("GEMINI_API_KEY or GEMINI_API_KEY_BACKUP");
       const upstream = await appsScriptPing();
       return json(200, {
         ok: missingVariables.length === 0 && upstream.reachable,
