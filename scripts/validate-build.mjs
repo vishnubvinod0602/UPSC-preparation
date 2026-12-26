@@ -41,7 +41,7 @@ const config = await readFile(join(root, "netlify/functions/_apps-script-config.
 const api = await readFile(join(root, "netlify/functions/api.mjs"), "utf8");
 const html = await readFile(join(root, "public/index.html"), "utf8");
 const toml = await readFile(join(root, "netlify.toml"), "utf8");
-const envExample = await readFile(join(root, ".env.example"), "utf8");
+const envExample = await readFile(join(root, "ENV.example"), "utf8");
 const gs = await readFile(join(root, "backend/apps-script/Google_Apps_Script_Backend.gs"), "utf8");
 const appsScriptManifest = await readFile(join(root, "backend/apps-script/appsscript.json"), "utf8");
 if (!appsScriptManifest || !appsScriptManifest.includes("timeZone")) failures.push("Apps Script manifest is missing or invalid.");
@@ -119,8 +119,8 @@ for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
-if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && !["GEMINI_API_KEY", "GEMINI_API_KEY_BACKUP", "GEMINI_MODEL", "GEMINI_CSAT_MODEL"].includes(name))) failures.push(".env.example must contain required variables and only optional shared Gemini key/model settings.");
-if (envExample.includes("GEMINI_FALLBACK_MODELS")) failures.push("Fallback configuration must not appear in the public .env.example template.");
+if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && !["GEMINI_API_KEY", "GEMINI_API_KEY_BACKUP", "GEMINI_MODEL", "GEMINI_CSAT_MODEL"].includes(name))) failures.push("ENV.example must contain required variables and only optional shared Gemini key/model settings.");
+if (envExample.includes("GEMINI_FALLBACK_MODELS")) failures.push("Fallback configuration must not appear in the public ENV.example template.");
 const mcqScheduler = await readFile(join(root, "netlify/functions/gemini-daily-mcq-scheduler.mjs"), "utf8");
 if (!mcqScheduler.includes('process.env.GEMINI_FALLBACK_MODELS') || !mcqScheduler.includes('generateDailyConceptMcqs(context')) failures.push("Fallback configuration and generation must remain server-side in the scheduled MCQ worker.");
 if (api.includes("model: generated.model")) failures.push("API responses must not disclose the selected Gemini fallback model.");
