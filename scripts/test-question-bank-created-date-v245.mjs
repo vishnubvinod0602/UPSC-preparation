@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const source=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const scheduler=fs.readFileSync('netlify/functions/gemini-daily-mcq-scheduler.mjs','utf8');
+const start=source.indexOf('function getGeminiMcqPool_');
+const end=source.indexOf('function geminiMcqQuestionFingerprint_',start);
+const getter=source.slice(start,end);
+assert.match(getter,/latestCreatedDate/,'pool read must expose latest created date');
+assert.match(getter,/targetDate=String\(ctx\.revisionDate\|\|ctx\.date\|\|""\)/,'pool read must compare with requested IST revision date');
+assert.match(getter,/const rows=matching\.filter/,'only rows created on the requested day may count');
+assert.match(getter,/count:rows\.length/,'stale previous-day rows must not inflate current bank count');
+const saveStart=source.indexOf('function saveGeminiMcqPool_');
+const saveEnd=source.indexOf('function geminiExpectedBatchMix_',saveStart);
+const saver=source.slice(saveStart,saveEnd);
+assert.match(saver,/currentRows=matching\.filter/,'save must distinguish current-day rows from stale rows');
+assert.match(saver,/if\(staleRows\.length\)/,'stale same-key rows must be cleared before new bank save');
+assert.match(scheduler,/if\(bankCount>=TARGET_COUNT\)/,'scheduler may stop only when its current-date pool reports 40');
+console.log('PASS: a prior-created-date question bank cannot be reported as today full; current-day rows alone count toward the 40-question limit.');

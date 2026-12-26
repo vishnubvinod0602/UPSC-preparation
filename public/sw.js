@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v244: verified Gemini completion guard with offline fallback. */
-const CACHE_NAME = 'upsc-studio-shell-v244';
+/* UPSC Studio service worker v245: daily bank created-date validation. */
+const CACHE_NAME = 'upsc-studio-shell-v245';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',

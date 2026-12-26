@@ -2043,11 +2043,20 @@ function getGeminiMcqPool_(user,args){
   // Do not resolve to the currently active student bank here, or yesterday's
   // published bank would make today's new revision appear already complete.
   const key=geminiMcqPoolKey_(ctx),allRows=sh.getRange(2,1,last-1,4).getValues();
-  const rows=allRows.filter(r=>String(r[0])===key);
+  const matching=allRows.filter(r=>String(r[0])===key);
+  const targetDate=String(ctx.revisionDate||ctx.date||"");
+  // A bank is "full" only when its newest row was created on this exact IST
+  // revision date. Old rows (including a complete prior-day bank) must never
+  // suppress today's generation.
+  const createdDates=matching.map(r=>r[3]).filter(v=>v instanceof Date&&!isNaN(v.getTime()))
+    .map(v=>Utilities.formatDate(v,"Asia/Kolkata","yyyy-MM-dd"));
+  const latestCreatedDate=createdDates.sort().slice(-1)[0]||"";
+  const rows=matching.filter(r=>r[3] instanceof Date&&!isNaN(r[3].getTime())&&
+    Utilities.formatDate(r[3],"Asia/Kolkata","yyyy-MM-dd")===targetDate);
   const difficultyCounts={Hard:0,Easy:0,"UPSC-level":0};
   const categoryCounts={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
   rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(categoryCounts,q.upscCategory))categoryCounts[q.upscCategory]++;}catch(_){}});
-  return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts,categoryCounts};
+  return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts,categoryCounts,latestCreatedDate,targetDate,staleRows:matching.length-rows.length};
 }
 function geminiMcqQuestionFingerprint_(question){
   const stem=String(question&&question.stem||"").normalize("NFKC").toLowerCase()
@@ -2063,9 +2072,14 @@ function saveGeminiMcqPool_(user,args){
     const sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
     const sheetRows=last>1?sh.getRange(2,1,last-1,4).getValues():[];
     const matching=sheetRows.map((row,index)=>({row,sheetRow:index+2})).filter(x=>String(x.row[0])===key);
-    const existing=matching.length;
-    if(existing>=40)return {ok:true,created:false,count:existing};
-    if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing};
+    const targetDate=String(ctx.revisionDate||ctx.date||"");
+    const currentRows=matching.filter(x=>x.row[3] instanceof Date&&!isNaN(x.row[3].getTime())&&
+      Utilities.formatDate(x.row[3],"Asia/Kolkata","yyyy-MM-dd")===targetDate);
+    let existing=currentRows.length;
+    const staleRows=matching.filter(x=>!currentRows.includes(x));
+    if(staleRows.length)staleRows.map(x=>x.sheetRow).sort((a,b)=>b-a).forEach(rowNumber=>sh.deleteRow(rowNumber));
+    if(existing>=40)return {ok:true,created:false,count:existing,latestCreatedDate,targetDate};
+    if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing,latestCreatedDate,targetDate};
 
     // Keep the existing five-category question taxonomy and all previously
     // published daily banks. Only the incomplete staging rows for THIS exact

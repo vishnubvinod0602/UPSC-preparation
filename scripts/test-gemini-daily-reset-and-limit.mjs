@@ -9,7 +9,7 @@ assert.match(scheduler, /timeZone:\s*"Asia\/Kolkata"/, "daily rollover must use 
 assert.match(scheduler, /revisionDate:\s*date/, "each India date must get a new pool revision key");
 assert.match(scheduler, /if\(bankCount>=TARGET_COUNT\)[\s\S]*?generation_limit[\s\S]*?if\(bankCount<TARGET_COUNT\)/, "40-question hard stop must occur before Gemini generation");
 assert.match(backend, /"GEMINI_MCQ_SCHEDULER_"\+date/, "scheduler checkpoint must be isolated by date");
-assert.match(backend, /if\(existing>=40\)return \{ok:true,created:false,count:existing\}/, "Apps Script must refuse appends after 40 questions");
+assert.match(backend, /if\(existing>=40\)return \{ok:true,created:false,count:existing/, "Apps Script must refuse appends after 40 questions");
 assert.match(netlify, /schedule = "\*\/5 \* \* \* \*"/, "five-minute retry cadence must remain active so midnight generation and transient retries work");
 assert.match(scheduler, /UTC\+05:30|18:30 UTC/, "midnight IST cron alignment must be documented");
 

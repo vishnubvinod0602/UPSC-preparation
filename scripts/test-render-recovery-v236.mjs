@@ -9,6 +9,6 @@ assert.match(html,/document\.documentElement\.setAttribute\('data-render-recover
 assert.match(css,/body\.login-screen #loginCard:not\(\[hidden\]\)/);
 assert.match(css,/body\.is-authenticated #loginCard/);
 assert.match(css,/body\.is-authenticated\.study-locked #unlockCard/);
-assert.match(sw,/upsc-studio-shell-v244/);
+assert.match(sw,/upsc-studio-shell-v245/);
 assert.match(sw,/upsc-v236-render-recovery\.css\?v=236/);
 console.log('v236 render recovery checks passed.');
