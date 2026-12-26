@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const gs=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const html=fs.readFileSync('public/index.html','utf8');
+assert.match(gs,/pyqRequired=paper==="GS"\?80:64,geminiRequired=paper==="GS"\?20:16/);
+assert.match(gs,/mockGeminiQuestions_\(paper,geminiRequired\)/);
+assert.match(gs,/QuestionsSnapshotJSON/);
+assert.match(gs,/sourceCounts/);
+assert.match(gs,/function submitPyqMock_\(user,args\)/);
+assert.match(html,/80% authentic questions imported/);
+assert.match(html,/q\.sourceLabel/);
+console.log('v250 mixed-source mock invariants passed');

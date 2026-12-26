@@ -802,6 +802,7 @@ async function handler(event) {
       return json(200, await appsScript("syncPyqDriveRepository", [args[0] || {}], user));
     }
     if (action === "createPyqMock") return json(200, await appsScript("createPyqMock", [args[0] || {}], user));
+    if (action === "startPyqMock") return json(200, await appsScript("startPyqMock", [args[0] || {}], user));
     if (action === "submitPyqMock") return json(200, await appsScript("submitPyqMock", [args[0] || {}], user));
     if (action === "getPyqMockHistory") return json(200, await appsScript("getPyqMockHistory", [], user));
 

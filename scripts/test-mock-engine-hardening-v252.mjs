@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const gs=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+assert.match(gs,/const active=registry\.getRange\(2,1,rl-1,9\)\.getValues\(\)\.filter\(r=>String\(r\[7\]\)\.toUpperCase\(\)==="ACTIVE"\)/,'GS mock must select only an active registered bank');
+assert.match(gs,/geminiMcqRowsAreComplete_\(rows\)/,'GS mock must revalidate complete bank integrity');
+assert.match(gs,/geminiCsatChallengeIsValid_\(c,false\)/,'CSAT mock must revalidate the saved full bank');
+assert.match(gs,/pyqValidateQuestion_\(JSON\.parse\(String\(r\[5\]\|\|"\{\}"\)\)\)/,'PYQ rows must be revalidated before selection');
+assert.match(gs,/Insufficient unique authentic .* PYQs after removing duplicates against the Gemini bank/,'Duplicate PYQs must be replaced from remaining candidates');
+assert.match(gs,/Mixed-source mock composition failed integrity validation/,'Creation must enforce exact 80:20 composition');
+assert.match(gs,/Stored mock source composition is invalid/,'Submission must validate immutable snapshot source mix');
+assert.match(gs,/QuestionsSnapshotJSON/,'Attempt snapshot column must remain present');
+console.log('v252 mock-engine hardening invariants passed');

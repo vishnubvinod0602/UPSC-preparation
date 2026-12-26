@@ -2387,6 +2387,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 
 <link rel="stylesheet" href="/dashdark/upsc-v236-render-recovery.css?v=236">
 <link rel="stylesheet" href="/dashdark/upsc-v239-feature-navigation.css?v=239">
+  <link rel="stylesheet" href="/dashdark/upsc-v259-readable-text.css?v=259">
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -2929,9 +2930,9 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div class="card" id="authenticPyqEngine">
 <h2>Authentic PYQ repository &amp; full-length mock engine</h2>
-<p class="muted">Mocks use only questions imported from the authorised Google Drive source. No AI-generated question is substituted. Drive import is read-only and starts only when an administrator explicitly runs it.</p>
+<p class="muted">Mocks use an 80:20 mix: 80% authentic questions imported from the authorised Google Drive PYQ repository and 20% saved, validated Gemini practice questions. No AI request runs during a mock. Drive import is read-only and starts only when an administrator explicitly runs it.</p>
 <div class="two"><div><label>Mock paper</label><select id="repoMockPaper" class="form-control"><option value="GS">GS Paper I · 100 questions</option><option value="CSAT">CSAT Paper II · 80 questions</option></select></div><div><label>Repository status</label><div id="pyqRepositoryStatus" class="notice">Not checked yet.</div></div></div>
-<div class="actions"><button class="btn btn-secondary" onclick="refreshPyqRepositoryStatus()">Check repository</button><button class="btn btn-secondary" onclick="loadAuthenticPyqHistory()">Refresh mock history</button><button class="btn btn-primary hidden" id="pyqDriveSyncButton" onclick="syncPyqRepository()">Import from Drive (read-only)</button><button class="btn btn-primary" onclick="startAuthenticPyqMock()">Start full-length PYQ mock</button></div>
+<div class="actions"><button class="btn btn-secondary" onclick="refreshPyqRepositoryStatus()">Check repository</button><button class="btn btn-secondary" onclick="loadAuthenticPyqHistory()">Refresh mock history</button><button class="btn btn-primary hidden" id="pyqDriveSyncButton" onclick="syncPyqRepository()">Import from Drive (read-only)</button><button class="btn btn-primary" id="startAuthenticPyqMockButton" onclick="startAuthenticPyqMock()">Start 80:20 UPSC 2026-style mixed mock</button></div>
 <div id="authenticPyqMockStatus" class="muted" aria-live="polite"></div><div id="authenticPyqMockQuestions"></div>
 </div>
 <div class="card"><h2>PYQ coverage summary</h2><div id="pyqSummary"></div></div>
@@ -3546,17 +3547,21 @@ window.addEventListener('unhandledrejection',event=>{
 });
 
 async function gas(fn,...args) {
-  // Keep the shared loader active through the complete API lifecycle, including
-  // response-body reading and JSON parsing (not only until fetch headers arrive).
-  beginTrackedRequest();
+  const quietMockRequest=['createPyqMock','startPyqMock','submitPyqMock','getPyqMockHistory'].includes(String(fn));
+  if(!quietMockRequest)beginTrackedRequest();
+  let timeoutId=null;
   try {
     let response;
     try {
+      const controller=new AbortController();
+      const requestTimeoutMs=String(fn)==='submitPyqMock'?12000:(quietMockRequest?30000:45000);
+      timeoutId=setTimeout(()=>controller.abort(),requestTimeoutMs);
       response = await fetch('/.netlify/functions/api?action='+encodeURIComponent(fn), {
         method: 'POST', headers: {'Content-Type':'application/json'}, credentials: 'same-origin',
-        body: JSON.stringify({args})
+        body: JSON.stringify({args}), signal:controller.signal
       });
     } catch (e) {
+      if(e&&e.name==='AbortError')throw new Error(fn+' timed out. Your mock remains saved in this browser session; please retry.');
       throw new Error('Network error calling '+fn+': '+(e.message||'connection failed'));
     }
     const raw = await response.text();
@@ -3570,7 +3575,8 @@ async function gas(fn,...args) {
     if(!String(fn||'').startsWith('googleCalendar'))reportSiteOperationalEvent('error','Website API request failed',`${fn}: ${String(error&&error.message||error).slice(0,650)}`,'Server/API request');
     throw error;
   } finally {
-    endTrackedRequest();
+    if(timeoutId)clearTimeout(timeoutId);
+    if(!quietMockRequest)endTrackedRequest();
   }
 }
 let examLoaderManual=false,examLoaderPending=0,examLoaderShowTimer=null,examLoaderHideTimer=null,examLoaderMotivationTimer=null,examLoaderMotivationIndex=0;
@@ -3679,7 +3685,8 @@ function endTrackedRequest() {
   const nativeFetch=window.fetch.bind(window);
   window.fetch=function(input,init){
     const raw=typeof input==='string'?input:(input&&input.url)||'';
-    const tracked=/\/.netlify\/functions\//.test(raw)||/script\.google\.com\/macros\//.test(raw);
+    const mockApi=/\/\.netlify\/functions\/api\?action=(createPyqMock|startPyqMock|submitPyqMock|getPyqMockHistory)(?:&|$)/.test(raw);
+    const tracked=!mockApi&&(/\/\.netlify\/functions\//.test(raw)||/script\.google\.com\/macros\//.test(raw));
     if(!tracked)return nativeFetch(input,init);
     beginTrackedRequest();
     let request;
@@ -4690,7 +4697,7 @@ async function saveCsat() {
 }
 
 
-let activeAuthenticPyqMock=null;let authenticPyqTimer=null;
+let activeAuthenticPyqMock=null;let authenticPyqTimer=null;let authenticPyqSubmitInFlight=false;let authenticPyqAutoSubmitRetryTimer=null;let authenticPyqAutoSubmitStartedAt=0;
 function pyqEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refreshPyqRepositoryStatus(){const el=document.getElementById('pyqRepositoryStatus');try{const r=await gas('getPyqRepositoryStatus');el.textContent=`${r.repositoryCount||0} total · ${r.gsCount||0} GS · ${r.csatCount||0} CSAT questions. Drive folder has not been scanned.`;document.getElementById('pyqDriveSyncButton').classList.toggle('hidden',!window.isAdmin);}catch(e){el.textContent=e.message;}}
 async function syncPyqRepository(){if(!window.isAdmin)return;const el=document.getElementById('authenticPyqMockStatus');if(!confirm('Read files from the configured Drive folder and add valid JSON PYQs to the separate repository sheet? No Drive files will be changed.'))return;el.textContent='Importing source files read-only…';try{const r=await gas('syncPyqDriveRepository',{});el.textContent=`Import complete · scanned ${r.scanned}, added ${r.added}, skipped ${r.skipped}. ${r.errors&&r.errors.length?'Some files need review; see documentation.':''}`;await refreshPyqRepositoryStatus();}catch(e){el.textContent=e.message;}}
@@ -4701,30 +4708,132 @@ function updateAuthenticPyqClock(){
   const mins=Math.floor(left/60000),secs=Math.floor((left%60000)/1000);
   clock.textContent=`Time remaining: ${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
   const submit=document.getElementById('authenticPyqSubmit');
-  if(left<=0){if(submit)submit.disabled=true;document.getElementById('authenticPyqMockStatus').textContent='Time expired. The server will reject late submissions.';}
+  if(left<=0){
+    if(submit)submit.disabled=true;
+    const status=document.getElementById('authenticPyqMockStatus');
+    if(status && !activeAuthenticPyqMock.expirySubmissionStarted){
+      activeAuthenticPyqMock.expirySubmissionStarted=true;
+      status.textContent='Time expired. Automatically submitting your saved answers for scoring…';
+      submitAuthenticPyqMock(true);
+    }
+  }
+}
+const AUTHENTIC_PYQ_SESSION_KEY='upsc_active_pyq_mock_v256';
+function saveAuthenticPyqSession(){
+  if(!activeAuthenticPyqMock)return;
+  const answers={};
+  (activeAuthenticPyqMock.questions||[]).forEach(q=>{
+    const selected=document.querySelector(`input[name="pyq_${CSS.escape(q.id)}"]:checked`);
+    if(selected)answers[q.id]=selected.value;
+  });
+  try{sessionStorage.setItem(AUTHENTIC_PYQ_SESSION_KEY,JSON.stringify({mock:activeAuthenticPyqMock,answers}));}catch(e){}
+}
+function renderAuthenticPyqMock(r,answers={}){
+  const host=document.getElementById('authenticPyqMockQuestions');
+  host.innerHTML=`<p id="authenticPyqClock" role="timer" aria-live="off" class="notice"></p>`+(r.questions||[]).map((q,i)=>`<fieldset class="card" style="margin:12px 0"><legend><strong>Q${i+1} · ${pyqEsc(q.sourceLabel||'PYQ')} · ${pyqEsc(q.year||'Practice')} · ${pyqEsc(q.subject)} / ${pyqEsc(q.topic)}</strong></legend><p>${pyqEsc(q.question)}</p>${q.options.map((o,j)=>`<label class="checkline" style="display:block;margin:8px 0"><input type="radio" name="pyq_${pyqEsc(q.id)}" value="${'ABCD'[j]}" ${answers[q.id]==='ABCD'[j]?'checked':''}> ${'ABCD'[j]}. ${pyqEsc(o)}</label>`).join('')}</fieldset>`).join('')+`<button id="authenticPyqSubmit" class="btn btn-primary" onclick="submitAuthenticPyqMock()">Submit mock for scoring</button>`;
+  host.querySelectorAll('input[type="radio"]').forEach(el=>el.addEventListener('change',saveAuthenticPyqSession));
 }
 async function startAuthenticPyqMock(){
   const host=document.getElementById('authenticPyqMockQuestions'),status=document.getElementById('authenticPyqMockStatus');
+  if(activeAuthenticPyqMock){status.textContent='An attempt is already active. Submit it before starting another mock.';return;}
   if(authenticPyqTimer){clearInterval(authenticPyqTimer);authenticPyqTimer=null;}
-  host.innerHTML='';status.textContent='Preparing mock from authentic source questions…';
+  activeAuthenticPyqMock=null;
+  try{sessionStorage.removeItem(AUTHENTIC_PYQ_SESSION_KEY);}catch(e){}
+  const startButton=document.getElementById('startAuthenticPyqMockButton');
+  if(startButton)startButton.disabled=true;
+  host.innerHTML='';status.textContent='Loading the complete question paper. The timer has not started yet…';
   try{
-    const r=await gas('createPyqMock',{paper:document.getElementById('repoMockPaper').value});activeAuthenticPyqMock=r;
-    status.textContent=`${r.paper} mock · ${r.total} questions · ${r.durationMinutes} minutes. Your answers are not submitted until you press Submit.`;
-    host.innerHTML=`<p id="authenticPyqClock" role="timer" aria-live="off" class="notice"></p>`+(r.questions||[]).map((q,i)=>`<fieldset class="card" style="margin:12px 0"><legend><strong>Q${i+1} · ${pyqEsc(q.year)} · ${pyqEsc(q.subject)} / ${pyqEsc(q.topic)}</strong></legend><p>${pyqEsc(q.question)}</p>${q.options.map((o,j)=>`<label class="checkline" style="display:block;margin:8px 0"><input type="radio" name="pyq_${pyqEsc(q.id)}" value="${'ABCD'[j]}"> ${'ABCD'[j]}. ${pyqEsc(o)}</label>`).join('')}</fieldset>`).join('')+`<button id="authenticPyqSubmit" class="btn btn-primary" onclick="submitAuthenticPyqMock()">Submit mock for scoring</button>`;
-    updateAuthenticPyqClock();authenticPyqTimer=setInterval(updateAuthenticPyqClock,1000);host.scrollIntoView({behavior:'smooth',block:'start'});
-  }catch(e){status.textContent=e.message;}
+    const r=await gas('createPyqMock',{paper:document.getElementById('repoMockPaper').value});
+    if(!r||!Array.isArray(r.questions)||r.questions.length!==Number(r.total))throw new Error('The complete question paper did not load. Timer has not started.');
+    activeAuthenticPyqMock=r;
+    renderAuthenticPyqMock(r);
+    // Persist the entire paper before starting the server-authoritative clock.
+    try{sessionStorage.setItem(AUTHENTIC_PYQ_SESSION_KEY,JSON.stringify({mock:r,answers:{}}));}catch(e){throw new Error('Browser session storage is unavailable. Please enable it before starting the mock.');}
+    status.textContent='All questions loaded. Starting your 120-minute timer…';
+    const started=await gas('startPyqMock',{attemptId:r.attemptId});
+    applyAuthenticPyqStart(started);
+    saveAuthenticPyqSession();
+    status.textContent=`${r.paper} mock · ${r.total} questions · 80% authentic PYQs / 20% saved Gemini practice · 120 minutes. Your question paper is saved in this browser session.`;
+    updateAuthenticPyqClock();authenticPyqTimer=setInterval(updateAuthenticPyqClock,1000);
+    host.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){status.textContent=e.message;host.innerHTML='';activeAuthenticPyqMock=null;}
+  finally{if(startButton)startButton.disabled=!!activeAuthenticPyqMock;}
 }
-async function submitAuthenticPyqMock(){
+function applyAuthenticPyqStart(started){
   if(!activeAuthenticPyqMock)return;
-  if(Date.now()>Number(activeAuthenticPyqMock.deadlineAt)){updateAuthenticPyqClock();return;}
-  const answers={};(activeAuthenticPyqMock.questions||[]).forEach(q=>{const selected=document.querySelector(`input[name="pyq_${CSS.escape(q.id)}"]:checked`);if(selected)answers[q.id]=selected.value;});
+  activeAuthenticPyqMock.startedAt=started.startedAt;
+  activeAuthenticPyqMock.deadlineAt=started.deadlineAt;
+  activeAuthenticPyqMock.durationMinutes=started.durationMinutes;
+  saveAuthenticPyqSession();
+}
+function restoreAuthenticPyqSession(){
+  if(activeAuthenticPyqMock)return;
+  try{
+    const raw=sessionStorage.getItem(AUTHENTIC_PYQ_SESSION_KEY);if(!raw)return;
+    const saved=JSON.parse(raw),r=saved.mock,answers=saved.answers||{};
+    if(!r||!r.attemptId||!Array.isArray(r.questions))return;
+    activeAuthenticPyqMock=r;renderAuthenticPyqMock(r,answers);
+    const startButton=document.getElementById('startAuthenticPyqMockButton');if(startButton)startButton.disabled=true;
+    const status=document.getElementById('authenticPyqMockStatus');
+    if(!Number(r.deadlineAt)){
+      if(status)status.textContent='Recovering the timer connection for your already-loaded paper…';
+      gas('startPyqMock',{attemptId:r.attemptId}).then(started=>{
+        applyAuthenticPyqStart(started);
+        if(status)status.textContent='Your loaded paper and answers were restored. The original timer is active.';
+        updateAuthenticPyqClock();authenticPyqTimer=setInterval(updateAuthenticPyqClock,1000);
+      }).catch(e=>{if(status)status.textContent='Could not reconnect the timer: '+e.message+' Refresh to retry; your loaded paper remains saved.';});
+      return;
+    }
+    if(status)status.textContent='Restored your in-progress mock and saved answers from this browser session.';
+    updateAuthenticPyqClock();authenticPyqTimer=setInterval(updateAuthenticPyqClock,1000);
+  }catch(e){}
+}
+document.addEventListener('DOMContentLoaded',()=>setTimeout(restoreAuthenticPyqSession,0));
+function clearAuthenticPyqAutoSubmitRetry(){
+  if(authenticPyqAutoSubmitRetryTimer){clearTimeout(authenticPyqAutoSubmitRetryTimer);authenticPyqAutoSubmitRetryTimer=null;}
+}
+function scheduleAuthenticPyqAutoSubmitRetry(){
+  clearAuthenticPyqAutoSubmitRetry();
+  const elapsed=Date.now()-Number(activeAuthenticPyqMock?.deadlineAt||0);
+  const remaining=28000-elapsed; // server accepts expiry submissions for 30 seconds
   const status=document.getElementById('authenticPyqMockStatus');
+  if(remaining<=0){
+    if(status)status.textContent='Automatic submission could not reach the server within its acceptance window. Your answers remain saved in this browser session. Please contact support before leaving this page.';
+    return;
+  }
+  if(status)status.textContent='Connection interrupted. Automatically retrying submission; your answers remain saved…';
+  authenticPyqAutoSubmitRetryTimer=setTimeout(()=>{
+    authenticPyqAutoSubmitRetryTimer=null;
+    if(activeAuthenticPyqMock)submitAuthenticPyqMock(true);
+  },Math.min(2500,remaining));
+}
+async function submitAuthenticPyqMock(forceExpiry=false){
+  if(!activeAuthenticPyqMock||authenticPyqSubmitInFlight)return;
+  if(!forceExpiry && Date.now()>Number(activeAuthenticPyqMock.deadlineAt)){updateAuthenticPyqClock();return;}
+  const answers={};(activeAuthenticPyqMock.questions||[]).forEach(q=>{const selected=document.querySelector(`input[name="pyq_${CSS.escape(q.id)}"]:checked`);if(selected)answers[q.id]=selected.value;});
+  saveAuthenticPyqSession();
+  const status=document.getElementById('authenticPyqMockStatus');
+  const submit=document.getElementById('authenticPyqSubmit');
+  authenticPyqSubmitInFlight=true;
+  if(submit){submit.disabled=true;submit.textContent='Submitting…';}
+  status.textContent=forceExpiry?'Time expired. Submitting your saved answers…':'Submitting your answers for scoring…';
   try{
     const r=await gas('submitPyqMock',{attemptId:activeAuthenticPyqMock.attemptId,answers});const x=r.result;
-    const topicText=Object.entries(x.topicBreakdown||{}).map(([k,v])=>`${pyqEsc(k)}: ${v.correct} correct, ${v.wrong} wrong, ${v.unattempted} unattempted`).join(' | ');status.textContent=`Submitted · Score ${x.score}/${x.maxMarks} · Correct ${x.correct} · Wrong ${x.wrong} · Unattempted ${x.unattempted} · Accuracy ${x.accuracy}%. Topic results: ${topicText||'No topic data'}`;await loadAuthenticPyqHistory();
+    const topicText=Object.entries(x.topicBreakdown||{}).map(([k,v])=>`${pyqEsc(k)}: ${v.correct} correct, ${v.wrong} wrong, ${v.unattempted} unattempted`).join(' | ');
+    clearAuthenticPyqAutoSubmitRetry();
+    status.textContent=`Submitted · Score ${x.score}/${x.maxMarks} · Correct ${x.correct} · Wrong ${x.wrong} · Unattempted ${x.unattempted} · Accuracy ${x.accuracy}%. Topic results: ${topicText||'No topic data'}`;
     if(authenticPyqTimer){clearInterval(authenticPyqTimer);authenticPyqTimer=null;}
     document.getElementById('authenticPyqMockQuestions').innerHTML='';activeAuthenticPyqMock=null;
-  }catch(e){status.textContent=e.message;}
+    const startButton=document.getElementById('startAuthenticPyqMockButton');if(startButton)startButton.disabled=false;
+    try{sessionStorage.removeItem(AUTHENTIC_PYQ_SESSION_KEY);}catch(e){}
+    loadAuthenticPyqHistory();
+  }catch(e){
+    status.textContent=e.message+' Your answers are retained.';
+    if(forceExpiry){
+      scheduleAuthenticPyqAutoSubmitRetry();
+      if(submit){submit.disabled=true;submit.textContent='Automatic submission retrying…';}
+    }else if(submit){submit.disabled=false;submit.textContent='Retry submission';submit.onclick=()=>submitAuthenticPyqMock(true);}
+  }finally{authenticPyqSubmitInFlight=false;}
 }
 
 async function loadAuthenticPyqHistory(){

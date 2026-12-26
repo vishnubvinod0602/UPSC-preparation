@@ -1,12 +1,14 @@
 import { adapt } from "./_compat.mjs";
 import { generateDailyConceptMcqs, getGeminiBankBatchDifficultyCounts, DEFAULT_FALLBACK_MODELS } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
-import { fetchPibCurrentAffairs } from "./_pib-current-affairs.mjs";
+import { fetchPibCurrentAffairs, currentAffairsCoverageForGenerationDate } from "./_pib-current-affairs.mjs";
 import { isCsatPlannerDay } from "./_planner-routing.mjs";
 
 const SYSTEM_USER = { id:"0", name:"UPSC Daily MCQ Scheduler", username:"scheduler", isAdmin:false };
 const TARGET_COUNT = 40;
 const RETRY_DELAY_MS = 5 * 60 * 1000;
+const QUOTA_RETRY_DELAY_MS = 6 * 60 * 60 * 1000;
+function retryDelayFor(error){const message=String(error?.message||error||"");return error?.quota===true||Number(error?.status)===429||/quota|rate.?limit|billing/i.test(message)?QUOTA_RETRY_DELAY_MS:RETRY_DELAY_MS;}
 // Apps Script can occasionally take longer during Google cold starts or transient
 // Sheets/Properties latency. The previous 9-second client abort was too aggressive
 // for this scheduled (non-interactive) task. Keep the request bounded, but allow 20s.
@@ -138,11 +140,13 @@ export async function runGeminiDailyMcqScheduler(){
       if(isCsatPlan||isCurrentAffairsFallback){
         stage="discover PIB current-affairs with Gemini Google Search grounding";
         context.currentDate=date;
-        context.pibSources=await fetchPibCurrentAffairs({startDate:"2026-01-01",endDate:date,apiKey:process.env.GEMINI_API_KEY,model:process.env.GEMINI_MODEL||"gemini-3.8-flash"});
+        const coverage=currentAffairsCoverageForGenerationDate(date);
+        context.pibCoverage=coverage;
+        context.pibSources=await fetchPibCurrentAffairs({startDate:coverage.startDate,endDate:coverage.endDate,apiKey:process.env.GEMINI_API_KEY,model:process.env.GEMINI_MODEL||"gemini-3.8-flash"});
       }
       const attemptStarted=Date.now();
       stage="Gemini question generation";
-      await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} ${hasTodayPlan?"study plan":"daily bank"} dated ${planDate}${isCsatPlan||isCurrentAffairsFallback?"; GS bank restricted to official PIB current affairs":"; GS bank follows today's planned subject"}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
+      await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} ${hasTodayPlan?"study plan":"daily bank"} dated ${planDate}${isCsatPlan||isCurrentAffairsFallback?`; GS bank restricted to official PIB current affairs (${context.pibCoverage?.startDate||""} to ${context.pibCoverage?.endDate||""})`:"; GS bank follows today's planned subject"}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
         const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
         stage="save generated questions to shared Apps Script bank";
@@ -158,7 +162,7 @@ export async function runGeminiDailyMcqScheduler(){
         }
       }catch(error){
         const attempts=Number(checkpoint.attempts||0)+1;
-        await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts,nextAttemptAt:Date.now()+RETRY_DELAY_MS,lastAttemptAt:Date.now()}]);
+        await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts,nextAttemptAt:Date.now()+retryDelayFor(error),lastAttemptAt:Date.now()}]);
         const safeError=safeTelegramError(error?.message||"Temporary generation failure");
         await logGeminiEvent({date,event:"generation_full_bank",status:"retry_scheduled",geminiModel:error?.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:bankCount,httpStatus:(String(error?.message||"").match(/HTTP\s*(\d{3})/i)||[])[1]||"",durationMs:Date.now()-attemptStarted,detail:safeError});
         console.warn("[gemini-daily-mcq-scheduler] generation attempt failed; will retry.",safeError);
@@ -210,7 +214,7 @@ export async function runGeminiDailyMcqScheduler(){
     return jsonResult(200,{ok:true,ready:true,notified:true,bankCount:count,date});
   }catch(error){
     const safeError=safeTelegramError(error?.message||"Scheduler failure");
-    try{await appsScript("saveGeminiMcqSchedulerState",[date,{...(checkpoint||{}),attempts:Number(checkpoint?.attempts||0)+1,nextAttemptAt:Date.now()+RETRY_DELAY_MS,lastAttemptAt:Date.now()}]);}catch(stateError){console.warn("[gemini-daily-mcq-scheduler] retry checkpoint could not be saved:",safeTelegramError(stateError?.message));}
+    try{await appsScript("saveGeminiMcqSchedulerState",[date,{...(checkpoint||{}),attempts:Number(checkpoint?.attempts||0)+1,nextAttemptAt:Date.now()+retryDelayFor(error),lastAttemptAt:Date.now()}]);}catch(stateError){console.warn("[gemini-daily-mcq-scheduler] retry checkpoint could not be saved:",safeTelegramError(stateError?.message));}
     try{await logGeminiEvent({date,event:"scheduler_run",status:"deferred",detail:safeError});}
     catch(logError){console.warn("[gemini-daily-mcq-scheduler] could not persist error log:",safeTelegramError(logError?.message));}
     console.error("[gemini-daily-mcq-scheduler] run deferred:",safeError);

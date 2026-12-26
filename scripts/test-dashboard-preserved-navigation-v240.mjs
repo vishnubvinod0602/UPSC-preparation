@@ -13,7 +13,7 @@ assert.match(html,/document\.querySelectorAll\('#workspace > \.tabpane'\)/,'feat
 assert.doesNotMatch(css,/#workspaceSidebar\s*\{[^}]*display\s*:\s*none/i,'original sidebar must remain visible');
 assert.match(html,/const dashboardEnd=existingDashboardContent\[existingDashboardContent\.length-1\]/,'feature launcher must be appended after existing dashboard content');
 assert.match(css,/workspace-feature-launcher/,'responsive launcher styling missing');
-assert.match(sw,/upsc-studio-shell-v246/,'service worker cache must be versioned');
+assert.match(sw,/upsc-studio-shell-v258/,'service worker cache must be versioned');
 assert.match(sw,/upsc-v239-feature-navigation\.css/,'new navigation stylesheet must be precached');
 for (const id of ['dashboard','syllabus','subjectTracker','plan108','mcq','resources','progress','timer','mri','mocks','csatmock','errors','csat','pyq','revision','questionBank','calendar','analytics','weeklyReport','records','settings','help']) {
   assert.match(html,new RegExp('data-tab="'+id+'"'),`navigation entry missing: ${id}`);

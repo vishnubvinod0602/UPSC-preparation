@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const gs=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+const scheduler=fs.readFileSync(new URL('../netlify/functions/gemini-daily-mcq-scheduler.mjs',import.meta.url),'utf8');
+const csat=fs.readFileSync(new URL('../netlify/functions/gemini-daily-csat-scheduler.mjs',import.meta.url),'utf8');
+assert.match(gs,/isCurrentAffairsFallback=day===0&&\/\^current affairs\$\/i\.test\(subject\)/);
+assert.match(gs,/function getGeminiMcqPool_\(user,args\)[\s\S]*?const key=geminiMcqPoolKey_\(ctx\);[\s\S]*?if\(last<2\)/);
+assert.match(scheduler,/day:0,date,phase:"Daily Current Affairs",subject:"Current Affairs"/);
+assert.match(csat,/day:0,date:revisionDate,phase:"Daily Current Affairs",subject:"Current Affairs"/);
+assert.doesNotMatch(scheduler,/getNextTelegramDailyPlan/);
+console.log('PASS: day-0 Current Affairs shared-bank context is validated before empty-sheet return; GS and CSAT use matching date context; future-plan borrowing is absent.');

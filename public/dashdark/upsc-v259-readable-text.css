@@ -1,0 +1,127 @@
+/* v259 readability pass: stronger text contrast without changing layout or functionality. */
+:root {
+  --readable-ink: #17263b;
+  --readable-muted: #40536b;
+  --readable-link: #0759a6;
+}
+html, body, body.is-authenticated {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body.is-authenticated #workspace,
+body.is-authenticated #workspace p,
+body.is-authenticated #workspace li,
+body.is-authenticated #workspace label,
+body.is-authenticated #workspace small,
+body.is-authenticated #workspace .small,
+body.is-authenticated #workspace .form-text,
+body.is-authenticated #workspace .text-muted,
+body.is-authenticated #workspace .muted,
+body.is-authenticated #workspace .description,
+body.is-authenticated #workspace .subtitle,
+body.is-authenticated #workspace .helper-text,
+body.is-authenticated #workspace .stat-label,
+body.is-authenticated #workspace .metric-label,
+body.is-authenticated #workspace .dash-label,
+body.is-authenticated #workspace .card-subtitle {
+  color: var(--readable-muted);
+  opacity: 1;
+}
+body.is-authenticated #workspace h1,
+body.is-authenticated #workspace h2,
+body.is-authenticated #workspace h3,
+body.is-authenticated #workspace h4,
+body.is-authenticated #workspace h5,
+body.is-authenticated #workspace h6,
+body.is-authenticated #workspace strong,
+body.is-authenticated #workspace b,
+body.is-authenticated #workspace .card-title,
+body.is-authenticated #workspace .metric-value,
+body.is-authenticated #workspace .stat-value,
+body.is-authenticated #workspace .dash-value,
+body.is-authenticated #workspace .section-title {
+  color: var(--readable-ink);
+  opacity: 1;
+}
+body.is-authenticated #workspace a:not(.btn):not(.tab) {
+  color: var(--readable-link);
+  opacity: 1;
+}
+body.is-authenticated #workspace input,
+body.is-authenticated #workspace select,
+body.is-authenticated #workspace textarea {
+  color: #17263b !important;
+  -webkit-text-fill-color: #17263b;
+}
+body.is-authenticated #workspace input::placeholder,
+body.is-authenticated #workspace textarea::placeholder {
+  color: #65758a !important;
+  opacity: 1;
+}
+body.is-authenticated #workspace button,
+body.is-authenticated #workspace .btn {
+  opacity: 1;
+}
+body.is-authenticated #workspace table th,
+body.is-authenticated #workspace table td {
+  color: #26374d;
+}
+body.is-authenticated #workspace table th {
+  font-weight: 700;
+}
+body.is-authenticated #workspaceSidebar .tab,
+body.is-authenticated #workspaceSidebar .sidebar-heading-label {
+  color: #394b61 !important;
+  opacity: 1 !important;
+}
+body.is-authenticated #workspaceSidebar .tab.active {
+  color: #302044 !important;
+}
+body.is-authenticated #referenceTopbar,
+body.is-authenticated #referenceTopbar *,
+body.is-authenticated .reference-topbar,
+body.is-authenticated .reference-topbar *,
+body.is-authenticated #workspaceSidebar .tab.active *,
+body.is-authenticated #workspace .btn-primary,
+body.is-authenticated #workspace .btn-primary *,
+body.is-authenticated #workspace button.primary,
+body.is-authenticated #workspace button.primary * {
+  /* Preserve intentional dark/colored navigation and primary-action foregrounds. */
+  text-shadow: none;
+}
+body.is-authenticated #workspace .btn-primary,
+body.is-authenticated #workspace .btn-primary *,
+body.is-authenticated #workspace button.primary,
+body.is-authenticated #workspace button.primary * {
+  color: #fff !important;
+}
+body.is-authenticated #workspace .badge,
+body.is-authenticated #workspace .status-badge,
+body.is-authenticated #workspace .pill {
+  opacity: 1;
+}
+body.login-screen,
+body.login-screen p,
+body.login-screen label,
+body.login-screen .form-text,
+body.login-screen .text-muted {
+  color: #40536b;
+  opacity: 1;
+}
+body.login-screen h1,
+body.login-screen h2,
+body.login-screen h3,
+body.login-screen strong {
+  color: #17263b;
+}
+body.login-screen input,
+body.login-screen select,
+body.login-screen textarea {
+  color: #17263b !important;
+  -webkit-text-fill-color: #17263b;
+}
+body.login-screen input::placeholder,
+body.login-screen textarea::placeholder {
+  color: #65758a !important;
+  opacity: 1;
+}

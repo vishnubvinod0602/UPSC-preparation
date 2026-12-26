@@ -2022,8 +2022,20 @@ function readDailyCsatBatch_(user,args){if(!user||!/^[0-9]+$/.test(String(user.i
 const GEMINI_MCQ_POOL_SHEET_="GEMINI_MCQ_POOL";
 const GEMINI_MCQ_CLAIMS_SHEET_="GEMINI_MCQ_CLAIMS";
 function geminiMcqPoolKey_(ctx){
-  const c=ctx||{},raw=["difficulty-bank-v4",String(c.revisionDate||c.date||""),String(c.date||""),String(c.day??""),String(c.subject||""),String(c.focus||"")].join("|");
-  if(!isRealIsoDate_(String(c.date||""))||!Number.isInteger(Number(c.day))||Number(c.day)<0||Number(c.day)>108||!String(c.subject||"").trim()||!String(c.focus||"").trim())throw new Error("Valid daily revision context is required for the shared MCQ bank.");
+  const c=ctx&&typeof ctx==="object"?ctx:{};
+  const date=String(c.date||"").trim();
+  const revisionDate=String(c.revisionDate||date).trim();
+  const day=Number(c.day);
+  const subject=String(c.subject||"").trim();
+  const focus=String(c.focus||"").trim();
+  // Day 0 is an intentional, first-class context for an unplanned IST date.
+  // It must not require a planner row; the date and Current Affairs topic are
+  // the identity of that day's bank. Planner dates remain restricted to 1–108.
+  const isCurrentAffairsFallback=day===0&&/^current affairs$/i.test(subject)&&/current affairs/i.test(focus);
+  if(!isRealIsoDate_(date)||!isRealIsoDate_(revisionDate)||!Number.isInteger(day)||day<0||day>108||!subject||!focus||(!isCurrentAffairsFallback&&day===0)){
+    throw new Error("Invalid shared MCQ context. Supply an ISO date, revisionDate, subject and focus; use day 0 only for the daily Current Affairs fallback, or planner day 1–108.");
+  }
+  const raw=["difficulty-bank-v4",revisionDate,date,String(day),subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
@@ -2047,12 +2059,17 @@ function geminiMcqClaimsSheet_(){
 }
 function getGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const ctx=args[0]||{},sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
+  const ctx=args&&args[0]||{};
+  // Validate the supplied context before the empty-sheet fast path. This keeps
+  // diagnostics deterministic and allows day-0 Current Affairs reads even
+  // before the first bank row has been written.
+  const key=geminiMcqPoolKey_(ctx);
+  const sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
   if(last<2)return {ok:true,exists:false,count:0};
   // The background scheduler asks for the exact revision it is preparing.
   // Do not resolve to the currently active student bank here, or yesterday's
   // published bank would make today's new revision appear already complete.
-  const key=geminiMcqPoolKey_(ctx),allRows=sh.getRange(2,1,last-1,4).getValues();
+  const allRows=sh.getRange(2,1,last-1,4).getValues();
   // A matching legacy/stale key must not make today's bank appear full.
   // Only rows whose CreatedAt date equals the requested IST revision date count.
   const rows=allRows.filter(r=>String(r[0])===key&&geminiMcqRowIsCurrentRevision_(r,ctx));
@@ -2447,11 +2464,12 @@ const PYQ_DRIVE_FOLDER_ID_ = "16gly0KZXDEk67xD9kJLjOxOXx3Ch8vKu";
 const PYQ_REPOSITORY_SHEET_ = "PYQRepositoryV1";
 const PYQ_MOCKS_SHEET_ = "PYQMockAttemptsV1";
 const PYQ_REPO_HEADERS_ = ["QuestionId","Paper","Year","Subject","Topic","QuestionJSON","SourceFileId","SourceFileName","ImportedAt","Active"];
-const PYQ_MOCK_HEADERS_ = ["AttemptId","OwnerId","Paper","StartedAt","SubmittedAt","QuestionIdsJSON","AnswersJSON","ResultJSON"];
+const PYQ_MOCK_HEADERS_ = ["AttemptId","OwnerId","Paper","StartedAt","SubmittedAt","QuestionIdsJSON","AnswersJSON","ResultJSON","QuestionsSnapshotJSON"];
 function pyqEnsureSheet_(name, headers) {
   const ss=getDatabase(); let sh=ss.getSheetByName(name);
   if(!sh){sh=ss.insertSheet(name);sh.appendRow(headers);}
   if(sh.getLastRow()===0)sh.appendRow(headers);
+  if(name===PYQ_MOCKS_SHEET_ && sh.getLastColumn()<headers.length) sh.getRange(1,headers.length).setValue(headers[headers.length-1]);
   return sh;
 }
 function pyqText_(v,max){const s=String(v==null?"":v).trim();if(!s||s.length>max)throw new Error("Invalid PYQ field.");return s;}
@@ -2503,57 +2521,117 @@ function syncPyqDriveRepository_(user,args){
   }finally{lock.releaseLock();}
 }
 function getPyqRepositoryStatus_(user){const sh=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_);const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,10).getValues():[];return {ok:true,repositoryCount:rows.filter(r=>r[9]===true||String(r[9]).toLowerCase()==="true").length,gsCount:rows.filter(r=>String(r[1])==="GS"&&(r[9]===true||String(r[9]).toLowerCase()==="true")).length,csatCount:rows.filter(r=>String(r[1])==="CSAT"&&(r[9]===true||String(r[9]).toLowerCase()==="true")).length,sourceFolderConfigured:true,driveScanned:false};}
+function mockShuffle_(items){const a=items.slice();for(let i=a.length-1;i>0;i--){const n=parseInt(Utilities.getUuid().replace(/-/g," ").replace(/ /g,"").slice(0,8),16)%(i+1);[a[i],a[n]]=[a[n],a[i]];}return a;}
+function mockQuestionFingerprint_(value){
+  return String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+}
+function mockNormalizeGeminiQuestion_(raw,paper,index){
+  const q=raw&&typeof raw==="object"?raw:{};
+  const stem=String(q.stem||q.question||"").trim(),options=Array.isArray(q.options)?q.options.map(x=>String(x).trim()):[];
+  const answerIndex=Number.isInteger(q.correctIndex)?q.correctIndex:(Number.isInteger(q.answerIndex)?q.answerIndex:-1);
+  if(!stem||stem.length>12000||options.length!==4||options.some(x=>!x||x.length>2000)||new Set(options.map(x=>x.toLowerCase())).size!==4||answerIndex<0||answerIndex>3||!String(q.explanation||"").trim())return null;
+  return {id:"GEMINI_"+paper+"_"+String(index),paper,year:null,subject:String(q.subject||q.section||q.upscCategory||"Gemini practice"),topic:String(q.topic||q.section||q.upscCategory||"Gemini practice"),question:stem,options,answer:"ABCD"[answerIndex],explanation:String(q.explanation||""),source:"Gemini shared question bank",sourceType:"GEMINI"};
+}
+function mockGeminiQuestions_(paper,required){
+  let raw=[];
+  if(paper==="GS"){
+    const sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
+    if(last>1){
+      const all=sh.getRange(2,1,last-1,4).getValues(),registry=geminiMcqRegistrySheet_(),rl=registry.getLastRow();
+      if(rl>1){
+        const active=registry.getRange(2,1,rl-1,9).getValues().filter(r=>String(r[7]).toUpperCase()==="ACTIVE").sort((a,b)=>(new Date(b[8]).getTime()||0)-(new Date(a[8]).getTime()||0));
+        for(const entry of active){
+          const key=String(entry[1]||""),rows=all.filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1]));
+          if(!key||!geminiMcqRowsAreComplete_(rows))continue;
+          const parsed=rows.map(r=>JSON.parse(String(r[2]||"{}")));
+          if(parsed.every(q=>mockNormalizeGeminiQuestion_(q,paper,0)!==null)){raw=parsed;break;}
+        }
+      }
+    }
+  }else{
+    const sh=geminiCsatPoolSheet_(),last=sh.getLastRow();
+    if(last>1){
+      const rows=sh.getRange(2,1,last-1,4).getValues().filter(r=>{
+        try{const c=JSON.parse(String(r[2]||"{}"));return String(c.bankMode||"full")==="full"&&geminiCsatChallengeIsValid_(c,false)&&Array.isArray(c.questions)&&c.questions.length===40;}
+        catch(_){return false;}
+      }).sort((a,b)=>(new Date(b[3]).getTime()||0)-(new Date(a[3]).getTime()||0));
+      for(const row of rows){const c=JSON.parse(String(row[2]));const parsed=c.questions||[];if(parsed.every(q=>mockNormalizeGeminiQuestion_(q,paper,0)!==null)){raw=parsed;break;}}
+    }
+  }
+  const normalized=raw.map((q,i)=>mockNormalizeGeminiQuestion_(q,paper,i)).filter(Boolean),unique=new Set(),out=[];
+  for(const q of normalized){const fp=mockQuestionFingerprint_(q.question);if(!fp||unique.has(fp))continue;unique.add(fp);out.push(q);}
+  return out.slice(0,required);
+}
 function createPyqMock_(user,args){
   const req=args[0]||{},paper=String(req.paper||"GS").toUpperCase();
   if(!["GS","CSAT"].includes(paper))throw new Error("Paper must be GS or CSAT.");
-  const lock=LockService.getScriptLock();
-  if(!lock.tryLock(30000))throw new Error("The mock service is busy. Please retry.");
+  const lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error("The mock service is busy. Please retry.");
   try{
-    const count=paper==="GS"?100:80,durationMinutes=120;
+    const total=paper==="GS"?100:80,pyqRequired=paper==="GS"?80:64,geminiRequired=paper==="GS"?20:16,durationMinutes=120;
     const sh=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_),last=sh.getLastRow();
-    if(last<2)throw new Error("PYQ repository is empty. An administrator must import the authorised source files first.");
-    const rows=sh.getRange(2,1,last-1,10).getValues().filter(r=>String(r[1])===paper&&(r[9]===true||String(r[9]).toLowerCase()==="true"));
-    if(rows.length<count)throw new Error("Insufficient authentic "+paper+" PYQs: "+rows.length+" available; "+count+" required. No generated questions will be substituted.");
-    const pool=rows.slice();
-    for(let i=pool.length-1;i>0;i--){const n=parseInt(Utilities.getUuid().replace(/-/g,"").slice(0,8),16)%(i+1);[pool[i],pool[n]]=[pool[n],pool[i]];}
-    const chosen=pool.slice(0,count),id=Utilities.getUuid(),started=Date.now(),mockSh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_);
-    mockSh.appendRow([id,String(user.id),paper,new Date(started).toISOString(),"",JSON.stringify(chosen.map(r=>String(r[0]))),"",""]);
-    const questions=chosen.map(r=>{const q=JSON.parse(r[5]);return {id:q.id,year:q.year,subject:q.subject,topic:q.topic,question:q.question,options:q.options};});
-    return {ok:true,attemptId:id,paper,total:count,startedAt:started,deadlineAt:started+durationMinutes*60000,durationMinutes,marking:paper==="GS"?{correct:2,incorrect:-2/3,unattempted:0}:{correct:2.5,incorrect:-5/6,unattempted:0},questions};
+    const rows=last>1?sh.getRange(2,1,last-1,10).getValues().filter(r=>String(r[1])===paper&&(r[9]===true||String(r[9]).toLowerCase()==="true")):[];
+    if(rows.length<pyqRequired)throw new Error("Insufficient authentic "+paper+" PYQs: "+rows.length+" available; "+pyqRequired+" required for the 80% PYQ allocation.");
+    const gemini=mockGeminiQuestions_(paper,geminiRequired);
+    if(gemini.length<geminiRequired)throw new Error("Insufficient validated saved Gemini "+paper+" questions: "+gemini.length+" available; "+geminiRequired+" required. No new AI request will be made during a mock.");
+    const generated=mockShuffle_(gemini).slice(0,geminiRequired);
+    const generatedFingerprints=new Set(generated.map(q=>mockQuestionFingerprint_(q.question)).filter(Boolean));
+    const pyqCandidates=mockShuffle_(rows).map(r=>{try{const q=pyqValidateQuestion_(JSON.parse(String(r[5]||"{}")));return {...q,sourceType:"PYQ",source:String(q.source||"Authorised Drive PYQ repository")};}catch(_){return null;}}).filter(Boolean);
+    const pyqPool=[],seen=new Set(generatedFingerprints);
+    for(const q of pyqCandidates){const fp=mockQuestionFingerprint_(q.question);if(!fp||seen.has(fp))continue;seen.add(fp);pyqPool.push(q);if(pyqPool.length===pyqRequired)break;}
+    if(pyqPool.length<pyqRequired)throw new Error("Insufficient unique authentic "+paper+" PYQs after removing duplicates against the Gemini bank: "+pyqPool.length+" unique; "+pyqRequired+" required. No mock was created.");
+    const chosen=mockShuffle_(pyqPool.concat(generated));
+    if(chosen.length!==total||chosen.filter(q=>q.sourceType==="PYQ").length!==pyqRequired||chosen.filter(q=>q.sourceType==="GEMINI").length!==geminiRequired)throw new Error("Mixed-source mock composition failed integrity validation.");
+    const id=Utilities.getUuid(),started=Date.now(),mockSh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_);
+    const snapshot=chosen.map((q,i)=>({...q,id:String(q.id||"Q_"+i),sourceType:q.sourceType||"PYQ"}));
+    mockSh.appendRow([id,String(user.id),paper,"","",JSON.stringify(snapshot.map(q=>q.id)),"","",JSON.stringify(snapshot)]);
+    const questions=snapshot.map((q,i)=>({id:q.id,year:q.year||null,subject:q.subject,topic:q.topic,question:q.question,options:q.options,sourceType:q.sourceType,sourceLabel:q.sourceType==="PYQ"?"Authentic PYQ":"Gemini practice"}));
+    return {ok:true,attemptId:id,paper,total,startedAt:0,deadlineAt:0,durationMinutes,sourceMix:{PYQ:pyqRequired,GEMINI:geminiRequired},marking:paper==="GS"?{correct:2,incorrect:-2/3,unattempted:0}:{correct:2.5,incorrect:-5/6,unattempted:0},questions};
   }finally{lock.releaseLock();}
 }
-function submitPyqMock_(user,args){
-  const req=args[0]||{},id=pyqText_(req.attemptId,80),answers=req.answers||{};
-  if(!answers||typeof answers!=="object"||Array.isArray(answers))throw new Error("Answers must be an object.");
-  const lock=LockService.getScriptLock();
-  if(!lock.tryLock(30000))throw new Error("The mock service is busy. Please retry.");
+
+function startPyqMock_(user,args){
+  const req=args[0]||{},id=pyqText_(req.attemptId,80);
+  const lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error("The mock service is busy. Please retry.");
   try{
     const sh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_),last=sh.getLastRow();
     if(last<2)throw new Error("Mock attempt not found.");
-    const rows=sh.getRange(2,1,last-1,8).getValues(),idx=rows.findIndex(r=>String(r[0])===id);
+    const rows=sh.getRange(2,1,last-1,9).getValues(),idx=rows.findIndex(r=>String(r[0])===id);
     if(idx<0)throw new Error("Mock attempt not found.");
     const row=rows[idx];
     if(String(row[1])!==String(user.id))throw new Error("This mock belongs to another student.");
     if(String(row[4])||String(row[7])==="SUBMITTED")throw new Error("This mock has already been submitted.");
-    const started=Date.parse(row[3]),durationMs=120*60000;
-    if(!Number.isFinite(started))throw new Error("Invalid mock start time; contact support.");
-    if(Date.now()>started+durationMs+30000)throw new Error("The examination time has expired. Your answers can no longer be submitted.");
-    const ids=JSON.parse(row[5]);
-    const allowed=new Set(ids);
-    Object.keys(answers).forEach(k=>{if(!allowed.has(k))throw new Error("Unexpected question ID in submitted answers.");const v=String(answers[k]).toUpperCase();if(!["A","B","C","D"].includes(v))throw new Error("Invalid answer option.");});
-    const repo=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_),all=repo.getLastRow()>1?repo.getRange(2,1,repo.getLastRow()-1,10).getValues():[];
-    const map=new Map(all.map(r=>[String(r[0]),JSON.parse(r[5])]));
-    const paper=String(row[2]),correctMark=paper==="GS"?2:2.5,wrongMark=paper==="GS"?-2/3:-5/6;
-    let correct=0,wrong=0,unattempted=0;const topics={};
-    ids.forEach(qid=>{
-      const q=map.get(qid);if(!q||q.paper!==paper)throw new Error("A source question is missing or mismatched; submission was not saved.");
-      const a=String(answers[qid]||"").toUpperCase();let result="unattempted";
-      if(!a)unattempted++;else if(a===q.answer){correct++;result="correct";}else{wrong++;result="wrong";}
-      const t=q.topic||"Unclassified";topics[t]=topics[t]||{correct:0,wrong:0,unattempted:0};topics[t][result]++;
-    });
-    const score=correct*correctMark+wrong*wrongMark,result={total:ids.length,correct,wrong,unattempted,score:Number(score.toFixed(2)),maxMarks:ids.length*correctMark,accuracy:correct+wrong?Number((correct/(correct+wrong)*100).toFixed(1)):0,topicBreakdown:topics};
-    sh.getRange(idx+2,5,1,4).setValues([[new Date().toISOString(),JSON.stringify(answers),JSON.stringify(result),"SUBMITTED"]]);
-    return {ok:true,result};
+    if(String(row[3])){
+      const existing=Date.parse(row[3]);if(!Number.isFinite(existing))throw new Error("Invalid existing mock start time.");
+      return {ok:true,startedAt:existing,deadlineAt:existing+120*60000,durationMinutes:120,resumed:true};
+    }
+    const now=Date.now();
+    sh.getRange(idx+2,4).setValue(new Date(now).toISOString());
+    return {ok:true,startedAt:now,deadlineAt:now+120*60000,durationMinutes:120,resumed:false};
+  }finally{lock.releaseLock();}
+}
+
+function submitPyqMock_(user,args){
+  const req=args[0]||{},id=pyqText_(req.attemptId,80),answers=req.answers||{};
+  if(!answers||typeof answers!=="object"||Array.isArray(answers))throw new Error("Answers must be an object.");
+  const lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error("The mock service is busy. Please retry.");
+  try{
+    const sh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_),last=sh.getLastRow();if(last<2)throw new Error("Mock attempt not found.");
+    const rows=sh.getRange(2,1,last-1,9).getValues(),idx=rows.findIndex(r=>String(r[0])===id);if(idx<0)throw new Error("Mock attempt not found.");
+    const row=rows[idx];if(String(row[1])!==String(user.id))throw new Error("This mock belongs to another student.");
+    if(String(row[4])||String(row[7])==="SUBMITTED"){
+      const savedResult=JSON.parse(String(row[7]||"{}"));
+      if(!savedResult||typeof savedResult!=="object"||!Number.isFinite(Number(savedResult.score)))throw new Error("This mock was submitted, but its saved result is unavailable. Contact support.");
+      return {ok:true,result:savedResult,alreadySubmitted:true};
+    }
+    const started=Date.parse(row[3]);if(!Number.isFinite(started))throw new Error("Invalid mock start time; contact support.");if(Date.now()>started+120*60000+30000)throw new Error("The examination time has expired. Your answers can no longer be submitted.");
+    const snapshot=JSON.parse(String(row[8]||"[]"));if(!Array.isArray(snapshot)||snapshot.length!==(String(row[2])==="GS"?100:80))throw new Error("Mock question snapshot is missing or invalid; scoring was not saved.");
+    const expectedPaper=String(row[2]),expectedPyq=expectedPaper==="GS"?80:64,expectedGemini=expectedPaper==="GS"?20:16;
+    if(snapshot.filter(q=>q&&q.sourceType==="PYQ").length!==expectedPyq||snapshot.filter(q=>q&&q.sourceType==="GEMINI").length!==expectedGemini)throw new Error("Stored mock source composition is invalid; scoring was not saved.");
+    const allowed=new Set(snapshot.map(q=>String(q.id)));Object.keys(answers).forEach(k=>{if(!allowed.has(k))throw new Error("Unexpected question ID in submitted answers.");const v=String(answers[k]).toUpperCase();if(!["A","B","C","D"].includes(v))throw new Error("Invalid answer option.");});
+    const paper=String(row[2]),correctMark=paper==="GS"?2:2.5,wrongMark=paper==="GS"?-2/3:-5/6;let correct=0,wrong=0,unattempted=0;const topics={},sourceCounts={PYQ:0,GEMINI:0};
+    snapshot.forEach(q=>{const a=String(answers[q.id]||"").toUpperCase(),right=String(q.answer||"").toUpperCase();if(!["A","B","C","D"].includes(right))throw new Error("A stored question has no valid answer key; submission was not saved.");let result="unattempted";if(!a)unattempted++;else if(a===right){correct++;result="correct";}else{wrong++;result="wrong";}const t=q.topic||"Unclassified";topics[t]=topics[t]||{correct:0,wrong:0,unattempted:0};topics[t][result]++;const source=q.sourceType==="GEMINI"?"GEMINI":"PYQ";sourceCounts[source]++;});
+    const score=correct*correctMark+wrong*wrongMark,result={total:snapshot.length,correct,wrong,unattempted,score:Number(score.toFixed(2)),maxMarks:snapshot.length*correctMark,accuracy:correct+wrong?Number((correct/(correct+wrong)*100).toFixed(1)):0,topicBreakdown:topics,sourceCounts};
+    sh.getRange(idx+2,5,1,4).setValues([[new Date().toISOString(),JSON.stringify(answers),JSON.stringify(result),"SUBMITTED"]]);return {ok:true,result};
   }finally{lock.releaseLock();}
 }
 function getPyqMockHistory_(user){const sh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_),last=sh.getLastRow();const rows=last>1?sh.getRange(2,1,last-1,8).getValues():[];return {ok:true,attempts:rows.filter(r=>String(r[1])===String(user.id)&&String(r[7])==="SUBMITTED").map(r=>({attemptId:r[0],paper:r[2],startedAt:r[3],submittedAt:r[4],result:JSON.parse(r[6]||"{}") }))};}
@@ -2589,6 +2667,7 @@ function handleAction(data) {
   if(action==="getPyqRepositoryStatus")return getPyqRepositoryStatus_(getUser(data));
   if(action==="syncPyqDriveRepository")return syncPyqDriveRepository_(getUser(data),args);
   if(action==="createPyqMock")return createPyqMock_(getUser(data),args);
+  if(action==="startPyqMock")return startPyqMock_(getUser(data),args);
   if(action==="submitPyqMock")return submitPyqMock_(getUser(data),args);
   if(action==="getPyqMockHistory")return getPyqMockHistory_(getUser(data));
   if(action==="getNextTelegramDailyPlan")return getNextTelegramDailyPlan_(args);

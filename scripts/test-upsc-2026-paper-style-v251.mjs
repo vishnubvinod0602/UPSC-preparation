@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const gs=fs.readFileSync('netlify/functions/_gemini-mcq.mjs','utf8');
+const csat=fs.readFileSync('netlify/functions/_gemini-csat.mjs','utf8');
+const backend=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const html=fs.readFileSync('public/index.html','utf8');
+assert.match(gs,/UPSC CSE PRELIMS 2026 PAPER-STYLE FORMAT/);
+assert.match(gs,/two\/three\/four-statement evaluation/);
+assert.match(gs,/correct pair\/matching sets/);
+assert.match(gs,/chronological\/order or sequence questions/);
+assert.match(gs,/Never label Gemini-generated questions as PYQs/);
+assert.match(csat,/UPSC CSE Prelims 2026 CSAT Paper II examination style/);
+assert.match(csat,/inference, central idea, assumptions, implications and argument evaluation/);
+assert.match(backend,/pyqRequired=paper==="GS"\?80:64,geminiRequired=paper==="GS"\?20:16/);
+assert.match(backend,/QuestionsSnapshotJSON/);
+assert.match(html,/Start 80:20 UPSC 2026-style mixed mock/);
+console.log('v251 UPSC 2026 paper-style and mixed-source invariants passed');

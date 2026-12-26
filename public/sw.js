@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v246: same-day bank identity and Current Affairs fallback. */
-const CACHE_NAME = 'upsc-studio-shell-v246';
+/* UPSC Studio service worker v253: mock timer auto-submit on expiry. */
+const CACHE_NAME = 'upsc-studio-shell-v258';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
