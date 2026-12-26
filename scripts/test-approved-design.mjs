@@ -15,7 +15,7 @@ const checks = [
   [css.includes('body.telegram-mini-app .task.readonly') && css.includes('body.telegram-mini-app .hero'), 'Mini App theme adapter is missing checklist or hero styling.'],
   [mini.includes('Please complete and submit Daily MCQ · Set 1 in the main UPSC Study Website') && mini.includes('e.preventDefault();e.stopPropagation()'), 'Mini App Daily MCQ read-only tap guidance is missing.'],
   [mini.includes("tg.setHeaderColor?.('#071d34')") && mini.includes("tg.setBackgroundColor?.('#edf3fb')"), 'Telegram chrome colours do not match the approved palette.'],
-  [(sw.includes('upsc-studio-shell-v231') || sw.includes('upsc-studio-shell-v232') || sw.includes('upsc-studio-shell-v235') || sw.includes('upsc-studio-shell-v236') || sw.includes('upsc-studio-shell-v243')) && sw.includes('/dashdark/upsc-design-tokens.css?v=193') && sw.includes('/dashdark/upsc-approved-design.css?v=193'), 'Service worker cache version or approved stylesheet precache is missing.'],
+  [(sw.includes('upsc-studio-shell-v231') || sw.includes('upsc-studio-shell-v232') || sw.includes('upsc-studio-shell-v235') || sw.includes('upsc-studio-shell-v236') || sw.includes('upsc-studio-shell-v244')) && sw.includes('/dashdark/upsc-design-tokens.css?v=193') && sw.includes('/dashdark/upsc-approved-design.css?v=193'), 'Service worker cache version or approved stylesheet precache is missing.'],
 ];
 const failures = checks.filter(([ok]) => !ok).map(([, message]) => message);
 if (failures.length) { console.error('Approved design regression failed:\n - ' + failures.join('\n - ')); process.exit(1); }

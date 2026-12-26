@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const source=fs.readFileSync('netlify/functions/gemini-daily-mcq-scheduler.mjs','utf8');
+const save=source.indexOf('const saved=await appsScript("saveGeminiMcqPool"');
+const stale=source.indexOf('if(saved.created!==true)',save);
+const verify=source.indexOf('const updated=await appsScript("getGeminiMcqPool"',save);
+const ready=source.indexOf('await sendReadyNotification',verify);
+assert.ok(save>=0&&stale>save,'Save result must be inspected.');
+assert.match(source,/if\(saved\.created!==true\)[\s\S]*?status:"stale_batch_discarded"/,'A rejected or stale save must not be logged as generation success.');
+assert.ok(verify>stale,'The saved bank must be read back after the save attempt.');
+assert.match(source,/if\(updated\.exists!==true\|\|count!==TARGET_COUNT\|\|!mixValid\)/,'Read-back must require exactly 40 questions and the complete category mix.');
+assert.ok(ready>verify,'Telegram completion must happen only after database read-back.');
+assert.doesNotMatch(source,/if\(checkpoint\.notified\)return jsonResult/,'A prior notification checkpoint must not bypass bank verification.');
+console.log('PASS: false-success notification guards are present.');

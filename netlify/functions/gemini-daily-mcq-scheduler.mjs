@@ -96,8 +96,9 @@ export async function runGeminiDailyMcqScheduler(){
     if(!checkpoint.startedAt){
       checkpoint=(await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,startedAt:now.getTime(),nextAttemptAt:0,attempts:0}])).state;
     }
-    if(checkpoint.notified)return jsonResult(200,{ok:true,ready:true,notified:true,date});
-    if(Number(checkpoint.nextAttemptAt||0)>now.getTime())return jsonResult(200,{ok:true,pending:true,retryAt:new Date(checkpoint.nextAttemptAt).toISOString(),date});
+    // A notification checkpoint is not proof that the bank still exists.
+    // Always re-read the exact bank before treating a previously notified day as ready.
+    if(Number(checkpoint.nextAttemptAt||0)>now.getTime()&&!checkpoint.notified)return jsonResult(200,{ok:true,pending:true,retryAt:new Date(checkpoint.nextAttemptAt).toISOString(),date});
 
     stage="load today's or next upcoming study plan";
     const todayResult=await appsScript("getTelegramDailyPlan",[date]);
@@ -134,6 +135,7 @@ export async function runGeminiDailyMcqScheduler(){
     if(bankCount>=TARGET_COUNT){
       await logGeminiEvent({date,event:"generation_limit",status:"stopped",questionsSaved:bankCount,detail:"Today's 40-question generation limit has been reached. Gemini generation is disabled for the remainder of this IST date; the next bank starts on the next India date."});
     }
+    let generatedAndSaved=false,generatedModel="",generationDurationMs=0;
     if(bankCount<TARGET_COUNT){
       const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
       const fallbacks=[...configuredFallbacks,...DEFAULT_FALLBACK_MODELS];
@@ -150,11 +152,15 @@ export async function runGeminiDailyMcqScheduler(){
         const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
         stage="save generated questions to shared Apps Script bank";
         const saved=await appsScript("saveGeminiMcqPool",[context,generated.questions,bankCount]);
-        if(saved.created===false){
-          await logGeminiEvent({date,event:"generation_full_bank",status:"stale_batch_discarded",questionsSaved:Number(saved.count)||bankCount,detail:"Another scheduler invocation advanced the shared bank; this generated batch was discarded safely."});
+        if(saved.created!==true){
+          await logGeminiEvent({date,event:"generation_full_bank",status:"stale_batch_discarded",questionsSaved:Number(saved.count)||0,detail:"The database did not create this generated batch (stale/concurrent save). It is not recorded as a successful generation; the exact bank will be independently read back and validated."});
+        }else if(Number(saved.count)!==TARGET_COUNT){
+          throw new Error(`Database save did not confirm exactly ${TARGET_COUNT} questions (confirmed ${Number(saved.count)||0}).`);
+        }else{
+          generatedAndSaved=true;
+          generatedModel=generated.model||process.env.GEMINI_MODEL||"unknown";
+          generationDurationMs=Date.now()-attemptStarted;
         }
-        const difficultySummary=generated.questions.reduce((a,q)=>{a[q.difficulty]=(a[q.difficulty]||0)+1;return a;},{Hard:0,Easy:0,"UPSC-level":0});
-        await logGeminiEvent({date,event:"generation_full_bank",status:"success",geminiModel:generated.model||process.env.GEMINI_MODEL||"unknown",questionsSaved:generated.questions.length,durationMs:Date.now()-attemptStarted,detail:`Validated complete 40-question response saved in one operation. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
       }catch(error){
         const attempts=Number(checkpoint.attempts||0)+1;
         await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts,nextAttemptAt:Date.now()+RETRY_DELAY_MS,lastAttemptAt:Date.now()}]);
@@ -177,13 +183,17 @@ export async function runGeminiDailyMcqScheduler(){
     const categoryCounts=updated.categoryCounts||{};
     const mixValid=Number(mix.Hard)===8&&Number(mix.Easy)===8&&Number(mix["UPSC-level"])===24
       &&Number(categoryCounts["UPSC PYQ EASY"])===8&&Number(categoryCounts["UPSC PYQ HARD"])===8&&Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])===8;
-    if(count<TARGET_COUNT||!mixValid){
+    if(updated.exists!==true||count!==TARGET_COUNT||!mixValid){
       await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,attempts:Number(checkpoint.attempts||0)+1,nextAttemptAt:Date.now()+60*1000,lastAttemptAt:Date.now()}]);
       const detail=`Waiting for exact bank mix; Easy ${Number(mix.Easy)||0}/8, Hard ${Number(mix.Hard)||0}/8, UPSC PYQ-style Easy (new) ${Number(categoryCounts["UPSC PYQ EASY"])||0}/8, UPSC PYQ-style Hard (new) ${Number(categoryCounts["UPSC PYQ HARD"])||0}/8, UPSC 2027 expected-level ${Number(categoryCounts["UPSC 2027 EXPECTED LEVEL"])||0}/8.`;
       await logGeminiEvent({date,event:"bank_validation",status:"pending",questionsSaved:count,detail});
       try{await sendErrorNotification({date,stage:"question-bank validation pending",error:detail,bankCount:count,willRetry:true});}
       catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
       return jsonResult(200,{ok:true,pending:true,bankCount:count,required:TARGET_COUNT,date});
+    }
+    if(generatedAndSaved){
+      const difficultySummary={Hard:Number(mix.Hard)||0,Easy:Number(mix.Easy)||0,"UPSC-level":Number(mix["UPSC-level"])||0};
+      await logGeminiEvent({date,event:"generation_full_bank",status:"success",geminiModel:generatedModel,questionsSaved:count,durationMs:generationDurationMs,detail:`Database read-back confirmed the saved 40-question bank and complete mix. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
     }
 
     stage="activate newly completed question bank";

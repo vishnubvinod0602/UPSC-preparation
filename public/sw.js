@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v243: login/loader refresh UI refresh with offline fallback. */
-const CACHE_NAME = 'upsc-studio-shell-v243';
+/* UPSC Studio service worker v244: verified Gemini completion guard with offline fallback. */
+const CACHE_NAME = 'upsc-studio-shell-v244';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
