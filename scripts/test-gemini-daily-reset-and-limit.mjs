@@ -15,7 +15,7 @@ assert.match(scheduler, /UTC\+05:30|18:30 UTC/, "midnight IST cron alignment mus
 
 console.log("PASS: Gemini generation stops at 40 questions per IST date and restarts with a fresh bank/checkpoint on the next IST date (midnight). Five-minute retries are retained.");
 
-assert.match(scheduler, /const hasTodayPlan=!!\(plan&&Number\(plan\.day\)>0[\s\S]*?plan=\{day:0,date,phase:"Daily Current Affairs",subject:"Current Affairs"/, "an unplanned date must use a same-day Current Affairs bank rather than a future plan");
+assert.match(scheduler, /const candidateDay=Number\(plan\?\.day\);[\s\S]*?Number\.isInteger\(candidateDay\)[\s\S]*?plan=\{day:0,date,phase:"Daily Current Affairs",subject:"Current Affairs"/, "an unplanned date must use a same-day Current Affairs bank rather than a future plan");
 assert.doesNotMatch(scheduler, /getNextTelegramDailyPlan/, "the GS scheduler must never borrow a future planner row");
 assert.match(backend, /isCurrentAffairsFallback=day===0&&\/\^current affairs\$\/i\.test\(subject\)/, "the Apps Script bank key must explicitly allow day zero only for same-day Current Affairs fallback");
 assert.match(backend, /String\(c\.day\?\?\"\"\)/, "day zero must remain part of the immutable bank key");

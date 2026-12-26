@@ -22,14 +22,15 @@ export async function runGeminiDailyCsatScheduler(){
   const parts=indiaParts(),revisionDate=`${parts.year}-${parts.month}-${parts.day}`;let plan=null;
   try{
     const today=await appsScript("getTelegramDailyPlan",[revisionDate]);plan=today.item||null;
-    const hasTodayPlan=!!(plan&&Number(plan.day)>0&&plan.subject&&plan.focus&&String(plan.date)===revisionDate);
+    const candidateDay=Number(plan?.day);
+    const hasTodayPlan=!!(plan&&Number.isInteger(candidateDay)&&candidateDay>=1&&candidateDay<=108&&String(plan.date||"").trim()===revisionDate&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
     if(!hasTodayPlan)plan={day:0,date:revisionDate,phase:"Daily Current Affairs",subject:"Current Affairs",focus:"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts."};
     const fullMode=isCsatPlan(plan);const bankMode=fullMode?"full":"mini";const context={date:revisionDate,day:Number(plan.day),revisionDate,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),bankMode};
 
     // Strict sequencing: never start CSAT generation until the matching day's
     // shared GS bank has been completely generated and saved (all 40 questions).
     // This is checked on every cron invocation, so GS retries naturally delay CSAT.
-    const gsContext={day:context.day,date:revisionDate,revisionDate,phase:String(plan.phase||""),subject:context.subject,focus:context.focus,count:40};
+    const gsContext={day:hasTodayPlan?Number(plan.day):0,date:revisionDate,revisionDate,phase:String(plan.phase||"Daily Current Affairs").trim(),subject:String(plan.subject||"Current Affairs").trim(),focus:String(plan.focus||"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts.").trim(),count:40};
     const gsPool=await appsScript("getGeminiMcqPool",[gsContext]);
     const gsCount=Math.max(0,Number(gsPool.count)||0);
     if(gsCount<40){
@@ -62,4 +63,29 @@ export async function runGeminiDailyCsatScheduler(){
     }
   }catch(error){console.error("CSAT scheduler failed:",String(error.message||error));return json(200,{ok:false,pending:true,error:"CSAT bank preparation will retry on the next scheduled run."});}
 }
-export default adapt(runGeminiDailyCsatScheduler);
+async function dispatchBackgroundWorker(workerName) {
+  const baseUrl = String(process.env.URL || process.env.DEPLOY_PRIME_URL || process.env.NETLIFY_SITE_URL || "").trim().replace(/\/$/, "");
+  const secret = String(process.env.NETLIFY_API_SECRET || "").trim();
+  if (!baseUrl || !secret) {
+    console.error("[gemini-daily-csat-scheduler] background dispatch is not configured (URL and NETLIFY_API_SECRET are required).");
+    return json(503, { ok: false, pending: true, error: "Background worker dispatch is not configured." });
+  }
+  try {
+    const response = await fetch(`${baseUrl}/.netlify/functions/${workerName}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-upsc-worker-secret": secret },
+      body: JSON.stringify({ requestedAt: new Date().toISOString(), source: "scheduled-cron" }),
+      signal: AbortSignal.timeout(7000)
+    });
+    if (response.status !== 202 && !response.ok) {
+      const detail = (await response.text().catch(() => "")).slice(0, 240);
+      throw new Error(`Background worker dispatch failed (HTTP ${response.status}): ${detail}`);
+    }
+    return json(200, { ok: true, dispatched: true, worker: workerName });
+  } catch (error) {
+    console.error("[gemini-daily-csat-scheduler] background dispatch failed:", String(error?.message || error).slice(0, 300));
+    return json(503, { ok: false, pending: true, error: "Background worker dispatch failed; the next scheduled run will retry." });
+  }
+}
+
+export default adapt(() => dispatchBackgroundWorker("gemini-daily-csat-worker-background"));

@@ -8,6 +8,6 @@ assert.match(css,/--v243-purple:#cb3cff/);
 assert.match(css,/--v243-blue:#00c2ff/);
 assert.match(css,/body\.login-screen/);
 assert.match(css,/\.exam-loader-panel/);
-assert.match(sw,/upsc-studio-shell-v258/);
+assert.match(sw,/upsc-studio-shell-v263/);
 assert.match(sw,/upsc-v243-brand-matched-login-loader\.css\?v=243/);
 console.log('PASS: Login and loader use the main Dashdark navy/violet/cyan theme and are cache-versioned.');

@@ -107,7 +107,8 @@ export async function runGeminiDailyMcqScheduler(){
     let plan=todayResult.item||null;
     // Never borrow a future planner row for today's bank. An unplanned IST date
     // gets its own PIB-grounded Current Affairs bank, keyed to today's date.
-    const hasTodayPlan=!!(plan&&Number(plan.day)>0&&plan.subject&&plan.focus&&String(plan.date)===date);
+    const candidateDay=Number(plan?.day);
+    const hasTodayPlan=!!(plan&&Number.isInteger(candidateDay)&&candidateDay>=1&&candidateDay<=108&&String(plan.date||"").trim()===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
     const planSelection=hasTodayPlan?"today":"current_affairs_fallback";
     if(!hasTodayPlan){
       plan={day:0,date,phase:"Daily Current Affairs",subject:"Current Affairs",focus:"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts."};
@@ -120,7 +121,7 @@ export async function runGeminiDailyMcqScheduler(){
     // selected GS subject and focus.
     // A separate revision date creates a fresh daily bank even when the same
     // upcoming planner row remains active for several calendar days.
-    const context={day:Number(plan.day),date:planDate,revisionDate:date,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:TARGET_COUNT};
+    const context={day:hasTodayPlan?Number(plan.day):0,date:planDate,revisionDate:date,phase:String(plan.phase||"Daily Current Affairs").trim(),subject:String(plan.subject||"Current Affairs").trim(),focus:String(plan.focus||"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts.").trim(),count:TARGET_COUNT};
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
@@ -223,4 +224,29 @@ export async function runGeminiDailyMcqScheduler(){
     return jsonResult(200,{ok:false,pending:true,date,error:"Daily MCQ preparation will retry automatically."});
   }
 }
-export default adapt(runGeminiDailyMcqScheduler);
+async function dispatchBackgroundWorker(workerName) {
+  const baseUrl = String(process.env.URL || process.env.DEPLOY_PRIME_URL || process.env.NETLIFY_SITE_URL || "").trim().replace(/\/$/, "");
+  const secret = String(process.env.NETLIFY_API_SECRET || "").trim();
+  if (!baseUrl || !secret) {
+    console.error("[gemini-daily-mcq-scheduler] background dispatch is not configured (URL and NETLIFY_API_SECRET are required).");
+    return jsonResult(503, { ok: false, pending: true, error: "Background worker dispatch is not configured." });
+  }
+  try {
+    const response = await fetch(`${baseUrl}/.netlify/functions/${workerName}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-upsc-worker-secret": secret },
+      body: JSON.stringify({ requestedAt: new Date().toISOString(), source: "scheduled-cron" }),
+      signal: AbortSignal.timeout(7000)
+    });
+    if (response.status !== 202 && !response.ok) {
+      const detail = (await response.text().catch(() => "")).slice(0, 240);
+      throw new Error(`Background worker dispatch failed (HTTP ${response.status}): ${detail}`);
+    }
+    return jsonResult(200, { ok: true, dispatched: true, worker: workerName });
+  } catch (error) {
+    console.error("[gemini-daily-mcq-scheduler] background dispatch failed:", String(error?.message || error).slice(0, 300));
+    return jsonResult(503, { ok: false, pending: true, error: "Background worker dispatch failed; the next scheduled run will retry." });
+  }
+}
+
+export default adapt(() => dispatchBackgroundWorker("gemini-daily-mcq-worker-background"));

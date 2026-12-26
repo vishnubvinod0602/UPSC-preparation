@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync('public/index.html','utf8');
 const scheduler=fs.readFileSync('netlify/functions/gemini-daily-csat-scheduler.mjs','utf8');
 const api=fs.readFileSync('netlify/functions/api.mjs','utf8');
-assert.match(scheduler,/const hasTodayPlan=!!\(plan&&Number\(plan\.day\)>0[\s\S]*?if\(!hasTodayPlan\)plan=\{day:0,date:revisionDate,phase:"Daily Current Affairs"/,'CSAT scheduler must use the same-day planner or Current Affairs fallback.');
+assert.match(scheduler,/const candidateDay=Number\(plan\?\.day\);[\s\S]*?Number\.isInteger\(candidateDay\)[\s\S]*?if\(!hasTodayPlan\)plan=\{day:0,date:revisionDate,phase:"Daily Current Affairs"/,'CSAT scheduler must use the same-day planner or Current Affairs fallback.');
 assert.match(html,/miniMode=result\.miniMode===true/,'Mini/full mode must follow the server-authoritative planner mode.');
 assert.match(html,/passages\.some\(p=>\(p\.questions\|\|\[\]\)\.length!==1\)/,'Mini bank must contain exactly one question in each passage.');
 assert.match(html,/section==='Logical Reasoning'\)\.length!==1/,'Mini bank must contain exactly one logical-reasoning question.');

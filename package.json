@@ -1,19 +1,19 @@
 {
   "name": "upsc-cse-two-student-study-group",
-  "version": "1.0.258",
+  "version": "1.0.263",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "netlify dev",
-    "build": "node scripts/validate-build.mjs && node scripts/test-admin-suite-v237.mjs && node scripts/test-admin-dashboard-exclusive-v238.mjs && node scripts/test-dashboard-preservation-v240.mjs && node scripts/test-login-loader-v241.mjs && node scripts/test-gs-before-csat-generation-v242.mjs && node scripts/test-render-recovery-v236.mjs && node scripts/test-admin-operations-tools.mjs && node scripts/test-authentic-pyq-engine.mjs && node scripts/test-css-architecture.mjs && node scripts/test-approved-design.mjs && node scripts/test-nav-submenus.mjs && node scripts/test-inline-scripts.mjs && node scripts/test-mri-rca.mjs && node scripts/test-mri-edit-save.mjs && node scripts/test-mri-edit-navigation.mjs && node scripts/test-mri-success-popup.mjs && node scripts/test-csat-mri.mjs && node scripts/verify-calendar-sync-lock.mjs && node scripts/verify-calendar-event-manifest.mjs && node scripts/test-upsc-readiness.mjs && node scripts/test-gemini-mcq.mjs && node scripts/test-csat-timed-practice.mjs && node scripts/test-csat-shared-bank.mjs && node scripts/test-csat-workspace-mode-routing.mjs && node scripts/test-gemini-scheduler-checkpoint-timeout.mjs && node scripts/test-gemini-daily-reset-and-limit.mjs && node scripts/test-error-lab-view-form.mjs && node scripts/test-daily-mcq-history-save-isolation.mjs && node scripts/test-daily-mcq-reliability.mjs && node scripts/test-daily-mcq-crash-recovery.mjs && node scripts/test-daily-gs-csat-followup.mjs && node scripts/test-pib-current-affairs.mjs && node scripts/test-planner-routing.mjs && node scripts/test-cse-prelims-2027-content-policy.mjs && npm run test:gemini-model-log && node scripts/test-brand-matched-login-loader-v243.mjs && node scripts/test-gemini-false-success-v244.mjs && node scripts/test-daily-mcq-context-v247.mjs && node scripts/test-pib-current-affairs.mjs && node scripts/test-pib-quota-backoff-v248.mjs && node scripts/test-mixed-source-mock-v250.mjs && node scripts/test-upsc-2026-paper-style-v251.mjs && node scripts/test-mock-engine-hardening-v252.mjs && node scripts/test-mock-auto-submit-v253.mjs && node scripts/test-mock-preload-session-v255.mjs",
+    "build": "node scripts/validate-build.mjs && node scripts/test-admin-suite-v237.mjs && node scripts/test-admin-dashboard-exclusive-v238.mjs && node scripts/test-dashboard-preservation-v240.mjs && node scripts/test-login-loader-v241.mjs && node scripts/test-gs-before-csat-generation-v242.mjs && node scripts/test-render-recovery-v236.mjs && node scripts/test-admin-operations-tools.mjs && node scripts/test-authentic-pyq-engine.mjs && node scripts/test-css-architecture.mjs && node scripts/test-approved-design.mjs && node scripts/test-nav-submenus.mjs && node scripts/test-inline-scripts.mjs && node scripts/test-mri-rca.mjs && node scripts/test-mri-edit-save.mjs && node scripts/test-mri-edit-navigation.mjs && node scripts/test-mri-success-popup.mjs && node scripts/test-csat-mri.mjs && node scripts/verify-calendar-sync-lock.mjs && node scripts/verify-calendar-event-manifest.mjs && node scripts/test-upsc-readiness.mjs && node scripts/test-gemini-mcq.mjs && node scripts/test-csat-timed-practice.mjs && node scripts/test-csat-shared-bank.mjs && node scripts/test-csat-workspace-mode-routing.mjs && node scripts/test-gemini-scheduler-checkpoint-timeout.mjs && node scripts/test-gemini-daily-reset-and-limit.mjs && node scripts/test-error-lab-view-form.mjs && node scripts/test-daily-mcq-history-save-isolation.mjs && node scripts/test-daily-mcq-reliability.mjs && node scripts/test-daily-mcq-crash-recovery.mjs && node scripts/test-daily-gs-csat-followup.mjs && node scripts/test-pib-current-affairs.mjs && node scripts/test-planner-routing.mjs && node scripts/test-cse-prelims-2027-content-policy.mjs && npm run test:gemini-model-log && node scripts/test-brand-matched-login-loader-v243.mjs && node scripts/test-gemini-false-success-v244.mjs && node scripts/test-daily-mcq-context-v247.mjs && node scripts/test-pib-current-affairs.mjs && node scripts/test-pib-quota-backoff-v248.mjs && node scripts/test-mixed-source-mock-v250.mjs && node scripts/test-upsc-2026-paper-style-v251.mjs && node scripts/test-mock-engine-hardening-v252.mjs && node scripts/test-mock-auto-submit-v253.mjs && node scripts/test-mock-preload-session-v255.mjs && node scripts/test-shared-mcq-context-hardening-v261.mjs && node scripts/test-deployment-hardening-v263.mjs",
     "test:gemini-model-log": "node scripts/test-gemini-model-log-column.mjs"
   },
   "dependencies": {
-    "googleapis": "^144.0.0",
-    "jose": "^5.9.6",
-    "@simplewebauthn/server": "^13.3.0"
+    "googleapis": "144.0.0",
+    "jose": "5.9.6",
+    "@simplewebauthn/server": "13.3.0"
   },
   "devDependencies": {
-    "netlify-cli": "^17.37.2"
+    "netlify-cli": "17.37.2"
   }
 }

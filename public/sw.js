@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v253: mock timer auto-submit on expiry. */
-const CACHE_NAME = 'upsc-studio-shell-v258';
+/* UPSC Studio service worker v263: deployment and asset cache hardening. */
+const CACHE_NAME = 'upsc-studio-shell-v263';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
@@ -14,6 +14,8 @@ const APP_SHELL = [
   '/dashdark/upsc-v239-feature-navigation.css?v=240',
   '/dashdark/upsc-v241-login-loader.css?v=241',
   '/dashdark/upsc-v243-brand-matched-login-loader.css?v=243',
+  '/dashdark/upsc-v259-readable-text.css?v=259',
+  '/dashdark/upsc-v260-login-contrast.css?v=260',
 ];
 const STATIC_PREFIXES = ['/vendor/', '/dashdark/', '/icons/'];
 

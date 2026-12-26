@@ -1,0 +1,59 @@
+/* v260: correct the low-contrast dark login-card typography shown on mobile. */
+body.login-screen #loginCard .login-access,
+body.login-screen #loginCard .login-access-inner,
+body.login-screen #loginCard .auth-card {
+  color: #f8f5f0 !important;
+}
+body.login-screen #loginCard .login-access-kicker {
+  color: #f2c58b !important;
+  opacity: 1 !important;
+  font-weight: 900 !important;
+}
+body.login-screen #loginCard .login-access h2,
+body.login-screen #loginCard .login-access h2 span {
+  color: #fffaf3 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+body.login-screen #loginCard .login-access-copy,
+body.login-screen #loginCard .login-secure-note,
+body.login-screen #loginCard .login-help {
+  color: #e0e5f0 !important;
+  opacity: 1 !important;
+}
+body.login-screen #loginCard .login-divider {
+  color: #f0d8bd !important;
+  opacity: 1 !important;
+}
+body.login-screen #loginCard .login-access-icon {
+  color: #fff2d9 !important;
+  background: #49366d !important;
+  border-color: #e8dff5 !important;
+}
+body.login-screen #loginCard .login-secure-dot {
+  background: #a8d58b !important;
+  box-shadow: 0 0 0 4px rgba(168,213,139,.18) !important;
+}
+body.login-screen #loginCard .login-access-foot {
+  color: #e0d9eb !important;
+  opacity: 1 !important;
+}
+body.login-screen #loginCard .login-status {
+  color: #ffb5a9 !important;
+  opacity: 1 !important;
+}
+body.login-screen #loginCard .login-telegram-button.btn-primary,
+body.login-screen #loginCard #passkeyLoginButton {
+  color: #fffaf3 !important;
+}
+body.login-screen #loginCard #passkeyLoginButton span,
+body.login-screen #loginCard #passkeyLoginButton .login-button-arrow {
+  color: #fffaf3 !important;
+}
+body.login-screen #loginCard #telegramLoginButton,
+body.login-screen #loginCard #telegramLoginButton span {
+  color: #49384f !important;
+}
+body.login-screen #loginCard #telegramLoginButton .login-button-arrow {
+  color: #72527b !important;
+}
