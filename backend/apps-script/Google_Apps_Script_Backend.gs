@@ -1966,8 +1966,8 @@ function toggleTelegramChecklist_(user,args) {
 const GEMINI_CSAT_POOL_SHEET_="GEMINI_CSAT_POOL";
 const GEMINI_CSAT_CLAIMS_SHEET_="GEMINI_CSAT_CLAIMS";
 function geminiCsatPoolKey_(ctx){
-  const c=ctx||{},date=String(c.date||""),day=String(c.day||""),revision=String(c.revisionDate||date),subject=String(c.subject||"CSAT MCQ Concept"),focus=String(c.focus||"Current affairs relevant to UPSC and CSAT");
-  if(!isRealIsoDate_(date)||!/^[0-9]+$/.test(day)||Number(day)<1||Number(day)>108||!isRealIsoDate_(revision))throw new Error("Valid CSAT planner date, day and revision date are required.");
+  const c=ctx||{},date=String(c.date||""),day=String(c.day??""),revision=String(c.revisionDate||date),subject=String(c.subject||"CSAT MCQ Concept"),focus=String(c.focus||"Current affairs relevant to UPSC and CSAT");
+  if(!isRealIsoDate_(date)||!/^[0-9]+$/.test(day)||Number(day)<0||Number(day)>108||!isRealIsoDate_(revision))throw new Error("Valid CSAT planner date, day and revision date are required.");
   const bankMode=String(c.bankMode||"full")==="mini"?"mini":"full";const raw=["csat-shared-bank-v4-single-generation",bankMode,revision,date,day,subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
@@ -2022,12 +2022,22 @@ function readDailyCsatBatch_(user,args){if(!user||!/^[0-9]+$/.test(String(user.i
 const GEMINI_MCQ_POOL_SHEET_="GEMINI_MCQ_POOL";
 const GEMINI_MCQ_CLAIMS_SHEET_="GEMINI_MCQ_CLAIMS";
 function geminiMcqPoolKey_(ctx){
-  const c=ctx||{},raw=["difficulty-bank-v4",String(c.revisionDate||c.date||""),String(c.date||""),String(c.day||""),String(c.subject||""),String(c.focus||"")].join("|");
-  if(!isRealIsoDate_(String(c.date||""))||!/^\d+$/.test(String(c.day||""))||!String(c.subject||"").trim()||!String(c.focus||"").trim())throw new Error("Valid study-plan context is required for the shared MCQ bank.");
+  const c=ctx||{},raw=["difficulty-bank-v4",String(c.revisionDate||c.date||""),String(c.date||""),String(c.day??""),String(c.subject||""),String(c.focus||"")].join("|");
+  if(!isRealIsoDate_(String(c.date||""))||!Number.isInteger(Number(c.day))||Number(c.day)<0||Number(c.day)>108||!String(c.subject||"").trim()||!String(c.focus||"").trim())throw new Error("Valid daily revision context is required for the shared MCQ bank.");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
 function geminiMcqPoolSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_POOL_SHEET_);if(!sh){sh=ss.insertSheet(GEMINI_MCQ_POOL_SHEET_);sh.appendRow(["PoolKey","QuestionIndex","QuestionJson","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
+function geminiMcqCreatedDateIst_(value){
+  if(value instanceof Date&&Number.isFinite(value.getTime()))return Utilities.formatDate(value,"Asia/Kolkata","yyyy-MM-dd");
+  const text=String(value||"").trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(text))return text;
+  const parsed=new Date(text);return Number.isFinite(parsed.getTime())?Utilities.formatDate(parsed,"Asia/Kolkata","yyyy-MM-dd"):"";
+}
+function geminiMcqRowIsCurrentRevision_(row,ctx){
+  const revision=String((ctx||{}).revisionDate||(ctx||{}).date||"");
+  return isRealIsoDate_(revision)&&geminiMcqCreatedDateIst_(row&&row[3])===revision;
+}
 function geminiMcqClaimsSheet_(){
   const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_MCQ_CLAIMS_SHEET_);
   if(!sh){sh=ss.insertSheet(GEMINI_MCQ_CLAIMS_SHEET_);sh.appendRow(["UserId","PoolKey","QuestionIndexesJson","CreatedAt","RequestId"]);sh.setFrozenRows(1);}
@@ -2043,20 +2053,13 @@ function getGeminiMcqPool_(user,args){
   // Do not resolve to the currently active student bank here, or yesterday's
   // published bank would make today's new revision appear already complete.
   const key=geminiMcqPoolKey_(ctx),allRows=sh.getRange(2,1,last-1,4).getValues();
-  const matching=allRows.filter(r=>String(r[0])===key);
-  const targetDate=String(ctx.revisionDate||ctx.date||"");
-  // A bank is "full" only when its newest row was created on this exact IST
-  // revision date. Old rows (including a complete prior-day bank) must never
-  // suppress today's generation.
-  const createdDates=matching.map(r=>r[3]).filter(v=>v instanceof Date&&!isNaN(v.getTime()))
-    .map(v=>Utilities.formatDate(v,"Asia/Kolkata","yyyy-MM-dd"));
-  const latestCreatedDate=createdDates.sort().slice(-1)[0]||"";
-  const rows=matching.filter(r=>r[3] instanceof Date&&!isNaN(r[3].getTime())&&
-    Utilities.formatDate(r[3],"Asia/Kolkata","yyyy-MM-dd")===targetDate);
+  // A matching legacy/stale key must not make today's bank appear full.
+  // Only rows whose CreatedAt date equals the requested IST revision date count.
+  const rows=allRows.filter(r=>String(r[0])===key&&geminiMcqRowIsCurrentRevision_(r,ctx));
   const difficultyCounts={Hard:0,Easy:0,"UPSC-level":0};
   const categoryCounts={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
   rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(categoryCounts,q.upscCategory))categoryCounts[q.upscCategory]++;}catch(_){}});
-  return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts,categoryCounts,latestCreatedDate,targetDate,staleRows:matching.length-rows.length};
+  return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts,categoryCounts};
 }
 function geminiMcqQuestionFingerprint_(question){
   const stem=String(question&&question.stem||"").normalize("NFKC").toLowerCase()
@@ -2072,14 +2075,11 @@ function saveGeminiMcqPool_(user,args){
     const sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
     const sheetRows=last>1?sh.getRange(2,1,last-1,4).getValues():[];
     const matching=sheetRows.map((row,index)=>({row,sheetRow:index+2})).filter(x=>String(x.row[0])===key);
-    const targetDate=String(ctx.revisionDate||ctx.date||"");
-    const currentRows=matching.filter(x=>x.row[3] instanceof Date&&!isNaN(x.row[3].getTime())&&
-      Utilities.formatDate(x.row[3],"Asia/Kolkata","yyyy-MM-dd")===targetDate);
-    let existing=currentRows.length;
-    const staleRows=matching.filter(x=>!currentRows.includes(x));
-    if(staleRows.length)staleRows.map(x=>x.sheetRow).sort((a,b)=>b-a).forEach(rowNumber=>sh.deleteRow(rowNumber));
-    if(existing>=40)return {ok:true,created:false,count:existing,latestCreatedDate,targetDate};
-    if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing,latestCreatedDate,targetDate};
+    const currentMatching=matching.filter(x=>geminiMcqRowIsCurrentRevision_(x.row,ctx));
+    const staleMatching=matching.filter(x=>!geminiMcqRowIsCurrentRevision_(x.row,ctx));
+    const existing=currentMatching.length;
+    if(existing>=40)return {ok:true,created:false,count:existing};
+    if(!Number.isInteger(expectedExisting)||expectedExisting!==existing)return {ok:true,created:false,stale:true,count:existing};
 
     // Keep the existing five-category question taxonomy and all previously
     // published daily banks. Only the incomplete staging rows for THIS exact
@@ -2112,7 +2112,7 @@ function saveGeminiMcqPool_(user,args){
     const rows=questions.map((q,i)=>[key,i,JSON.stringify(q),new Date()]);
     sh.getRange(sh.getLastRow()+1,1,rows.length,4).setValues(rows);
     SpreadsheetApp.flush();
-    return {ok:true,created:true,count:40,difficultyCounts:actual,categoryCounts:categoryActual,replacedIncompleteRows:existing};
+    return {ok:true,created:true,count:40,difficultyCounts:actual,categoryCounts:categoryActual,replacedIncompleteRows:existing,staleDateRowsRemoved:staleMatching.length};
   }finally{lock.releaseLock();}
 }
 function geminiExpectedBatchMix_(existingCount){
@@ -2146,7 +2146,7 @@ function geminiMcqRegistrySheet_(){
 }
 function geminiMcqUpsertRegistry_(ctx,key,legacy){
   const c=ctx||{},date=String(c.date||""),day=Number(c.day);
-  if(!isRealIsoDate_(date)||!Number.isInteger(day)||day<1||day>108)throw new Error("A valid planner date and day are required to map a published MCQ bank.");
+  if(!isRealIsoDate_(date)||!Number.isInteger(day)||day<0||day>108||!isRealIsoDate_(String(c.revisionDate||date)))throw new Error("A valid daily revision date and day are required to map a published MCQ bank.");
   const sh=geminiMcqRegistrySheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,9).getValues():[],now=new Date();
   // A bank can be active for only one planner date/day. Archive previous
   // revisions for that same slot without deleting their questions or claims.
@@ -2159,7 +2159,7 @@ function geminiMcqUpsertRegistry_(ctx,key,legacy){
 }
 function geminiMcqActivePoolKeyForContext_(ctx){
   const c=ctx||{},date=String(c.date||""),day=Number(c.day);
-  if(!isRealIsoDate_(date)||!Number.isInteger(day)||day<1||day>108)return "";
+  if(!isRealIsoDate_(date)||!Number.isInteger(day)||day<0||day>108)return "";
   const sh=geminiMcqRegistrySheet_(),last=sh.getLastRow();if(last<2)return "";
   const rows=sh.getRange(2,1,last-1,9).getValues();
   const matches=rows.filter(r=>String(r[2])===date&&Number(r[3])===day&&String(r[7]).toUpperCase()==="ACTIVE");
@@ -2191,7 +2191,7 @@ function geminiMcqResolvePublishedPoolKey_(ctx,allRows){
   // Once any mapping exists, an unmapped date never inherits another date's bank.
   const completeKeys=Array.from(byKey.entries()).filter(([,bankRows])=>geminiMcqRowsAreComplete_(bankRows)).map(([key])=>key);
   const registry=geminiMcqRegistrySheet_(),registryLast=registry.getLastRow();
-  if(registryLast<=1&&completeKeys.length===1&&isRealIsoDate_(String(c.date||""))&&Number.isInteger(Number(c.day))&&Number(c.day)>=1&&Number(c.day)<=108){
+  if(registryLast<=1&&completeKeys.length===1&&isRealIsoDate_(String(c.date||""))&&Number.isInteger(Number(c.day))&&Number(c.day)>=0&&Number(c.day)<=108){
     const key=completeKeys[0];geminiMcqUpsertRegistry_(c,key,true);return key;
   }
   return "";

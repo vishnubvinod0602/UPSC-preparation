@@ -38,7 +38,7 @@ export function validateDailyPlanContext(input) {
   const focus = String(input?.focus || "").trim();
   const phase = String(input?.phase || "").trim();
   const count = Number(input?.count || 5);
-  if (!Number.isInteger(day) || day < 1 || day > 108) throw new Error("Select a valid day from the 108-day plan.");
+  if (!Number.isInteger(day) || day < 0 || day > 108) throw new Error("Select a valid day (0 for the daily Current Affairs fallback, 1–108 for the planner).");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0,10) !== date) throw new Error("A valid plan date is required.");
   if (!subject || subject.length > 120 || !focus || focus.length > 1000 || phase.length > 100) throw new Error("The selected plan day is missing a valid subject or focus.");
   classifyCsePrelimsGsArea(subject, focus);

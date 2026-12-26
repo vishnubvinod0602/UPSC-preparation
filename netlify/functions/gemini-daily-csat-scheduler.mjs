@@ -22,14 +22,14 @@ export async function runGeminiDailyCsatScheduler(){
   const parts=indiaParts(),revisionDate=`${parts.year}-${parts.month}-${parts.day}`;let plan=null;
   try{
     const today=await appsScript("getTelegramDailyPlan",[revisionDate]);plan=today.item||null;
-    if(!plan||!plan.day||!plan.subject||!plan.focus){const upcoming=await appsScript("getNextTelegramDailyPlan",[revisionDate]);plan=upcoming.item||null;}
-    if(!plan||!plan.day||!plan.subject||!plan.focus)return json(200,{ok:true,skipped:true,reason:"No planner item is available for the selected date.",revisionDate});
-    const fullMode=isCsatPlan(plan);const bankMode=fullMode?"full":"mini";const context={date:String(plan.date),day:Number(plan.day),revisionDate,subject:String(plan.subject),focus:String(plan.focus),bankMode};
+    const hasTodayPlan=!!(plan&&Number(plan.day)>0&&plan.subject&&plan.focus&&String(plan.date)===revisionDate);
+    if(!hasTodayPlan)plan={day:0,date:revisionDate,phase:"Daily Current Affairs",subject:"Current Affairs",focus:"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts."};
+    const fullMode=isCsatPlan(plan);const bankMode=fullMode?"full":"mini";const context={date:revisionDate,day:Number(plan.day),revisionDate,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),bankMode};
 
     // Strict sequencing: never start CSAT generation until the matching day's
     // shared GS bank has been completely generated and saved (all 40 questions).
     // This is checked on every cron invocation, so GS retries naturally delay CSAT.
-    const gsContext={day:context.day,date:context.date,revisionDate,phase:String(plan.phase||""),subject:context.subject,focus:context.focus,count:40};
+    const gsContext={day:context.day,date:revisionDate,revisionDate,phase:String(plan.phase||""),subject:context.subject,focus:context.focus,count:40};
     const gsPool=await appsScript("getGeminiMcqPool",[gsContext]);
     const gsCount=Math.max(0,Number(gsPool.count)||0);
     if(gsCount<40){

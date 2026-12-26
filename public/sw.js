@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v245: daily bank created-date validation. */
-const CACHE_NAME = 'upsc-studio-shell-v245';
+/* UPSC Studio service worker v246: same-day bank identity and Current Affairs fallback. */
+const CACHE_NAME = 'upsc-studio-shell-v246';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',

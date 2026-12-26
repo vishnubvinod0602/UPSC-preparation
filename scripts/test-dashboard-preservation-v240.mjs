@@ -10,6 +10,6 @@ assert.match(html,/Back to website dashboard/);
 assert.match(css,/workspace-feature-focus #workspaceSidebar\{display:none!important\}/);
 assert.doesNotMatch(css,/^#workspaceSidebar\{display:none!important\}/m);
 assert.doesNotMatch(css,/^#workspace\{display:block!important/m);
-assert.match(sw,/upsc-studio-shell-v245/);
+assert.match(sw,/upsc-studio-shell-v246/);
 assert.match(sw,/upsc-v239-feature-navigation\.css\?v=240/);
 console.log('PASS: original dashboard preserved; feature focus/back navigation enabled; cache version v240.');

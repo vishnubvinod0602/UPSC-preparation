@@ -11,6 +11,6 @@ assert.match(html,/id="examLoaderMotivation"/);
 assert.match(css,/body\.login-screen #loginCard/);
 assert.match(css,/\.v241-loader-stages button/);
 assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
-assert.match(sw,/upsc-studio-shell-v245/);
+assert.match(sw,/upsc-studio-shell-v246/);
 assert.match(sw,/upsc-v241-login-loader\.css\?v=241/);
 console.log('PASS: login refresh, interactive loader, accessibility and service-worker precache.');

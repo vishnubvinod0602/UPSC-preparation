@@ -71,7 +71,7 @@ async function sendReadyNotification(date,plan,bankCount=TARGET_COUNT,mix={}){
     "✅ UPSC DAILY QUESTION BANK UPDATE COMPLETE",
     "",
     `Date: ${date}`,
-    `Day ${plan.day}: ${plan.subject}`,
+    `${Number(plan.day)>0?`Day ${plan.day}`:"Unplanned day"}: ${plan.subject}`,
     `Topic: ${plan.focus}`,
     "",
     `Verified questions saved: ${bankCount}/${TARGET_COUNT}`,
@@ -100,23 +100,18 @@ export async function runGeminiDailyMcqScheduler(){
     // Always re-read the exact bank before treating a previously notified day as ready.
     if(Number(checkpoint.nextAttemptAt||0)>now.getTime()&&!checkpoint.notified)return jsonResult(200,{ok:true,pending:true,retryAt:new Date(checkpoint.nextAttemptAt).toISOString(),date});
 
-    stage="load today's or next upcoming study plan";
+    stage="load today's study plan";
     const todayResult=await appsScript("getTelegramDailyPlan",[date]);
     let plan=todayResult.item||null;
-    let planSelection="today";
-    if(!plan||!plan.day||!plan.subject||!plan.focus){
-      const upcomingResult=await appsScript("getNextTelegramDailyPlan",[date]);
-      plan=upcomingResult.item||null;
-      planSelection="upcoming";
+    // Never borrow a future planner row for today's bank. An unplanned IST date
+    // gets its own PIB-grounded Current Affairs bank, keyed to today's date.
+    const hasTodayPlan=!!(plan&&Number(plan.day)>0&&plan.subject&&plan.focus&&String(plan.date)===date);
+    const planSelection=hasTodayPlan?"today":"current_affairs_fallback";
+    if(!hasTodayPlan){
+      plan={day:0,date,phase:"Daily Current Affairs",subject:"Current Affairs",focus:"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts."};
     }
-    if(!plan||!plan.day||!plan.subject||!plan.focus||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(plan.date||""))){
-      await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,nextAttemptAt:now.getTime()+RETRY_DELAY_MS,attempts:Number(checkpoint.attempts||0)+1}]);
-      try{await sendErrorNotification({date,stage:"study plan unavailable",error:"No published study plan exists for today or any upcoming date. Preparation will retry automatically.",bankCount,willRetry:true});}
-      catch(e){console.error("[gemini-daily-mcq-scheduler] private diagnostic delivery failed:",safeTelegramError(e?.message));}
-      return jsonResult(200,{ok:true,pending:true,reason:"No current or upcoming study plan is published yet.",date});
-    }
-    const planDate=String(plan.date||date);
-    const plannerText=[plan.subject,plan.focus,plan.phase].filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g," ");
+    const planDate=date;
+    const isCurrentAffairsFallback=!hasTodayPlan;
     const isCsatPlan=isCsatPlannerDay(plan);
     // Both banks exist on every planner date. On CSAT planner days the GS bank
     // is specifically PIB-only current affairs; on other days it follows the
@@ -140,14 +135,14 @@ export async function runGeminiDailyMcqScheduler(){
       const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
       const fallbacks=[...configuredFallbacks,...DEFAULT_FALLBACK_MODELS];
       context.difficultyCounts=getGeminiBankBatchDifficultyCounts(bankCount);
-      if(isCsatPlan){
+      if(isCsatPlan||isCurrentAffairsFallback){
         stage="discover PIB current-affairs with Gemini Google Search grounding";
         context.currentDate=date;
         context.pibSources=await fetchPibCurrentAffairs({startDate:"2026-01-01",endDate:date,apiKey:process.env.GEMINI_API_KEY,model:process.env.GEMINI_MODEL||"gemini-3.8-flash"});
       }
       const attemptStarted=Date.now();
       stage="Gemini question generation";
-      await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} study plan dated ${planDate}${isCsatPlan?"; GS bank restricted to official PIB current affairs":"; GS bank follows the planned subject"}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
+      await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} ${hasTodayPlan?"study plan":"daily bank"} dated ${planDate}${isCsatPlan||isCurrentAffairsFallback?"; GS bank restricted to official PIB current affairs":"; GS bank follows today's planned subject"}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
         const generated=await generateDailyConceptMcqs(context,process.env.GEMINI_API_KEY,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks);
         stage="save generated questions to shared Apps Script bank";
@@ -199,7 +194,7 @@ export async function runGeminiDailyMcqScheduler(){
     stage="activate newly completed question bank";
     const activation=await appsScript("activateGeminiMcqPool",[context]);
     if(activation.activated!==true||activation.count!==TARGET_COUNT)throw new Error("The new question bank was not confirmed active; the previous active bank remains available to students.");
-    await logGeminiEvent({date,event:"bank_activation",status:"success",questionsSaved:TARGET_COUNT,detail:`New ${date} revision for study-plan date ${planDate} is fully validated and is now active. The previous bank was retained until this activation.`});
+    await logGeminiEvent({date,event:"bank_activation",status:"success",questionsSaved:TARGET_COUNT,detail:`New ${date} revision for ${hasTodayPlan?`study-plan date ${planDate}`:"daily Current Affairs"} is fully validated and is now active. The previous bank was retained until this activation.`});
 
     stage="send Telegram completion notification";
     const noticeKey=`gemini_mcq_ready_${date}_${planDate}`;
