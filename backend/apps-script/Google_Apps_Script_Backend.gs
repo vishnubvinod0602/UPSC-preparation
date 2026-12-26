@@ -1968,7 +1968,7 @@ const GEMINI_CSAT_CLAIMS_SHEET_="GEMINI_CSAT_CLAIMS";
 function geminiCsatPoolKey_(ctx){
   const c=ctx||{},date=String(c.date||""),day=String(c.day??""),revision=String(c.revisionDate||date),subject=String(c.subject||"CSAT MCQ Concept"),focus=String(c.focus||"Current affairs relevant to UPSC and CSAT");
   if(!isRealIsoDate_(date)||!/^[0-9]+$/.test(day)||Number(day)<0||Number(day)>108||!isRealIsoDate_(revision))throw new Error("Valid CSAT planner date, day and revision date are required.");
-  const bankMode=String(c.bankMode||"full")==="mini"?"mini":"full";const raw=["csat-shared-bank-v4-single-generation",bankMode,revision,date,day,subject,focus].join("|");
+  const bankMode=String(c.bankMode||"full")==="mini"?"mini":"full";const raw=["csat-shared-bank-v5-single-generation",bankMode,revision,date,day,subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
@@ -2021,21 +2021,40 @@ function readDailyCsatBatch_(user,args){if(!user||!/^[0-9]+$/.test(String(user.i
 // plan date/day/topic; each student receives randomized, non-repeating batches.
 const GEMINI_MCQ_POOL_SHEET_="GEMINI_MCQ_POOL";
 const GEMINI_MCQ_CLAIMS_SHEET_="GEMINI_MCQ_CLAIMS";
-function geminiMcqPoolKey_(ctx){
-  const c=ctx&&typeof ctx==="object"?ctx:{};
-  const date=String(c.date||"").trim();
-  const revisionDate=String(c.revisionDate||date).trim();
-  const day=Number(c.day);
-  const subject=String(c.subject||"").trim();
-  const focus=String(c.focus||"").trim();
-  // Day 0 is an intentional, first-class context for an unplanned IST date.
-  // It must not require a planner row; the date and Current Affairs topic are
-  // the identity of that day's bank. Planner dates remain restricted to 1–108.
-  const isCurrentAffairsFallback=day===0&&/^current affairs$/i.test(subject)&&/current affairs/i.test(focus);
-  if(!isRealIsoDate_(date)||!isRealIsoDate_(revisionDate)||!Number.isInteger(day)||day<0||day>108||!subject||!focus||(!isCurrentAffairsFallback&&day===0)){
-    throw new Error("Invalid shared MCQ context. Supply an ISO date, revisionDate, subject and focus; use day 0 only for the daily Current Affairs fallback, or planner day 1–108.");
+function geminiMcqContextFromArgs_(args){
+  // Accept the canonical Apps Script args array and the equivalent direct or
+  // wrapped object forms used by older scheduler deployments/proxies.
+  let value=args;
+  if(Array.isArray(value))value=value[0];
+  if(value&&typeof value==="object"&&!Array.isArray(value)){
+    if(value.context&&typeof value.context==="object")value=value.context;
+    else if(value.mcqContext&&typeof value.mcqContext==="object")value=value.mcqContext;
+    else if(Array.isArray(value.args)&&value.args[0]&&typeof value.args[0]==="object")value=value.args[0];
   }
-  const raw=["difficulty-bank-v4",revisionDate,date,String(day),subject,focus].join("|");
+  return value&&typeof value==="object"&&!Array.isArray(value)?value:{};
+}
+function geminiMcqPoolKey_(ctx){
+  const c=geminiMcqContextFromArgs_(ctx);
+  const date=String(c.date||c.planDate||"").trim();
+  const revisionDate=String(c.revisionDate||c.revision_date||date).trim();
+  const subject=String(c.subject||"").trim();
+  const rawDay=c.day;
+  // A Current Affairs context without an explicit day is unambiguously the
+  // documented day-0 fallback. Never infer a planner day from incomplete data.
+  const day=(rawDay===undefined||rawDay===null||String(rawDay).trim()==="")
+    ?(/^current affairs$/i.test(subject)?0:NaN):Number(rawDay);
+  const focus=String(c.focus||(day===0&&/^current affairs$/i.test(subject)
+    ?"UPSC-relevant Current Affairs developments from official PIB releases; connect current developments to relevant GS concepts.":"")).trim();
+  const isCurrentAffairsFallback=day===0&&/^current affairs$/i.test(subject)&&!!focus;
+  const failures=[];
+  if(!isRealIsoDate_(date))failures.push("date");
+  if(!isRealIsoDate_(revisionDate))failures.push("revisionDate");
+  if(!Number.isInteger(day)||day<0||day>108)failures.push("day");
+  if(!subject)failures.push("subject");
+  if(!focus)failures.push("focus");
+  if(day===0&&!isCurrentAffairsFallback)failures.push("day0_requires_Current_Affairs");
+  if(failures.length)throw new Error("Invalid shared MCQ context; invalid fields: "+failures.join(", ")+".");
+  const raw=["difficulty-bank-v6",revisionDate,date,String(day),subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
@@ -2085,7 +2104,7 @@ function geminiMcqQuestionFingerprint_(question){
 }
 function saveGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const ctx=args[0]||{},questions=args[1],expectedExisting=Number(args[2]),key=geminiMcqPoolKey_(ctx);
+  const ctx=geminiMcqContextFromArgs_(args),questions=args[1],expectedExisting=Number(args[2]),key=geminiMcqPoolKey_(ctx);
   if(!Array.isArray(questions)||questions.length!==40)throw new Error("A complete daily question bank must contain exactly 40 questions from one Gemini generation request.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{

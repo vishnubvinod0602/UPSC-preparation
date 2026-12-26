@@ -223,7 +223,7 @@ assert.match(appsScriptSource, /claims\.deleteRow\(row\)/);
 console.log("Gemini shared question bank, anytime student batches, admin logs, midnight scheduler, retries, Telegram completion and error alerts checks passed.");
 
 // A new bank identity is created each IST date, even if the planner date is unchanged.
-assert.match(appsScriptSource, /difficulty-bank-v4.*revisionDate/);
+assert.match(appsScriptSource, /difficulty-bank-v6.*revisionDate/);
 assert.match(appsScriptSource, /const categoryActual=\{"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0\}/);
 assert.match(appsScriptSource, /categoryActual\[k\]!==8/);
 assert.match(appsScriptSource, /counts\.Hard===8&&counts\.Easy===8&&counts\["UPSC-level"\]===24&&categoryComplete/);

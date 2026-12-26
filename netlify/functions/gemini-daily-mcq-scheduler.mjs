@@ -5,6 +5,28 @@ import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.
 import { fetchPibCurrentAffairs, currentAffairsCoverageForGenerationDate } from "./_pib-current-affairs.mjs";
 import { isCsatPlannerDay } from "./_planner-routing.mjs";
 
+// Canonical planner-context builder shared by both scheduled generators.
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const FALLBACK_SUBJECT = "Current Affairs";
+const FALLBACK_FOCUS = "UPSC-relevant Current Affairs developments from official PIB releases; connect current developments to relevant GS concepts.";
+function buildSharedMcqContext(plan, isoDate) {
+  const date = String(isoDate || "").trim();
+  const parsedDate = new Date(`${date}T00:00:00Z`);
+  if (!ISO_DATE_RE.test(date) || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+    throw new Error("MCQ scheduler supplied an invalid India-date context.");
+  }
+  const rawDay = Number(plan?.day);
+  const hasPlannerDay = Number.isInteger(rawDay) && rawDay >= 1 && rawDay <= 108
+    && String(plan?.date || "").trim() === date
+    && !!String(plan?.subject || "").trim() && !!String(plan?.focus || "").trim();
+  return {
+    date, revisionDate: date, day: hasPlannerDay ? rawDay : 0,
+    phase: String(hasPlannerDay ? plan.phase || "" : "Daily Current Affairs").trim(),
+    subject: hasPlannerDay ? String(plan.subject).trim() : FALLBACK_SUBJECT,
+    focus: hasPlannerDay ? String(plan.focus).trim() : FALLBACK_FOCUS
+  };
+}
+
 const SYSTEM_USER = { id:"0", name:"UPSC Daily MCQ Scheduler", username:"scheduler", isAdmin:false };
 const TARGET_COUNT = 40;
 const RETRY_DELAY_MS = 5 * 60 * 1000;
@@ -122,7 +144,7 @@ export async function runGeminiDailyMcqScheduler(){
     // selected GS subject and focus.
     // A separate revision date creates a fresh daily bank even when the same
     // upcoming planner row remains active for several calendar days.
-    const context={day:hasTodayPlan?Number(plan.day):0,date:planDate,revisionDate:date,phase:String(plan.phase||"Daily Current Affairs").trim(),subject:String(plan.subject||"Current Affairs").trim(),focus:String(plan.focus||"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts.").trim(),count:TARGET_COUNT};
+    const context={...buildSharedMcqContext(plan,date),count:TARGET_COUNT};
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);

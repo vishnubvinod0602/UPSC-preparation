@@ -5,6 +5,28 @@ import { generateDailyCsatSet } from "./_gemini-csat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
 import { isCsatPlannerDay } from "./_planner-routing.mjs";
 
+// Canonical planner-context builder shared by both scheduled generators.
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const FALLBACK_SUBJECT = "Current Affairs";
+const FALLBACK_FOCUS = "UPSC-relevant Current Affairs developments from official PIB releases; connect current developments to relevant GS concepts.";
+function buildSharedMcqContext(plan, isoDate) {
+  const date = String(isoDate || "").trim();
+  const parsedDate = new Date(`${date}T00:00:00Z`);
+  if (!ISO_DATE_RE.test(date) || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+    throw new Error("MCQ scheduler supplied an invalid India-date context.");
+  }
+  const rawDay = Number(plan?.day);
+  const hasPlannerDay = Number.isInteger(rawDay) && rawDay >= 1 && rawDay <= 108
+    && String(plan?.date || "").trim() === date
+    && !!String(plan?.subject || "").trim() && !!String(plan?.focus || "").trim();
+  return {
+    date, revisionDate: date, day: hasPlannerDay ? rawDay : 0,
+    phase: String(hasPlannerDay ? plan.phase || "" : "Daily Current Affairs").trim(),
+    subject: hasPlannerDay ? String(plan.subject).trim() : FALLBACK_SUBJECT,
+    focus: hasPlannerDay ? String(plan.focus).trim() : FALLBACK_FOCUS
+  };
+}
+
 const SYSTEM_USER={id:"0",name:"UPSC Daily CSAT Scheduler",username:"csat-scheduler",isAdmin:false};
 const RETRY_DELAY_MS=5*60*1000;
 async function appsScript(action,args=[]){
@@ -26,12 +48,12 @@ export async function runGeminiDailyCsatScheduler(){
     const candidateDay=Number(plan?.day);
     const hasTodayPlan=!!(plan&&Number.isInteger(candidateDay)&&candidateDay>=1&&candidateDay<=108&&String(plan.date||"").trim()===revisionDate&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
     if(!hasTodayPlan)plan={day:0,date:revisionDate,phase:"Daily Current Affairs",subject:"Current Affairs",focus:"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts."};
-    const fullMode=isCsatPlan(plan);const bankMode=fullMode?"full":"mini";const context={date:revisionDate,day:Number(plan.day),revisionDate,phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),bankMode};
+    const fullMode=isCsatPlan(plan);const bankMode=fullMode?"full":"mini";const context={...buildSharedMcqContext(plan,revisionDate),bankMode};
 
     // Strict sequencing: never start CSAT generation until the matching day's
     // shared GS bank has been completely generated and saved (all 40 questions).
     // This is checked on every cron invocation, so GS retries naturally delay CSAT.
-    const gsContext={day:hasTodayPlan?Number(plan.day):0,date:revisionDate,revisionDate,phase:String(plan.phase||"Daily Current Affairs").trim(),subject:String(plan.subject||"Current Affairs").trim(),focus:String(plan.focus||"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts.").trim(),count:40};
+    const gsContext={...buildSharedMcqContext(plan,revisionDate),count:40};
     const gsPool=await appsScript("getGeminiMcqPool",[gsContext]);
     const gsCount=Math.max(0,Number(gsPool.count)||0);
     if(gsCount<40){
