@@ -2981,9 +2981,9 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="actions calendar-controls">
 <label class="sr-only" for="googleCalendarEmail">Google account email</label><input autocomplete="email" class="form-control" id="googleCalendarEmail" placeholder="your Google account email" style="max-width:280px" type="email"/><button class="btn btn-primary" id="googleCalendarConnect" onclick="connectGoogleCalendar()" type="button">Save Google email &amp; share calendars</button>
 <button class="btn btn-primary" id="googleCalendarSync" onclick="syncGoogleCalendar()" type="button">Sync now</button>
-<button class="btn btn-danger" id="googleCalendarClearSchedule" onclick="clearGoogleCalendarSchedule()" type="button">Clear old schedule from Google Calendar</button>
+
 </div>
-<div aria-live="polite" class="muted" id="googleCalendarMessage" role="status">The Apps Script owner creates and manages the calendars. Google sends calendar-sharing invitations to the email addresses entered by each student.</div>
+<div class="muted">The Apps Script owner creates and manages the calendars. Google sends calendar-sharing invitations to the email addresses entered by each student.</div>
 <div aria-live="polite" hidden="" id="googleCalendarSyncLockNotice" role="status" style="margin:10px 0;padding:10px 12px;border:1px solid #d97706;border-radius:8px;background:#fffbeb;color:#92400e;font-size:13px"></div>
 <div aria-live="polite" class="calendar-sync-progress" hidden="" id="googleCalendarProgress" style="margin-top:10px;padding:12px;border:1px solid var(--border-color,#d1d5db);border-radius:10px;max-width:620px;background:var(--card-bg,#fff)">
 <div style="display:flex;justify-content:space-between;gap:12px;font-weight:600"><span id="googleCalendarProgressLabel">Waiting to sync</span><span id="googleCalendarProgressPercent">0%</span></div>
@@ -2991,7 +2991,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div id="googleCalendarProgressDetail" style="font-size:13px;color:var(--muted,#64748b)">No synchronization running.</div>
 </div>
 </div>
-<div class="actions" style="margin:10px 0"><button class="btn btn-danger" id="websiteCalendarClearSchedule" onclick="clearWebsiteCalendarSchedule()" type="button">Clear old schedule from website calendar</button><span class="muted">Administrator action. Personal study logs and non-schedule events are retained.</span></div><div id="calendarView"></div>
+<div id="calendarView"></div>
 </div>
 </section>
 <section class="tabpane hidden" id="tab-analytics">
@@ -3196,6 +3196,14 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminCommunicationAnchor')"><span class="admin-feature-icon">◉</span><span><strong>Communications</strong><small>Telegram reminders and delivery schedule</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminMasterPlanAnchor')"><span class="admin-feature-icon">☷</span><span><strong>Academic structure</strong><small>Shared syllabus and 108-day plan</small></span><span class="admin-feature-arrow">›</span></button>
   </div>
+  <section class="card" id="adminCalendarScheduleControls" style="margin-top:18px;border:1px solid #d7a35a;background:#fffdf8">
+    <div class="topline"><div><span class="admin-section-tag">CALENDAR MAINTENANCE</span><h3 style="margin:8px 0 4px">Clear old study schedules</h3><p class="muted" style="margin:0">Use these separate administrator actions before importing a replacement timetable. Each action requires confirmation.</p></div><span class="pill badge">Admin only</span></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px">
+      <div class="card" style="padding:14px;margin:0"><h4>Website calendar</h4><p class="muted">Removes the imported shared daily plan and imported JSON PTS dates from the website calendar. Personal study logs, mock records, syllabus, subject tracker and manually added important dates are retained.</p><button class="btn btn-danger" id="websiteCalendarClearSchedule" onclick="clearWebsiteCalendarSchedule()" type="button">Clear old website schedule</button></div>
+      <div class="card" style="padding:14px;margin:0"><h4>Google Calendar</h4><p class="muted">Deletes registered UPSC-app-managed shared schedule events only. Manually created events and both students’ personal calendars are preserved.</p><button class="btn btn-danger" id="googleCalendarClearSchedule" onclick="clearGoogleCalendarSchedule()" type="button">Clear old Google Calendar schedule</button></div>
+    </div>
+    <div aria-live="polite" class="notice" id="googleCalendarMessage" role="status" style="margin-top:12px">Calendar maintenance actions are ready. Website and Google Calendar schedules are cleared separately.</div>
+  </section>
 </section>
 <div class="admin-feature-view" hidden data-admin-view="overview" aria-hidden="true">
 <button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>

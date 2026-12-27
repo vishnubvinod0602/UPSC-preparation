@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync('public/index.html','utf8');
 const gas=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert.equal(pkg.version,'1.0.293');
+assert.equal(pkg.version,'1.0.294');
 assert.match(html,/raw\.metadata&&typeof raw\.metadata==='object'/);
 for(const field of ['day.exact_subject','day.recommended_timings','day.second_gs_topic','day.csat_task','day.current_affairs_task','day.mcq_pyq_target','day.end_of_day_recall','day.buffer_catchup']) assert.ok(html.includes(field),`missing ${field}`);
 assert.match(html,/raw\.fortune_ias_pts_calendar/);
