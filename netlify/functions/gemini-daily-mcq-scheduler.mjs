@@ -145,6 +145,14 @@ export async function runGeminiDailyMcqScheduler(){
     // A separate revision date creates a fresh daily bank even when the same
     // upcoming planner row remains active for several calendar days.
     const context={...buildSharedMcqContext(plan,date),count:TARGET_COUNT};
+    if (isCsatPlan) {
+      stage="prepare administrator Current Affairs GS bank for CSAT planner day";
+      const prepared=await appsScript("prepareCurrentAffairsDailyBank",[{date,schedulerToken:"CA_DAILY_SCHEDULER_INTERNAL"}]);
+      if(prepared.ready!==true||Number(prepared.count)!==40)throw new Error("Administrator Current Affairs bank did not prepare a complete 40-question daily GS bank. Gemini fallback is disabled on CSAT days.");
+      await logGeminiEvent({date,event:"current_affairs_gs_bank",status:"ready",questionsSaved:40,detail:`GS daily questions selected from administrator JSON bank ${prepared.bankId}; Gemini was not called.`});
+      checkpoint=(await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,notified:true,nextAttemptAt:0,attempts:0}])).state;
+      return jsonResult(200,{ok:true,ready:true,date,source:"ADMIN_CURRENT_AFFAIRS_JSON",count:40,bankId:prepared.bankId,geminiCalled:false});
+    }
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);

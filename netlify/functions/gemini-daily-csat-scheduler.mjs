@@ -53,12 +53,22 @@ export async function runGeminiDailyCsatScheduler(){
     // Strict sequencing: never start CSAT generation until the matching day's
     // shared GS bank has been completely generated and saved (all 40 questions).
     // This is checked on every cron invocation, so GS retries naturally delay CSAT.
-    const gsContext={...buildSharedMcqContext(plan,revisionDate),count:40};
-    const gsPool=await appsScript("getGeminiMcqPool",[gsContext]);
-    const gsCount=Math.max(0,Number(gsPool.count)||0);
-    if(gsCount<40){
-      await log({date:revisionDate,event:"csat_generation_gate",status:"waiting_for_gs",questionsSaved:gsCount,detail:`CSAT generation is blocked until the matching GS bank reaches 40/40 validated questions. Current GS bank: ${gsCount}/40.`});
-      return json(200,{ok:true,pending:true,blocked:true,reason:"Waiting for the complete GS question bank before starting CSAT generation.",gsQuestionsSaved:gsCount,gsQuestionsRequired:40,revisionDate});
+    if(fullMode){
+      const caStatus=await appsScript("getCurrentAffairsQuestionBankStatus",[]);
+      if(!caStatus.ready||Number(caStatus.count)<40){
+        await log({date:revisionDate,event:"csat_generation_gate",status:"waiting_for_current_affairs_bank",questionsSaved:Number(caStatus.count)||0,detail:"Full CSAT-day generation waits for an administrator Current Affairs JSON bank with at least 40 questions. No Gemini GS fallback is allowed."});
+        return json(200,{ok:true,pending:true,blocked:true,reason:"Waiting for the administrator Current Affairs question bank.",gsQuestionsSaved:Number(caStatus.count)||0,gsQuestionsRequired:40,revisionDate});
+      }
+      const caDaily=await appsScript("prepareCurrentAffairsDailyBank",[{date:revisionDate,schedulerToken:"CA_DAILY_SCHEDULER_INTERNAL"}]);
+      if(caDaily.ready!==true||Number(caDaily.count)!==40)throw new Error("Current Affairs GS daily bank is not ready.");
+    }else{
+      const gsContext={...buildSharedMcqContext(plan,revisionDate),count:40};
+      const gsPool=await appsScript("getGeminiMcqPool",[gsContext]);
+      const gsCount=Math.max(0,Number(gsPool.count)||0);
+      if(gsCount<40){
+        await log({date:revisionDate,event:"csat_generation_gate",status:"waiting_for_gs",questionsSaved:gsCount,detail:`CSAT mini-bank generation waits for the matching Gemini GS bank to reach 40/40. Current GS bank: ${gsCount}/40.`});
+        return json(200,{ok:true,pending:true,blocked:true,reason:"Waiting for the complete planner-specific GS Gemini bank before starting the four-question CSAT mini-bank.",gsQuestionsSaved:gsCount,gsQuestionsRequired:40,revisionDate});
+      }
     }
 
     const pool=await appsScript("getGeminiCsatPool",[context]);const count=Math.max(0,Number(pool.count)||0);

@@ -40,7 +40,7 @@ const DEFAULT_SCHEDULE = {
 };
 const RECORD_HEADERS = ["CreatedAt","UpdatedAt","OwnerId","RecordType","RecordId","Ciphertext","IV"];
 const META_HEADERS = ["Key","Value"];
-const ALLOWED_RECORD_TYPES = ["progress","mock","error","csat","pyq","revision","syllabus","masterplan","csatmock","mri","groupstats"];
+const ALLOWED_RECORD_TYPES = ["progress","mock","error","csat","pyq","revision","syllabus","masterplan","csatmock","mri","groupstats","questionbank"];
 
 function jsonResponse(data) { return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON); }
 function getDatabase() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
@@ -199,7 +199,7 @@ function listRecords(user) {
     const ownerId = String(row[2] || "");
     const recordType = String(row[3] || "");
     // Only the master plan and explicitly limited aggregate snapshots are shared.
-    if (recordType === "masterplan" || recordType === "groupstats") return true;
+    if (recordType === "masterplan" || recordType === "groupstats" || recordType === "questionbank") return true;
     return ownerId === String(user.id);
   });
   // Keep only the newest aggregate snapshot for each student.
@@ -242,7 +242,7 @@ function publishGroupStats(user,args) {
 function saveRecord(user,args) {
   const record=args[0];validateRecord(record);
   if(String(record.recordType)==="groupstats")throw new Error("Group comparison snapshots must use the dedicated publish action.");
-  if(String(record.recordType)==="masterplan")requireAdmin_(user);
+  if(String(record.recordType)==="masterplan"||String(record.recordType)==="questionbank")requireAdmin_(user);
   const requestedKey=String(record.idempotencyKey||"").trim();
   if(requestedKey && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedKey))throw new Error("Invalid idempotency key.");
   const now=new Date().toISOString(),id=requestedKey||Utilities.getUuid(),lock=LockService.getScriptLock();lock.waitLock(10000);
@@ -271,9 +271,9 @@ function updateOrDeleteRecord(user,action,args) {
     if(index<0)throw new Error("Record not found.");
     const row=rows[index],sheetRow=index+2,ownerId=String(row[2]),existingType=String(row[3]);
     if(existingType==="groupstats")throw new Error("Group comparison snapshots are managed by the dedicated publish action.");
-    if(existingType==="masterplan"){
+    if(existingType==="masterplan"||existingType==="questionbank"){
       requireAdmin_(user);
-      if(ownerId!==user.id)throw new Error("The shared master plan must remain owned by the administrator.");
+      if(ownerId!==user.id)throw new Error("Shared administrator records must remain owned by the administrator.");
     } else if(ownerId!==user.id) {
       throw new Error("You can modify only your own records.");
     }
@@ -2500,7 +2500,8 @@ function pyqValidateQuestion_(q){
   const question=pyqText_(q.question,12000),subject=pyqText_(q.subject||"Unclassified",120),topic=pyqText_(q.topic||"Unclassified",180);
   if(!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>typeof x!=="string"||!x.trim()||x.length>2000))throw new Error("Each PYQ must have exactly four text options.");
   const answer=String(q.answer||"").toUpperCase();if(!["A","B","C","D"].includes(answer))throw new Error("Answer must be A, B, C or D.");
-  return {id,paper,year,subject,topic,question,options:q.options.map(x=>String(x).trim()),answer,explanation:String(q.explanation||"").slice(0,5000),source:String(q.source||"").slice(0,500)};
+  return {id,paper,year,subject,topic,question,options:q.options.map(x=>String(x).trim()),answer,explanation:String(q.explanation||"").slice(0,5000),source:String(q.source||"").slice(0,500),
+    originalQuestionNumber:String(q.originalQuestionNumber||""),paperSet:String(q.paperSet||""),pageNumber:Number(q.pageNumber)||0,section:String(q.section||""),subtopic:String(q.subtopic||""),difficulty:String(q.difficulty||"Medium"),cognitiveLevel:String(q.cognitiveLevel||"Understanding"),questionType:String(q.questionType||"MCQ"),examTips:String(q.examTips||""),keywords:Array.isArray(q.keywords)?q.keywords:[],answerConfidence:String(q.answerConfidence||"High"),verificationStatus:String(q.verificationStatus||"Verified"),examName:String(q.examName||""),sourcePdf:String(q.sourcePdf||""),totalPagesExamined:Number(q.totalPagesExamined)||0};
 }
 function syncPyqDriveRepository_(user,args){
   requireAdmin_(user); const requested=String(args[0]&&args[0].folderId||PYQ_DRIVE_FOLDER_ID_);
@@ -2537,6 +2538,111 @@ function syncPyqDriveRepository_(user,args){
       sh.getRange(first,1,pending.length,PYQ_REPO_HEADERS_.length).setValues(pending);
     }
     return {ok:true,readOnly:true,folderId:PYQ_DRIVE_FOLDER_ID_,scanned,added,skipped,errors:errors.slice(0,30),repositoryCount:Math.max(0,sh.getLastRow()-1)};
+  }finally{lock.releaseLock();}
+}
+
+function pyqJsonNormaliseQuestion_(raw,meta,index){
+  if(!raw||typeof raw!=="object")throw new Error("Question "+(index+1)+" must be an object.");
+  const question=String(raw.question_text||"").trim();
+  const year=Number(raw.year);
+  if(!Number.isInteger(year)||year<1995||year>2027)throw new Error("Question "+(index+1)+": year must be between 1995 and 2027.");
+  const examSubject=String(raw.subject||meta.subject||"").trim();
+  const section=String(raw.section||"").trim();
+  const explicitPaper=String(raw.paper||raw.paper_type||meta.paper||meta.paper_type||"").trim().toUpperCase();
+  const classificationText=[examSubject,section,String(raw.topic||""),String(raw.subtopic||""),String(meta.exam_name||"")].join(" ");
+  const csatSignals=/\\bCSAT\\b|PAPER\\s*(?:II|2)|PAPER[- ]?2|APTITUDE|COMPREHENSION|READING\\s+COMPREHENSION|LOGICAL\\s+REASONING|ANALYTICAL\\s+REASONING|DECISION\\s+MAKING|INTERPERSONAL\\s+SKILLS|BASIC\\s+NUMERACY|DATA\\s+INTERPRETATION|QUANTITATIVE\\s+APTITUDE/i.test(classificationText);
+  let paper;
+  if(explicitPaper==="GS"||explicitPaper==="CSAT")paper=explicitPaper;
+  else if(csatSignals)paper="CSAT";
+  else if(/GENERAL\\s+STUDIES|PAPER\\s*I|GS\\s*PAPER/i.test(classificationText))paper="GS";
+  else throw new Error("Question "+(index+1)+": cannot confidently classify GS vs CSAT. Set question.paper or exam_metadata.paper to GS or CSAT.");
+  if(String(raw.question_type||"MCQ").toUpperCase()!=="MCQ")throw new Error("Question "+(index+1)+": only MCQ questions can be added to the current PYQ mock repository.");
+  const opts=Array.isArray(raw.options)?raw.options:[];
+  if(opts.length!==4)throw new Error("Question "+(index+1)+": exactly four options are required.");
+  const optionIds=opts.map((o,i)=>String(o&&o.option_id||"").trim().toUpperCase());
+  if(optionIds.join(",")!=="A,B,C,D")throw new Error("Question "+(index+1)+": option IDs must be A, B, C and D in order.");
+  const options=opts.map(o=>String(o&&o.option_text||"").trim());
+  if(options.some(x=>!x||x.length>2000)||new Set(options.map(x=>x.toLowerCase())).size!==4)throw new Error("Question "+(index+1)+": option text must be non-empty and unique.");
+  const answer=String(raw.correct_answer&&raw.correct_answer.option_id||"").trim().toUpperCase();
+  if(!/^[ABCD]$/.test(answer))throw new Error("Question "+(index+1)+": correct_answer.option_id must be A, B, C or D.");
+  const answerText=String(raw.correct_answer&&raw.correct_answer.answer_text||"").trim();
+  if(answerText&&answerText.toLowerCase()!==options["ABCD".indexOf(answer)].toLowerCase())throw new Error("Question "+(index+1)+": answer_text does not match the selected option.");
+  if(String(raw.verification_status||"").toLowerCase()!=="verified")throw new Error("Question "+(index+1)+": verification_status must be Verified before importing it as an authentic PYQ.");
+  if(!question||question.length>12000)throw new Error("Question "+(index+1)+": question_text is required and must be under 12,000 characters.");
+  const sol=raw.solution&&typeof raw.solution==="object"?raw.solution:{};
+  const step=Array.isArray(sol.step_by_step_explanation)?sol.step_by_step_explanation.map(x=>String(x||"").trim()).filter(Boolean):[];
+  const analysis=sol.option_analysis&&typeof sol.option_analysis==="object"?sol.option_analysis:{};
+  const explanation=[
+    sol.concept?"Concept: "+sol.concept:"",
+    Array.isArray(sol.given_information)&&sol.given_information.length?"Given information: "+sol.given_information.join("; "):"",
+    sol.formula_used?"Formula: "+sol.formula_used:"",
+    step.length?"Step-by-step:\\n"+step.map((x,i)=>(i+1)+". "+x).join("\\n"):"",
+    ["A","B","C","D"].map(k=>analysis[k]?k+": "+analysis[k]:"").filter(Boolean).join("\\n"),
+    sol.final_answer?"Final answer: "+sol.final_answer:""
+  ].filter(Boolean).join("\\n\\n");
+  if(!explanation.trim())throw new Error("Question "+(index+1)+": solution explanation is required.");
+  const rawId=String(raw.question_id||"").trim()||("Q"+String(index+1).padStart(4,"0"));
+  const examKey=String(meta.exam_name||"UPSC").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,24)||"UPSC";
+  const paperSetKey=String(raw.paper_set==null?"":raw.paper_set).toUpperCase().replace(/[^A-Z0-9]+/g,"_").slice(0,12)||"DEFAULT";
+  const fingerprint=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,question,Utilities.Charset.UTF_8).slice(0,6).map(b=>(b+256).toString(16).slice(-2)).join("");
+  const id="PYQJSON_"+examKey+"_"+year+"_"+paper+"_"+paperSetKey+"_"+rawId.replace(/[^A-Z0-9_-]/gi,"_").slice(0,28)+"_"+fingerprint;
+  const topic=String(raw.topic||raw.subtopic||"Unclassified").trim();
+  const sourceName=String(meta.source_pdf||"Manual JSON PYQ import").trim();
+  return {
+    id:"PYQJSON_"+id,paper,year,subject:examSubject||"Unclassified",topic,
+    question,options,answer,explanation:explanation.slice(0,5000),
+    source:"Verified PYQ JSON · "+String(meta.exam_name||"UPSC")+ " · "+sourceName,
+    originalQuestionNumber:String(raw.original_question_number||""),
+    paperSet:raw.paper_set==null?"":String(raw.paper_set),
+    pageNumber:Number(raw.page_number)||0,section,subtopic:String(raw.subtopic||""),
+    difficulty:String(raw.difficulty||"Medium"),cognitiveLevel:String(raw.cognitive_level||"Understanding"),
+    questionType:"MCQ",examTips:String(raw.exam_tips||""),
+    keywords:Array.isArray(raw.keywords)?raw.keywords.map(String):[],
+    answerConfidence:String(raw.answer_confidence||"High"),
+    verificationStatus:"Verified",examName:String(meta.exam_name||""),
+    sourcePdf:sourceName,totalPagesExamined:Number(meta.total_pages_examined)||0
+  };
+}
+function importPyqJsonBank_(user,args){
+  requireAdmin_(user);
+  const payload=args&&args[0]||{},meta=payload.exam_metadata||{},questions=payload.questions;
+  if(!Array.isArray(questions)||!questions.length||questions.length>1000)throw new Error("PYQ JSON must contain 1–1,000 questions.");
+  const normal=questions.map((q,i)=>pyqJsonNormaliseQuestion_(q,meta,i));
+  const ids=new Set(),stems=new Set();
+  normal.forEach((q,i)=>{
+    if(ids.has(q.id))throw new Error("Duplicate question_id at item "+(i+1)+".");ids.add(q.id);
+    const fp=mockQuestionFingerprint_(q.question);if(stems.has(fp))throw new Error("Duplicate question text at item "+(i+1)+".");stems.add(fp);
+  });
+  const lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error("Another PYQ import or mock operation is running. Retry shortly.");
+  try{
+    const sh=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_);
+    const last=sh.getLastRow(),existing=last>1?sh.getRange(2,1,last-1,10).getValues():[];
+    const existingIds=new Map(existing.map(r=>[String(r[0]),String(r[5]||"")]));
+    const existingStems=new Set();
+    existing.forEach(r=>{try{const q=JSON.parse(String(r[5]||"{}"));existingStems.add(mockQuestionFingerprint_(q.question));}catch(_){}});
+    const pending=[],skipped=[];
+    normal.forEach((q,i)=>{
+      const fp=mockQuestionFingerprint_(q.question),serialized=JSON.stringify(q);
+      if(existingIds.has(q.id)){
+        if(existingIds.get(q.id)!==serialized)throw new Error("Question ID conflict at item "+(i+1)+": "+q.id+" already exists with different content.");
+        skipped.push(q.id);return;
+      }
+      if(existingStems.has(fp)){skipped.push(q.id);return;}
+      pending.push([q.id,q.paper,q.year,q.subject,q.topic,serialized,"JSON_IMPORT",String(meta.source_pdf||"Manual JSON import"),new Date().toISOString(),true]);
+      existingIds.set(q.id,serialized);existingStems.add(fp);
+    });
+    if(pending.length){
+      const start=sh.getLastRow()+1;
+      sh.getRange(start,1,pending.length,PYQ_REPO_HEADERS_.length).setValues(pending);
+      SpreadsheetApp.flush();
+      const check=sh.getRange(start,1,pending.length,PYQ_REPO_HEADERS_.length).getValues();
+      if(check.length!==pending.length||check.some((r,i)=>String(r[0])!==String(pending[i][0])||String(r[5])!==String(pending[i][5]))){
+        sh.getRange(start,1,pending.length,PYQ_REPO_HEADERS_.length).clearContent();SpreadsheetApp.flush();
+        throw new Error("PYQ import verification failed. No new questions were activated.");
+      }
+    }
+    const gsAdded=pending.filter(r=>r[1]==="GS").length,csatAdded=pending.filter(r=>r[1]==="CSAT").length;
+    return {ok:true,scanned:normal.length,added:pending.length,skipped:skipped.length,gsAdded,csatAdded,repositoryCount:Math.max(0,sh.getLastRow()-1),errors:[]};
   }finally{lock.releaseLock();}
 }
 function getPyqRepositoryStatus_(user){const sh=pyqEnsureSheet_(PYQ_REPOSITORY_SHEET_,PYQ_REPO_HEADERS_);const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,10).getValues():[];return {ok:true,repositoryCount:rows.filter(r=>r[9]===true||String(r[9]).toLowerCase()==="true").length,gsCount:rows.filter(r=>String(r[1])==="GS"&&(r[9]===true||String(r[9]).toLowerCase()==="true")).length,csatCount:rows.filter(r=>String(r[1])==="CSAT"&&(r[9]===true||String(r[9]).toLowerCase()==="true")).length,sourceFolderConfigured:true,driveScanned:false};}
@@ -2603,7 +2709,8 @@ function createPyqMock_(user,args){
     const id=Utilities.getUuid(),started=Date.now(),mockSh=pyqEnsureSheet_(PYQ_MOCKS_SHEET_,PYQ_MOCK_HEADERS_);
     const snapshot=chosen.map((q,i)=>({...q,id:String(q.id||"Q_"+i),sourceType:q.sourceType||"PYQ"}));
     mockSh.appendRow([id,String(user.id),paper,"","",JSON.stringify(snapshot.map(q=>q.id)),"","",JSON.stringify(snapshot)]);
-    const questions=snapshot.map((q,i)=>({id:q.id,year:q.year||null,subject:q.subject,topic:q.topic,question:q.question,options:q.options,sourceType:q.sourceType,sourceLabel:q.sourceType==="PYQ"?"Authentic PYQ":"Gemini practice"}));
+    const questions=snapshot.map((q,i)=>({id:q.id,year:q.year||null,subject:q.subject,topic:q.topic,question:q.question,options:q.options,sourceType:q.sourceType,sourceLabel:q.sourceType==="PYQ"?"Authentic PYQ":"Gemini practice",
+      originalQuestionNumber:q.originalQuestionNumber||"",paperSet:q.paperSet||"",pageNumber:Number(q.pageNumber)||0,section:q.section||"",subtopic:q.subtopic||"",difficulty:q.difficulty||"",cognitiveLevel:q.cognitiveLevel||"",examTips:q.examTips||"",keywords:Array.isArray(q.keywords)?q.keywords:[],sourcePdf:q.sourcePdf||"",examName:q.examName||""}));
     return {ok:true,attemptId:id,paper,total,startedAt:0,deadlineAt:0,durationMinutes,sourceMix:{PYQ:pyqRequired,GEMINI:geminiRequired},marking:paper==="GS"?{correct:2,incorrect:-2/3,unattempted:0}:{correct:2.5,incorrect:-5/6,unattempted:0},questions};
   }finally{lock.releaseLock();}
 }
@@ -2676,6 +2783,106 @@ function getAdminOperationsOverview_(user){
     mocks:{submitted,active},drive:{folderConfigured:!!PYQ_DRIVE_FOLDER_ID_,scanned:false,mode:"read-only-on-explicit-admin-import"}};
 }
 
+
+// Admin-imported Current Affairs bank used as the GS source on CSAT planner days.
+const CA_QBANK_SHEET_ = "CURRENT_AFFAIRS_QBANK";
+const CA_DAILY_SHEET_ = "CURRENT_AFFAIRS_DAILY";
+const CA_CLAIMS_SHEET_ = "CURRENT_AFFAIRS_CLAIMS";
+function caQbankSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(CA_QBANK_SHEET_);if(!sh){sh=ss.insertSheet(CA_QBANK_SHEET_);sh.appendRow(["BankId","QuestionIndex","QuestionJson","ImportedAt","Title"]);sh.setFrozenRows(1);}return sh;}
+function caDailySheet_(){const ss=getDatabase();let sh=ss.getSheetByName(CA_DAILY_SHEET_);if(!sh){sh=ss.insertSheet(CA_DAILY_SHEET_);sh.appendRow(["PlanDate","QuestionIndex","QuestionJson","BankId","CreatedAt"]);sh.setFrozenRows(1);}return sh;}
+function caClaimsSheet_(){const ss=getDatabase();let sh=ss.getSheetByName(CA_CLAIMS_SHEET_);if(!sh){sh=ss.insertSheet(CA_CLAIMS_SHEET_);sh.appendRow(["UserId","PlanDate","IndexesJson","CreatedAt","RequestId","SetNumber"]);sh.setFrozenRows(1);}return sh;}
+function caNormaliseStoredQuestion_(q,i){
+  const stem=String(q.question||q.stem||q.prompt||"").trim(),opts=Array.isArray(q.options)?q.options:[];
+  const options=opts.map(x=>String(typeof x==="string"?x:(x&&typeof x==="object"?(x.text||x.label||""):"")).trim());
+  let answer=String(q.correct_answer||q.answer||q.correctOption||"").trim().toUpperCase();
+  if(Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<4)answer="ABCD"[q.correctIndex];
+  if(!/^[ABCD]$/.test(answer)){const ix=options.findIndex(x=>x===String(q.correct_option_text||""));if(ix>=0)answer="ABCD"[ix];}
+  if(!stem||stem.length>6000||options.length!==4||options.some(x=>!x||x.length>1600)||new Set(options.map(x=>x.toLowerCase())).size!==4||!/^[ABCD]$/.test(answer)||!String(q.explanation||q.solution||"").trim())throw new Error("Invalid Current Affairs question at index "+(i+1)+".");
+  return {stem,options,correctIndex:"ABCD".indexOf(answer),explanation:String(q.explanation||q.solution).slice(0,8000),difficulty:"UPSC-level",upscCategory:"Not applicable",sourceMonth:String(q.month||""),sourcePage:String(q.source&&q.source.page_reference||q.source&&q.source.pages||"")};
+}
+function publishCurrentAffairsQuestionBank_(user,args){
+  requireAdmin_(user);const data=args&&args[0]||{},questions=data.questions;
+  if(!Array.isArray(questions)||questions.length<40||questions.length>1000)throw new Error("Upload a Current Affairs bank containing 40–1,000 valid questions. The active bank will not be changed.");
+  const title=String(data.title||"Current Affairs question bank").slice(0,120),bankId=String(data.bankId||Utilities.getUuid()).slice(0,100);
+  const normal=questions.map(caNormaliseStoredQuestion_);
+  const seen=new Set();normal.forEach((q,i)=>{const fp=q.stem.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();if(seen.has(fp))throw new Error("Duplicate question stem at item "+(i+1)+".");seen.add(fp);});
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const sh=caQbankSheet_();
+    // Stage a new immutable bank under a fresh ID. Never clear the currently
+    // active bank before the replacement has been completely written/read back.
+    const rows=normal.map((q,i)=>[bankId,i,JSON.stringify(q),new Date(),title]);
+    const startRow=Math.max(2,sh.getLastRow()+1);
+    sh.getRange(startRow,1,rows.length,5).setValues(rows);
+    SpreadsheetApp.flush();
+    const written=sh.getRange(startRow,1,rows.length,5).getValues();
+    if(written.length!==rows.length||written.some((r,i)=>String(r[0])!==bankId||Number(r[1])!==i||!String(r[2]||""))) {
+      sh.getRange(startRow,1,rows.length,5).clearContent();
+      SpreadsheetApp.flush();
+      throw new Error("Question bank verification failed. The previous active bank remains unchanged.");
+    }
+    // Atomic pointer switch: the active ID changes only after successful write/read-back.
+    PropertiesService.getScriptProperties().setProperty("CA_ACTIVE_QBANK",bankId);
+    SpreadsheetApp.flush();
+  } finally{lock.releaseLock();}
+  return {ok:true,bankId,title,count:normal.length,ready:true,publicationStatus:"active"};
+}
+function deleteCurrentAffairsQuestionBank_(user,args){
+  requireAdmin_(user);const requested=String((args&&args[0]&&args[0].bankId)||"");const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const active=String(PropertiesService.getScriptProperties().getProperty("CA_ACTIVE_QBANK")||"");if(requested&&requested!==active)return {ok:true,deleted:true,activeBankPreserved:true};const sh=caQbankSheet_(),last=sh.getLastRow();if(last>1)sh.getRange(2,1,last-1,5).clearContent();PropertiesService.getScriptProperties().deleteProperty("CA_ACTIVE_QBANK");SpreadsheetApp.flush();return {ok:true,deleted:true};}
+  finally{lock.releaseLock();}
+}
+function getCurrentAffairsQuestionBankStatus_(args){
+  const bankId=String(PropertiesService.getScriptProperties().getProperty("CA_ACTIVE_QBANK")||"");
+  const sh=caQbankSheet_(),last=sh.getLastRow();if(!bankId||last<2)return {ok:true,ready:false,count:0,bankId:""};
+  const rows=sh.getRange(2,1,last-1,5).getValues().filter(r=>String(r[0])===bankId);
+  return {ok:true,ready:rows.length>=40,count:rows.length,bankId,title:String(rows[0]&&rows[0][4]||"")};
+}
+function prepareCurrentAffairsDailyBank_(args){
+  const caller=args&&args[0]||{};if(String(caller.schedulerToken||"")!=="CA_DAILY_SCHEDULER_INTERNAL")throw new Error("Scheduler authorization required.");
+  const date=String(caller.date||"");if(!isRealIsoDate_(date))throw new Error("Valid plan date required.");
+  const status=getCurrentAffairsQuestionBankStatus_([]);if(!status.ready)throw new Error("Current Affairs JSON bank must contain at least 40 valid questions; found "+status.count+". Gemini fallback is disabled on CSAT days.");
+  const daily=caDailySheet_(),last=daily.getLastRow(),existing=last>1?daily.getRange(2,1,last-1,5).getValues().filter(r=>String(r[0])===date):[];
+  if(existing.length===40&&existing.every(r=>String(r[3])===status.bankId))return {ok:true,ready:true,count:40,bankId:status.bankId};
+  const sh=caQbankSheet_(),rows=sh.getRange(2,1,sh.getLastRow()-1,5).getValues().filter(r=>String(r[0])===status.bankId);
+  // Stable daily sample: deterministic rotation by date, without mutating the source bank.
+  const seed=Number(date.replace(/-/g,""))||0,start=seed%rows.length,selected=Array.from({length:40},(_,i)=>rows[(start+i)%rows.length]);
+  if(existing.length){const all=daily.getRange(2,1,last-1,5).getValues();for(let i=all.length-1;i>=0;i--)if(String(all[i][0])===date)daily.deleteRow(i+2);}
+  daily.getRange(daily.getLastRow()+1,1,40,5).setValues(selected.map((r,i)=>[date,i,r[2],status.bankId,new Date()]));
+  SpreadsheetApp.flush();return {ok:true,ready:true,count:40,bankId:status.bankId};
+}
+function readDailyCurrentAffairsBatch_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const ctx=args&&args[0]||{},date=String(ctx.date||""),requestId=String(ctx.requestId||"").trim();
+  if(!isRealIsoDate_(date))throw new Error("Valid planner date required.");
+  if(!requestId||requestId.length>120)throw new Error("A stable requestId is required so retries cannot consume another question set.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const daily=caDailySheet_(),last=daily.getLastRow(),rows=last>1?daily.getRange(2,1,last-1,5).getValues().filter(r=>String(r[0])===date).sort((a,b)=>Number(a[1])-Number(b[1])):[];
+    if(rows.length!==40||new Set(rows.map(r=>Number(r[1]))).size!==40)return {ok:true,ready:false,bankCount:rows.length,reason:"current_affairs_bank_not_prepared",message:"The administrator Current Affairs bank is not ready for this CSAT planner day. No Gemini fallback is permitted."};
+    const claims=caClaimsSheet_(),cl=claims.getLastRow(),all=cl>1?claims.getRange(2,1,cl-1,6).getValues().filter(r=>String(r[1])===date&&String(r[0])===String(user.id)):[];
+    const prior=all.find(r=>String(r[4])===requestId);
+    let indexes,claimRow,setNumber;
+    if(prior){
+      indexes=JSON.parse(String(prior[2]||"[]"));
+      setNumber=Number(prior[5])||all.indexOf(prior)+1;
+    }else{
+      if(all.length>=4)return {ok:true,ready:false,completed:40,remaining:0,total:40,reason:"daily_question_limit_reached",message:"All four Current Affairs GS sets have already been claimed for this planner date."};
+      setNumber=all.length+1;
+      const used=new Set(all.flatMap(r=>{try{return JSON.parse(String(r[2]||"[]"));}catch(e){return [];}}));
+      indexes=rows.map((r,i)=>i).filter(i=>!used.has(i)).slice(0,10);
+      if(indexes.length!==10)throw new Error("The Current Affairs daily bank has insufficient unused questions; no repeated questions will be served.");
+      claims.appendRow([String(user.id),date,JSON.stringify(indexes),new Date(),requestId,setNumber]);
+      claimRow=claims.getLastRow();
+      SpreadsheetApp.flush();
+    }
+    if(!Array.isArray(indexes)||indexes.length!==10||indexes.some(i=>!Number.isInteger(i)||i<0||i>=40))throw new Error("Stored Current Affairs claim is invalid; contact the administrator.");
+    const questions=indexes.map(i=>{const q=JSON.parse(String(rows[i][2]));return {...q,source:"ADMIN_CURRENT_AFFAIRS_JSON"};});
+    const completed=Math.min(40,setNumber*10);
+    return {ok:true,ready:true,questions,bankCount:40,completed,remaining:Math.max(0,40-completed),total:40,setNumber,bankId:"ca_"+date};
+  }finally{lock.releaseLock();}
+}
+
 function handleAction(data) {
   const action=String(data.action||""),args=Array.isArray(data.args)?data.args:[];
   if(action==="health")return {ok:true,service:APP_TITLE,authenticated:true,postRequired:true};
@@ -2685,6 +2892,7 @@ function handleAction(data) {
   if(action==="auditCsePrelimsStoredContent")return auditCsePrelimsStoredContent_(getUser(data));
   if(action==="getPyqRepositoryStatus")return getPyqRepositoryStatus_(getUser(data));
   if(action==="syncPyqDriveRepository")return syncPyqDriveRepository_(getUser(data),args);
+  if(action==="importPyqJsonBank")return importPyqJsonBank_(getUser(data),args);
   if(action==="createPyqMock")return createPyqMock_(getUser(data),args);
   if(action==="startPyqMock")return startPyqMock_(getUser(data),args);
   if(action==="submitPyqMock")return submitPyqMock_(getUser(data),args);
@@ -2736,6 +2944,11 @@ function handleAction(data) {
   if(action==="getGeminiCsatPool")return getGeminiCsatPool_(user,args);
   if(action==="saveGeminiCsatPool")return saveGeminiCsatPool_(user,args);
   if(action==="readDailyCsatBatch")return readDailyCsatBatch_(user,args);
+  if(action==="publishCurrentAffairsQuestionBank")return publishCurrentAffairsQuestionBank_(user,args);
+  if(action==="deleteCurrentAffairsQuestionBank")return deleteCurrentAffairsQuestionBank_(user,args);
+  if(action==="getCurrentAffairsQuestionBankStatus")return getCurrentAffairsQuestionBankStatus_(args);
+  if(action==="prepareCurrentAffairsDailyBank")return prepareCurrentAffairsDailyBank_(args);
+  if(action==="readDailyCurrentAffairsBatch")return readDailyCurrentAffairsBatch_(user,args);
   if(action==="getGeminiMcqPool")return getGeminiMcqPool_(user,args);
   if(action==="saveGeminiMcqPool")return saveGeminiMcqPool_(user,args);
   if(action==="readDailyMcqBatch")return readDailyMcqBatch_(user,args);

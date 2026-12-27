@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const root=new URL("../",import.meta.url);
+const gs=await readFile(new URL("backend/apps-script/Google_Apps_Script_Backend.gs",root),"utf8");
+const html=await readFile(new URL("public/index.html",root),"utf8");
+const normal=gs.slice(gs.indexOf("function pyqJsonNormaliseQuestion_"),gs.indexOf("function importPyqJsonBank_"));
+assert.match(normal,/explicitPaper/,"explicit paper override supported");
+assert.match(normal,/READING\\\\s\+COMPREHENSION/,"reading comprehension classified as CSAT");
+assert.match(normal,/LOGICAL\\\\s\+REASONING/,"logical reasoning classified as CSAT");
+assert.match(normal,/DECISION\\\\s\+MAKING/,"decision making classified as CSAT");
+assert.match(normal,/cannot confidently classify GS vs CSAT/,"ambiguous classifications fail safely");
+assert.match(normal,/PYQJSON_.*examKey.*year.*paper.*paperSetKey.*rawId.*fingerprint/s,"IDs namespaced by exam/year/paper/set/question and content");
+assert.match(gs,/originalQuestionNumber:q\.originalQuestionNumber/,"mock response includes original question number");
+assert.match(gs,/pageNumber:Number\(q\.pageNumber\)/,"mock response includes source page");
+assert.match(gs,/examTips:q\.examTips/,"mock response retains exam tips for post-exam analysis");
+assert.match(html,/Original Q\./,"mock UI displays original question number");
+assert.match(html,/PDF p\./,"mock UI displays source PDF page");
+console.log("v275 PYQ classification, collision-resistant IDs and metadata regression passed.");

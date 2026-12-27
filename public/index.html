@@ -2696,6 +2696,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <section class="tabpane hidden" id="tab-questionBank">
 <div class="card"><div class="topline"><div><span class="section-kicker">PRACTICE LIBRARY</span><h2>Question Bank</h2></div><span class="pill badge">Connected to your practice records</span></div>
 <p class="muted">Every resource in this library is intended for UPSC CSE Prelims 2027: General Studies Paper I and CSAT Paper II. Actual UPSC PYQs are tracked separately from newly authored PYQ-style practice; generated questions are never represented as official UPSC questions.</p>
+<section class="card" id="importedQuestionBanksCard" style="margin:14px 0;border:1px solid #dfe7ef;background:#fbfdff"><div class="topline"><div><span class="section-kicker">ADMIN-PUBLISHED BANKS</span><h3 style="margin:6px 0">Additional practice question banks</h3></div><span class="pill badge" id="importedQuestionBankCount">0 banks</span></div><p class="muted">Question banks uploaded by the administrator are shared with both approved students.</p><div id="importedQuestionBanksList" aria-live="polite">Loading published question banks…</div><div id="importedQuestionBankViewer" style="margin-top:12px"></div></section>
 <div class="question-hub-grid">
 <article class="question-hub-card"><span>▤</span><h3>UPSC Previous Year Questions</h3><p>Track actual questions from official UPSC CSE Prelims papers by subject, topic and exam year. Keep them distinct from newly authored PYQ-style practice.</p><button class="btn btn-primary" onclick="showTab('pyq')" type="button">Open PYQ practice</button></article>
 <article class="question-hub-card"><span>◎</span><h3>CSE Prelims 2027 GS Paper I mocks</h3><p>Practise the Prelims GS syllabus through UPSC-style mocks; connect weak areas to syllabus topics and MRI analysis.</p><button class="btn btn-primary" onclick="showTab('mocks')" type="button">Open GS mocks</button></article>
@@ -2727,12 +2728,12 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <p class="muted">Use a shared 40-question server bank for the selected day's 108-day plan topic. Each student receives randomized, non-repeating batches of 10. Wrong answers are automatically saved as private, unresolved Error Lab entries after your answer is checked.</p>
 <div class="grid">
   <label class="field"><span>Daily MCQ date · choose today or a previous plan day</span><input id="dailyMcqDate" type="date" aria-label="Select Daily MCQ bank date" onchange="updateDailyMcqPlanContext();clearDailyMcqVisibleBankForDateChange()"></label>
-  <div class="notice"><b>Date-specific 40-question shared bank</b><br>Select a date to answer that date’s bank, including the previous day’s complete bank on the following day. The complete 40-question bank is available to students only after all 40 questions pass validation and the bank is activated. Each date has its own independent bank and saved progress. On CSAT planner days, the GS bank contains 40 PIB-only current-affairs questions dated 1 January 2026 through the current date; on non-CSAT days, the GS bank follows the selected planner subject; each 10-question GS set retains the exact mix of 2 Easy, 2 Hard, 2 newly authored UPSC PYQ-style Easy, 2 newly authored UPSC PYQ-style Hard and 2 UPSC 2027 Expected Level questions. Every 10-question set contains exactly 2 Easy, 2 Hard, 2 newly authored UPSC PYQ-style Easy, 2 newly authored UPSC PYQ-style Hard and 2 UPSC 2027 Expected Level questions. PYQ-style questions are not actual UPSC PYQs; actual PYQs are kept in the separate verified PYQ tracker. CSAT planner dates use four sets of 10: 2 passages × 2 questions, 2 logical reasoning, 2 quantitative aptitude and 2 decision-making questions. Each student receives randomized sets; previous-day banks remain selectable.</div>
+  <div class="notice"><b>Date-specific 40-question shared bank</b><br>Select a date to answer that date’s bank, including the previous day’s complete bank on the following day. The complete 40-question bank is available to students only after all 40 questions pass validation and the bank is activated. Each date has its own independent bank and saved progress. On CSAT planner days, the GS bank contains 40 questions selected from the administrator-published Current Affairs JSON bank; on non-CSAT days, Gemini generates the GS bank according to the selected planner subject and focus; each 10-question GS set retains the exact mix of 2 Easy, 2 Hard, 2 newly authored UPSC PYQ-style Easy, 2 newly authored UPSC PYQ-style Hard and 2 UPSC 2027 Expected Level questions. Every 10-question set contains exactly 2 Easy, 2 Hard, 2 newly authored UPSC PYQ-style Easy, 2 newly authored UPSC PYQ-style Hard and 2 UPSC 2027 Expected Level questions. PYQ-style questions are not actual UPSC PYQs; actual PYQs are kept in the separate verified PYQ tracker. CSAT planner dates use four sets of 10: 2 passages × 2 questions, 2 logical reasoning, 2 quantitative aptitude and 2 decision-making questions. Each student receives randomized sets; previous-day banks remain selectable.</div>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
 <div class="notice" id="dailyCsatPlannerMode" hidden><b>CSAT planner day detected</b><br>GS bank: 40 PIB-only current-affairs questions. CSAT bank: 40 questions generated together in one request and delivered in four 10-question sets. Each set contains 2 reading passages with 2 questions each, 2 logical reasoning, 2 quantitative aptitude and 2 decision-making questions.</div>
 <div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
-<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button">Get 10 concept questions</button></div>
+<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button">Get 10 planner-based GS questions</button></div>
 <div class="muted" id="dailyMcqStatus" role="status" aria-live="polite"></div>
 <div id="dailyMcqQuiz" aria-live="polite"></div>
 <div class="entry" id="dailyMcqHistory"><div class="topline"><b>My saved Daily MCQ attempt history</b><span class="muted">Private · saved to your account</span></div><div id="dailyMcqHistoryList" class="muted">Loading your saved attempts…</div></div>
@@ -3221,6 +3222,33 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   <span id="adminQuestionBankAnchor" class="admin-jump-anchor"></span>
   <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminPyqImport()">Review and start read-only Drive import</button>
   <span class="muted" id="adminPyqImportStatus" role="status" aria-live="polite"></span>
+  <div class="divider" style="margin:18px 0;border-top:1px solid #e5ebf1"></div>
+  <section aria-labelledby="adminQuestionBankJsonTitle" class="admin-questionbank-import" id="adminQuestionBankJsonImport">
+    <span class="admin-section-tag">SHARED QUESTION BANK PUBLISHER</span>
+    <h3 id="adminQuestionBankJsonTitle" style="margin:8px 0 5px">Add a question bank from JSON</h3>
+    <p class="muted" style="margin:0 0 12px">Upload a JSON file containing a <code>questions</code> array. Supports the UPSC Study Website question-bank format with four options, correct answer, explanation and optional month / subject / source references. Preview validates every question before publishing it to both students.</p>
+    <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(150px,220px);align-items:end;gap:12px">
+      <div><label for="adminQuestionBankJsonFile">Question bank JSON file</label><input accept=".json,application/json" class="form-control" id="adminQuestionBankJsonFile" type="file" onchange="previewAdminQuestionBankJson()"/></div>
+      <button class="secondary btn btn-subtle-neutral" type="button" onclick="previewAdminQuestionBankJson()">Validate &amp; preview</button>
+    </div>
+    <pre class="notice" id="adminQuestionBankJsonPreview" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0"></pre>
+    <div class="actions" style="margin-top:12px"><button class="btn btn-primary" id="adminQuestionBankJsonPublish" type="button" disabled onclick="publishAdminQuestionBankJson()">Publish shared question bank</button><button class="secondary btn btn-subtle-neutral" type="button" onclick="clearAdminQuestionBankJson()">Clear</button></div>
+    <div class="notice" id="adminQuestionBankJsonStatus" role="status" aria-live="polite" style="margin-top:10px">Admin-only publisher. Preview and validate before publishing.</div>
+    <div id="adminQuestionBankPublishedList" style="margin-top:12px"></div>
+  </section>
+  <div class="divider" style="margin:22px 0;border-top:1px solid #e5ebf1"></div>
+  <section aria-labelledby="adminPyqJsonTitle" class="admin-questionbank-import" id="adminPyqJsonImport">
+    <span class="admin-section-tag">AUTHENTIC PYQ REPOSITORY</span>
+    <h3 id="adminPyqJsonTitle" style="margin:8px 0 5px">Add authentic PYQs from structured JSON</h3>
+    <p class="muted" style="margin:0 0 12px">Accepts the exam_metadata + questions schema. Imports verified MCQs into the existing PYQ repository used by GS and CSAT mock tests. Existing PYQs and student records are preserved. Only questions marked <code>verification_status: "Verified"</code> are accepted.</p>
+    <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(150px,220px);align-items:end;gap:12px">
+      <div><label for="adminPyqJsonFile">PYQ JSON file</label><input accept=".json,application/json" class="form-control" id="adminPyqJsonFile" type="file" onchange="previewAdminPyqJson()"/></div>
+      <button class="secondary btn btn-subtle-neutral" type="button" onclick="previewAdminPyqJson()">Validate &amp; preview</button>
+    </div>
+    <pre class="notice" id="adminPyqJsonPreview" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0"></pre>
+    <div class="actions" style="margin-top:12px"><button class="btn btn-primary" id="adminPyqJsonImportButton" type="button" disabled onclick="publishAdminPyqJson()">Import verified PYQs</button><button class="secondary btn btn-subtle-neutral" type="button" onclick="clearAdminPyqJson()">Clear</button></div>
+    <div class="notice" id="adminPyqJsonStatus" role="status" aria-live="polite" style="margin-top:10px">Admin-only importer. Preview and validate before importing.</div>
+  </section>
 </section>
 </div>
 <div class="admin-feature-view" hidden data-admin-view="ai" aria-hidden="true">
@@ -4408,7 +4436,7 @@ async function refreshAll(options={}) {
     // Publish only aggregate counters and averages; never share source records,
     // notes, explanations, topic-level errors, or encrypted personal records.
     await publishGroupStatsSnapshot();
-    renderEverything(); renderMRIHistory(); await loadMasterPlan();
+    renderEverything(); renderMRIHistory(); renderImportedQuestionBanks(); renderAdminPublishedQuestionBanks(); await loadMasterPlan();
     if (cryptoKey && currentEmail) await syncWeeklyReportSnapshot(false);
   } catch(e) {
     if(throwOnError) throw e;
@@ -4731,7 +4759,7 @@ function saveAuthenticPyqSession(){
 }
 function renderAuthenticPyqMock(r,answers={}){
   const host=document.getElementById('authenticPyqMockQuestions');
-  host.innerHTML=`<p id="authenticPyqClock" role="timer" aria-live="off" class="notice"></p>`+(r.questions||[]).map((q,i)=>`<fieldset class="card" style="margin:12px 0"><legend><strong>Q${i+1} · ${pyqEsc(q.sourceLabel||'PYQ')} · ${pyqEsc(q.year||'Practice')} · ${pyqEsc(q.subject)} / ${pyqEsc(q.topic)}</strong></legend><p>${pyqEsc(q.question)}</p>${q.options.map((o,j)=>`<label class="checkline" style="display:block;margin:8px 0"><input type="radio" name="pyq_${pyqEsc(q.id)}" value="${'ABCD'[j]}" ${answers[q.id]==='ABCD'[j]?'checked':''}> ${'ABCD'[j]}. ${pyqEsc(o)}</label>`).join('')}</fieldset>`).join('')+`<button id="authenticPyqSubmit" class="btn btn-primary" onclick="submitAuthenticPyqMock()">Submit mock for scoring</button>`;
+  host.innerHTML=`<p id="authenticPyqClock" role="timer" aria-live="off" class="notice"></p>`+(r.questions||[]).map((q,i)=>`<fieldset class="card" style="margin:12px 0"><legend><strong>Q${i+1} · ${pyqEsc(q.sourceLabel||'PYQ')} · ${pyqEsc(q.year||'Practice')} · ${pyqEsc(q.subject)} / ${pyqEsc(q.topic)}</strong></legend><p>${pyqEsc(q.question)}</p>${q.sourceType==='PYQ'?`<p class="muted" style="font-size:12px;margin:4px 0 8px">${[q.originalQuestionNumber?'Original Q. '+q.originalQuestionNumber:'',q.paperSet?'Set '+q.paperSet:'',q.pageNumber?'PDF p. '+q.pageNumber:'',q.section||'',q.subtopic||'',q.difficulty||'',q.cognitiveLevel||''].filter(Boolean).map(pyqEsc).join(' · ')}</p>`:''}${q.options.map((o,j)=>`<label class="checkline" style="display:block;margin:8px 0"><input type="radio" name="pyq_${pyqEsc(q.id)}" value="${'ABCD'[j]}" ${answers[q.id]==='ABCD'[j]?'checked':''}> ${'ABCD'[j]}. ${pyqEsc(o)}</label>`).join('')}</fieldset>`).join('')+`<button id="authenticPyqSubmit" class="btn btn-primary" onclick="submitAuthenticPyqMock()">Submit mock for scoring</button>`;
   host.querySelectorAll('input[type="radio"]').forEach(el=>el.addEventListener('change',saveAuthenticPyqSession));
 }
 async function startAuthenticPyqMock(){
@@ -5886,6 +5914,123 @@ async function deleteImportantPrelimsDate(id){
 }
 
 
+let adminQuestionBankDraft=null;
+let activeImportedQuestionBankId='';
+function normaliseImportedQuestion(q,index,bankTitle){
+  if(!q||typeof q!=='object'||Array.isArray(q))throw new Error('Question '+(index+1)+' must be an object.');
+  const stem=String(q.question||q.stem||q.prompt||'').trim();
+  if(!stem||stem.length>6000)throw new Error('Question '+(index+1)+' has a missing or oversized question stem.');
+  if(!Array.isArray(q.options)||q.options.length!==4)throw new Error('Question '+(index+1)+' must contain exactly four options.');
+  const options=q.options.map((o,i)=>String(typeof o==='string'?o:(o&&typeof o==='object'?(o.text||o.label||''): '')).trim());
+  if(options.some(x=>!x||x.length>1600)||new Set(options.map(x=>x.toLowerCase())).size!==4)throw new Error('Question '+(index+1)+' has empty, oversized or duplicate options.');
+  let answer=q.correct_answer??q.answer??q.correctOption??q.correctIndex;
+  if(Number.isInteger(answer)&&answer>=0&&answer<=3)answer='ABCD'[answer];
+  answer=String(answer??'').trim().toUpperCase();
+  if(!/^[ABCD]$/.test(answer)){
+    const found=options.findIndex(x=>x.toLowerCase()===String(q.correct_option_text||answer).trim().toLowerCase());
+    if(found>=0)answer='ABCD'[found];
+  }
+  if(!/^[ABCD]$/.test(answer))throw new Error('Question '+(index+1)+' must specify correct_answer as A, B, C or D.');
+  const explanation=String(q.explanation||q.solution||'').trim();
+  if(!explanation||explanation.length>8000)throw new Error('Question '+(index+1)+' needs a valid explanation (maximum 8,000 characters).');
+  const source=q.source&&typeof q.source==='object'?q.source:{};
+  return {
+    id:String(q.id||('IMPORTED_'+(index+1))).slice(0,120),
+    question:stem,
+    options:options.map((text,i)=>({key:'ABCD'[i],text})),
+    correct_answer:answer,
+    correct_option_text:options['ABCD'.indexOf(answer)],
+    explanation,
+    subject:String(q.subject||q.topic||'Current Affairs').slice(0,120),
+    gs_paper:String(q.gs_paper||q.paper||'GS-II / GS-III').slice(0,40),
+    difficulty:String(q.difficulty||'UPSC-level').slice(0,40),
+    month:String(q.month||source.issue||'').slice(0,60),
+    year:Number(q.year)||2026,
+    source:{magazine:String(source.magazine||source.name||bankTitle||'Admin-imported question bank').slice(0,160),issue:String(source.issue||q.month||'').slice(0,80),page_reference:String(source.page_reference||source.pages||'Not supplied').slice(0,80)},
+    question_type:'single_correct',
+    imported:true
+  };
+}
+function clearAdminQuestionBankJson(){
+  adminQuestionBankDraft=null;
+  const f=document.getElementById('adminQuestionBankJsonFile');if(f)f.value='';
+  const p=document.getElementById('adminQuestionBankJsonPreview');if(p){p.textContent='';p.style.display='none';}
+  const b=document.getElementById('adminQuestionBankJsonPublish');if(b)b.disabled=true;
+  const st=document.getElementById('adminQuestionBankJsonStatus');if(st){st.textContent='Admin-only publisher. Preview and validate before publishing.';st.className='notice';}
+}
+async function previewAdminQuestionBankJson(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  const file=document.getElementById('adminQuestionBankJsonFile')?.files?.[0],preview=document.getElementById('adminQuestionBankJsonPreview'),status=document.getElementById('adminQuestionBankJsonStatus'),publish=document.getElementById('adminQuestionBankJsonPublish');
+  adminQuestionBankDraft=null;if(publish)publish.disabled=true;
+  try{
+    if(!file)throw new Error('Choose a JSON file first.');
+    if(file.size>2*1024*1024)throw new Error('JSON file exceeds the 2 MB upload limit.');
+    if(!/\.json$/i.test(file.name)&&file.type!=='application/json')throw new Error('Choose a .json file.');
+    const parsed=JSON.parse(await file.text());
+    const rows=Array.isArray(parsed)?parsed:parsed.questions;
+    if(!Array.isArray(rows)||!rows.length)throw new Error('JSON must contain a non-empty questions array.');
+    if(rows.length>1000)throw new Error('A single bank may contain at most 1,000 questions.');
+    const title=String(parsed.title||parsed.name||file.name.replace(/\.json$/i,'')).trim().slice(0,120)||'Imported question bank';
+    const questions=rows.map((q,i)=>normaliseImportedQuestion(q,i,title));
+    const stems=new Set();
+    questions.forEach((q,i)=>{const key=q.question.toLowerCase().replace(/\s+/g,' ').trim();if(stems.has(key))throw new Error('Duplicate question stem found at question '+(i+1)+'.');stems.add(key);});
+    adminQuestionBankDraft={title,description:String(parsed.description||parsed.source_note||'Admin-published question bank').slice(0,1000),year:Number(parsed.year)||2026,coverage:parsed.coverage||null,questions,sourceFile:file.name,createdAt:new Date().toISOString()};
+    if(preview){preview.style.display='block';preview.textContent=['JSON validation successful','Bank: '+title,'Questions: '+questions.length,'Months represented: '+[...new Set(questions.map(q=>q.month).filter(Boolean))].join(', '),'Four options and answer key: valid for every question','Explanations: present for every question','Duplicate stems: none','Student visibility: shared with both approved students','No data has been published yet.'].join('\n');}
+    if(publish)publish.disabled=false;
+    if(status){status.textContent='File validated. No changes have been saved yet.';status.className='notice ok';}
+  }catch(e){if(preview){preview.style.display='block';preview.textContent=e.message||'Could not validate JSON.';}if(status){status.textContent='Not published. Correct the JSON and preview again.';status.className='notice warn';}}
+}
+async function publishAdminQuestionBankJson(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  if(!adminQuestionBankDraft)throw new Error('Validate a JSON file before publishing.');
+  const button=document.getElementById('adminQuestionBankJsonPublish'),status=document.getElementById('adminQuestionBankJsonStatus');
+  try{
+    const draft=adminQuestionBankDraft;
+    const confirmed=await window.siteConfirmPopup('Publish “'+draft.title+'” with '+draft.questions.length+' questions to the shared student Question Bank? Existing banks and student records will remain unchanged.','Publish question bank','Publish','Cancel');
+    if(!confirmed)return;
+    if(button){button.disabled=true;button.textContent='Publishing…';}
+    const data={bankId:'qbank_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),title:draft.title,description:draft.description,year:draft.year,coverage:draft.coverage,sourceFile:draft.sourceFile,createdAt:draft.createdAt,questionCount:draft.questions.length,questions:draft.questions};
+    // Publish plaintext question payload only through the authenticated admin-only
+    // Apps Script action into the dedicated scheduler-readable CA sheet. Keep the
+    // encrypted record as the existing admin/student catalogue representation.
+    await gas('publishCurrentAffairsQuestionBank',data);
+    const encrypted=await encryptPayload(data);
+    await gas('saveRecord',{recordType:'questionbank',...encrypted});
+    await refreshAll();
+    clearAdminQuestionBankJson();
+    renderImportedQuestionBanks();renderAdminPublishedQuestionBanks();
+    if(status){status.textContent='Published successfully. '+data.questionCount+' questions are now available in the student Question Bank.';status.className='notice ok';}
+  }catch(e){if(status){status.textContent=e.message||'Could not publish question bank.';status.className='notice warn';}}
+  finally{if(button){button.disabled=!adminQuestionBankDraft;button.textContent='Publish shared question bank';}}
+}
+function importedQuestionBankRows(){return allRecords.filter(r=>r.recordType==='questionbank'&&r.data&&!r.decryptError&&Array.isArray(r.data.questions)).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));}
+function renderAdminPublishedQuestionBanks(){
+  const host=document.getElementById('adminQuestionBankPublishedList');if(!host)return;
+  if(!window.isAdmin){host.textContent='Administrator access only.';return;}
+  const rows=importedQuestionBankRows();host.innerHTML='';
+  if(!rows.length){host.textContent='No JSON question banks have been published yet.';return;}
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const title=document.createElement('b');title.textContent=r.data.title||'Imported question bank';const meta=document.createElement('p');meta.className='muted';meta.textContent=(r.data.questionCount||r.data.questions.length)+' questions · '+(r.data.sourceFile||'JSON import')+' · shared';const del=document.createElement('button');del.type='button';del.className='danger btn btn-danger';del.textContent='Delete bank';del.onclick=()=>deleteImportedQuestionBank(r.recordId);d.append(title,meta,del);host.appendChild(d);});
+}
+async function deleteImportedQuestionBank(recordId){
+  if(!window.isAdmin)return;
+  const row=allRecords.find(r=>r.recordId===recordId&&r.recordType==='questionbank');if(!row)return;
+  const ok=await window.siteConfirmPopup('Delete this shared question bank? Student progress and all other banks will remain unchanged.','Delete question bank','Delete','Cancel');if(!ok)return;
+  try{await gas('deleteCurrentAffairsQuestionBank',{bankId:row.data.bankId});await gas('deleteRecord',recordId);await refreshAll();renderImportedQuestionBanks();renderAdminPublishedQuestionBanks();}catch(e){alert(e.message);}
+}
+function renderImportedQuestionBanks(){
+  const host=document.getElementById('importedQuestionBanksList'),count=document.getElementById('importedQuestionBankCount');if(!host)return;
+  const rows=importedQuestionBankRows();if(count)count.textContent=rows.length+' bank'+(rows.length===1?'':'s');host.innerHTML='';
+  if(!rows.length){host.textContent='No additional question banks have been published yet.';return;}
+  rows.forEach(r=>{const d=document.createElement('div');d.className='entry';const top=document.createElement('div');top.className='topline';const title=document.createElement('b');title.textContent=r.data.title||'Imported question bank';const meta=document.createElement('span');meta.className='pill badge';meta.textContent=(r.data.questionCount||r.data.questions.length)+' questions';top.append(title,meta);const desc=document.createElement('p');desc.className='muted';desc.textContent=r.data.description||'Admin-published practice bank';const open=document.createElement('button');open.type='button';open.className='btn btn-primary';open.textContent=activeImportedQuestionBankId===r.recordId?'Close bank':'Open bank';open.onclick=()=>{activeImportedQuestionBankId=activeImportedQuestionBankId===r.recordId?'':r.recordId;renderImportedQuestionBanks();renderImportedQuestionBankViewer();};d.append(top,desc,open);host.appendChild(d);});
+  renderImportedQuestionBankViewer();
+}
+function renderImportedQuestionBankViewer(){
+  const host=document.getElementById('importedQuestionBankViewer');if(!host)return;host.innerHTML='';
+  const row=importedQuestionBankRows().find(r=>r.recordId===activeImportedQuestionBankId);if(!row)return;
+  const heading=document.createElement('h3');heading.textContent=row.data.title||'Question bank';host.appendChild(heading);
+  (row.data.questions||[]).forEach((q,i)=>{const details=document.createElement('details');details.className='entry';const summary=document.createElement('summary');summary.textContent='Q'+(i+1)+'. '+q.question;details.appendChild(summary);const opts=document.createElement('ol');opts.type='A';(q.options||[]).forEach(o=>{const li=document.createElement('li');li.textContent=o.text||o;opts.appendChild(li);});const answer=document.createElement('p');answer.className='muted';answer.textContent='Correct answer: '+q.correct_answer+' · '+(q.correct_option_text||'');const explanation=document.createElement('p');explanation.textContent=q.explanation||'';const source=document.createElement('small');source.className='muted';source.textContent=[q.subject,q.month,q.source?.page_reference?'Page '+q.source.page_reference:''].filter(Boolean).join(' · ');details.append(opts,answer,explanation,source);host.appendChild(details);});
+}
+
 let adminJsonImportDraft=null;
 function clearAdminJsonImport(){
   adminJsonImportDraft=null;
@@ -6415,7 +6560,7 @@ function updateDailyMcqPlanContext() {
   const host=document.getElementById('dailyMcqPlanContext');if(!host)return;
   const item=getDailyMcqPlanDay();
   const csatMode=!!item&&isCsatMcqConceptDay(item);const csatNotice=document.getElementById('dailyCsatPlannerMode');if(csatNotice)csatNotice.hidden=!csatMode;
-  const button=document.getElementById('generateDailyMcqButton');if(button)button.textContent=csatMode?'Start 30-minute Daily CSAT · 10 questions':'Get 10 concept questions';
+  const button=document.getElementById('generateDailyMcqButton');if(button)button.textContent=csatMode?'Get 10 Current Affairs GS questions':'Get 10 planner-based GS questions';
   if(!item){host.className='notice warn';host.textContent='This date is not part of the current 108-day plan. Choose one of the scheduled dates.';return;}
   host.className='notice';
   const isBacklog=item.date<today();host.innerHTML=`<b>Day ${Number(item.day)} · ${esc(item.date)}</b>${isBacklog?' <span class="pill badge">Previous-day bank</span>':''}<br><b>Subject:</b> ${esc(item.subject||'—')}<br><b>Study focus:</b> ${esc(item.focus||'—')}<br><span class="muted">${esc(item.phase||'')} · ${isBacklog?'You can complete this date’s bank now; its history remains attached to the selected date.':'Select another date above to revisit an earlier bank.'}</span>`;
@@ -6434,8 +6579,15 @@ async function generateDailyConceptMcqs() {
     if(dailyMcqBlockForPendingAttempt())return;
     const day=getDailyMcqPlanDay();
     if(!day) throw new Error('Choose a valid date in the 108-day plan first.');
-    if(isCsatMcqConceptDay(day)){await startDailyCsatChallenge({date:day.date,subject:day.subject,focus:day.focus,target:'dailyMcqQuiz',plannerDay:day.day});return;}
-    status.textContent='Checking the shared question bank.';
+    // Both planner modes load GS questions through the same authenticated API.
+    // The server resolves the authoritative planner row: on CSAT days it returns
+    // the admin-published Current Affairs bank; on other days it returns the
+    // planner-specific Gemini GS bank. Never launch a CSAT challenge from this
+    // GS button.
+    const isCurrentAffairsBankDay=isCsatMcqConceptDay(day);
+    status.textContent=isCurrentAffairsBankDay
+      ? 'Loading the administrator-published Current Affairs GS bank…'
+      : 'Checking the planner-specific GS question bank…';
     host.innerHTML='';
     dailyMcqSession=null;
     const request={day:Number(day.day),date:day.date,phase:String(day.phase||''),subject:String(day.subject||''),focus:String(day.focus||'')};
@@ -6445,8 +6597,14 @@ async function generateDailyConceptMcqs() {
     if(result.exhausted===true){status.textContent='You have already completed all 40 questions in today’s MCQ bank. Your progress is saved.';return;}
     if(result.ready!==true){
       const saved=Math.max(0,Number(result.bankCount)||0);
-      status.textContent=`The complete 40-question bank is not published yet (${saved}/40 questions currently visible). It becomes available only after all five category totals are validated and the bank is activated. Background preparation is independent; this request did not start Gemini generation and your progress is unchanged. Please try again later.`;
-      const quota=document.getElementById('dailyMcqQuota');if(quota)quota.textContent='Question-bank generation and activation run independently on the server. Student requests only retrieve validated sets from the published bank.';
+      if(result.source==='ADMIN_CURRENT_AFFAIRS_JSON'||isCurrentAffairsBankDay){
+        status.textContent=`The administrator Current Affairs bank is not ready for this CSAT planner day (${saved}/40 questions prepared). Gemini fallback is disabled. Ask the administrator to publish at least 40 valid questions; your progress is unchanged.`;
+      }else{
+        status.textContent=`The complete 40-question planner-specific GS bank is not published yet (${saved}/40 questions currently visible). Background preparation is independent; this request did not start Gemini generation and your progress is unchanged. Please try again later.`;
+      }
+      const quota=document.getElementById('dailyMcqQuota');if(quota)quota.textContent=isCurrentAffairsBankDay
+        ? 'CSAT planner day: GS questions come only from the admin-published Current Affairs JSON bank. No Gemini fallback is permitted.'
+        : 'Non-CSAT planner day: GS questions are generated by Gemini according to the planner subject and focus. Student requests only retrieve validated sets.';
       return;
     }
     if(!Array.isArray(result.questions)||result.questions.length!==10)throw new Error('The server did not return a complete 10-question batch.');
@@ -6457,7 +6615,9 @@ async function generateDailyConceptMcqs() {
     dailyMcqClearClaimRequestId(day);
     const mix=result.setDifficultyCounts||{};
     const categories=result.setCategoryCounts||{};
-    status.textContent=`Set ${Number(result.setNumber)||1} ready: ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard · ${Number(categories["UPSC PYQ EASY"])||0} UPSC PYQ-style Easy (new) · ${Number(categories["UPSC PYQ HARD"])||0} UPSC PYQ-style Hard (new) · ${Number(categories["UPSC 2027 EXPECTED LEVEL"])||0} UPSC 2027 Expected Level. You can keep loading batches from this bank.`;
+    status.textContent=result.source==='ADMIN_CURRENT_AFFAIRS_JSON'
+      ? `Current Affairs GS set ${Number(result.setNumber)||1} ready · ${result.questions.length} questions · Source: administrator-published JSON · ${Math.max(0,Number(result.remaining)||0)} questions remain in this 40-question daily bank.`
+      : `Set ${Number(result.setNumber)||1} ready: ${Number(mix.Easy)||0} Easy · ${Number(mix.Hard)||0} Hard · ${Number(categories["UPSC PYQ EASY"])||0} UPSC PYQ-style Easy (new) · ${Number(categories["UPSC PYQ HARD"])||0} UPSC PYQ-style Hard (new) · ${Number(categories["UPSC 2027 EXPECTED LEVEL"])||0} UPSC 2027 Expected Level. You can keep loading batches from this bank.`;
     renderDailyMcqQuestion();
   } catch(e) {
     const message=String(e&&e.message||e||'Unknown error');
@@ -6465,7 +6625,7 @@ async function generateDailyConceptMcqs() {
     if(host && !host.innerHTML) host.innerHTML='<div class="notice warn" role="alert">The question batch could not be loaded. Check the message above and try again.</div>';
     reportSiteOperationalEvent('error','Daily MCQ button action failed',message,'Daily MCQ client action');
   } finally {
-    if(button){button.disabled=false;button.textContent=isCsatMcqConceptDay(getDailyMcqPlanDay())?'Start 30-minute Daily CSAT · 10 questions':'Get 10 concept questions';}
+    if(button){button.disabled=false;const selected=getDailyMcqPlanDay();button.textContent=selected&&isCsatMcqConceptDay(selected)?'Get 10 Current Affairs GS questions':'Get 10 planner-based GS questions';}
     try{await refreshDailyMcqQuota();}catch(quotaError){console.warn('Daily MCQ quota refresh failed:',quotaError);}
   }
 }
@@ -7245,6 +7405,68 @@ async function loadAdminMockSummary(){
   const status=document.getElementById('adminOperationsStatus');
   try{await refreshAdminOperations();status.textContent+=' Mock summary refreshed.';}
   catch(e){status.textContent='Mock summary failed: '+(e.message||'Unknown error');}
+}
+let adminPyqJsonDraft=null;
+function clearAdminPyqJson(){
+  adminPyqJsonDraft=null;
+  const f=document.getElementById('adminPyqJsonFile');if(f)f.value='';
+  const p=document.getElementById('adminPyqJsonPreview');if(p){p.textContent='';p.style.display='none';}
+  const b=document.getElementById('adminPyqJsonImportButton');if(b)b.disabled=true;
+  const s=document.getElementById('adminPyqJsonStatus');if(s){s.textContent='Admin-only importer. Preview and validate before importing.';s.className='notice';}
+}
+async function previewAdminPyqJson(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  const file=document.getElementById('adminPyqJsonFile')?.files?.[0],preview=document.getElementById('adminPyqJsonPreview'),status=document.getElementById('adminPyqJsonStatus'),button=document.getElementById('adminPyqJsonImportButton');
+  adminPyqJsonDraft=null;if(button)button.disabled=true;
+  try{
+    if(!file)throw new Error('Choose a PYQ JSON file first.');
+    if(file.size>4*1024*1024)throw new Error('PYQ JSON file exceeds the 4 MB upload limit.');
+    if(!/\.json$/i.test(file.name)&&file.type!=='application/json')throw new Error('Choose a .json file.');
+    const parsed=JSON.parse(await file.text()),meta=parsed&&parsed.exam_metadata,rows=parsed&&parsed.questions;
+    if(!meta||typeof meta!=='object'||!Array.isArray(rows)||!rows.length)throw new Error('Expected exam_metadata and a non-empty questions array.');
+    if(rows.length>1000)throw new Error('A single import may contain at most 1,000 questions.');
+    const ids=new Set(),stems=new Set();let gs=0,csat=0;
+    rows.forEach((q,i)=>{
+      const n=i+1;if(!q||typeof q!=='object')throw new Error('Question '+n+' must be an object.');
+      const year=Number(q.year);if(!Number.isInteger(year)||year<1995||year>2027)throw new Error('Question '+n+': year must be between 1995 and 2027.');
+      if(String(q.question_type||'MCQ').toUpperCase()!=='MCQ')throw new Error('Question '+n+': only MCQ questions can be imported.');
+      if(String(q.verification_status||'').toLowerCase()!=='verified')throw new Error('Question '+n+': verification_status must be Verified.');
+      if(!String(q.question_text||'').trim())throw new Error('Question '+n+': question_text is required.');
+      const opts=Array.isArray(q.options)?q.options:[];
+      if(opts.length!==4||opts.map(o=>String(o.option_id||'').toUpperCase()).join(',')!=='A,B,C,D'||opts.some(o=>!String(o.option_text||'').trim()))throw new Error('Question '+n+': exactly four non-empty A–D options are required.');
+      const answer=String(q.correct_answer?.option_id||'').toUpperCase();
+      if(!/^[ABCD]$/.test(answer))throw new Error('Question '+n+': correct_answer.option_id must be A, B, C or D.');
+      const answerText=String(q.correct_answer?.answer_text||'').trim();
+      if(answerText&&answerText.toLowerCase()!==String(opts['ABCD'.indexOf(answer)].option_text).trim().toLowerCase())throw new Error('Question '+n+': answer_text does not match the selected option.');
+      const sol=q.solution||{},solutionText=[sol.concept,sol.formula_used,sol.final_answer,...(sol.step_by_step_explanation||[]),...Object.values(sol.option_analysis||{})].filter(Boolean).join(' ');
+      if(!solutionText.trim())throw new Error('Question '+n+': add a solution explanation.');
+      const id=String(q.question_id||'').trim();if(id&&ids.has(id))throw new Error('Duplicate question_id: '+id);if(id)ids.add(id);
+      const stem=String(q.question_text).toLowerCase().replace(/\s+/g,' ').trim();if(stems.has(stem))throw new Error('Duplicate question text at item '+n+'.');stems.add(stem);
+      const isCsat=/CSAT|APTITUDE|PAPER\s*II/i.test(String(q.subject||meta.subject||'')+' '+String(q.section||''));if(isCsat)csat++;else gs++;
+    });
+    adminPyqJsonDraft={payload:parsed,fileName:file.name,counts:{total:rows.length,gs,csat}};
+    if(preview){preview.style.display='block';preview.textContent=['PYQ JSON validation successful','Exam: '+String(meta.exam_name||'Not specified'),'Source PDF: '+String(meta.source_pdf||'Not specified'),'Questions: '+rows.length,'GS: '+gs+' · CSAT: '+csat,'Question IDs and stems: unique within file','All questions: MCQ, four options, answer key and solution present','Verification status: Verified for every question','No repository records have been changed yet.'].join('\n');}
+    if(button)button.disabled=false;
+    if(status){status.textContent='File validated. No questions have been imported yet.';status.className='notice ok';}
+  }catch(e){if(preview){preview.style.display='block';preview.textContent=e.message||'Could not validate PYQ JSON.';}if(status){status.textContent='Not imported. Correct the JSON and preview again.';status.className='notice warn';}}
+}
+async function publishAdminPyqJson(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  if(!adminPyqJsonDraft)throw new Error('Validate a PYQ JSON file before importing.');
+  const button=document.getElementById('adminPyqJsonImportButton'),status=document.getElementById('adminPyqJsonStatus'),draft=adminPyqJsonDraft;
+  try{
+    const ok=await window.siteConfirmPopup('Import '+draft.counts.total+' verified PYQs into the authentic repository? Existing questions and student records will remain unchanged.','Import authentic PYQs','Import','Cancel');
+    if(!ok)return;
+    if(button){button.disabled=true;button.textContent='Importing…';}
+    const result=await gas('importPyqJsonBank',draft.payload);
+    if(!result?.ok)throw new Error('The server did not confirm the PYQ import.');
+    await refreshPyqRepositoryStatus();
+    if(status){status.textContent='Import complete · '+Number(result.added||0)+' added · '+Number(result.skipped||0)+' duplicate(s) skipped · GS '+Number(result.gsAdded||0)+' · CSAT '+Number(result.csatAdded||0)+'.';status.className='notice ok';}
+    clearAdminPyqJson();
+    const finalStatus=document.getElementById('adminPyqJsonStatus');if(finalStatus){finalStatus.textContent='Import complete · '+Number(result.added||0)+' added · '+Number(result.skipped||0)+' duplicate(s) skipped · GS '+Number(result.gsAdded||0)+' · CSAT '+Number(result.csatAdded||0)+'.';finalStatus.className='notice ok';}
+    if(typeof refreshAdminOperations==='function')await refreshAdminOperations();
+  }catch(e){if(status){status.textContent=e.message||'PYQ import failed.';status.className='notice warn';}}
+  finally{if(button){button.disabled=!adminPyqJsonDraft;button.textContent='Import verified PYQs';}}
 }
 async function runAdminPyqImport(){
   if(window.isAdmin!==true)return;

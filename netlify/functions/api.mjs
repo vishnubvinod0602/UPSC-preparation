@@ -2,7 +2,7 @@ import { getGeminiApiKeys } from "./_gemini-api-keys.mjs";
 
 import { adapt } from "./_compat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
-import { csatBankMode } from "./_planner-routing.mjs";
+import { csatBankMode, isCsatPlannerDay } from "./_planner-routing.mjs";
 import { jwtVerify, SignJWT } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import {
@@ -60,6 +60,8 @@ function currentIndiaIsoDate(now = new Date()) {
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
+function isCsatPlannerDayApi_(plan) { return isCsatPlannerDay(plan); }
+
 
 function json(statusCode, body, headers = {}) {
   return {
@@ -374,7 +376,7 @@ async function sendSiteOperationalAlert(user, payload) {
     stage ? `Stage: ${stage}` : "",
     detail,
     `Time: ${timestamp} IST`
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join("\\n");
   await telegramLoginBotSend(message);
   return { ok: true };
 }
@@ -794,6 +796,17 @@ async function handler(event) {
       return json(200, { ok:true, ready:true, date, day, plannerDay:day, conceptTitle:challenge.conceptTitle, currentAffairsConcept:challenge.currentAffairsConcept, passages:challenge.passages, questions:challenge.questions, sources:challenge.sources, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs · PIB-grounded current-affairs context", subject:context.subject, focus:context.focus, bankId:batch.bankId, setNumber:batch.setNumber, cycleSetNumber:batch.cycleSetNumber, cycleNumber:batch.cycleNumber, completed:batch.completed, remaining:batch.remaining, total:expectedTotal, miniMode:context.bankMode==="mini" });
     }
 
+    if (action === "publishCurrentAffairsQuestionBank") {
+      const admin = await requireAdmin(event);
+      const payload = args[0] || {};
+      if (!Array.isArray(payload.questions) || payload.questions.length < 40 || payload.questions.length > 1000) throw new Error("Current Affairs question bank must contain 40–1,000 questions. The active bank will remain unchanged.");
+      return json(200, await appsScript("publishCurrentAffairsQuestionBank", [payload], admin));
+    }
+    if (action === "deleteCurrentAffairsQuestionBank") {
+      const admin = await requireAdmin(event);
+      return json(200, await appsScript("deleteCurrentAffairsQuestionBank", [], admin));
+    }
+
     if (action === "getAdminOperationsOverview") {
       const admin = await requireAdmin(event);
       return json(200, await appsScript("getAdminOperationsOverview", [], admin));
@@ -802,6 +815,14 @@ async function handler(event) {
     if (action === "syncPyqDriveRepository") {
       if (!user.isAdmin) throw new Error("Administrator access only.");
       return json(200, await appsScript("syncPyqDriveRepository", [args[0] || {}], user));
+    }
+    if (action === "importPyqJsonBank") {
+      const admin = await requireAdmin(event);
+      const payload = args[0] || {};
+      if (!payload.exam_metadata || !Array.isArray(payload.questions) || payload.questions.length < 1 || payload.questions.length > 1000) {
+        throw new Error("PYQ JSON must contain exam_metadata and 1–1,000 questions.");
+      }
+      return json(200, await appsScript("importPyqJsonBank", [payload], admin));
     }
     if (action === "createPyqMock") return json(200, await appsScript("createPyqMock", [args[0] || {}], user));
     if (action === "startPyqMock") return json(200, await appsScript("startPyqMock", [args[0] || {}], user));
@@ -829,6 +850,16 @@ async function handler(event) {
 
     if (action === "getDailyConceptMcqBatch") {
       const request = args[0] || {};
+      const planDate = String(request.date || currentIndiaIsoDate());
+      const plannerResult = await appsScript("getTelegramDailyPlan", [planDate], user);
+      const authoritativePlan = plannerResult?.item || null;
+      if (authoritativePlan && isCsatPlannerDayApi_(authoritativePlan)) {
+        const context = { day:authoritativePlan.day, date:planDate, revisionDate:currentIndiaIsoDate(), subject:authoritativePlan.subject, focus:authoritativePlan.focus, requestId:request.requestId };
+        const batch = await appsScript("readDailyCurrentAffairsBatch", [context], user);
+        if (!batch || batch.ok !== true) throw new Error("Could not read the administrator Current Affairs bank.");
+        if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) return json(200, {ok:true,ready:false,source:"ADMIN_CURRENT_AFFAIRS_JSON",bankCount:Number(batch.bankCount)||0,total:40,message:batch.message||"The Current Affairs question bank is not ready. No Gemini fallback is permitted."});
+        return json(200,{ok:true,ready:true,source:"ADMIN_CURRENT_AFFAIRS_JSON",date:planDate,day:authoritativePlan.day,subject:authoritativePlan.subject,focus:authoritativePlan.focus,questions:batch.questions,remaining:batch.remaining,completed:batch.completed,total:40,bankCount:40,setNumber:batch.setNumber,bankId:batch.bankId});
+      }
       const context = { day:request.day, date:request.date, revisionDate:currentIndiaIsoDate(), phase:request.phase, subject:request.subject, focus:request.focus, count:10, requestId:request.requestId };
       const batch = await appsScript("readDailyMcqBatch", [context], user);
       if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
