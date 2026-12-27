@@ -8,5 +8,7 @@ assert.match(read,/normaliseClaimIndexes/,'legacy numeric-string claims are norm
 assert.match(read,/const available=rows\.map\(\(r,i\)=>i\)\.filter\(i=>!used\.has\(i\)\)/,'allocation must exclude all previously claimed indexes');
 assert.match(read,/available\.length<count[\s\S]*?daily_question_limit_reached/,'exhaustion must return a structured status, not throw');
 assert.doesNotMatch(read,/throw new Error\("The Current Affairs daily bank has insufficient unused questions/,'the former generic HTTP 400 failure must be removed');
-assert.match(read,/const completed=prior\?used\.size:Math\.min\(40,used\.size\+indexes\.length\)/,'completion count must use unique question indexes');
-console.log('v282 Current Affairs claim allocation regression passed.');
+assert.match(read,/const completed=prior\?used\.size:Math\.min\(rows\.length,used\.size\+indexes\.length\)/,'completion count must use unique question indexes against the expanded pool');
+assert.match(read,/i>=rows\.length/,'claim indexes must support the full imported daily pool, not a hard-coded 40');
+assert.match(read,/const additions=sourceRows\.filter/,'new imported questions must be appended to existing daily pools');
+console.log('v283 Current Affairs expanded-pool claim allocation regression passed.');

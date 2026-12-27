@@ -13,7 +13,8 @@ assert.match(reader,/duplicateClaim:true/,'retry returns original claimed questi
 assert.match(backend,/idempotencyKey/,'record save supports idempotency keys');
 assert.match(html,/sessionStorage\.setItem\(DAILY_MCQ_SESSION_KEY/,'student answers persist across refresh');
 assert.match(html,/dailyMcqGetClaimRequestId/,'question claims retain the same request ID across retries');
-assert.match(api,/requestId:request\.requestId/,'API forwards the stable claim request ID to Apps Script');
+assert.match(api,/count:caCount,requestId/,'API forwards the stable claim request ID to the CA allocator');
+assert.match(api,/count:10,requestId/,'API forwards the stable claim request ID to the planner GS allocator');
 assert.match(html,/idempotencyKey:session\.attemptId/,'attempt history saves are idempotent');
 assert.match(html,/idempotencyKey:session\.errorRecordKeys\?\.?\[i\]/,'Error Lab saves are idempotent per question');
 assert.match(html,/retryDailyMcqSaves/,'failed saves can be retried from the interface');

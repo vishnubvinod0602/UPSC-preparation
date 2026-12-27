@@ -12,10 +12,11 @@ assert.ok(pub.indexOf('setValues(rows)')<pub.indexOf('setProperty("CA_ACTIVE_QBA
 const read=gs.slice(gs.indexOf('function readDailyCurrentAffairsBatch_'),gs.indexOf('function handleAction(data)'));
 assert.match(read,/stable requestId is required/);
 assert.match(read,/const available=rows\.map\(\(r,i\)=>i\)\.filter\(i=>!used\.has\(i\)\)/,'claims must reserve unique CA indexes');
-assert.match(read,/available\.length<count/,'no more than 40 unique CA questions can be claimed for a date');
+assert.match(read,/available\.length<count/,'claims are allocated only from the remaining unique CA pool');
 assert.match(read,/indexes\.length!==count/,'each claim must contain the exact requested number of unique questions');
 assert.doesNotMatch(read,/indexes=rows\.map\(\(r,i\)=>i\)\.slice\(0,10\)/,'no repeat fallback');
-assert.match(read,/remaining:Math\.max\(0,40-completed\)/);
+assert.match(read,/remaining:Math\.max\(0,rows\.length-completed\)/);
 assert.match(api,/payload\.questions\.length < 40/);
 assert.match(html,/dailyMcqGetClaimRequestId\(dayForClaim\)/,'student bundle request ID is stable across retries, including no-plan dates');
-console.log('v279 Current Affairs bank lifecycle, variable-count claims and no-repeat regression passed.');
+assert.match(read,/const additions=sourceRows\.filter/,'existing 40-question pools are expanded from the imported bank without changing prior claim indexes');
+console.log('v283 Current Affairs bank lifecycle, expanded variable-count claims and no-repeat regression passed.');

@@ -10,11 +10,11 @@ const routeEnd=api.indexOf('if (action === "getDailyPlannerGsBatch")',routeStart
 assert.ok(routeStart>=0&&routeEnd>routeStart,'combined daily MCQ endpoint exists');
 const route=api.slice(routeStart,routeEnd);
 assert.match(route,/readDailyCurrentAffairsBatch/,'CA JSON bank supplies daily CA questions');
-assert.match(route,/caCount=!hasPlan\|\|isCsatDay\?15:5/,'CA allocation is 15 on CSAT/missing days and 5 on GS days');
-assert.match(route,/deliveryCount:isCsatDay\?15:10/,'CSAT allocation is 15 on CSAT days and 10 otherwise');
-assert.match(route,/readDailyCsatBatch/,'CSAT is generated/retrieved from Gemini shared bank');
-assert.match(route,/if\(hasPlan&&!isCsatDay\)/,'planner GS is only delivered on non-CSAT planner days');
-assert.match(route,/dayType:!hasPlan\?"missing-planner":isCsatDay\?"csat":"non-csat"/,'missing planner date is explicitly routed');
+assert.match(route,/caCount=hasPlan\?5:15/,'CA allocation depends only on whether the selected date has a planner entry');
+assert.doesNotMatch(route,/readDailyCsatBatch|getDailyCsatConceptBatch/,'Daily Concept MCQ must not retrieve or inspect the CSAT bank');
+assert.match(route,/hasPlannerGs=hasPlan&&csatBankMode\(plan\)!==\"full\"/,'planner GS delivery excludes CSAT-only planner entries without calling the CSAT bank');
+assert.match(route,/if\(hasPlannerGs\)/,'planner GS is only delivered when the selected planner entry has a GS subject');
+assert.match(route,/dayType:!hasPlan\?"no-planner":hasPlannerGs\?"planner-gs":"planner-no-gs"/,'planner and non-planner dates are explicitly routed');
 assert.match(gs,/deliveryCount\)===15/,'CSAT reader supports 15-question delivery');
 assert.match(gs,/geminiCsatStudentSetForCount_/,'15-question CSAT set selection exists');
 assert.match(gs,/const rawCount=Number\(ctx.count\),count=/,'CA reader supports variable question counts and normalises integer batch sizes');
@@ -22,8 +22,8 @@ assert.match(gs,/indexes.length!==count/,'CA claims validate exact requested que
 assert.match(csatScheduler,/const fullMode=true;const bankMode="full"/,'Gemini prepares a 40-question CSAT bank on every date');
 assert.match(csatScheduler,/if\(hasTodayPlan&&!isCsatPlan\(plan\)\)/,'non-CSAT planner CSAT waits for its GS bank');
 assert.match(html,/dailyCaQuiz/,'daily CA question panel exists');
-assert.match(html,/dailyCsatInline/,'daily CSAT question panel exists');
-assert.match(html,/Load today’s combined MCQ banks/,'daily UI uses the combined bank workflow');
+assert.match(html,/CSAT practice is handled in its own workspace/,'daily MCQ UI explicitly keeps CSAT practice separate');
+assert.match(html,/Load Daily Concept MCQs/,'daily UI uses the dedicated daily concept workflow');
 assert.match(html,/submitDailyCurrentAffairsBatch/,'CA answers can be submitted and saved');
 assert.match(html,/Current Affairs Error Lab save failed/,'incorrect CA concepts are sent to Error Lab');
-console.log('v279 combined daily bank routing passed: CSAT/GS/CA counts, missing planner fallback, CSAT Gemini bank, CA JSON bank and Error Lab reporting.');
+console.log('v283 daily MCQ routing passed: planner GS and imported CA only; CSAT workspace remains independent.');

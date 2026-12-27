@@ -822,10 +822,10 @@ async function handler(event) {
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("A valid India date is required for Current Affairs practice.");
       const planner=await appsScript("getTelegramDailyPlan",[date],user),plan=planner?.item||null,day=Number(plan?.day);
       const hasPlan=!!(plan&&Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||date)===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
-      const isCsatDay=hasPlan&&csatBankMode(plan)==="full",count=!hasPlan||isCsatDay?15:5;
+      const count=hasPlan?5:15;
       const batch=await appsScript("readDailyCurrentAffairsBatch",[{date,count,requestId:String(request.requestId||"")}],user);
       if(!batch||batch.ok!==true)throw new Error("Could not check the imported Current Affairs question bank.");
-      return json(200,{...batch,date,day:hasPlan?day:null,deliveryCount:count,dayType:!hasPlan?"missing-planner":isCsatDay?"csat":"non-csat"});
+      return json(200,{...batch,date,day:hasPlan?day:null,deliveryCount:count,dayType:hasPlan?"planner-date":"no-planner"});
     }
 
 
@@ -882,37 +882,37 @@ async function handler(event) {
     }
 
     if (action === "getDailyConceptMcqBatch") {
-      // Student delivery did not trigger generation: Gemini preparation remains owned by scheduled workers.
+      // Daily Concept MCQ is deliberately independent from the CSAT workspace.
+      // It loads imported Current Affairs plus planner-subject GS only.
+      // CSAT retrieval and Gemini bank readiness are owned by the CSAT workspace.
       const request=args[0]||{},date=String(request.date||currentIndiaIsoDate());
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("A valid India date is required for daily MCQs.");
       const plannerResult=await appsScript("getTelegramDailyPlan",[date],user),plan=plannerResult?.item||null,day=Number(plan?.day);
       const hasPlan=!!(plan&&Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||date)===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
-      const isCsatDay=hasPlan&&csatBankMode(plan)==="full",caCount=!hasPlan||isCsatDay?15:5;
+      // Daily Concept MCQ never retrieves or checks the Gemini CSAT bank.
+      // Student delivery did not trigger generation; it only reads published banks.
+      // CSAT-only planner rows simply have no planner-GS set; CSAT practice
+      // remains exclusively in the dedicated CSAT workspace.
+      const hasPlannerGs=hasPlan&&csatBankMode(plan)!=="full",caCount=hasPlan?5:15;
       const requestId=String(request.requestId||"");
-      const ca=await appsScript("readDailyCurrentAffairsBatch",[{date,count:caCount,requestId:request.requestId}],user);
+      const ca=await appsScript("readDailyCurrentAffairsBatch",[{date,count:caCount,requestId}],user);
       if(!ca||ca.ok!==true)throw new Error("Could not check the imported Current Affairs question bank.");
       let gs=null;
-      if(hasPlan&&!isCsatDay){
+      if(hasPlannerGs){
         const context={day,date,revisionDate:currentIndiaIsoDate(),phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:10,requestId};
         gs=await appsScript("readDailyMcqBatch",[context],user);
         if(!gs||gs.ok!==true)throw new Error("Could not check the planner-subject GS question bank.");
       }
-      const csatContext={date,day:hasPlan?day:0,revisionDate:currentIndiaIsoDate(),subject:hasPlan?String(plan.subject):"Daily CSAT practice",focus:hasPlan?String(plan.focus):"UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making",phase:hasPlan?String(plan.phase||"") :"",requestId:request.requestId,bankMode:"full",deliveryCount:isCsatDay?15:10};
-      const csat=await appsScript("readDailyCsatBatch",[csatContext],user);
-      if(!csat||csat.ok!==true)throw new Error("Could not check the shared Gemini CSAT bank.");
-      const gsReady=!hasPlan||isCsatDay||gs?.ready===true;
-      const ready=ca.ready===true&&csat.ready===true&&gsReady;
+      const gsReady=!hasPlannerGs||gs?.ready===true;
+      const caReady=ca.ready===true&&Array.isArray(ca.questions)&&ca.questions.length===caCount;
       return json(200,{
-        ok:true,ready,date,day:hasPlan?day:null,dayType:!hasPlan?"missing-planner":isCsatDay?"csat":"non-csat",
+        ok:true,ready:caReady&&gsReady,date,day:hasPlan?day:null,dayType:!hasPlan?"no-planner":hasPlannerGs?"planner-gs":"planner-no-gs",
         planner:hasPlan?{day,subject:String(plan.subject),focus:String(plan.focus),phase:String(plan.phase||"")}:null,
-        currentAffairs:{ready:ca.ready===true,questions:Array.isArray(ca.questions)?ca.questions:[],count:Array.isArray(ca.questions)?ca.questions.length:0,required:caCount,bankId:String(ca.bankId||""),message:ca.message||""},
-        gs:{ready:!hasPlan||isCsatDay?true:gs?.ready===true,questions:Array.isArray(gs?.questions)?gs.questions:[],count:Array.isArray(gs?.questions)?gs.questions.length:0,required:hasPlan&&!isCsatDay?10:0,bankId:String(gs?.bankId||""),remaining:Number(gs?.remaining)||0,message:gs?.message||""},
-        csat:{ready:csat.ready===true,challenge:csat.challenge||null,questions:Array.isArray(csat.challenge?.questions)?csat.challenge.questions:[],count:Array.isArray(csat.challenge?.questions)?csat.challenge.questions.length:0,required:csat.ready===true&&Array.isArray(csat.challenge?.questions)?csat.challenge.questions.length:(isCsatDay?15:10),bankId:String(csat.bankId||""),setNumber:Number(csat.setNumber)||1,completed:Number(csat.completed)||0,remaining:Number(csat.remaining)||0,message:csat.message||""},
-        bankId:String(gs?.bankId||""),
-        message:!ca.ready?ca.message:!csat.ready?csat.message:(!gsReady?gs?.message:"Daily question banks are ready.")
+        currentAffairs:{ready:caReady,questions:caReady?ca.questions:[],count:caReady?ca.questions.length:0,required:caCount,bankId:String(ca.bankId||""),message:ca.message||""},
+        gs:{ready:!hasPlannerGs?true:gs?.ready===true,questions:Array.isArray(gs?.questions)?gs.questions:[],count:Array.isArray(gs?.questions)?gs.questions.length:0,required:hasPlannerGs?10:0,bankId:String(gs?.bankId||""),remaining:Number(gs?.remaining)||0,message:gs?.message||""},
+        message:!caReady?(ca.message||"The imported Current Affairs batch is unavailable."):(!gsReady?(gs?.message||"The planner-subject GS bank is still being prepared."):"Daily Concept MCQ banks checked. CSAT practice is separate.")
       });
     }
-
 
     if (action === "getDailyPlannerGsBatch") {
       const request=args[0]||{},date=String(request.date||currentIndiaIsoDate());

@@ -10,7 +10,8 @@ const clean=validateCsatSet(good);assert.equal(clean.questions.length,40);assert
 assert.throws(()=>validateCsatSet({...good,questions:good.questions.slice(1)}),/incomplete/);
 assert.throws(()=>validateCsatSet({...good,questions:good.questions.map((q,i)=>i===5?{...q,section:'Passage Comprehension'}:q)}),/distinct question stems|mix/);
 const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
-for(const text of ['CSAT planner day detected','isCsatMcqConceptDay',"Start today's CSAT practice",'startDailyCsatChallenge','submitDailyCsatChallenge','currentAffairsConcept','published Daily Planner'])assert.ok(html.includes(text),`missing UI integration: ${text}`);
+for(const text of ["Start today's CSAT practice",'startDailyCsatChallenge','submitDailyCsatChallenge','currentAffairsConcept','published Daily Planner'])assert.ok(html.includes(text),`missing dedicated CSAT workspace UI: ${text}`);
+assert.doesNotMatch(html,/CSAT planner day detected|isCsatMcqConceptDay/,'CSAT must not be routed through the Daily Concept MCQ page');
 const api=await readFile(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');assert.match(api,/action === "getDailyCsatConceptBatch" \|\| action === "generateDailyCsatSet"/);assert.match(api,/appsScript\("readDailyCsatBatch"/);assert.doesNotMatch(api,/generateDailyCsatSet\(process\.env\.GEMINI_API_KEY/);
 const backend=await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
 assert.match(html,/persistDailyCsatAttempt/);assert.match(html,/retrySaveDailyCsatAttempt/);assert.match(html,/sessionStorage\.setItem\(DAILY_CSAT_STATE_KEY/);assert.match(html,/restoreDailyCsatChallenge\(\)/);assert.match(html,/Current-affairs source references/);

@@ -17,7 +17,7 @@ assert.match(route, /focus:String\(plan\.focus\)/, 'daily MCQ focus comes from a
 assert.match(route, /day/, 'daily MCQ plan day comes from authoritative planner');
 assert.match(route, /readDailyMcqBatch/, 'daily MCQ reads the planner-specific MCQ bank');
 assert.match(route, /readDailyCurrentAffairsBatch/, 'CA JSON is now an explicit separate component of the combined daily bundle');
-assert.match(route, /missing-planner/, 'missing planner dates receive the CA + CSAT fallback without planner GS');
+assert.match(route, /no-planner/, 'any date without a planner entry receives imported CA only');
 assert.match(gsScheduler, /buildSharedMcqContext\(plan,date\)/, 'daily generator uses the published planner row');
 assert.match(gsScheduler, /if\(!hasTodayPlan\)/, 'daily generator stops if the selected date has no plan');
 assert.doesNotMatch(gsScheduler, /prepareCurrentAffairsDailyBank|current_affairs_fallback|isCsatPlan/, 'daily GS generation never substitutes the CA bank');

@@ -13,7 +13,7 @@ assert.match(gs,/function readDailyCurrentAffairsBatch_/);
 assert.match(gs,/CURRENT_AFFAIRS_QBANK/);
 assert.match(api,/publishCurrentAffairsQuestionBank/);
 assert.match(api,/readDailyCurrentAffairsBatch/,"combined daily bundle explicitly retrieves the CA bank as a separate component");
-assert.match(api,/gs:\{ready:!hasPlan\|\|isCsatDay/,"CA questions are not used as planner-subject GS questions");
+assert.match(api,/gs:\{ready:!hasPlannerGs\?true/,"CA questions are not used as planner-subject GS questions");
 assert.match(mcq,/getTelegramDailyPlan/,"daily GS scheduler resolves the planner date");
 assert.match(mcq,/buildSharedMcqContext\(plan,date\)/,"daily GS generation follows the planner subject and focus");
 assert.doesNotMatch(mcq,/prepareCurrentAffairsDailyBank|ADMIN_CURRENT_AFFAIRS_JSON|isCsatPlan/,"CA import is not a daily GS source on CSAT days");

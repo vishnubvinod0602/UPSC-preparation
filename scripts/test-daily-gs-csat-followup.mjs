@@ -8,9 +8,10 @@ assert.match(scheduler,/if\(hasTodayPlan&&!isCsatPlan\(plan\)\)/,'non-CSAT plann
 assert.match(scheduler,/day: hasPlannerDay \? rawDay : 0/,'missing planner day receives a dedicated day-zero CSAT bank key');
 assert.doesNotMatch(scheduler,/getCurrentAffairsQuestionBankStatus|prepareCurrentAffairsDailyBank|phase:"Daily Current Affairs"/,'CSAT scheduler never uses CA questions as a Gemini context or GS substitute');
 assert.match(html,/result\.questions\.length!==\(Number\(result\.deliveryCount\)\|\|10\)/,'CSAT UI validates the server-selected 10- or 15-question batch');
-assert.match(html,/dailyCsatInline/,'CSAT questions render alongside the daily CA and GS sections');
+assert.match(html,/id="tab-csat"|id="csatTimedWorkspace"/,'CSAT has its own dedicated workspace');
+assert.match(html,/CSAT practice is handled in its own workspace/,'Daily Concept MCQ UI points to the separate CSAT workspace');
 assert.match(html,/questions\.length-attempted/,'CSAT attempt unattempted count uses active set size');
 assert.match(html,/\[10,15\]\.includes\(state\.challenge\.questions\.length\)/,'refresh recovery supports 10- and 15-question CSAT sets');
 assert.match(api,/readDailyCsatBatch/,'CSAT retrieval uses the shared Gemini bank');
-assert.match(api,/deliveryCount:isCsatDay\?15:10/,'daily CSAT count is 15 on CSAT planner days and 10 otherwise');
+assert.match(api,/deliveryCount/,'dedicated CSAT endpoint returns its own delivery count');
 console.log('Daily CSAT regression checks passed: shared Gemini bank, planner/missing-day routing, 10/15 delivery and refresh recovery.');

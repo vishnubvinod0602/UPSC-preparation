@@ -7,11 +7,11 @@ const gsEntry=html.match(/async function generateDailyConceptMcqs\(\)\s*\{[\s\S]
 assert.ok(gsEntry,'Combined daily MCQ entry point is present');
 assert.ok(gsEntry[0].includes("gas('getDailyConceptMcqBatch',{date:selectedDate,day:plan?.day||0,requestId})"));
 assert.ok(gsEntry[0].includes('renderDailyCurrentAffairsBatch'),'daily CA is rendered in its own panel');
-assert.ok(gsEntry[0].includes('dailyCsatInline'),'daily CSAT is rendered in its own panel');
+assert.ok(!gsEntry[0].includes('dailyCsatInline'),'Daily Concept MCQ does not render or load CSAT');
 assert.ok(gsEntry[0].includes('renderDailyMcqQuestion'),'planner GS is rendered only when returned by the planner route');
 assert.ok(api.includes('readDailyMcqBatch'),'non-CSAT daily GS route reads the planner-specific bank');
 assert.ok(api.includes('readDailyCurrentAffairsBatch'),'combined route retrieves imported CA as a separate bank');
 assert.ok(api.includes('csatBankMode(plan)'),'CSAT day mode is server-derived from authoritative planner');
 assert.ok(html.includes('function startDailyCsatChallenge'),'independent CSAT workspace remains available');
 assert.ok(html.includes('15 questions · 6 passage comprehension'),'15-question CSAT mix is described');
-console.log('v279 combined student-facing planner GS / CSAT / CA routing regression passed.');
+console.log('v283 student-facing Daily Concept MCQ is isolated from the dedicated CSAT workspace.');

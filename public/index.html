@@ -2725,19 +2725,23 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <section class="tabpane hidden" id="tab-mcq">
 <div class="card" id="dailyConceptMcqCard">
 <div class="topline"><div><span class="section-kicker">AI CONCEPT DIAGNOSTIC</span><h2>Daily topic MCQ generator</h2></div><span class="pill badge">Google Gemini</span></div>
-<p class="muted">Daily MCQ delivery follows the published planner: CSAT days provide 15 Gemini CSAT + 15 imported Current Affairs questions; non-CSAT days provide 10 Gemini planner-subject GS + 10 Gemini CSAT + 5 imported Current Affairs; dates without a planner entry provide 10 Gemini CSAT + 15 Current Affairs. Planner GS is generated into a 40-question bank; students receive 10 at a time with exactly 2 Hard, 2 Easy, 2 UPSC PYQ-style Easy (new), 2 UPSC PYQ-style Hard (new) and 2 UPSC Expected Level questions. Wrong answers are saved to the private Error Lab.</p>
+<p class="muted">Daily Concept MCQ is one combined GS + Current Affairs practice session. It loads imported Current Affairs and, when the selected planner entry has a GS subject, 10 planner-subject GS questions. Both sections belong to this same daily practice area and selected date. CSAT practice is handled in its own workspace: Daily CSAT Practice. CSAT is excluded completely from this combined GS + Current Affairs workflow. Planner GS is generated into a 40-question bank; students receive 10 at a time with exactly 2 Hard, 2 Easy, 2 UPSC PYQ-style Easy (new), 2 UPSC PYQ-style Hard (new) and 2 UPSC Expected Level questions. Wrong answers are saved to the private Error Lab.</p>
 <div class="grid">
-  <label class="field"><span>Daily MCQ date · choose today or a previous plan day</span><input id="dailyMcqDate" type="date" aria-label="Select Daily MCQ bank date" onchange="updateDailyMcqPlanContext();clearDailyMcqVisibleBankForDateChange()"></label>
-  <div class="notice"><b>Daily combined question-bank rules</b><br><b>CSAT planner day:</b> 15 Gemini CSAT + 15 imported Current Affairs. <b>Non-CSAT planner day:</b> 10 Gemini CSAT + 10 planner-subject GS + 5 imported Current Affairs. <b>Missing planner day:</b> 10 Gemini CSAT + 15 imported Current Affairs, with no planner GS. The planner-subject GS bank contains 40 Gemini questions; the complete 40-question bank is available to students only after all 40 questions pass validation and the bank is activated. Students receive 10 at a time, exactly 2 Hard, 2 Easy, 2 UPSC PYQ-style Easy, 2 UPSC PYQ-style Hard and 2 UPSC Expected Level. Every 10-question set contains exactly 2 Easy, 2 Hard, 2 newly authored UPSC PYQ-style Easy, 2 newly authored UPSC PYQ-style Hard and 2 UPSC 2027 Expected Level. CSAT is generated from a 40-question shared bank using Gemini. Current Affairs is selected only from the published imported JSON bank. PYQ-style questions are newly authored practice, not verbatim official PYQs; actual PYQs are kept in the separate verified PYQ tracker. Attempts and incorrect concepts are saved to student history and Error Lab.</div>
+  <label class="field"><span>Daily MCQ date · choose any date</span><input id="dailyMcqDate" type="date" aria-label="Select Daily MCQ bank date" onchange="updateDailyMcqPlanContext();clearDailyMcqVisibleBankForDateChange()"></label>
+  <div class="notice"><b>Daily Concept MCQ rules · CSAT is separate</b><br><b>Planner GS day:</b> 10 planner-subject GS + 5 imported Current Affairs. <b>Planner date without a GS subject:</b> 5 imported Current Affairs only. <b>No planner entry:</b> 15 imported Current Affairs, with no planner GS. The planner-subject GS bank contains 40 Gemini questions; the complete 40-question bank is available to students only after all 40 questions pass validation and the bank is activated. Students receive 10 at a time, exactly 2 Hard, 2 Easy, 2 UPSC PYQ-style Easy, 2 UPSC PYQ-style Hard and 2 UPSC Expected Level. Every 10-question set contains exactly 2 Easy, 2 Hard, 2 newly authored UPSC PYQ-style Easy, 2 newly authored UPSC PYQ-style Hard and 2 UPSC 2027 Expected Level. CSAT practice is accessed only from the dedicated CSAT workspace and uses its separate shared bank. Current Affairs is selected only from the published imported JSON bank. PYQ-style questions are newly authored practice, not verbatim official PYQs; actual PYQs are kept in the separate verified PYQ tracker. Attempts and incorrect concepts are saved to student history and Error Lab.</div>
 </div>
 <div class="notice" id="dailyMcqPlanContext" aria-live="polite">Select a date from the 108-day plan.</div>
-<div class="notice" id="dailyCsatPlannerMode" hidden><b>CSAT planner day detected.</b><br>Today's daily set contains 15 Gemini CSAT questions and 15 imported Current Affairs questions. The planner GS bank is retained separately.</div>
+
 <div class="notice" id="dailyMcqQuota" role="status" aria-live="polite">Question bank status: ready to check.</div>
-<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button">Load today’s combined MCQ banks</button></div>
+<div class="actions"><button class="btn btn-primary" id="generateDailyMcqButton" type="button">Load Daily Concept MCQs</button></div>
 <div class="muted" id="dailyMcqStatus" role="status" aria-live="polite"></div>
-<div id="dailyMcqQuiz" aria-live="polite"></div>
-<div id="dailyCaQuiz" aria-live="polite"></div>
-<div id="dailyCsatInline" aria-live="polite"></div>
+<div class="entry" id="dailyConceptCombinedPractice">
+  <div class="topline"><div><span class="section-kicker">COMBINED DAILY PRACTICE</span><h3>GS + Current Affairs</h3></div><span class="pill badge">One daily workflow</span></div>
+  <p class="muted">Complete both available sections for the selected date. GS and Current Affairs retain separate answer checking and save recovery, while remaining part of Daily Concept MCQ.</p>
+  <div id="dailyMcqQuiz" aria-live="polite"></div>
+  <div id="dailyCaQuiz" aria-live="polite"></div>
+</div>
+
 <div class="entry" id="dailyMcqHistory"><div class="topline"><b>My saved Daily MCQ attempt history</b><span class="muted">Private · saved to your account</span></div><div id="dailyMcqHistoryList" class="muted">Loading your saved attempts…</div></div>
 </div>
 
@@ -6541,7 +6545,8 @@ let dailyMcqSession = null;
 function initialiseDailyMcqDate() {
   const input=document.getElementById('dailyMcqDate');if(!input)return;
   const plan=build108DayPlan();
-  if(plan.length){input.min=plan[0].date;input.max=plan[plan.length-1].date;}
+  // Any valid calendar date is accepted. Planner matching is optional metadata.
+  input.removeAttribute('min');input.removeAttribute('max');
   const defaultDay=plan.find(x=>x.date===today())||plan.filter(x=>x.date<=today()).at(-1)||plan.find(x=>x.date>=today())||plan[0];
   if(!input.value&&defaultDay)input.value=defaultDay.date;
   updateDailyMcqPlanContext();
@@ -6550,10 +6555,10 @@ function initialiseDailyMcqDate() {
 }
 async function refreshDailyMcqQuota(){
   const host=document.getElementById('dailyMcqQuota');if(!host)return;
-  host.className='notice';host.textContent='40 questions are prepared in advance each day. Start or resume whenever you like; attempt 10 at a time and request more after finishing a batch.';
+  host.className='notice';host.textContent='The active imported Current Affairs bank is prepared for this date. Questions are not repeated for the same student and date. Start or resume whenever you like; attempt the daily set and request more after finishing a batch.';
 }
 
-function isCsatMcqConceptDay(day){const subject=String(day?.subject||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');return ['csat','csat mcq concept','csat paper ii','csat quantitative aptitude','csat reasoning comprehension','csat logical reasoning','csat decision making'].includes(subject);}
+
 function getDailyMcqPlanDay() {
   const date=document.getElementById('dailyMcqDate')?.value||'';
   return build108DayPlan().find(item=>item.date===date)||null;
@@ -6562,9 +6567,8 @@ function clearDailyMcqVisibleBankForDateChange(){if(dailyMcqSession&&!dailyMcqSe
 function updateDailyMcqPlanContext() {
   const host=document.getElementById('dailyMcqPlanContext');if(!host)return;
   const item=getDailyMcqPlanDay();
-  const csatMode=!!item&&isCsatMcqConceptDay(item);const csatNotice=document.getElementById('dailyCsatPlannerMode');if(csatNotice)csatNotice.hidden=!csatMode;
-  const button=document.getElementById('generateDailyMcqButton');if(button)button.textContent='Load today’s combined MCQ banks';
-  if(!item){host.className='notice';host.textContent='No planner entry for this date. Daily delivery will use 10 Gemini CSAT questions and 15 imported Current Affairs questions; no planner-subject GS questions will be generated.';return;}
+  const button=document.getElementById('generateDailyMcqButton');if(button)button.textContent='Load Daily Concept MCQs';
+  if(!item){host.className='notice';host.textContent='No planner entry for this date. Daily Concept MCQ will use imported Current Affairs only.';return;}
   host.className='notice';
   const isBacklog=item.date<today();host.innerHTML=`<b>Day ${Number(item.day)} · ${esc(item.date)}</b>${isBacklog?' <span class="pill badge">Previous-day bank</span>':''}<br><b>Subject:</b> ${esc(item.subject||'—')}<br><b>Study focus:</b> ${esc(item.focus||'—')}<br><span class="muted">${esc(item.phase||'')} · ${isBacklog?'You can complete this date’s bank now; its history remains attached to the selected date.':'Select another date above to revisit an earlier bank.'}</span>`;
 }
@@ -6595,30 +6599,26 @@ async function submitDailyCurrentAffairsBatch(){
 async function generateDailyConceptMcqs() {
   const button=document.getElementById('generateDailyMcqButton'),status=document.getElementById('dailyMcqStatus'),host=document.getElementById('dailyMcqQuiz');
   if(button){button.disabled=true;button.textContent='Checking daily question banks…';}
-  if(status)status.textContent='Loading planner, Current Affairs and CSAT banks…';
+  if(status)status.textContent='Loading Daily Concept MCQ banks…';
   try{
     if(!button||!status||!host)throw new Error('The Daily MCQ page is missing a required interface element. Refresh the page.');
-    if(dailyMcqBlockForPendingAttempt())return;if((dailyCsatChallenge&&(!dailyCsatSubmitted||!dailyCsatSaved))||(dailyCaSession&&!dailyCaSession.saved)){if(status)status.textContent='Finish and save the current CSAT and Current Affairs attempts before loading another daily bundle. Your answers are preserved.';return;}
+    if(dailyMcqBlockForPendingAttempt())return;if(dailyCaSession&&!dailyCaSession.saved){if(status)status.textContent='Finish and save the current Current Affairs attempt before loading another date. Your answers are preserved.';return;}
     const selectedDate=document.getElementById('dailyMcqDate')?.value||today();
     const plan=getDailyMcqPlanDay();
     const dayForClaim=plan||{date:selectedDate,day:0};let savedCa=null;try{savedCa=JSON.parse(sessionStorage.getItem('upsc_daily_ca_attempt_v279')||'null');}catch(_){}const requestId=savedCa&&savedCa.date===selectedDate&&!savedCa.saved&&savedCa.requestId?savedCa.requestId:dailyMcqGetClaimRequestId(dayForClaim);
     const result=await gas('getDailyConceptMcqBatch',{date:selectedDate,day:plan?.day||0,requestId});
-    if(!result?.ok)throw new Error('The server could not load the combined daily question banks.');
-    const caHost=document.getElementById('dailyCaQuiz'),csatHost=document.getElementById('dailyCsatInline');
-    if(caHost)caHost.innerHTML='';if(csatHost)csatHost.innerHTML='';host.innerHTML='';dailyMcqSession=null;
+    if(!result?.ok)throw new Error('The server could not load Daily Concept MCQs.');
+    const caHost=document.getElementById('dailyCaQuiz');
+    if(caHost)caHost.innerHTML='';host.innerHTML='';dailyMcqSession=null;
     if(result.currentAffairs?.ready&&Array.isArray(result.currentAffairs.questions)&&result.currentAffairs.questions.length===Number(result.currentAffairs.required))renderDailyCurrentAffairsBatch(result.currentAffairs.questions,selectedDate,result.currentAffairs.bankId,requestId,plan?.day||0);else if(caHost)caHost.innerHTML=`<div class="notice warn">Current Affairs bank unavailable: ${esc(result.currentAffairs?.message||'Import and publish a valid Current Affairs JSON bank with at least 40 questions.')} </div>`;
-    if(!result.csat?.ready||!result.csat.challenge||!Array.isArray(result.csat.questions)||result.csat.questions.length!==Number(result.csat.required)){if(csatHost)csatHost.innerHTML=`<div class="notice warn">Gemini CSAT bank unavailable: ${esc(result.csat?.message||'The CSAT bank is still being prepared.')} </div>`;}
-    const challenge=result.csat?.challenge;if(challenge){dailyCsatChallenge={date:selectedDate,conceptTitle:challenge.conceptTitle,currentAffairsConcept:challenge.currentAffairsConcept,passages:challenge.passages,questions:challenge.questions,sources:challenge.sources,sourceLabel:'UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs',plannerDay:Number(result.day)||0,subject:result.planner?.subject||'Daily CSAT practice',focus:result.planner?.focus||'UPSC CSAT practice',bankId:result.csat.bankId,setNumber:result.csat.setNumber||1,cycleNumber:1,deliveryCount:challenge.questions.length,completed:Number(result.csat.completed)||0,remaining:Number(result.csat.remaining)||0,miniMode:false};
-      dailyCsatTarget='dailyCsatInline';dailyCsatSubmitted=false;dailyCsatSaved=false;dailyCsatAnswers=Array(challenge.questions.length).fill(null);dailyCsatAttemptPayload=null;dailyCsatIdempotencyKey=newCsatIdempotencyKey();dailyCsatDeadline=Date.now()+30*60*1000;
-      if(!persistDailyCsatState())throw new Error('Could not persist the CSAT attempt locally.');renderDailyCsatChallenge();if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=setInterval(updateDailyCsatTimer,1000);updateDailyCsatTimer();}
     if(result.gs?.ready&&Array.isArray(result.gs.questions)&&result.gs.questions.length===10){
       const day={...(plan||{}),date:selectedDate,day:Number(result.day),subject:result.planner.subject,focus:result.planner.focus};
       dailyMcqSession={day,questions:result.gs.questions,answers:Array(10).fill(null),submitted:false,score:0,answered:0,remaining:Number(result.gs.remaining)||30,completed:10,bankId:String(result.gs.bankId||''),setNumber:1,claimRequestId:requestId,loadingMore:false,errorSaving:false,errorsLogged:0,attemptId:dailyMcqNewRequestId(),errorRecordKeys:result.gs.questions.map(()=>dailyMcqNewRequestId()),failedErrorIndexes:[]};
       if(!dailyMcqPersistSession())throw new Error('Could not safely store the planner GS question set.');renderDailyMcqQuestion();
     }
-    const dayLabel=result.dayType==='csat'?'CSAT planner day':result.dayType==='non-csat'?'Non-CSAT planner day':'No planner entry';
-    if(status)status.textContent=`${dayLabel}: ${result.csat.count||0}/${result.csat.required} Gemini CSAT + ${result.currentAffairs.count||0}/${result.currentAffairs.required} imported Current Affairs${result.gs.count?` + ${result.gs.count} Gemini planner-subject GS`:''}${result.gs?.required&&!result.gs?.ready?` · GS bank pending: ${result.gs.message||'scheduler is preparing the 40-question bank'}`:''}.`;
-    const allReady=result.csat?.ready===true&&result.currentAffairs?.ready===true&&(!result.gs?.required||result.gs?.ready===true);
+    const dayLabel=result.dayType==='planner-gs'?'Planner GS day':result.dayType==='planner-no-gs'?'Planner date · no GS set':'No planner entry';
+    if(status)status.textContent=`${dayLabel}: ${result.currentAffairs.count||0}/${result.currentAffairs.required} imported Current Affairs${result.gs.count?` + ${result.gs.count} planner-subject GS`:''}${!result.currentAffairs?.ready?` · Current Affairs unavailable: ${result.currentAffairs?.message||'No unused questions remain for this date.'}`:''}${result.gs?.required&&!result.gs?.ready?` · GS bank pending: ${result.gs.message||'scheduler is preparing the 40-question bank'}`:''}.`;
+    const allReady=result.currentAffairs?.ready===true&&(!result.gs?.required||result.gs?.ready===true);
     if(allReady){try{sessionStorage.setItem('upsc_daily_ca_attempt_v279',JSON.stringify(dailyCaSession||null));}catch(storageError){throw new Error('The daily bank was claimed but the browser could not persist its Current Affairs set. Keep this tab open and retry.');}}
     if(button)button.textContent=allReady?'Daily question banks loaded':'Some banks are still preparing — retry';
   }catch(e){const message=String(e?.message||e||'Unknown error');if(status)status.textContent='Could not load the complete daily question set: '+message;reportSiteOperationalEvent('error','Daily MCQ button action failed',message,'Daily MCQ bundle');}
@@ -6765,7 +6765,7 @@ async function retryDailyMcqSaves(){
   }catch(e){if(status)status.textContent='Save is still pending: '+(e.message||'Please retry. Your answers have been retained.');renderDailyMcqQuestion();}
   finally{s.errorSaving=false;}
 }
-function renderDailyGsCsatFollowupButton(){/* CSAT is already included in the combined daily MCQ bundle. */}
+function renderDailyGsCsatFollowupButton(){/* CSAT practice is handled only in the dedicated CSAT workspace. */}
 
 
 async function submitDailyMcqBatch(){
