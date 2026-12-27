@@ -2879,7 +2879,10 @@ function prepareCurrentAffairsDailyBank_(args){
 }
 function readDailyCurrentAffairsBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const ctx=args&&args[0]||{},date=String(ctx.date||""),requestId=String(ctx.requestId||"").trim(),count=Math.max(1,Math.min(15,Number(ctx.count)||10));
+  const ctx=args&&args[0]||{},date=String(ctx.date||""),requestId=String(ctx.requestId||"").trim();
+  // Delivery sizes are whole questions only. Floor before clamping so a malformed
+  // decimal from a stale client can never make Array.slice return a short set.
+  const rawCount=Number(ctx.count),count=Math.max(1,Math.min(15,Number.isFinite(rawCount)&&rawCount>0?Math.floor(rawCount):10));
   if(!isRealIsoDate_(date))throw new Error("Valid planner date required.");
   if(!requestId||requestId.length>120)throw new Error("A stable requestId is required so retries cannot consume another question set.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
@@ -2897,23 +2900,33 @@ function readDailyCurrentAffairsBatch_(user,args){
     }
     const claims=caClaimsSheet_(),cl=claims.getLastRow(),all=cl>1?claims.getRange(2,1,cl-1,6).getValues().filter(r=>String(r[1])===date&&String(r[0])===String(user.id)):[];
     const prior=all.find(r=>String(r[4])===requestId);
-    let indexes,claimRow,setNumber;
+    const normaliseClaimIndexes=value=>{
+      let parsed=value;
+      if(typeof parsed==="string"){try{parsed=JSON.parse(parsed);}catch(e){return [];}}
+      if(!Array.isArray(parsed))return [];
+      return parsed.map(x=>typeof x==="number"?x:(/^\d+$/.test(String(x))?Number(x):NaN)).filter(x=>Number.isInteger(x)&&x>=0&&x<40);
+    };
+    let indexes,setNumber;
+    const used=new Set(all.flatMap(r=>normaliseClaimIndexes(r[2])));
     if(prior){
-      indexes=JSON.parse(String(prior[2]||"[]"));
+      indexes=normaliseClaimIndexes(prior[2]);
       setNumber=Number(prior[5])||all.indexOf(prior)+1;
+      if(indexes.length!==count||new Set(indexes).size!==indexes.length)return {ok:true,ready:false,completed:used.size,remaining:Math.max(0,40-used.size),total:40,reason:"existing_claim_mismatch",message:"This saved request has a different or incomplete Current Affairs claim. Refresh the page and retry; no new questions were consumed."};
     }else{
-      const used=new Set(all.flatMap(r=>{try{return JSON.parse(String(r[2]||"[]"));}catch(e){return [];}}));
-      if(used.size+count>40)return {ok:true,ready:false,completed:used.size,remaining:Math.max(0,40-used.size),total:40,reason:"daily_question_limit_reached",message:"No unused Current Affairs questions remain for this date and requested set size."};
+      const available=rows.map((r,i)=>i).filter(i=>!used.has(i));
+      if(available.length<count)return {ok:true,ready:false,completed:used.size,remaining:available.length,total:40,reason:"daily_question_limit_reached",message:`Only ${available.length} unused Current Affairs question(s) remain for this date; ${count} are required. No repeated questions were served.`};
       setNumber=all.length+1;
-      indexes=rows.map((r,i)=>i).filter(i=>!used.has(i)).slice(0,count);
-      if(indexes.length!==count)throw new Error("The Current Affairs daily bank has insufficient unused questions; no repeated questions will be served.");
+      indexes=available.slice(0,count);
+      // This should be guaranteed by the available-count check. Keep a structured
+      // recovery response instead of throwing a generic HTTP 400 if stored data is
+      // inconsistent or a future code change violates the invariant.
+      if(indexes.length!==count)return {ok:true,ready:false,completed:used.size,remaining:available.length,total:40,reason:"claim_allocation_mismatch",message:"The Current Affairs claim could not be allocated safely. No new claim was saved; contact the administrator with the request ID."};
       claims.appendRow([String(user.id),date,JSON.stringify(indexes),new Date(),requestId,setNumber]);
-      claimRow=claims.getLastRow();
       SpreadsheetApp.flush();
     }
-    if(!Array.isArray(indexes)||indexes.length!==count||indexes.some(i=>!Number.isInteger(i)||i<0||i>=40))throw new Error("Stored Current Affairs claim is invalid; contact the administrator.");
+    if(!Array.isArray(indexes)||indexes.length!==count||indexes.some(i=>!Number.isInteger(i)||i<0||i>=40))return {ok:true,ready:false,completed:used.size,remaining:Math.max(0,40-used.size),total:40,reason:"invalid_claim_indexes",message:"A stored Current Affairs claim is invalid. No repeated questions were served; contact the administrator."};
     const questions=indexes.map(i=>{const q=JSON.parse(String(rows[i][2]));return {...q,source:"ADMIN_CURRENT_AFFAIRS_JSON"};});
-    const completed=all.reduce((n,r)=>{try{return n+JSON.parse(String(r[2]||"[]")).length;}catch(e){return n;}},0)+(prior?0:indexes.length);
+    const completed=prior?used.size:Math.min(40,used.size+indexes.length);
     return {ok:true,ready:true,questions,bankCount:40,completed,remaining:Math.max(0,40-completed),total:40,setNumber,bankId:"ca_"+date};
   }finally{lock.releaseLock();}
 }

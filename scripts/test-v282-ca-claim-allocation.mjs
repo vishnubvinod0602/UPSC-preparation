@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const root=new URL('../',import.meta.url);
+const gs=await readFile(new URL('backend/apps-script/Google_Apps_Script_Backend.gs',root),'utf8');
+const read=gs.slice(gs.indexOf('function readDailyCurrentAffairsBatch_'),gs.indexOf('function handleAction(data)'));
+assert.match(read,/Math\.floor\(rawCount\)/,'batch count must be an integer before slicing');
+assert.match(read,/normaliseClaimIndexes/,'legacy numeric-string claims are normalised');
+assert.match(read,/const available=rows\.map\(\(r,i\)=>i\)\.filter\(i=>!used\.has\(i\)\)/,'allocation must exclude all previously claimed indexes');
+assert.match(read,/available\.length<count[\s\S]*?daily_question_limit_reached/,'exhaustion must return a structured status, not throw');
+assert.doesNotMatch(read,/throw new Error\("The Current Affairs daily bank has insufficient unused questions/,'the former generic HTTP 400 failure must be removed');
+assert.match(read,/const completed=prior\?used\.size:Math\.min\(40,used\.size\+indexes\.length\)/,'completion count must use unique question indexes');
+console.log('v282 Current Affairs claim allocation regression passed.');

@@ -17,7 +17,7 @@ assert.match(route,/if\(hasPlan&&!isCsatDay\)/,'planner GS is only delivered on 
 assert.match(route,/dayType:!hasPlan\?"missing-planner":isCsatDay\?"csat":"non-csat"/,'missing planner date is explicitly routed');
 assert.match(gs,/deliveryCount\)===15/,'CSAT reader supports 15-question delivery');
 assert.match(gs,/geminiCsatStudentSetForCount_/,'15-question CSAT set selection exists');
-assert.match(gs,/const ctx=args&&args\[0\]\|\|\{},date=String\(ctx.date\|\|""\),requestId=String\(ctx.requestId\|\|""\)\.trim\(\),count=/,'CA reader supports variable question counts');
+assert.match(gs,/const rawCount=Number\(ctx.count\),count=/,'CA reader supports variable question counts and normalises integer batch sizes');
 assert.match(gs,/indexes.length!==count/,'CA claims validate exact requested question count');
 assert.match(csatScheduler,/const fullMode=true;const bankMode="full"/,'Gemini prepares a 40-question CSAT bank on every date');
 assert.match(csatScheduler,/if\(hasTodayPlan&&!isCsatPlan\(plan\)\)/,'non-CSAT planner CSAT waits for its GS bank');
