@@ -222,7 +222,7 @@ async function appsScript(action, args, user) {
 
 function validateRecord(record) {
   const types = [
-    "progress", "mock", "error", "csat", "pyq", "revision", "syllabus", "masterplan", "csatmock", "mri", "groupstats"
+    "progress", "mock", "error", "csat", "pyq", "revision", "syllabus", "masterplan", "csatmock", "mri", "groupstats", "questionbank"
   ];
 
   if (
