@@ -1199,7 +1199,7 @@ Ended: ${nowIST} IST`;
     if (action === "saveTelegramDailyPlan") {
       const admin = await requireAdmin(event);
       const rows = Array.isArray(args[0]) ? args[0] : [];
-      if (rows.length !== 108) throw new Error("Telegram checklist plan must contain exactly 108 rows.");
+      if (rows.length < 1 || rows.length > 366) throw new Error("Telegram checklist plan must contain between 1 and 366 rows.");
       const result = await appsScript("saveTelegramDailyPlan", [rows], admin);
       return json(200, result);
     }

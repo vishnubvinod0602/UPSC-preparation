@@ -1,8 +1,9 @@
-/* UPSC Studio service worker v286: deployment and asset cache hardening. */
-const CACHE_NAME = 'upsc-studio-shell-v286';
+/* UPSC Studio service worker v290: deployment and asset cache hardening. */
+const CACHE_NAME = 'upsc-studio-shell-v292';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
+  '/assets/js/study-plan-pdf.js?v=292', '/assets/css/study-plan-pdf.css?v=292',
   '/dashdark/upsc-design-tokens.css?v=193',
   '/dashdark/upsc-foundation.bundle.css?v=193',
   '/dashdark/upsc-dashboard.bundle.css?v=193',
@@ -17,7 +18,7 @@ const APP_SHELL = [
   '/dashdark/upsc-v259-readable-text.css?v=259',
   '/dashdark/upsc-v260-login-contrast.css?v=260',
 ];
-const STATIC_PREFIXES = ['/vendor/', '/dashdark/', '/icons/'];
+const STATIC_PREFIXES = ['/vendor/', '/dashdark/', '/icons/', '/assets/'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));

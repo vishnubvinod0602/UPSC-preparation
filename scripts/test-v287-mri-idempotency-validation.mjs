@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+const backend = await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs', import.meta.url), 'utf8');
+const body = html.slice(html.indexOf('async function saveMRIInternal(){'), html.indexOf('function renderMRIHistory(){'));
+assert.match(html, /async function mriGetIdempotencyKey\(data\)/, 'MRI must derive a stable key from the same payload');
+assert.match(html, /sessionStorage\.getItem\(storageKey\)/, 'MRI retry key must survive a page refresh in the same browser session');
+assert.match(body, /idempotencyKey:idempotency\.key/, 'MRI save request must send the stable idempotency key');
+assert.match(body, /mriClearIdempotencyKey\(idempotency\.storageKey\)/, 'MRI key must be cleared only after backend acknowledgement');
+assert.match(body, /Number\.isInteger\(attempted\).*Number\.isInteger\(correct\)/, 'GS and CSAT overall counts must be integers');
+assert.match(body, /data\.testName=String\(data\.testName\|\|'\'\)\.trim\(\)/, 'Whitespace-only test names must be rejected');
+assert.match(body, /valid test date/, 'Invalid calendar dates must be rejected');
+assert.match(body, /Duplicate question numbers:/, 'RCA duplicate diagnostics must identify duplicate question numbers');
+assert.match(backend, /const requestedKey=String\(record\.idempotencyKey\|\|""\)\.trim\(\)/, 'Backend must accept and validate the idempotency key');
+assert.match(backend, /if\(existing\).*duplicate:true/s, 'Backend must acknowledge a duplicate retry without inserting a second row');
+console.log('v287 MRI idempotency, integer/date validation and RCA diagnostic tests passed.');

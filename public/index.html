@@ -2389,6 +2389,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <link rel="stylesheet" href="/dashdark/upsc-v239-feature-navigation.css?v=239">
   <link rel="stylesheet" href="/dashdark/upsc-v259-readable-text.css?v=259">
   <link rel="stylesheet" href="/dashdark/upsc-v260-login-contrast.css?v=260">
+<link rel="stylesheet" href="/assets/css/study-plan-pdf.css?v=292">
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -2561,7 +2562,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="nav-group-label">PLAN &amp; LEARN</div>
 <button class="tab btn btn-primary" data-tab="syllabus" onclick="showTab('syllabus')"><span aria-hidden="true" class="nav-icon">▤</span><span class="nav-label">Syllabus</span></button>
 <button class="tab btn btn-primary" data-tab="subjectTracker" onclick="showTab('subjectTracker')"><span aria-hidden="true" class="nav-icon">☷</span><span class="nav-label">Subject Tracker</span></button>
-<button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span aria-hidden="true" class="nav-icon">▦</span><span class="nav-label">108-day Study Plan</span></button>
+<button class="tab btn btn-primary" data-tab="plan108" onclick="showTab('plan108')"><span aria-hidden="true" class="nav-icon">▦</span><span class="nav-label">Study Plan</span></button>
 <button class="tab btn btn-primary" data-tab="mcq" onclick="showTab('mcq')"><span aria-hidden="true" class="nav-icon">✎</span><span class="nav-label">Daily Concept MCQ</span></button>
 <button class="tab btn btn-primary" data-tab="resources" onclick="showTab('resources')"><span aria-hidden="true" class="nav-icon">▱</span><span class="nav-label">Resources</span></button>
 <div class="nav-group-label">PRACTICE &amp; REVIEW</div>
@@ -2707,8 +2708,9 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </section>
 <section class="tabpane hidden" id="tab-plan108">
 <div class="card">
-<div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>108-day syllabus + revision plan</h2></div><span class="pill green badge">28 Dec 2026 – 14 Apr 2027</span></div>
+<div class="topline"><div><span class="section-kicker">PRELIMS ROADMAP</span><h2>Shared syllabus + study plan</h2></div><span class="pill green badge">28 Dec 2026 – 14 Apr 2027</span></div>
 <p class="muted">The 108-day plan maps all 665 checklist topics across Days 1–97, then reserves Days 98–108 for comprehensive test practice, analysis and final readiness. It is aligned to the UPSC CSE Prelims 2027 syllabus and uses Fortune IAS PTS Prime 2027 Cycle 1 dates as supplementary practice checkpoints only; the PTS provider is not an exam authority and its material does not replace the official UPSC syllabus or PYQs. It includes the published PTS / ART / comprehensive checkpoints that fall within the plan, and follows Fortune’s weekly rhythm: Sunday PYQ lab + weekly test, Wednesday mentor-led peer analysis, Saturday revision. The admin can edit every day; each student records progress independently.</p>
+<div class="actions" style="margin:12px 0;flex-wrap:wrap"><button class="btn btn-primary" type="button" onclick="exportStudyPlanPdf()">Export study plan as PDF</button><span class="muted">Opens a print-ready copy; choose “Save as PDF” in the print dialog.</span></div>
 <div class="grid" id="plan108Summary"></div>
 <div class="notice" id="pts-cycle-reference" style="margin-top:12px">
 <strong>Fortune IAS PTS Prime 2027 · Cycle 1 alignment</strong>
@@ -6053,38 +6055,58 @@ function validateAdminJsonImport(raw){
   if(!['merge','replace'].includes(mode))throw new Error('mode must be "merge" or "replace".');
   let syllabus=raw.syllabus||raw.subjects;
   let importedPlan=null;
-  // Support the uploaded UPSC 108-day schedule format directly.
   if(hasDailySchedule){
-    if(raw.daily_schedule.length!==108)throw new Error('daily_schedule must contain exactly 108 days.');
+    const days=raw.daily_schedule;
+    if(!days.length||days.length>366)throw new Error('daily_schedule must contain between 1 and 366 days. This importer supports plans longer than 108 days.');
+    const firstDate=String(days[0]?.date||'');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(firstDate)||new Date(firstDate+'T00:00:00Z').toISOString().slice(0,10)!==firstDate)throw new Error('Day 1 needs a valid YYYY-MM-DD date.');
+    if(raw.period&&typeof raw.period==='object'){
+      if(raw.period.start&&String(raw.period.start)!==firstDate)throw new Error('period.start must match the first daily_schedule date.');
+      if(raw.period.total_days!==undefined&&Number(raw.period.total_days)!==days.length)throw new Error('period.total_days must match the number of daily_schedule entries ('+days.length+').');
+      if(raw.period.end&&String(raw.period.end)!==isoAddDays(firstDate,days.length-1))throw new Error('period.end must match the final daily_schedule date ('+isoAddDays(firstDate,days.length-1)+').');
+    }
     const subjectFor=(main)=>{
       const value=String(main||'').trim();
-      const low=value.toLowerCase();
       if(/^fortune\s+ias\s+pts/i.test(value))return 'Fortune IAS PTS';
       if(/^budget\b|^economic survey\b/i.test(value))return 'Economy';
       if(/^governance and constitutional/i.test(value))return 'Polity';
       if(/^medieval culture\b/i.test(value))return 'Art & Culture';
       if(/^general science\b/i.test(value))return 'Science & Technology';
-      if(/^comprehensive analysis\b/i.test(value))return 'GS & CSAT Analysis';
+      if(/^comprehensive analysis/i.test(value))return 'GS & CSAT Analysis';
       const match=value.match(/^([^–—-]+)\s*[–—-]/);
       return (match?match[1]:value).trim()||'General Studies';
     };
     const generated={};
-    importedPlan=raw.daily_schedule.map((day,index)=>{
-      if(!day||Number(day.day)!==index+1)throw new Error('daily_schedule must be ordered from Day 1 through Day 108.');
+    importedPlan=days.map((day,index)=>{
+      if(!day||Number(day.day)!==index+1)throw new Error('daily_schedule must be ordered consecutively from Day 1 through Day '+days.length+'.');
       const date=String(day.date||'');
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date!==isoAddDays(PRELIMS_START,index))throw new Error('Day '+(index+1)+' must use the fixed date '+isoAddDays(PRELIMS_START,index)+'.');
+      const expected=isoAddDays(firstDate,index);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date!==expected)throw new Error('Day '+(index+1)+' must use the consecutive date '+expected+'.');
       const main=String(day.main_topic||'').trim();
-      const tasks=Array.isArray(day.subtopics_and_tasks)?day.subtopics_and_tasks:[];
-      if(!main||!tasks.length||tasks.some(x=>typeof x!=='string'||!x.trim()))throw new Error('Day '+(index+1)+' needs main_topic and a non-empty subtopics_and_tasks array.');
-      const subject=subjectFor(main);
+      const tasks=Array.isArray(day.subtopics_and_tasks)?day.subtopics_and_tasks.slice():[day.subtopics,day.second_gs,day.csat,day.current_affairs,day.mcq_target,day.recall,day.buffer].map(x=>String(x||'').trim()).filter(x=>x&&!/^(none|skipped|none \(.*\)|replaced by .*|integrated in .*|headlines only)$/i.test(x));
+      if(!main||main.length>1200||!tasks.length||tasks.some(x=>typeof x!=='string'||!x.trim()||x.trim().length>1200))throw new Error('Day '+(index+1)+' needs main_topic and either subtopics_and_tasks[] or non-empty timetable fields (subtopics, second_gs, csat, current_affairs, mcq_target, recall, buffer).');
+      const subject=String(day.subject||subjectFor(main)).trim()||subjectFor(main);
+      if(subject.length>120)throw new Error('Day '+(index+1)+' subject must be no longer than 120 characters.');
       if(subject!=='Fortune IAS PTS'){
         generated[subject]=generated[subject]||[];
-        [main,...tasks].forEach(topic=>{const t=String(topic).trim();if(t&&!generated[subject].some(x=>x.toLowerCase()===t.toLowerCase()))generated[subject].push(t);});
+        if(!generated[subject].some(x=>x.toLowerCase()===main.toLowerCase()))generated[subject].push(main);
       }
-      const isTest=/^fortune\s+ias\s+pts/i.test(main);
-      return {day:index+1,date,phase:isTest?'PTS / ART test day':(/analysis/i.test(main)?'Comprehensive analysis':(/revision|consolidation|final/i.test(main)?'Revision and consolidation':'First coverage')),subject,focus:[main,...tasks].join('; '),checkpoint:''};
+      const dayType=String(day.day_type||'').trim();
+      const isTest=/pts|test/i.test(dayType)||/^fortune\s+ias\s+pts/i.test(main);
+      const isRevision=/revision|consolidat|repair|mock analysis/i.test(dayType+' '+main);
+      const phase=isTest?'PTS / Test':(isRevision?'Revision and consolidation':(/mentor/i.test(dayType)?'Mentor session':'First coverage'));
+      const checklistTasks=[String(day.subtopics||'').trim(),String(day.second_gs||'').trim(),String(day.csat||'').trim(),String(day.current_affairs||'').trim(),String(day.mcq_target||'').trim(),String(day.recall||'').trim(),String(day.buffer||'').trim()].filter(x=>x&&!/^(none|skipped|none \(.*\)|replaced by .*|integrated in .*|headlines only)$/i.test(x));
+      const finalTasks=(Array.isArray(day.subtopics_and_tasks)?tasks:checklistTasks);
+      if(!finalTasks.length)finalTasks.push(main);
+      if(finalTasks.some(x=>x.length>1200))throw new Error('Day '+(index+1)+' contains a checklist task longer than 1,200 characters.');
+      const trackerDetail=String(day.subtopics||'').trim();
+      const trackerTopic=trackerDetail&&trackerDetail.toLowerCase()!==main.toLowerCase()?main+' — '+trackerDetail:main;
+      return {day:index+1,date,phase,subject,focus:main,trackerTopic,checkpoint:dayType,tasks:finalTasks.slice(0,30)};
     });
-    if(!syllabus)syllabus=generated;
+    // The compact timetable schema intentionally omits a separate syllabus object.
+    // Do not manufacture/replace the user's syllabus from timetable labels; import the
+    // daily plan as-is and leave the existing syllabus unchanged unless supplied.
+    if(!syllabus&&days.every(day=>Array.isArray(day.subtopics_and_tasks)))syllabus=generated;
   }
   if(syllabus!==undefined){
     if(!syllabus||typeof syllabus!=='object'||Array.isArray(syllabus))throw new Error('subjects/syllabus must be an object whose keys are subject names and values are topic arrays.');
@@ -6093,10 +6115,10 @@ function validateAdminJsonImport(raw){
     if(names.length>100)throw new Error('A maximum of 100 subjects can be imported.');
     names.forEach(subject=>{
       if(!subject.trim()||subject.length>120)throw new Error('Subject names must contain 1–120 characters.');
-      if(!Array.isArray(syllabus[subject])||syllabus[subject].length>300)throw new Error('Topics for "'+subject+'" must be an array of at most 300 strings.');
+      if(!Array.isArray(syllabus[subject])||syllabus[subject].length>366)throw new Error('Topics for "'+subject+'" must be an array of at most 366 strings.');
       const seen=new Set();
       syllabus[subject].forEach(topic=>{
-        if(typeof topic!=='string'||!topic.trim()||topic.trim().length>240)throw new Error('Every topic in "'+subject+'" must be a non-empty string of at most 240 characters.');
+        if(typeof topic!=='string'||!topic.trim()||topic.trim().length>1200)throw new Error('Every topic in "'+subject+'" must be a non-empty string of at most 1,200 characters.');
         const key=topic.trim().toLowerCase();if(seen.has(key))throw new Error('Duplicate topic "'+topic+'" in "'+subject+'".');seen.add(key);
       });
     });
@@ -6104,11 +6126,20 @@ function validateAdminJsonImport(raw){
   let entries=raw.calendarEntries||raw.events||[];
   if(!Array.isArray(entries))throw new Error('calendarEntries must be an array.');
   entries=entries.slice();
+  const ptsCalendar=Array.isArray(raw.fortune_ias_pts_calendar)?raw.fortune_ias_pts_calendar:[];
+  ptsCalendar.forEach((item,i)=>{
+    if(!item||!String(item.test||'').trim()||!String(item.scope||'').trim())throw new Error('fortune_ias_pts_calendar entry '+(i+1)+' must contain test and scope.');
+    entries.push({date:item.date,title:String(item.test).trim()+' — '+String(item.scope).trim(),type:'Fortune IAS PTS',notes:'Scheduled Fortune IAS checkpoint'});
+  });
   if(Array.isArray(raw.fortune_ias_pts))raw.fortune_ias_pts.forEach((item,i)=>{
     if(!item||!Array.isArray(item.tests)||!item.tests.length)throw new Error('fortune_ias_pts entry '+(i+1)+' must contain a tests array.');
-    item.tests.forEach(test=>entries.push({date:item.date,title:String(test),type:'Fortune IAS PTS',notes:'Scheduled Fortune IAS checkpoint'}));
+    item.tests.forEach(test=>{
+      const title=String(test||'').trim();
+      if(!title)throw new Error('fortune_ias_pts entry '+(i+1)+' contains an empty test title.');
+      entries.push({date:item.date,title,type:'Fortune IAS PTS',notes:'Scheduled Fortune IAS checkpoint'});
+    });
   });
-  if(entries.length>100)throw new Error('calendarEntries plus fortune_ias_pts must contain at most 100 entries.');
+  if(entries.length>100)throw new Error('calendarEntries plus Fortune IAS PTS checkpoints must contain at most 100 entries.');
   const checked=entries.map((item,i)=>{
     if(!item||typeof item!=='object'||Array.isArray(item))throw new Error('Calendar entry '+(i+1)+' must be an object.');
     const title=String(item.title||item.name||'').trim(),date=String(item.date||'').trim();
@@ -6119,7 +6150,9 @@ function validateAdminJsonImport(raw){
     return {title,date,type,notes};
   });
   if(syllabus===undefined&&!checked.length&&!importedPlan)throw new Error('Include subjects/syllabus, daily_schedule and/or calendarEntries.');
-  return {mode,syllabus:syllabus?JSON.parse(JSON.stringify(syllabus)):null,plan108:importedPlan,calendarEntries:checked};
+  const metadata={};
+  ['title','period','expected_prelims_date','rbi_grade_exam_date','source_conflicts_resolved','exam_scope','daily_hour_framework','daily_execution_framework','revision_cycle','completion_checklist','notes','practicality_rules','international_relations_coverage','current_affairs_plan','mock_phase','source_alignment'].forEach(key=>{if(raw[key]!==undefined)metadata[key]=JSON.parse(JSON.stringify(raw[key]));});
+  return {mode,syllabus:syllabus?JSON.parse(JSON.stringify(syllabus)):null,plan108:importedPlan,calendarEntries:checked,studyPlanMetadata:metadata};
 }
 async function previewAdminJsonImportFile(){
   if(!window.isAdmin){alert('Administrator access is required.');return;}
@@ -6128,7 +6161,7 @@ async function previewAdminJsonImportFile(){
   adminJsonImportDraft=null;if(apply)apply.disabled=true;
   if(!file){if(status){status.textContent='Choose a .json file first.';status.className='notice warn';}return;}
   try{
-    if(file.size>1024*1024)throw new Error('JSON file is too large. Maximum size is 1 MB.');
+    if(file.size>2*1024*1024)throw new Error('JSON file is too large. Maximum size is 2 MB.');
     if(!/\.json$/i.test(file.name)&&file.type!=='application/json')throw new Error('Choose a JSON file.');
     const raw=JSON.parse(await file.text());
     const parsed=validateAdminJsonImport(raw);
@@ -6141,6 +6174,8 @@ async function previewAdminJsonImportFile(){
       'Subjects: '+subjectCount,
       'Topics: '+topicCount,
       'Daily plan days: '+(parsed.plan108?parsed.plan108.length:'unchanged'),
+      'Plan date range: '+(parsed.plan108?parsed.plan108[0].date+' to '+parsed.plan108[parsed.plan108.length-1].date:'unchanged'),
+      'Fortune IAS PTS checkpoints: '+parsed.calendarEntries.filter(x=>x.type==='Fortune IAS PTS').length,
       'New calendar checkpoints: '+parsed.calendarEntries.length,
       'Existing student progress: preserved',
       'Existing personal Google Calendar events: untouched',
@@ -6159,8 +6194,9 @@ async function applyAdminJsonImport(){
   const status=document.getElementById('adminJsonImportStatus'),apply=document.getElementById('adminJsonImportApply');
   try{
     const parsed=adminJsonImportDraft;
+    let checklistSyncWarning='';
     const ok=await window.siteConfirmPopup(
-      'Apply this JSON to the shared master plan? '+(parsed.syllabus?(parsed.mode==='replace'?'The shared subject/topic list will be replaced.':'Subjects and topics will be merged.'):'The syllabus will remain unchanged.')+' '+(parsed.plan108?'The 108-day plan will be replaced. ':'')+parsed.calendarEntries.length+' calendar checkpoint(s) will be added. Existing student progress is preserved.',
+      'Apply this JSON to the shared master plan? '+(parsed.syllabus?(parsed.mode==='replace'?'The shared subject/topic list will be replaced.':'Subjects and topics will be merged.'):'The syllabus will remain unchanged.')+' '+(parsed.plan108?'The '+parsed.plan108.length+'-day plan will be replaced. ':'')+parsed.calendarEntries.length+' calendar checkpoint(s) will be added. Existing student progress is preserved.',
       'Confirm JSON import','Apply import','Cancel'
     );
     if(!ok)return;
@@ -6186,17 +6222,17 @@ async function applyAdminJsonImport(){
       nextDates.push(record);added.push(record);
     });
     if(nextDates.length>100)throw new Error('The shared plan supports at most 100 important calendar dates. Remove some existing dates before importing more.');
-    const data={...current,syllabus:nextSyllabus,importantDates:nextDates,...(parsed.plan108?{plan108:parsed.plan108}:{}),updatedOn:today()};
+    const data={...current,syllabus:nextSyllabus,importantDates:nextDates,...(parsed.plan108?{plan108:parsed.plan108}:{}),...(parsed.studyPlanMetadata?{studyPlanMetadata:parsed.studyPlanMetadata}:{}),updatedOn:today()};
     if(existing)await replaceRecord(existing,data);else await createRecord('masterplan',data,'adminJsonImportStatus');
     sharedMasterPlan=data;
-    if(parsed.plan108){adminPlanDraft=parsed.plan108.map(x=>({...x}));const planBox=document.getElementById('masterPlan108');if(planBox)planBox.value=format108Plan(adminPlanDraft);refreshAdminSubjectFilter();renderAdminPlanEditor();try{await gas('saveTelegramDailyPlan',adminPlanDraft);}catch(syncError){console.warn('Telegram daily plan import sync:',syncError.message);}}
+    if(parsed.plan108){adminPlanDraft=parsed.plan108.map(x=>({...x,tasks:Array.isArray(x.tasks)?x.tasks.slice():[]}));const planBox=document.getElementById('masterPlan108');if(planBox)planBox.value=format108Plan(adminPlanDraft);refreshAdminSubjectFilter();renderAdminPlanEditor();try{const mirror=await gas('saveTelegramDailyPlan',adminPlanDraft);if(!mirror||mirror.rows!==adminPlanDraft.length)throw new Error('Telegram checklist mirror returned an incomplete acknowledgement.');}catch(syncError){console.error('Telegram daily plan import sync:',syncError);checklistSyncWarning=' Telegram checklist sync failed: '+syncError.message+'. Retry by saving the master plan again.';}}
     adminSyllabusDraft=JSON.parse(JSON.stringify(nextSyllabus));
     adminSyllabusSources=JSON.parse(JSON.stringify(current.sources||{}));
     syncAdminSyllabusDraft();renderAdminSyllabusEditor();populateSyllabusSelectors();renderSyllabus();renderSubjectTracker();renderAdminImportantDates();renderCalendar();
     await refreshAll();
     scheduleGoogleCalendarAutoSync();
     clearAdminJsonImport();
-    if(status){status.textContent='JSON import saved. '+Object.keys(parsed.syllabus||{}).length+' imported subject(s); '+(parsed.plan108?'108 daily plan days updated; ':'')+added.length+' new calendar checkpoint(s) added. Student progress and existing personal calendar events were preserved.';status.className='notice ok';}
+    if(status){status.textContent='JSON import saved. '+Object.keys(parsed.syllabus||{}).length+' imported subject(s); '+(parsed.plan108?parsed.plan108.length+' daily plan days updated; ':'')+added.length+' new calendar checkpoint(s) added. Student progress and existing personal calendar events were preserved.'+checklistSyncWarning;status.className=checklistSyncWarning?'notice warn':'notice ok';}
   }catch(error){
     if(status){status.textContent=error.message||'Could not apply JSON import.';status.className='notice warn';}
     if(typeof window.siteMessagePopup==='function')window.siteMessagePopup(error.message||'Could not apply JSON import.','JSON import error');
@@ -6221,8 +6257,8 @@ async function loadMasterPlan() {
       '4 Apr – 14 Apr 2027: Final revision and CSAT sectional checkpoints',
       '15 Apr onward: Separate full-length mock phase; comprehensive tests are not part of the 108-day plan'
     ]).slice();renderAdminPhaseNotes();
-    adminPlanDraft=build108DayPlan().map(x=>({...x}));
-    if(window.isAdmin){try{await gas('saveTelegramDailyPlan',adminPlanDraft);}catch(syncError){console.warn('Telegram daily checklist plan sync:',syncError.message);}}
+    adminPlanDraft=(Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:build108DayPlan()).map(x=>({...x,tasks:Array.isArray(x.tasks)?x.tasks.slice():[]}));
+    if(window.isAdmin){try{const mirror=await gas('saveTelegramDailyPlan',adminPlanDraft);if(!mirror||mirror.rows!==adminPlanDraft.length)throw new Error('Telegram checklist mirror returned an incomplete acknowledgement.');}catch(syncError){console.error('Telegram daily checklist plan sync:',syncError.message);}}
     const planBox=document.getElementById('masterPlan108');
     if(planBox && window.isAdmin) planBox.value=format108Plan(adminPlanDraft);
     refreshAdminSubjectFilter();renderAdminPlanEditor();
@@ -6243,15 +6279,18 @@ async function saveMasterPlan() {
     if(!Object.keys(syllabus).length||Object.values(syllabus).some(a=>!Array.isArray(a)))throw new Error('Add at least one subject and ensure its topics are valid.');
     syncAdminSyllabusDraft();syncAdminPlanDraft();
     const phases=adminPhaseDraft.map(x=>x.trim()).filter(Boolean);
-    const plan108=parse108Plan(document.getElementById('masterPlan108').value);
+    const parsedPlan=parse108Plan(document.getElementById('masterPlan108').value);
+    const priorPlan=Array.isArray(sharedMasterPlan.plan108)?sharedMasterPlan.plan108:[];
+    const priorByDate=new Map(priorPlan.map(row=>[String(row.date),row]));
+    const plan108=parsedPlan.map(row=>{const prior=priorByDate.get(String(row.date));return {...row,...(prior&&Array.isArray(prior.tasks)?{tasks:prior.tasks.slice()}: {})};});
     const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
     const data={...sharedMasterPlan,syllabus,sources:JSON.parse(JSON.stringify(adminSyllabusSources||{})),phases,plan108,importantDates:Array.isArray(sharedMasterPlan.importantDates)?sharedMasterPlan.importantDates:[],updatedOn:today()};
     if(existing) await replaceRecord(existing,data);
     else await createRecord('masterplan',data,'masterPlanStatus');
     sharedMasterPlan=data;
-    let checklistSync='';
-    try{await gas('saveTelegramDailyPlan',plan108);}catch(syncError){checklistSync=' The Telegram daily checklist plan could not be refreshed: '+syncError.message;}
-    const el=document.getElementById('masterPlanStatus');el.textContent='Shared syllabus and 108-day plan saved for both students. Historical progress has been preserved.'+checklistSync;el.className=checklistSync?'notice warn':'notice ok';
+    let checklistSync='',checklistSyncFailed=false;
+    try{const mirror=await gas('saveTelegramDailyPlan',plan108);if(!mirror||mirror.rows!==plan108.length)throw new Error('Telegram checklist mirror returned an incomplete acknowledgement.');checklistSync=' Telegram checklist synced for '+mirror.rows+' days.';}catch(syncError){checklistSyncFailed=true;checklistSync=' The Telegram daily checklist plan could not be refreshed: '+syncError.message;}
+    const el=document.getElementById('masterPlanStatus');el.textContent='Shared syllabus and '+plan108.length+'-day plan saved for both students. Historical progress has been preserved.'+checklistSync;el.className=checklistSyncFailed?'notice warn':'notice ok';
     await refreshAll();
     scheduleGoogleCalendarAutoSync();
   } catch(e) { const el=document.getElementById('masterPlanStatus');el.textContent=e.message;el.className='notice warn'; }
@@ -6405,26 +6444,26 @@ function parse108Plan(text) {
     if(p.length<5) throw new Error('Each plan row needs: day | date | phase | subject | focus | checkpoint (optional).');
     return {day:Number(p[0]),date:p[1],phase:p[2],subject:p[3],focus:p[4],checkpoint:p[5]||''};
   });
-  if(rows.length!==108) throw new Error('The 108-day plan must contain exactly 108 rows. Found '+rows.length+'.');
+  if(!rows.length||rows.length>366) throw new Error('The plan must contain between 1 and 366 rows. Found '+rows.length+'.');
   rows.forEach((r,i)=>{
-    if(r.day!==i+1) throw new Error('Plan rows must be in order from Day 1 to Day 108.');
-    if(r.date!==isoAddDays(PRELIMS_START,i)) throw new Error('Dates are fixed: Day '+(i+1)+' must be '+isoAddDays(PRELIMS_START,i)+'.');
+    if(r.day!==i+1) throw new Error('Plan rows must be in consecutive order from Day 1.');
+    if(r.date!==isoAddDays(rows[0].date,i)) throw new Error('Dates must be consecutive: Day '+(i+1)+' must be '+isoAddDays(rows[0].date,i)+'.');
     if(!r.phase||!r.subject||!r.focus) throw new Error('Every day needs a phase, subject and focus.');
   });
   return rows;
 }
 function build108DayPlan() {
   const saved=sharedMasterPlan.plan108;
-  return Array.isArray(saved)&&saved.length===108?saved:makeDefault108Plan();
+  return Array.isArray(saved)&&saved.length>=1&&saved.length<=366?saved:makeDefault108Plan();
 }
 function render108DayPlan() {
   const plan=build108DayPlan();
   const done=allRecords.filter(r=>r.recordType==='syllabus'&&r.data&&mine(r)&&isSyllabusStatusComplete(r.data.status)).length;
   const total=Object.values(sharedMasterPlan.syllabus||DEFAULT_SYLLABUS).reduce((n,a)=>n+a.length,0);
   const k=document.getElementById('plan108Summary'); if(!k)return;
-  k.innerHTML=`<div class="stat"><span>Total plan days</span><strong>108</strong></div><div class="stat"><span>Coverage and sectional checkpoints</span><strong>${plan.filter(x=>x.phase==='First coverage'||x.phase==='CSAT preparation').length} days</strong></div><div class="stat"><span>Revision / consolidation</span><strong>${plan.filter(x=>/Revision|Final consolidation/.test(x.phase)).length} days</strong></div><div class="stat"><span>Topics completed (logged)</span><strong>${done}/${total}</strong></div>`;
+  k.innerHTML=`<div class="stat"><span>Total plan days</span><strong>${plan.length}</strong></div><div class="stat"><span>Coverage and sectional checkpoints</span><strong>${plan.filter(x=>x.phase==='First coverage'||x.phase==='CSAT preparation').length} days</strong></div><div class="stat"><span>Revision / consolidation</span><strong>${plan.filter(x=>/Revision|Final consolidation/.test(x.phase)).length} days</strong></div><div class="stat"><span>Topics completed (logged)</span><strong>${done}/${total}</strong></div>`;
   const phases=document.getElementById('plan108Phases');
-  phases.innerHTML='<div class="phase"><b>28 Dec 2026–21 Mar 2027</b><div class="muted">First coverage is paced around the relevant PTS sectional checkpoints, with extra days after checkpoints where subjects need more depth. PTS ART tests are not used as schedule anchors.</div></div><div class="phase"><b>22 Mar–14 Apr 2027</b><div class="muted">Finish remaining coverage, independent Art & Culture allocation, integrated revision and the two CSAT sectional checkpoints. PTS comprehensive GS tests are not included.</div></div>';
+  phases.innerHTML='<div class="phase"><b>'+esc(plan[0]?.date||'')+' – '+esc(plan[plan.length-1]?.date||'')+'</b><div class="muted">Imported shared study plan: '+plan.length+' consecutive days. Day-level topics, tasks and test checkpoints are shown below.</div></div>';
   const tbody=document.getElementById('plan108Rows'); tbody.innerHTML='';
   plan.forEach(item=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${item.day}</td><td>${shortDate(item.date)}</td><td>${esc(item.phase)}</td><td>${esc(item.subject)}</td><td>${esc(item.focus)}</td>`;tbody.appendChild(tr);});
   const sh=document.getElementById('plan108Subjects'); sh.innerHTML='';
@@ -7196,7 +7235,7 @@ function renderDashboard() {
   const countdownProgress=document.getElementById('dashboardCountdownProgress');if(countdownProgress)countdownProgress.style.width=(elapsed/108*100).toFixed(1)+'%';
   document.querySelectorAll('.dash-phase-item').forEach(item=>{const range=item.querySelector('.dash-phase-meta')?.firstChild?.textContent||'';const dates=range.match(/(\d{1,2})\s+([A-Z]{3})\s+(\d{4})\s*[–-]\s*(\d{1,2})\s+([A-Z]{3})\s+(\d{4})/i);if(!dates)return;const months={JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};const from=new Date(Date.UTC(+dates[3],months[dates[2].toUpperCase()],+dates[1])).toISOString().slice(0,10);const to=new Date(Date.UTC(+dates[6],months[dates[5].toUpperCase()],+dates[4])).toISOString().slice(0,10);const tag=item.querySelector('.dash-phase-tag');if(tag){tag.classList.toggle('current',today()>=from&&today()<=to);}});
   const practiceDays=new Set(myRows('csat').filter(r=>mine(r)&&Number(r.data.minutes||0)>=30).map(r=>r.data.date)).size;
-  const csatAdherence=document.getElementById('csatAdherence');if(csatAdherence)csatAdherence.textContent=`30-minute practice logged on ${practiceDays} day(s). 108-day study-and-revision phase elapsed: ${elapsed}/108.`;
+  const csatAdherence=document.getElementById('csatAdherence');if(csatAdherence)csatAdherence.textContent=`30-minute practice logged on ${practiceDays} day(s). study-plan phase elapsed: ${elapsed}/${build108DayPlan().length}.`;
   renderGroupComparison('compareRows',GROUP_COMPARISON_METRICS);
   const reminderHost=document.getElementById('dashboardReminders'); if(reminderHost)reminderHost.innerHTML='';
   const reminders=allRecords.filter(r=>mine(r)&&r.data&&((r.recordType==='revision'&&!r.data.completed&&r.data.dueDate<=today())||(r.recordType==='error'&&!r.data.resolved&&r.data.revisit&&r.data.revisit<=today())));
@@ -7210,7 +7249,7 @@ function renderDashboard() {
 function subjectTrackerTopics(subject){
  const syllabus=sharedMasterPlan.syllabus||DEFAULT_SYLLABUS;
  const topics=[...(syllabus[subject]||[])];
- build108DayPlan().filter(x=>x.subject===subject).forEach(x=>{if(x.focus&&!topics.some(t=>t.toLowerCase()===x.focus.toLowerCase()))topics.push(x.focus);});
+ build108DayPlan().filter(x=>x.subject===subject).forEach(x=>{const topic=String(x.trackerTopic||x.focus||'').trim();if(topic&&!topics.some(t=>t.toLowerCase()===topic.toLowerCase()))topics.push(topic);});
  return topics;
 }
 function subjectTrackerSubjects(){
@@ -7230,7 +7269,7 @@ function renderSubjectTracker(){
  if(!subject){subj.textContent='No subjects available';body.innerHTML='<tr><td colspan="11">No subjects are available in the syllabus or 108-day plan.</td></tr>';return;}
  subj.textContent=subject;
  const planDays=build108DayPlan().filter(x=>x.subject===subject).length;const topics=subjectTrackerTopics(subject);
- document.getElementById('subjectTrackerFocus').textContent='All chapters and additional focus topics assigned to this subject in the 108-day plan.';
+ document.getElementById('subjectTrackerFocus').textContent='Syllabus topics plus imported master-plan topics and their subtopic details for this subject.';
  document.getElementById('subjectTrackerTopicCount').textContent=topics.length+' topics';document.getElementById('subjectTrackerPlanDays').textContent=planDays+' plan days';
  const fields=['classDone','testDone','rev1','rev2','rev3','rev4','notesDone'];let done=0,tests=0,pending=0;body.innerHTML='';
  topics.forEach((topic,i)=>{
@@ -7831,6 +7870,21 @@ document.addEventListener('input',event=>{if(event.target?.matches('.csat-sectio
 let MRI_EDIT_RECORD_ID=null;
 let MRI_EDIT_ORIGINAL_TEST_CODE=null;
 let MRI_SAVE_IN_PROGRESS=false;
+// Keep the same idempotency key for an identical MRI payload across retries and page refreshes.
+// Only the opaque key is stored; no MRI answers or reflections are written to browser storage.
+async function mriGetIdempotencyKey(data){
+ const payload=JSON.stringify(data);
+ let digest='';
+ try{
+  if(globalThis.crypto?.subtle){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));digest=[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+ }catch(_){}
+ if(!digest){let h1=0x811c9dc5,h2=0x9e3779b9;for(let i=0;i<payload.length;i++){const c=payload.charCodeAt(i);h1=Math.imul(h1^c,0x01000193);h2=Math.imul(h2^c,0x85ebca6b);}digest=(h1>>>0).toString(16)+(h2>>>0).toString(16);}
+ const storageKey='upsc:mri:idempotency:'+digest;
+ let key='';try{key=sessionStorage.getItem(storageKey)||'';}catch(_){}
+ if(!key){key=globalThis.crypto?.randomUUID?crypto.randomUUID():`${Date.now().toString(16)}-${Math.random().toString(16).slice(2,10)}-4${Math.random().toString(16).slice(2,5)}-a${Math.random().toString(16).slice(2,5)}-${Math.random().toString(16).slice(2,14)}`;try{sessionStorage.setItem(storageKey,key);}catch(_){}}
+ return {key,storageKey};
+}
+function mriClearIdempotencyKey(storageKey){try{if(storageKey)sessionStorage.removeItem(storageKey);}catch(_){}}
 async function saveMRI(){
  if(MRI_SAVE_IN_PROGRESS)return;
  MRI_SAVE_IN_PROGRESS=true;
@@ -7848,7 +7902,9 @@ async function saveMRI(){
  }
 }
 async function saveMRIInternal(){
- const attempted=Number(document.getElementById('mriAttempted').value)||0,correct=Number(document.getElementById('mriCorrect').value)||0;
+ const attemptedRaw=document.getElementById('mriAttempted').value.trim(),correctRaw=document.getElementById('mriCorrect').value.trim();
+ const attempted=attemptedRaw===''?0:Number(attemptedRaw),correct=correctRaw===''?0:Number(correctRaw);
+ if(!Number.isInteger(attempted)||!Number.isInteger(correct))throw new Error('Attempted and correct question counts must be whole numbers. Decimal values are not allowed.');
  if(correct>attempted)throw new Error('Correct cannot exceed attempted.');
  const paperIsCsat=document.getElementById('mriPaper').value==='CSAT',maxAttempted=paperIsCsat?80:100;
  if(attempted>maxAttempted||correct>maxAttempted||attempted<0||correct<0)throw new Error(`Attempted and correct must be between 0 and ${maxAttempted} for this paper.`);
@@ -7874,13 +7930,16 @@ async function saveMRIInternal(){
   if(!reconciliation.valid)throw new Error(reconciliation.message);
  }
  if(mappedTotal!==wrong||mappedQuestions.size!==wrong||duplicateQuestions.size){
-  const detail=mappedQuestions.size!==mappedTotal?` (${duplicateQuestions.size} question number(s) mapped under more than one reason)`:'';
-  throw new Error(`Questions were not properly mapped in Root Cause Analysis. Incorrect answers: ${wrong}; uniquely mapped questions: ${mappedQuestions.size}; total RCA entries: ${mappedTotal}${detail}. Please map each incorrect question exactly once before saving.`);
+  const duplicateList=[...duplicateQuestions].sort((a,b)=>a-b);
+  const detail=duplicateList.length?` Duplicate question numbers: ${duplicateList.slice(0,20).join(', ')}${duplicateList.length>20?'…':''}.`:'';
+  throw new Error(`Root Cause Analysis is incomplete or contains duplicate mappings. Incorrect answers to map: ${wrong}; unique question numbers mapped: ${mappedQuestions.size}; total entries: ${mappedTotal}.${detail} Map every incorrect question exactly once before saving.`);
  }
  const rca=rcaReasons.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:mriCountQuestionNumbers(v('mriRcaQ'+i))}));
  const csatRoundData={round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}},gsRoundData={round1:{time:v('mriGsR1Time'),accuracy:v('mriGsR1Acc')},round2:{time:v('mriGsR2Time'),accuracy:v('mriGsR2Acc')},round3:{time:v('mriGsR3Time'),accuracy:v('mriGsR3Acc')}};
  const data={testCode:(MRI_EDIT_RECORD_ID&&MRI_EDIT_ORIGINAL_TEST_CODE)?MRI_EDIT_ORIGINAL_TEST_CODE:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',totalQuestions:maxAttempted,attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:{attempted:csatSections[0]?.attempted||0,correct:csatSections[0]?.correct||0},logicalReasoning:{attempted:csatSections[1]?.attempted||0,correct:csatSections[1]?.correct||0},quantitativeAptitude:{attempted:csatSections[2]?.attempted||0,correct:csatSections[2]?.correct||0},totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
- if(!data.date||!data.testName)throw new Error('Test date and name are required.');
+ data.testName=String(data.testName||'').trim();
+ if(!data.testName)throw new Error('Test name/code cannot be blank.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date)||Number.isNaN(Date.parse(data.date+'T00:00:00Z'))||new Date(data.date+'T00:00:00Z').toISOString().slice(0,10)!==data.date)throw new Error('Enter a valid test date.');
  if(MRI_EDIT_RECORD_ID){
   const editingId=String(MRI_EDIT_RECORD_ID);
   const row=myRows('mri').find(x=>String(x.recordId)===editingId&&mine(x));
@@ -7919,9 +7978,11 @@ async function saveMRIInternal(){
  }else{
   // Treat the server's saved record ID as the commit acknowledgement. Do not
   // report success merely because the button was clicked or the request started.
+  const idempotency=await mriGetIdempotencyKey(data);
   const encrypted=await encryptPayload(data);
-  const created=await gas('saveRecord',{recordType:'mri',...encrypted});
+  const created=await gas('saveRecord',{recordType:'mri',idempotencyKey:idempotency.key,...encrypted});
   if(!created||created.ok!==true||!created.recordId)throw new Error('The server did not confirm that this MRI evaluation was saved.');
+  mriClearIdempotencyKey(idempotency.storageKey);
   try{
    const refreshed=await refreshAll({throwOnError:true});
    if(!refreshed||refreshed.ok!==true)throw new Error('The records refresh did not complete.');
@@ -8934,5 +8995,6 @@ body.is-authenticated #workspace .dashboard-reference .ref-card h3 {margin-top:0
 })();
 </script>
 
+<script src="/assets/js/study-plan-pdf.js?v=292" defer></script>
 </body>
 </html>

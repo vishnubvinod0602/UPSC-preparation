@@ -1826,27 +1826,41 @@ function googleCalendarSync_(user,args) {
 
 function telegramDailyPlanSheet_() {
   const ss=getDatabase();let sheet=ss.getSheetByName(TELEGRAM_DAILY_PLAN_SHEET);
-  if(!sheet){sheet=ss.insertSheet(TELEGRAM_DAILY_PLAN_SHEET);sheet.appendRow(["Day","Date","Phase","Subject","Focus","Checkpoint","UpdatedAt"]);}
-  if(sheet.getLastRow()===0)sheet.appendRow(["Day","Date","Phase","Subject","Focus","Checkpoint","UpdatedAt"]);
+  const headers=["Day","Date","Phase","Subject","Focus","Checkpoint","UpdatedAt","TaskListJson"];
+  if(!sheet){sheet=ss.insertSheet(TELEGRAM_DAILY_PLAN_SHEET);sheet.appendRow(headers);sheet.setFrozenRows(1);}
+  if(sheet.getLastRow()===0)sheet.appendRow(headers);
+  // Upgrade legacy mirrors in place; retain every existing row and student completion.
+  if(sheet.getLastColumn()<8)sheet.getRange(1,8).setValue("TaskListJson");
   return sheet;
+}
+function telegramChecklistTaskId_(label) {
+  const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(label||""),Utilities.Charset.UTF_8);
+  return "t_"+bytes.slice(0,8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
 function saveTelegramDailyPlan_(user,args) {
   requireAdmin_(user);
   const rows=Array.isArray(args[0])?args[0]:[];
-  if(rows.length!==108)throw new Error("Telegram checklist mirror requires exactly the existing 108 plan rows.");
-  const start=new Date(Date.UTC(2026,11,28));
+  if(!rows.length||rows.length>366)throw new Error("Telegram checklist mirror requires between 1 and 366 consecutive plan rows.");
+  const firstDate=String(rows[0]&&rows[0].date||"");
+  if(!isRealIsoDate_(firstDate))throw new Error("The first Telegram checklist date must be a valid YYYY-MM-DD date.");
+  const start=new Date(firstDate+"T00:00:00Z");
   const clean=rows.map((r,i)=>{
     const day=Number(r&&r.day),date=String(r&&r.date||""),expected=new Date(start.getTime()+i*86400000).toISOString().slice(0,10);
-    if(day!==i+1||date!==expected)throw new Error("Telegram checklist mirror must preserve the existing 108-day sequence and dates.");
-    const phase=String(r.phase||"").trim().slice(0,100),subject=String(r.subject||"").trim().slice(0,120),focus=String(r.focus||"").trim().slice(0,250),checkpoint=String(r.checkpoint||"").trim().slice(0,180);
-    if(!phase||!subject||!focus)throw new Error("Each mirrored checklist day needs phase, subject and focus.");
-    return [day,date,phase,subject,focus,checkpoint,new Date()];
+    if(day!==i+1||date!==expected)throw new Error("Telegram checklist mirror must preserve the consecutive Day 1–Day "+rows.length+" sequence. Expected "+expected+" for Day "+(i+1)+".");
+    const phase=String(r.phase||"").trim().slice(0,100),subject=String(r.subject||"").trim().slice(0,120),focus=String(r.focus||"").trim().slice(0,1200),checkpoint=String(r.checkpoint||"").trim().slice(0,180);
+    let tasks=Array.isArray(r.tasks)?r.tasks:Array.isArray(r.subtopics_and_tasks)?r.subtopics_and_tasks:[];
+    tasks=tasks.map(x=>String(x||"").trim()).filter(Boolean);
+    if(tasks.length>30||tasks.some(x=>x.length>1200))throw new Error("Day "+day+" may contain at most 30 checklist tasks, each no longer than 1,200 characters.");
+    if(!tasks.length)tasks=[subject,focus].filter(Boolean);
+    if(!phase||!subject||!focus||!tasks.length)throw new Error("Each mirrored checklist day needs phase, subject, focus and at least one task.");
+    return [day,date,phase,subject,focus,checkpoint,new Date(),JSON.stringify(tasks)];
   });
-  const sheet=telegramDailyPlanSheet_();
-  if(sheet.getLastRow()>1)sheet.getRange(2,1,sheet.getLastRow()-1,7).clearContent();
+  const sheet=telegramDailyPlanSheet_(),last=sheet.getLastRow();
+  if(last>1)sheet.getRange(2,1,last-1,8).clearContent();
   sheet.getRange(2,2,clean.length,1).setNumberFormat("@");
-  sheet.getRange(2,1,clean.length,7).setValues(clean);
-  return {ok:true,rows:clean.length,message:"Daily Telegram checklist mirror updated without changing the master plan."};
+  sheet.getRange(2,1,clean.length,8).setValues(clean);
+  SpreadsheetApp.flush();
+  return {ok:true,rows:clean.length,taskDays:clean.length,message:"Telegram daily checklist automatically refreshed from the published "+clean.length+"-day master plan. Existing student completion history was preserved."};
 }
 function isRealIsoDate_(value) {
   const text=String(value||"");
@@ -1857,7 +1871,7 @@ function isRealIsoDate_(value) {
 }
 function telegramChecklistTaskCount_(date) {
   const plan=getTelegramDailyPlan_([date]).item;
-  return plan&&String(plan.checkpoint||"").trim()?7:6;
+  return plan&&Array.isArray(plan.tasks)&&plan.tasks.length?plan.tasks.length:(plan&&String(plan.checkpoint||"").trim()?7:6);
 }
 function telegramPlanDate_(value, timezone) {
   if(value instanceof Date && Number.isFinite(value.getTime())) {
@@ -1871,11 +1885,15 @@ function getTelegramDailyPlan_(args) {
   if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
   const ss=getDatabase(),sheet=ss.getSheetByName(TELEGRAM_DAILY_PLAN_SHEET);
   if(!sheet||sheet.getLastRow()<2)return {ok:true,item:null};
-  const rows=sheet.getRange(2,1,sheet.getLastRow()-1,6).getValues();
+  const rows=sheet.getRange(2,1,sheet.getLastRow()-1,Math.max(8,sheet.getLastColumn())).getValues();
   const timezone=ss.getSpreadsheetTimeZone();
   const found=rows.find(r=>telegramPlanDate_(r[1],timezone)===date);
   if(!found)return {ok:true,item:null};
   const item={day:Number(found[0]),date:telegramPlanDate_(found[1],timezone),phase:String(found[2]||"").trim(),subject:String(found[3]||"").trim(),focus:String(found[4]||"").trim(),checkpoint:String(found[5]||"").trim()};
+  let tasks=[];try{tasks=JSON.parse(String(found[7]||"[]"));}catch(_){tasks=[];}
+  if(!Array.isArray(tasks))tasks=[];
+  item.tasks=tasks.map(x=>String(x||"").trim()).filter(Boolean).slice(0,30);
+  item.taskIds=item.tasks.map((label,index)=>telegramChecklistTaskId_(label+"|"+index));
   // A dated but blank/incomplete row is not a published study plan.
   if(!(item.day>0&&item.subject&&item.focus))return {ok:true,item:null};
   return {ok:true,item};
@@ -1944,7 +1962,9 @@ function getTelegramChecklistHistory_(user,args) {
 function toggleTelegramChecklist_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const date=String(args[0]||""),taskId=String(args[1]||"");
-  if(!isRealIsoDate_(date)||!/^[0-6]$/.test(taskId)||Number(taskId)>=telegramChecklistTaskCount_(date))throw new Error("Invalid checklist item.");
+  const plan=getTelegramDailyPlan_([date]).item,allowedIds=plan&&Array.isArray(plan.taskIds)&&plan.taskIds.length?plan.taskIds:null;
+  const validTask=allowedIds?allowedIds.includes(taskId):(/^[0-6]$/.test(taskId)&&Number(taskId)<telegramChecklistTaskCount_(date));
+  if(!isRealIsoDate_(date)||!validTask)throw new Error("Invalid checklist item. Refresh the Telegram Mini App to load the current daily plan.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const sh=telegramChecklistSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,5).getValues():[];

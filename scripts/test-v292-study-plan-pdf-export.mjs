@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html = fs.readFileSync('public/index.html','utf8');
+const js = fs.readFileSync('public/assets/js/study-plan-pdf.js','utf8');
+const sw = fs.readFileSync('public/sw.js','utf8');
+assert.match(html,/onclick="exportStudyPlanPdf\(\)"/);
+assert.match(html,/\/assets\/js\/study-plan-pdf\.js\?v=292/);
+assert.match(html,/\/assets\/css\/study-plan-pdf\.css\?v=292/);
+assert.match(js,/window\.sharedMasterPlan/);
+assert.match(js,/window\.print\(\)/);
+assert.match(js,/Save as PDF/);
+assert.match(js,/escapeHtml|function esc/);
+assert.match(js,/day\.tasks|d\.tasks/);
+assert.match(sw,/upsc-studio-shell-v292/);
+assert.match(sw,/\/assets\//);
+console.log('v292 study plan PDF export checks passed.');

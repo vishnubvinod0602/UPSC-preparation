@@ -1,0 +1,21 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const root=new URL('../',import.meta.url).pathname;
+const site=fs.readFileSync(root+'public/index.html','utf8');
+const backend=fs.readFileSync(root+'backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const api=fs.readFileSync(root+'netlify/functions/api.mjs','utf8');
+assert.match(site,/day\.subtopics,day\.second_gs,day\.csat,day\.current_affairs,day\.mcq_target,day\.recall,day\.buffer/,'compact timetable fields must be normalized into checklist tasks');
+assert.match(site,/String\(day\.subject\|\|subjectFor\(main\)\)/,'explicit daily subject must be retained');
+assert.match(site,/raw\.fortune_ias_pts_calendar/,'new PTS calendar key must be supported');
+assert.match(site,/title:String\(item\.test\)\.trim\(\)\+' — '\+String\(item\.scope\)\.trim\(\)/,'PTS calendar test and scope must be imported');
+assert.match(site,/daily_hour_framework/,'new timetable framework metadata must be retained');
+assert.match(site,/sharedMasterPlan\.plan108/,'admin load must preserve the imported plan');
+assert.match(backend,/rows\.length>366/,'Apps Script must retain support for up to 366 checklist days');
+assert.match(api,/rows\.length > 366/,'Netlify API must retain support for up to 366 checklist days');
+// Schema-level fixture representing the user's compact 144-day timetable shape.
+const start=new Date('2026-12-28T00:00:00Z');
+const fixture=Array.from({length:144},(_,i)=>({day:i+1,date:new Date(start.getTime()+i*86400000).toISOString().slice(0,10),weekday:'Monday',day_type:'Study',subject:'Indian Economy',main_topic:'Economy topic '+(i+1),subtopics:'Detailed subtopics',second_gs:'Second GS block',csat:'CSAT practice',current_affairs:'Current affairs',mcq_target:'30 MCQs',recall:'Active recall',buffer:'Buffer'}));
+assert.equal(fixture.length,144);assert.equal(fixture.at(-1).date,'2027-05-20');
+const pts=[{date:'2027-01-10',test:'PTS 11',scope:'Polity + July CA'}];
+assert.equal(pts.length,1);assert.ok(pts[0].test&&pts[0].scope);
+console.log('v290 compact timetable JSON import regression tests passed.');

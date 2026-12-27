@@ -11,6 +11,6 @@ assert.match(edit,/Your MRI evaluation was saved successfully\./,'Confirmed upda
 assert.match(edit,/Your MRI evaluation has been submitted and saved successfully\./,'New MRI submission must show a success popup');
 assert.match(edit,/updateResult\.ok!==true\|\|updateResult\.updated!==true/,'Update popup must be gated by server confirmation');
 assert.match(edit,/created\.ok!==true\|\|!created\.recordId/,'New submission popup must be gated by a server-issued record ID');
-assert.match(edit,/await gas\('saveRecord',\{recordType:'mri',\.\.\.encrypted\}\)/,'MRI submission must call the save endpoint directly and inspect its response');
+assert.match(edit,/await gas\('saveRecord',\{recordType:'mri',idempotencyKey:idempotency\.key,\.\.\.encrypted\}\)/,'MRI submission must call the save endpoint directly and inspect its response');
 assert.match(edit,/if\(typeof window\.siteMessagePopup==='function'\)window\.siteMessagePopup\('Your MRI evaluation has been submitted and saved successfully\.'/,'New MRI success popup must be invoked after server acknowledgement');
 console.log('MRI update/submission success-popup, server-acknowledgement and duplicate-click regression checks passed.');

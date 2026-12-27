@@ -1,0 +1,9 @@
+/* Print rules for the on-screen study plan. */
+@media print {
+  body * { visibility: hidden !important; }
+  #tab-plan108, #tab-plan108 * { visibility: visible !important; }
+  #tab-plan108 { position: absolute !important; inset: 0 !important; width: 100% !important; }
+  #tab-plan108 .actions, #tab-plan108 button { display: none !important; }
+  #tab-plan108 table { width: 100%; border-collapse: collapse; }
+  #tab-plan108 th, #tab-plan108 td { border: 1px solid #aaa; padding: 5px; }
+}
