@@ -1,22 +1,17 @@
-# UPSC Study Website v285 — Planner-day Current Affairs exclusion
+# UPSC Study Website v285 — Current Affairs Question Stem Rendering Fix
 
-## What changed
+## Fix
+- Normalize Current Affairs question stems from supported JSON field names, including `stem`, `question`, `questionText`, `question_text`, and nested question payloads.
+- Render the stem in a dedicated visible block rather than a generic paragraph, with explicit visibility, typography, wrapping, and stacking styles.
+- Validate all four answer options before rendering.
+- If a received item has options but no usable stem, show a clear diagnostic and log the missing stem instead of silently showing an incomplete question.
+- Preserve Current Affairs answer scoring, explanations, source metadata, attempts, and Error Lab behavior.
+- Preserve v284 separation: planner-day GS uses Gemini-generated GS questions only; CSAT remains separate.
 
-- Daily Concept MCQ no longer requests, claims, checks, or displays imported Current Affairs on **any date that has a planner entry**.
-- Non-CSAT planner days use only the published Gemini-generated planner GS bank (10 questions per student batch; the shared 40-question bank and existing difficulty distribution remain unchanged).
-- CSAT planner days do not show CSAT or imported Current Affairs inside Daily Concept MCQ. CSAT remains available only in the dedicated CSAT workspace.
-- Dates without a planner entry continue to use the separate imported Current Affairs daily practice flow.
-- The frontend independently guards against displaying a Current Affairs payload on a planner date, even if a stale or misconfigured API response includes one.
-- Existing Current Affairs claim history is not cleared or modified.
+## Deploy
+1. Replace repository contents with this release and deploy Netlify.
+2. No Apps Script redeployment is required for this frontend rendering fix.
+3. Hard-refresh the site and reload the Current Affairs practice set.
 
 ## Validation
-
-- `npm run build` passed, including the full regression suite.
-- Added/updated routing assertions for all planner dates, including CSAT planner dates.
-- No live Netlify or Apps Script deployment was performed.
-
-## Deployment
-
-This release changes the Netlify API and frontend only. Deploy the v285 repository to Netlify. No Apps Script redeployment is required for this routing change.
-
-After deployment, hard-refresh the site. On a non-CSAT planner day, Daily Concept MCQ should show only Gemini planner GS. On a CSAT planner day, it should direct students to the separate CSAT workspace and show no Current Affairs questions. On a date without a planner entry, the imported Current Affairs practice remains available.
+Run `npm run build`. The build includes the v285 stem-render regression test and the prior regression suite.

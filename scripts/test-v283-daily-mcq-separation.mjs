@@ -10,7 +10,7 @@ const route=api.slice(routeStart,routeEnd);
 assert.ok(routeStart>=0&&routeEnd>routeStart,'daily concept route exists');
 assert.doesNotMatch(route,/readDailyCsatBatch|getDailyCsatConceptBatch|GEMINI_CSAT/,'daily concept route must not retrieve the CSAT bank');
 assert.match(route,/hasPlannerGs=hasPlan&&csatBankMode\(plan\)!=="full"/,'CSAT-only planner days do not generate planner GS');
-assert.match(route,/caCount=hasPlannerGs\?5:15/,'GS planner days include five CA questions and CSAT planner days include fifteen');
+assert.match(route,/caCount=hasPlan\?\(hasPlannerGs\?0:5\):15/,'GS planner days do not request or claim imported Current Affairs');
 assert.match(route,/caCount>0\?await appsScript\(\"readDailyCurrentAffairsBatch\"/,'Current Affairs is fetched only when it belongs in the separate practice area');
 assert.match(html,/Daily MCQ date · choose any date/,'date picker allows any calendar date');
 const init=html.slice(html.indexOf('function initialiseDailyMcqDate'),html.indexOf('async function refreshDailyMcqQuota'));

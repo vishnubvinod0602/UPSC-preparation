@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+assert.match(html,/function dailyCaReadQuestionField_\(/);
+assert.match(html,/function dailyCaNormaliseQuestion_\(/);
+assert.match(html,/\['stem','question','questionText','question_text'/);
+assert.match(html,/daily-ca-question-stem/,'Question stems render in a dedicated visible element');
+assert.match(html,/missingStem>=0/,'Missing stems are reported instead of silently rendering options only');
+assert.match(html,/q\.options\.length!==4/,'Incomplete options are rejected before rendering');
+assert.match(html,/role="heading" aria-level="4"/);
+console.log('v285 Current Affairs stem normalization and visible-stem safeguards passed.');

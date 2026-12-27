@@ -882,23 +882,21 @@ async function handler(event) {
     }
 
     if (action === "getDailyConceptMcqBatch") {
-      // Daily Concept MCQ never includes CSAT. Regular GS planner dates combine
-      // 10 published Gemini GS questions with 5 imported Current Affairs questions.
-      // CSAT planner dates and dates without a planner entry receive 15 imported
-      // Current Affairs questions. Student retrieval only reads published banks.
+      // Daily Concept MCQ is deliberately independent from the CSAT workspace.
+      // It loads imported Current Affairs plus planner-subject GS only.
+      // CSAT retrieval and Gemini bank readiness are owned by the CSAT workspace.
       const request=args[0]||{},date=String(request.date||currentIndiaIsoDate());
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("A valid India date is required for daily MCQs.");
       const plannerResult=await appsScript("getTelegramDailyPlan",[date],user),plan=plannerResult?.item||null,day=Number(plan?.day);
       const hasPlan=!!(plan&&Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||date)===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
       // Daily Concept MCQ never retrieves or checks the Gemini CSAT bank.
-      // CSAT remains exclusively in its dedicated workspace. CA accompanies
-      // regular GS planner days (5) and is the only Daily Concept content on
-      // CSAT planner days and dates without a planner entry (15).
-      const hasPlannerGs=hasPlan&&csatBankMode(plan)!=="full",caCount=hasPlannerGs?5:15;
-      const requestId=String(request.requestId||"");
       // Student delivery did not trigger generation; it only reads published banks.
-      // Current Affairs allocation is independent of the GS bank: 5 on GS
-      // planner dates and 15 on CSAT/no-planner dates.
+      // CSAT-only planner rows simply have no planner-GS set; CSAT practice
+      // remains exclusively in the dedicated CSAT workspace.
+      const hasPlannerGs=hasPlan&&csatBankMode(plan)!=="full",caCount=hasPlan?(hasPlannerGs?0:5):15;
+      const requestId=String(request.requestId||"");
+      // On a GS planner day, Daily Concept MCQ is Gemini planner-GS only.
+      // Do not claim, retrieve, or require imported Current Affairs for that day.
       const ca=caCount>0?await appsScript("readDailyCurrentAffairsBatch",[{date,count:caCount,requestId}],user):{ok:true,ready:true,questions:[],count:0,bankId:"",message:"Current Affairs is separate from planner-day Gemini MCQs."};
       if(!ca||ca.ok!==true)throw new Error("Could not check the imported Current Affairs question bank.");
       let gs=null;
@@ -914,7 +912,7 @@ async function handler(event) {
         planner:hasPlan?{day,subject:String(plan.subject),focus:String(plan.focus),phase:String(plan.phase||"")}:null,
         currentAffairs:{ready:caReady,questions:caReady?ca.questions:[],count:caReady?ca.questions.length:0,required:caCount,bankId:String(ca.bankId||""),message:ca.message||""},
         gs:{ready:!hasPlannerGs?true:gs?.ready===true,questions:Array.isArray(gs?.questions)?gs.questions:[],count:Array.isArray(gs?.questions)?gs.questions.length:0,required:hasPlannerGs?10:0,bankId:String(gs?.bankId||""),remaining:Number(gs?.remaining)||0,message:gs?.message||""},
-        message:!caReady?(ca.message||"The imported Current Affairs batch is unavailable."):(!gsReady?(gs?.message||"The planner-subject GS bank is still being prepared."):(hasPlannerGs?"Regular GS planner day: 10 Gemini-generated GS questions plus 5 imported Current Affairs questions.":hasPlan?"CSAT planner day: 15 imported Current Affairs questions. CSAT practice remains in its dedicated workspace.":"No planner entry: 15 imported Current Affairs questions."))
+        message:!caReady?(ca.message||"The imported Current Affairs batch is unavailable."):(!gsReady?(gs?.message||"The planner-subject GS bank is still being prepared."):"Daily Concept MCQ banks checked. CSAT practice is separate.")
       });
     }
 

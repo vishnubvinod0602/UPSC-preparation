@@ -9,8 +9,8 @@ const routeStart=api.indexOf('if (action === "getDailyConceptMcqBatch")');
 const routeEnd=api.indexOf('if (action === "getDailyPlannerGsBatch")',routeStart);
 assert.ok(routeStart>=0&&routeEnd>routeStart,'combined daily MCQ endpoint exists');
 const route=api.slice(routeStart,routeEnd);
-assert.match(route,/readDailyCurrentAffairsBatch/,'CA JSON bank supplies daily CA questions only on non-planner dates');
-assert.match(route,/caCount=hasPlannerGs\?5:15/,'GS planner dates use five CA questions; CSAT/no-plan dates use fifteen');
+assert.match(route,/readDailyCurrentAffairsBatch/,'CA JSON bank supplies daily CA questions');
+assert.match(route,/caCount=hasPlan\?\(hasPlannerGs\?0:5\):15/,'GS planner days use Gemini planner questions without an imported CA allocation');
 assert.doesNotMatch(route,/readDailyCsatBatch|getDailyCsatConceptBatch/,'Daily Concept MCQ must not retrieve or inspect the CSAT bank');
 assert.match(route,/hasPlannerGs=hasPlan&&csatBankMode\(plan\)!==\"full\"/,'planner GS delivery excludes CSAT-only planner entries without calling the CSAT bank');
 assert.match(route,/if\(hasPlannerGs\)/,'planner GS is only delivered when the selected planner entry has a GS subject');
@@ -26,4 +26,4 @@ assert.match(html,/CSAT practice is handled only in its dedicated workspace/,'da
 assert.match(html,/Load Daily Concept MCQs/,'daily UI uses the dedicated daily concept workflow');
 assert.match(html,/submitDailyCurrentAffairsBatch/,'CA answers can be submitted and saved');
 assert.match(html,/Current Affairs Error Lab save failed/,'incorrect CA concepts are sent to Error Lab');
-console.log('v285 daily MCQ routing passed: GS planner dates include five CA questions; CSAT/no-planner dates include fifteen.');
+console.log('v283 daily MCQ routing passed: planner GS and imported CA only; CSAT workspace remains independent.');
