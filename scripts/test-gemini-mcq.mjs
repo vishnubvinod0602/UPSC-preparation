@@ -167,7 +167,9 @@ assert.match(schedulerSource, /sendReadyNotification\(planDate,plan,count,mix\)/
 assert.doesNotMatch(schedulerSource, /sendSetOneAvailableNotification|gemini_mcq_set1_ready_|student_set_ready/);
 assert.match(schedulerSource, /first availability notice/);
 assert.doesNotMatch(schedulerSource, /getNextTelegramDailyPlan/);
-assert.match(schedulerSource, /planSelection=hasTodayPlan\?"today":"current_affairs_fallback"/);
+assert.match(schedulerSource, /if\(!hasTodayPlan\)/);
+assert.match(schedulerSource, /planSelection="today"/);
+assert.doesNotMatch(schedulerSource, /current_affairs_fallback|prepareCurrentAffairsDailyBank/);
 assert.match(schedulerSource, /const planDate=date/);
 assert.match(appsScriptSource, /function getNextTelegramDailyPlan_\(args\)/);
 assert.match(appsScriptSource, /action==="getNextTelegramDailyPlan"/);

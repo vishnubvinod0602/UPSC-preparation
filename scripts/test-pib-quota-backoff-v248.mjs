@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const scheduler=fs.readFileSync(new URL('../netlify/functions/gemini-daily-mcq-scheduler.mjs',import.meta.url),'utf8');
-assert.match(scheduler,/currentAffairsCoverageForGenerationDate\(date\)/);
-assert.match(scheduler,/startDate:coverage\.startDate,endDate:coverage\.endDate/);
+const pib=fs.readFileSync(new URL('../netlify/functions/_pib-current-affairs.mjs',import.meta.url),'utf8');
+assert.match(pib,/currentAffairsCoverageForGenerationDate\(generationDate\)/,'PIB coverage helper remains month-mapped for standalone CA workflows');
+assert.match(pib,/fetchPibCurrentAffairs/,'standalone official PIB current-affairs retrieval remains available');
 assert.match(scheduler,/QUOTA_RETRY_DELAY_MS\s*=\s*6\s*\*\s*60\s*\*\s*60\s*\*\s*1000/);
 assert.match(scheduler,/error\?\.quota===true\|\|Number\(error\?\.status\)===429/);
-assert.doesNotMatch(scheduler,/fetchPibCurrentAffairs\(\{startDate:"2026-01-01"/);
-console.log('PIB search follows configured month-wise coverage; quota/rate-limit failures back off for six hours; quarterly historical fan-out removed.');
+assert.doesNotMatch(scheduler,/fetchPibCurrentAffairs|currentAffairsCoverageForGenerationDate|prepareCurrentAffairsDailyBank/,'planner daily MCQ generation must not substitute CA content');
+console.log('PIB month coverage remains available for standalone CA workflows; planner MCQ generation is isolated; quota failures back off for six hours.');

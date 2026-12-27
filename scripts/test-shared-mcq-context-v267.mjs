@@ -1,14 +1,16 @@
-import fs from "node:fs";
-import assert from "node:assert/strict";
-const gs=fs.readFileSync("netlify/functions/gemini-daily-mcq-scheduler.mjs","utf8");
-const cs=fs.readFileSync("netlify/functions/gemini-daily-csat-scheduler.mjs","utf8");
-for (const [name,src] of [["GS",gs],["CSAT",cs]]) {
-  assert.ok(src.includes("function buildSharedMcqContext(plan, isoDate)"),`${name}: canonical context builder missing`);
-  assert.ok(src.includes("date, revisionDate: date, day: hasPlannerDay ? rawDay : 0"),`${name}: date/revision/day normalization missing`);
-  assert.ok(src.includes("subject: hasPlannerDay ? String(plan.subject).trim() : FALLBACK_SUBJECT"),`${name}: fallback subject missing`);
-  assert.ok(src.includes("focus: hasPlannerDay ? String(plan.focus).trim() : FALLBACK_FOCUS"),`${name}: fallback focus missing`);
-}
-assert.ok(gs.includes("buildSharedMcqContext(plan,date)"));
-assert.ok(cs.includes("buildSharedMcqContext(plan,revisionDate)"));
-assert.ok(cs.includes("const gsContext={...buildSharedMcqContext(plan,revisionDate),count:40}"));
-console.log("v267 canonical GS/CSAT MCQ context regression checks passed.");
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const gs=fs.readFileSync('netlify/functions/gemini-daily-mcq-scheduler.mjs','utf8');
+const cs=fs.readFileSync('netlify/functions/gemini-daily-csat-scheduler.mjs','utf8');
+assert.ok(gs.includes('function buildSharedMcqContext(plan, isoDate)'));
+assert.ok(gs.includes('if (!hasPlannerDay) throw new Error('));
+assert.ok(gs.includes('date, revisionDate: date, day: rawDay'));
+assert.ok(gs.includes('subject: String(plan.subject).trim()')&&gs.includes('focus: String(plan.focus).trim()'));
+assert.ok(cs.includes('function buildSharedMcqContext(plan, isoDate)'));
+assert.ok(cs.includes('day: hasPlannerDay ? rawDay : 0'));
+assert.ok(cs.includes('Daily CSAT practice'));
+assert.ok(!gs.includes('FALLBACK_SUBJECT')&&!cs.includes('FALLBACK_SUBJECT'));
+assert.ok(gs.includes('buildSharedMcqContext(plan,date)'));
+assert.ok(cs.includes('buildSharedMcqContext(hasTodayPlan?plan:null,revisionDate)'));
+assert.ok(cs.includes('const gsContext={...buildSharedMcqContext(plan,revisionDate),count:40}'));
+console.log('v279 canonical GS/CSAT context regression checks passed.');

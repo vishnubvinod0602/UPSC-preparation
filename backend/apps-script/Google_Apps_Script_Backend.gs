@@ -1966,9 +1966,9 @@ function toggleTelegramChecklist_(user,args) {
 const GEMINI_CSAT_POOL_SHEET_="GEMINI_CSAT_POOL";
 const GEMINI_CSAT_CLAIMS_SHEET_="GEMINI_CSAT_CLAIMS";
 function geminiCsatPoolKey_(ctx){
-  const c=ctx||{},date=String(c.date||""),day=String(c.day??""),revision=String(c.revisionDate||date),subject=String(c.subject||"CSAT MCQ Concept"),focus=String(c.focus||"Current affairs relevant to UPSC and CSAT");
-  if(!isRealIsoDate_(date)||!/^[0-9]+$/.test(day)||Number(day)<0||Number(day)>108||!isRealIsoDate_(revision))throw new Error("Valid CSAT planner date, day and revision date are required.");
-  const bankMode=String(c.bankMode||"full")==="mini"?"mini":"full";const raw=["csat-shared-bank-v5-single-generation",bankMode,revision,date,day,subject,focus].join("|");
+  const c=ctx||{},date=String(c.date||""),day=String(c.day??"0"),revision=String(c.revisionDate||date),subject=String(c.subject||"Daily CSAT practice").trim(),focus=String(c.focus||"UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making").trim();
+  if(!isRealIsoDate_(date)||!/^[0-9]+$/.test(day)||Number(day)<0||Number(day)>108||!isRealIsoDate_(revision)||!subject||!focus)throw new Error("A valid India date, optional planner day (0 when missing), subject, focus and revision date are required for CSAT practice.");
+  const bankMode="full";const raw=["csat-shared-bank-v6-daily-full",bankMode,revision,date,day,subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
@@ -2003,6 +2003,17 @@ function geminiCsatChallengeIsValid_(c,miniMode){
   return true;
 }
 function geminiCsatStudentSet_(bank,setIndex){const start=Math.max(0,Math.min(3,Number(setIndex)||0)),passages=bank.passages.slice(start*2,start*2+2),passageQuestions=passages.flatMap(p=>p.questions),nonPassage=bank.questions.filter(q=>q.section!=="Passage Comprehension").slice(start*6,start*6+6),questions=passageQuestions.concat(nonPassage);return {conceptTitle:bank.conceptTitle,currentAffairsConcept:bank.currentAffairsConcept,passages,questions,sources:bank.sources,bankMode:"full",setIndex:start};}
+function geminiCsatStudentSetForCount_(bank,setIndex,count,requestedCount){
+  const start=Math.max(0,Math.min(3,Number(setIndex)||0));
+  if(Number(requestedCount)!==15)return geminiCsatStudentSet_(bank,start);
+  const passageStart=start===2?6:start*3,passageTake=start===2?2:3,perSection=start===2?2:3,sectionStart=start*3;
+  const passages=bank.passages.slice(passageStart,passageStart+passageTake),passageQuestions=passages.flatMap(p=>p.questions);
+  const other=bank.questions.filter(q=>q.section!=="Passage Comprehension"),sections=["Logical Reasoning","Quantitative Aptitude","Decision Making"],nonPassage=[];
+  sections.forEach(section=>nonPassage.push(...other.filter(q=>q.section===section).slice(sectionStart,sectionStart+perSection)));
+  const questions=passageQuestions.concat(nonPassage),expected=Number(count)===15?15:10;
+  if(questions.length!==expected)throw new Error("The published CSAT bank cannot supply the required balanced set.");
+  return {conceptTitle:bank.conceptTitle,currentAffairsConcept:bank.currentAffairsConcept,passages,questions,sources:bank.sources,bankMode:"full",setIndex:start};
+}
 
 function getGeminiCsatRetryState_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const date=String(args&&args[0]||"");if(!isRealIsoDate_(date))throw new Error("A valid retry-state date is required.");return {ok:true,nextAttemptAt:Number(PropertiesService.getScriptProperties().getProperty("GEMINI_CSAT_NEXT_RETRY_"+date)||0)};}
 function saveGeminiCsatRetryState_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified identity required.");const date=String(args&&args[0]||""),next=Number(args&&args[1]||0);if(!isRealIsoDate_(date)||!Number.isFinite(next)||next<0)throw new Error("Invalid CSAT retry state.");const props=PropertiesService.getScriptProperties(),key="GEMINI_CSAT_NEXT_RETRY_"+date;if(next===0)props.deleteProperty(key);else props.setProperty(key,String(Math.floor(next)));return {ok:true,nextAttemptAt:next};}
@@ -2014,7 +2025,27 @@ function saveGeminiCsatPool_(user,args){if(!user||!/^[0-9]+$/.test(String(user.i
   const duplicates=candidate.filter(stem=>historical.has(stem));if(duplicates.length)throw new Error("CSAT bank rejected: "+duplicates.length+" question stem(s) duplicate previously published CSAT questions. Generate a fresh bank before publishing.");
   const own=new Set();for(const stem of candidate){if(own.has(stem))throw new Error("CSAT bank rejected: duplicate question stems inside the 40-question bank.");own.add(stem);}
   sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();return {ok:true,created:true,count:1};}finally{lock.releaseLock();}}
-function readDailyCsatBatch_(user,args){if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");const ctx=args&&args[0]||{},key=geminiCsatPoolKey_(ctx),miniMode=String(ctx.bankMode||"full")==="mini",requestId=String(ctx.requestId||"").trim(),required=1;if(requestId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new Error("Invalid CSAT claim request ID.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const pool=geminiCsatPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];if(rows.length!==required||Number(rows[0]&&rows[0][1])!==0)return {ok:true,ready:false,bankCount:0,required:miniMode?4:40,remaining:miniMode?4:40,message:miniMode?"The shared four-question CSAT mini bank is being prepared. Student retrieval does not call Gemini.":"The shared CSAT 40-question bank is being prepared. Student retrieval does not call Gemini."};const claims=geminiCsatClaimsSheet_(),claimLast=claims.getLastRow(),all=claimLast>1?claims.getRange(2,1,claimLast-1,5).getValues():[];let prior=null;if(requestId)prior=all.find(r=>String(r[0])===String(user.id)&&String(r[1])===key&&String(r[4])===requestId)||null;let batchIndex;if(miniMode)batchIndex=0;else if(prior)batchIndex=Number(prior[2]);else{const own=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);batchIndex=own.length%4;claims.appendRow([String(user.id),key,batchIndex,new Date(),requestId||Utilities.getUuid()]);SpreadsheetApp.flush();}if(!Number.isInteger(batchIndex)||batchIndex<0||batchIndex>=(miniMode?1:4))throw new Error("Saved CSAT claim is invalid.");const stored=JSON.parse(String(rows[0][2]||"{}"));if(!geminiCsatChallengeIsValid_(stored,miniMode))throw new Error("The published CSAT bank failed integrity validation.");const challenge=miniMode?stored:geminiCsatStudentSet_(stored,batchIndex);const ownClaims=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);const setNumber=prior?Math.max(1,ownClaims.findIndex(r=>String(r[4])===requestId)+1):ownClaims.length+1;return {ok:true,ready:true,challenge,bankCount:miniMode?4:40,total:miniMode?4:40,setNumber,cycleSetNumber:batchIndex+1,cycleNumber:miniMode?1:Math.floor((setNumber-1)/4)+1,remaining:miniMode?0:Math.max(0,40-(batchIndex+1)*10),completed:miniMode?4:(batchIndex+1)*10,bankId:"csat_"+key,miniMode,duplicateClaim:!!prior};}finally{lock.releaseLock();}}
+function readDailyCsatBatch_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const ctx=args&&args[0]||{},requestedCount=Number(ctx.deliveryCount)===15?15:10,key=geminiCsatPoolKey_(ctx),requestId=String(ctx.requestId||"").trim();
+  if(requestId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new Error("Invalid CSAT claim request ID.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const pool=geminiCsatPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];
+    if(rows.length!==1||Number(rows[0]&&rows[0][1])!==0)return {ok:true,ready:false,bankCount:0,required:40,remaining:40,message:"The shared 40-question CSAT bank is being prepared. Student retrieval does not call Gemini."};
+    const claims=geminiCsatClaimsSheet_(),claimLast=claims.getLastRow(),all=claimLast>1?claims.getRange(2,1,claimLast-1,5).getValues():[];
+    const own=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);let prior=requestId?own.find(r=>String(r[4])===requestId)||null:null;
+    const cycleSize=requestedCount===15?3:4;let batchIndex;
+    if(prior)batchIndex=Number(prior[2]);else{batchIndex=own.length%cycleSize;claims.appendRow([String(user.id),key,batchIndex,new Date(),requestId||Utilities.getUuid()]);SpreadsheetApp.flush();}
+    if(!Number.isInteger(batchIndex)||batchIndex<0||batchIndex>=cycleSize)throw new Error("Saved CSAT claim is invalid.");
+    const count=requestedCount===15&&batchIndex===2?10:requestedCount;
+    const stored=JSON.parse(String(rows[0][2]||"{}"));if(!geminiCsatChallengeIsValid_(stored,false))throw new Error("The published CSAT bank failed integrity validation.");
+    const challenge=geminiCsatStudentSetForCount_(stored,batchIndex,count,requestedCount);
+    const setNumber=prior?Math.max(1,own.findIndex(r=>String(r[4])===requestId)+1):own.length+1;
+    const completed=requestedCount===15?([15,30,40][batchIndex]||40):Math.min(40,(batchIndex+1)*10);
+    return {ok:true,ready:true,challenge,bankCount:40,total:40,deliveryCount:challenge.questions.length,setNumber,cycleSetNumber:batchIndex+1,cycleNumber:Math.floor((setNumber-1)/cycleSize)+1,remaining:Math.max(0,40-completed),completed,bankId:"csat_"+key,miniMode:false,duplicateClaim:!!prior};
+  }finally{lock.releaseLock();}
+}
 
 
 // Shared server-side daily concept MCQ bank. Forty questions are stored once per
@@ -2039,20 +2070,16 @@ function geminiMcqPoolKey_(ctx){
   const revisionDate=String(c.revisionDate||c.revision_date||date).trim();
   const subject=String(c.subject||"").trim();
   const rawDay=c.day;
-  // A Current Affairs context without an explicit day is unambiguously the
-  // documented day-0 fallback. Never infer a planner day from incomplete data.
-  const day=(rawDay===undefined||rawDay===null||String(rawDay).trim()==="")
-    ?(/^current affairs$/i.test(subject)?0:NaN):Number(rawDay);
-  const focus=String(c.focus||(day===0&&/^current affairs$/i.test(subject)
-    ?"UPSC-relevant Current Affairs developments from official PIB releases; connect current developments to relevant GS concepts.":"")).trim();
-  const isCurrentAffairsFallback=day===0&&/^current affairs$/i.test(subject)&&!!focus;
+  // Daily banks are planner-bound. A missing day must never become a
+  // synthetic Current Affairs bank or be inferred from browser input.
+  const day=(rawDay===undefined||rawDay===null||String(rawDay).trim()==="")?NaN:Number(rawDay);
+  const focus=String(c.focus||"").trim();
   const failures=[];
   if(!isRealIsoDate_(date))failures.push("date");
   if(!isRealIsoDate_(revisionDate))failures.push("revisionDate");
-  if(!Number.isInteger(day)||day<0||day>108)failures.push("day");
+  if(!Number.isInteger(day)||day<1||day>108)failures.push("day");
   if(!subject)failures.push("subject");
   if(!focus)failures.push("focus");
-  if(day===0&&!isCurrentAffairsFallback)failures.push("day0_requires_Current_Affairs");
   if(failures.length)throw new Error("Invalid shared MCQ context; invalid fields: "+failures.join(", ")+".");
   const raw=["difficulty-bank-v6",revisionDate,date,String(day),subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
@@ -2079,9 +2106,7 @@ function geminiMcqClaimsSheet_(){
 function getGeminiMcqPool_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const ctx=args&&args[0]||{};
-  // Validate the supplied context before the empty-sheet fast path. This keeps
-  // diagnostics deterministic and allows day-0 Current Affairs reads even
-  // before the first bank row has been written.
+  // Validate the planner-bound context before the empty-sheet fast path.
   const key=geminiMcqPoolKey_(ctx);
   const sh=geminiMcqPoolSheet_(),last=sh.getLastRow();
   if(last<2)return {ok:true,exists:false,count:0};
@@ -2798,7 +2823,8 @@ function caNormaliseStoredQuestion_(q,i){
   if(Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<4)answer="ABCD"[q.correctIndex];
   if(!/^[ABCD]$/.test(answer)){const ix=options.findIndex(x=>x===String(q.correct_option_text||""));if(ix>=0)answer="ABCD"[ix];}
   if(!stem||stem.length>6000||options.length!==4||options.some(x=>!x||x.length>1600)||new Set(options.map(x=>x.toLowerCase())).size!==4||!/^[ABCD]$/.test(answer)||!String(q.explanation||q.solution||"").trim())throw new Error("Invalid Current Affairs question at index "+(i+1)+".");
-  return {stem,options,correctIndex:"ABCD".indexOf(answer),explanation:String(q.explanation||q.solution).slice(0,8000),difficulty:"UPSC-level",upscCategory:"Not applicable",sourceMonth:String(q.month||""),sourcePage:String(q.source&&q.source.page_reference||q.source&&q.source.pages||"")};
+  const source=q.source&&typeof q.source==="object"?q.source:{};
+  return {stem,options,correctIndex:"ABCD".indexOf(answer),explanation:String(q.explanation||q.solution).slice(0,8000),difficulty:"UPSC-level",upscCategory:"Not applicable",subject:String(q.subject||"Current Affairs").slice(0,120),gsPaper:String(q.gs_paper||q.paper||"").slice(0,40),year:Number(q.year)||0,sourceMonth:String(q.month||""),sourceFileName:String(source.file_name||source.fileName||"").slice(0,200),sourcePage:String(source.page_reference||source.pages||"").slice(0,100)};
 }
 function publishCurrentAffairsQuestionBank_(user,args){
   requireAdmin_(user);const data=args&&args[0]||{},questions=data.questions;
@@ -2853,13 +2879,22 @@ function prepareCurrentAffairsDailyBank_(args){
 }
 function readDailyCurrentAffairsBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const ctx=args&&args[0]||{},date=String(ctx.date||""),requestId=String(ctx.requestId||"").trim();
+  const ctx=args&&args[0]||{},date=String(ctx.date||""),requestId=String(ctx.requestId||"").trim(),count=Math.max(1,Math.min(15,Number(ctx.count)||10));
   if(!isRealIsoDate_(date))throw new Error("Valid planner date required.");
   if(!requestId||requestId.length>120)throw new Error("A stable requestId is required so retries cannot consume another question set.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
-    const daily=caDailySheet_(),last=daily.getLastRow(),rows=last>1?daily.getRange(2,1,last-1,5).getValues().filter(r=>String(r[0])===date).sort((a,b)=>Number(a[1])-Number(b[1])):[];
-    if(rows.length!==40||new Set(rows.map(r=>Number(r[1]))).size!==40)return {ok:true,ready:false,bankCount:rows.length,reason:"current_affairs_bank_not_prepared",message:"The administrator Current Affairs bank is not ready for this CSAT planner day. No Gemini fallback is permitted."};
+    const daily=caDailySheet_();let last=daily.getLastRow(),rows=last>1?daily.getRange(2,1,last-1,5).getValues().filter(r=>String(r[0])===date).sort((a,b)=>Number(a[1])-Number(b[1])):[];
+    if(rows.length!==40||new Set(rows.map(r=>Number(r[1]))).size!==40){
+      const status=getCurrentAffairsQuestionBankStatus_([]);
+      if(!status.ready)return {ok:true,ready:false,bankCount:0,reason:"current_affairs_bank_not_ready",message:"Import and publish a Current Affairs JSON bank containing at least 40 valid questions. No Gemini fallback is permitted."};
+      const source=caQbankSheet_(),sourceLast=source.getLastRow(),sourceRows=sourceLast>1?source.getRange(2,1,sourceLast-1,5).getValues().filter(r=>String(r[0])===status.bankId):[];
+      if(sourceRows.length<40)return {ok:true,ready:false,bankCount:sourceRows.length,reason:"current_affairs_bank_not_ready",message:"The active Current Affairs JSON bank contains fewer than 40 stored questions."};
+      const seed=Number(date.replace(/-/g,""))||0,start=seed%sourceRows.length,selected=Array.from({length:40},(_,i)=>sourceRows[(start+i)%sourceRows.length]);
+      if(rows.length){const all=daily.getRange(2,1,Math.max(0,daily.getLastRow()-1),5).getValues();for(let i=all.length-1;i>=0;i--)if(String(all[i][0])===date)daily.deleteRow(i+2);}
+      daily.getRange(daily.getLastRow()+1,1,40,5).setValues(selected.map((r,i)=>[date,i,r[2],status.bankId,new Date()]));SpreadsheetApp.flush();
+      last=daily.getLastRow();rows=daily.getRange(2,1,last-1,5).getValues().filter(r=>String(r[0])===date).sort((a,b)=>Number(a[1])-Number(b[1]));
+    }
     const claims=caClaimsSheet_(),cl=claims.getLastRow(),all=cl>1?claims.getRange(2,1,cl-1,6).getValues().filter(r=>String(r[1])===date&&String(r[0])===String(user.id)):[];
     const prior=all.find(r=>String(r[4])===requestId);
     let indexes,claimRow,setNumber;
@@ -2867,18 +2902,18 @@ function readDailyCurrentAffairsBatch_(user,args){
       indexes=JSON.parse(String(prior[2]||"[]"));
       setNumber=Number(prior[5])||all.indexOf(prior)+1;
     }else{
-      if(all.length>=4)return {ok:true,ready:false,completed:40,remaining:0,total:40,reason:"daily_question_limit_reached",message:"All four Current Affairs GS sets have already been claimed for this planner date."};
-      setNumber=all.length+1;
       const used=new Set(all.flatMap(r=>{try{return JSON.parse(String(r[2]||"[]"));}catch(e){return [];}}));
-      indexes=rows.map((r,i)=>i).filter(i=>!used.has(i)).slice(0,10);
-      if(indexes.length!==10)throw new Error("The Current Affairs daily bank has insufficient unused questions; no repeated questions will be served.");
+      if(used.size+count>40)return {ok:true,ready:false,completed:used.size,remaining:Math.max(0,40-used.size),total:40,reason:"daily_question_limit_reached",message:"No unused Current Affairs questions remain for this date and requested set size."};
+      setNumber=all.length+1;
+      indexes=rows.map((r,i)=>i).filter(i=>!used.has(i)).slice(0,count);
+      if(indexes.length!==count)throw new Error("The Current Affairs daily bank has insufficient unused questions; no repeated questions will be served.");
       claims.appendRow([String(user.id),date,JSON.stringify(indexes),new Date(),requestId,setNumber]);
       claimRow=claims.getLastRow();
       SpreadsheetApp.flush();
     }
-    if(!Array.isArray(indexes)||indexes.length!==10||indexes.some(i=>!Number.isInteger(i)||i<0||i>=40))throw new Error("Stored Current Affairs claim is invalid; contact the administrator.");
+    if(!Array.isArray(indexes)||indexes.length!==count||indexes.some(i=>!Number.isInteger(i)||i<0||i>=40))throw new Error("Stored Current Affairs claim is invalid; contact the administrator.");
     const questions=indexes.map(i=>{const q=JSON.parse(String(rows[i][2]));return {...q,source:"ADMIN_CURRENT_AFFAIRS_JSON"};});
-    const completed=Math.min(40,setNumber*10);
+    const completed=all.reduce((n,r)=>{try{return n+JSON.parse(String(r[2]||"[]")).length;}catch(e){return n;}},0)+(prior?0:indexes.length);
     return {ok:true,ready:true,questions,bankCount:40,completed,remaining:Math.max(0,40-completed),total:40,setNumber,bankId:"ca_"+date};
   }finally{lock.releaseLock();}
 }

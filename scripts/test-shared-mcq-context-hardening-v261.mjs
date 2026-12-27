@@ -2,13 +2,15 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const gs=fs.readFileSync('netlify/functions/gemini-daily-mcq-scheduler.mjs','utf8');
 const csat=fs.readFileSync('netlify/functions/gemini-daily-csat-scheduler.mjs','utf8');
-for (const [name,source] of [['GS',gs],['CSAT',csat]]) {
-  assert.ok(source.includes('function buildSharedMcqContext(plan, isoDate)'),`${name}: canonical context builder missing`);
-  assert.ok(source.includes('Number.isInteger(rawDay) && rawDay >= 1 && rawDay <= 108'),`${name}: planner day validation missing`);
-  assert.ok(source.includes('String(plan?.date || "").trim() === date'),`${name}: exact IST date validation missing`);
-  assert.ok(source.includes('date, revisionDate: date, day: hasPlannerDay ? rawDay : 0'),`${name}: date/revision/day normalization missing`);
-  assert.ok(source.includes('subject: hasPlannerDay ? String(plan.subject).trim() : FALLBACK_SUBJECT'),`${name}: fallback subject missing`);
-  assert.ok(source.includes('focus: hasPlannerDay ? String(plan.focus).trim() : FALLBACK_FOCUS'),`${name}: fallback focus missing`);
-}
+assert.ok(gs.includes('function buildSharedMcqContext(plan, isoDate)'),'GS canonical context builder missing');
+assert.ok(gs.includes('Number.isInteger(rawDay) && rawDay >= 1 && rawDay <= 108'),'GS planner day validation missing');
+assert.ok(gs.includes('if (!hasPlannerDay) throw new Error('),'GS generation must reject missing planner context');
+assert.ok(gs.includes('date, revisionDate: date, day: rawDay'),'GS date/revision/day normalization missing');
+assert.ok(gs.includes('subject: String(plan.subject).trim()')&&gs.includes('focus: String(plan.focus).trim()'),'GS subject/focus must come from planner');
+assert.ok(csat.includes('function buildSharedMcqContext(plan, isoDate)'),'CSAT canonical context builder missing');
+assert.ok(csat.includes('day: hasPlannerDay ? rawDay : 0'),'CSAT day-zero fallback key must be explicit for no-planner dates');
+assert.ok(csat.includes('Daily CSAT practice'),'missing-plan CSAT context must not be labelled as Current Affairs');
+assert.ok(csat.includes('if(hasTodayPlan&&!isCsatPlan(plan))'),'non-CSAT days retain GS-before-CSAT generation gate');
+assert.ok(!gs.includes('FALLBACK_SUBJECT')&&!csat.includes('FALLBACK_SUBJECT'),'no generic subject fallback is permitted');
 assert.ok(csat.includes('const gsContext={...buildSharedMcqContext(plan,revisionDate),count:40}'));
-console.log('v267 GS/CSAT shared MCQ context hardening checks passed.');
+console.log('v279 GS/CSAT context hardening checks passed.');

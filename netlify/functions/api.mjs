@@ -2,7 +2,7 @@ import { getGeminiApiKeys } from "./_gemini-api-keys.mjs";
 
 import { adapt } from "./_compat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
-import { csatBankMode, isCsatPlannerDay } from "./_planner-routing.mjs";
+import { csatBankMode } from "./_planner-routing.mjs";
 import { jwtVerify, SignJWT } from "jose";
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import {
@@ -60,7 +60,6 @@ function currentIndiaIsoDate(now = new Date()) {
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
-function isCsatPlannerDayApi_(plan) { return isCsatPlannerDay(plan); }
 
 
 function json(statusCode, body, headers = {}) {
@@ -638,10 +637,37 @@ function indiaDateApi_() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+// Durable MCQ/CSAT diagnostics. The same administrator-visible GEMINI_MCQ_LOGS
+// sheet records browser, API and scheduler failures; logging is best-effort and
+// must never replace the original error or cause recursive reporting.
+const MCQ_DIAGNOSTIC_ACTIONS = new Set([
+  "getDailyConceptMcqBatch", "generateDailyConceptMcqBatch", "getDailyConceptMcqQuota",
+  "getDailyCsatConceptBatch", "generateDailyCsatSet",
+  "publishCurrentAffairsQuestionBank", "getGeminiMcqLogs"
+]);
+function safeMcqDiagnostic(value, max = 500) {
+  return String(value ?? "").replace(/(?:AIza[0-9A-Za-z_-]{20,}|Bearer\s+\S+|bot\d+:[A-Za-z0-9_-]+)/gi, "[REDACTED]")
+    .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/[\r\n\t]+/g, " ").slice(0, max);
+}
+async function persistMcqDiagnostic({ action, status = "error", detail, httpStatus = "", date = "", durationMs = 0 }) {
+  try {
+    await appsScript("appendGeminiMcqLog", [{
+      date: safeMcqDiagnostic(date, 10), event: `api_${safeMcqDiagnostic(action, 45)}`,
+      status: safeMcqDiagnostic(status, 30), httpStatus: safeMcqDiagnostic(httpStatus, 12),
+      durationMs: Math.max(0, Number(durationMs) || 0), questionsSaved: 0,
+      detail: safeMcqDiagnostic(detail, 500)
+    }], { id: "0", name: "UPSC API Diagnostics", username: "api-diagnostics", isAdmin: false });
+  } catch (loggingError) {
+    console.error("[mcq-diagnostics] durable error log write failed:", safeMcqDiagnostic(loggingError?.message || loggingError, 180));
+  }
+}
+
 async function handler(event) {
   // Keep the requested action available to the catch handler as well. A const
   // declared inside the try block is block-scoped and cannot be read in catch.
   let requestedAction = String(event?.queryStringParameters?.action || "").trim() || null;
+  const requestStartedAt = Date.now();
   try {
     const requestUrl = new URL(event.rawUrl);
     requestedAction = requestUrl.searchParams.get("action");
@@ -757,10 +783,12 @@ async function handler(event) {
       // forge sync progress or completion notifications.
       if (kind === "error") {
         if (!allowPublicOperationalAlert(ip)) return json(429, { ok: false, error: "Operational alert rate limit reached." });
+        await persistMcqDiagnostic({ action: "client_runtime", status: "client_error", detail: `${safeMcqDiagnostic(item.stage, 100)} · ${safeMcqDiagnostic(item.title, 100)} · ${safeMcqDiagnostic(item.detail, 260)}` });
         await sendSiteOperationalAlert({ name: "Unauthenticated visitor" }, item);
         return json(200, { ok: true });
       }
       const user = await sessionUser(event);
+      if (kind === "error") await persistMcqDiagnostic({ action: "authenticated_client", status: "client_error", detail: `${safeMcqDiagnostic(item.stage, 100)} · ${safeMcqDiagnostic(item.title, 100)} · ${safeMcqDiagnostic(item.detail, 260)}` });
       await sendSiteOperationalAlert(user, item);
       return json(200, { ok: true });
     }
@@ -773,28 +801,33 @@ async function handler(event) {
     }
 
     if (action === "getDailyCsatConceptBatch" || action === "generateDailyCsatSet") {
-      const request = args[0] || {};
-      const date = String(request.date || currentIndiaIsoDate());
-      const requestedDay = Number(request.day) || 0;
-      const revisionDate = currentIndiaIsoDate();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (requestedDay && (!Number.isInteger(requestedDay) || requestedDay < 1 || requestedDay > 108))) throw new Error("A valid CSAT planner date is required; planner day is optional.");
-      // Never trust the browser's miniMode, subject, focus, or inferred day.
-      // Resolve the authoritative planner row for this date and derive both
-      // the actual day number and full/mini bank mode on the server.
-      const planner = await appsScript("getTelegramDailyPlan", [date], user);
-      const plan = planner?.item;
-      const day = Number(plan?.day);
-      if (!plan || !Number.isInteger(day) || day < 1 || day > 108 || (requestedDay && day !== requestedDay) || String(plan.date || date) !== date || !String(plan.subject || "").trim() || !String(plan.focus || "").trim()) {
-        throw new Error("The selected date does not have a matching published planner entry. Refresh the planner and try again.");
-      }
-      const context = { date, day, revisionDate, subject:String(plan.subject), focus:String(plan.focus), phase:String(plan.phase||""), requestId:String(request.requestId||""), bankMode:csatBankMode(plan) };
-      const expectedTotal = context.bankMode === "mini" ? 4 : 40;
-      const batch = await appsScript("readDailyCsatBatch", [context], user);
-      if (!batch || batch.ok !== true) throw new Error("Could not check the shared CSAT question bank.");
-      if (batch.ready !== true) return json(200, { ok:true, ready:false, date, day, miniMode:context.bankMode==="mini", bankMode:context.bankMode, bankCount:Number(batch.bankCount)||0, total:expectedTotal, remaining:Math.max(0,expectedTotal-(Number(batch.bankCount)||0)*(context.bankMode==="mini"?4:10)), message:batch.message||"The shared CSAT bank is being prepared. Please retry shortly; student requests never call Gemini." });
+      const request=args[0]||{},date=String(request.date||currentIndiaIsoDate()),revisionDate=currentIndiaIsoDate();
+      const requestedDay=Number(request.day)||0;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(requestedDay&&(!Number.isInteger(requestedDay)||requestedDay<1||requestedDay>108)))throw new Error("A valid India date and optional planner day are required for CSAT practice.");
+      const planner=await appsScript("getTelegramDailyPlan",[date],user),plan=planner?.item||null,day=Number(plan?.day);
+      const hasPlan=!!(plan&&Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||date)===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
+      if(requestedDay&&(!hasPlan||day!==requestedDay))throw new Error("The selected planner date no longer matches the published plan. Refresh and retry.");
+      const isCsatDay=hasPlan&&csatBankMode(plan)==="full";
+      const deliveryCount=isCsatDay?15:10;
+      const context={date,day:hasPlan?day:0,revisionDate,subject:hasPlan?String(plan.subject):"Daily CSAT practice",focus:hasPlan?String(plan.focus):"UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making",phase:hasPlan?String(plan.phase||""):"",requestId:String(request.requestId||""),bankMode:"full",deliveryCount};
+      const batch=await appsScript("readDailyCsatBatch",[context],user);
+      if(!batch||batch.ok!==true)throw new Error("Could not check the shared CSAT question bank.");
+      if(batch.ready!==true)return json(200,{ok:true,ready:false,date,day:context.day,miniMode:false,bankMode:"full",deliveryCount,bankCount:Number(batch.bankCount)||0,total:40,message:batch.message||"The shared 40-question CSAT bank is being prepared. Student retrieval never calls Gemini."});
       const challenge=batch.challenge||{};
-      return json(200, { ok:true, ready:true, date, day, plannerDay:day, conceptTitle:challenge.conceptTitle, currentAffairsConcept:challenge.currentAffairsConcept, passages:challenge.passages, questions:challenge.questions, sources:challenge.sources, sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs · PIB-grounded current-affairs context", subject:context.subject, focus:context.focus, bankId:batch.bankId, setNumber:batch.setNumber, cycleSetNumber:batch.cycleSetNumber, cycleNumber:batch.cycleNumber, completed:batch.completed, remaining:batch.remaining, total:expectedTotal, miniMode:context.bankMode==="mini" });
+      return json(200,{ok:true,ready:true,date,day:context.day,plannerDay:context.day||null,conceptTitle:challenge.conceptTitle,currentAffairsConcept:challenge.currentAffairsConcept,passages:challenge.passages,questions:challenge.questions,sources:challenge.sources,sourceLabel:"UPSC CSAT PYQ-style practice · AI-generated, not verbatim official PYQs · PIB-grounded current-affairs context",subject:context.subject,focus:context.focus,bankId:batch.bankId,setNumber:batch.setNumber,cycleSetNumber:batch.cycleSetNumber,cycleNumber:batch.cycleNumber,completed:batch.completed,remaining:batch.remaining,total:40,deliveryCount:challenge.questions.length,completed:Number(batch.completed)||0,remaining:Number(batch.remaining)||0,miniMode:false});
     }
+
+    if (action === "getDailyCurrentAffairsBatch") {
+      const request=args[0]||{},date=String(request.date||currentIndiaIsoDate());
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("A valid India date is required for Current Affairs practice.");
+      const planner=await appsScript("getTelegramDailyPlan",[date],user),plan=planner?.item||null,day=Number(plan?.day);
+      const hasPlan=!!(plan&&Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||date)===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
+      const isCsatDay=hasPlan&&csatBankMode(plan)==="full",count=!hasPlan||isCsatDay?15:5;
+      const batch=await appsScript("readDailyCurrentAffairsBatch",[{date,count,requestId:String(request.requestId||"")}],user);
+      if(!batch||batch.ok!==true)throw new Error("Could not check the imported Current Affairs question bank.");
+      return json(200,{...batch,date,day:hasPlan?day:null,deliveryCount:count,dayType:!hasPlan?"missing-planner":isCsatDay?"csat":"non-csat"});
+    }
+
 
     if (action === "publishCurrentAffairsQuestionBank") {
       const admin = await requireAdmin(event);
@@ -849,35 +882,47 @@ async function handler(event) {
     }
 
     if (action === "getDailyConceptMcqBatch") {
-      const request = args[0] || {};
-      const planDate = String(request.date || currentIndiaIsoDate());
-      const plannerResult = await appsScript("getTelegramDailyPlan", [planDate], user);
-      const authoritativePlan = plannerResult?.item || null;
-      if (authoritativePlan && isCsatPlannerDayApi_(authoritativePlan)) {
-        const context = { day:authoritativePlan.day, date:planDate, revisionDate:currentIndiaIsoDate(), subject:authoritativePlan.subject, focus:authoritativePlan.focus, requestId:request.requestId };
-        const batch = await appsScript("readDailyCurrentAffairsBatch", [context], user);
-        if (!batch || batch.ok !== true) throw new Error("Could not read the administrator Current Affairs bank.");
-        if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) return json(200, {ok:true,ready:false,source:"ADMIN_CURRENT_AFFAIRS_JSON",bankCount:Number(batch.bankCount)||0,total:40,message:batch.message||"The Current Affairs question bank is not ready. No Gemini fallback is permitted."});
-        return json(200,{ok:true,ready:true,source:"ADMIN_CURRENT_AFFAIRS_JSON",date:planDate,day:authoritativePlan.day,subject:authoritativePlan.subject,focus:authoritativePlan.focus,questions:batch.questions,remaining:batch.remaining,completed:batch.completed,total:40,bankCount:40,setNumber:batch.setNumber,bankId:batch.bankId});
+      // Student delivery did not trigger generation: Gemini preparation remains owned by scheduled workers.
+      const request=args[0]||{},date=String(request.date||currentIndiaIsoDate());
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("A valid India date is required for daily MCQs.");
+      const plannerResult=await appsScript("getTelegramDailyPlan",[date],user),plan=plannerResult?.item||null,day=Number(plan?.day);
+      const hasPlan=!!(plan&&Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||date)===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
+      const isCsatDay=hasPlan&&csatBankMode(plan)==="full",caCount=!hasPlan||isCsatDay?15:5;
+      const requestId=String(request.requestId||"");
+      const ca=await appsScript("readDailyCurrentAffairsBatch",[{date,count:caCount,requestId:request.requestId}],user);
+      if(!ca||ca.ok!==true)throw new Error("Could not check the imported Current Affairs question bank.");
+      let gs=null;
+      if(hasPlan&&!isCsatDay){
+        const context={day,date,revisionDate:currentIndiaIsoDate(),phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:10,requestId};
+        gs=await appsScript("readDailyMcqBatch",[context],user);
+        if(!gs||gs.ok!==true)throw new Error("Could not check the planner-subject GS question bank.");
       }
-      const context = { day:request.day, date:request.date, revisionDate:currentIndiaIsoDate(), phase:request.phase, subject:request.subject, focus:request.focus, count:10, requestId:request.requestId };
-      const batch = await appsScript("readDailyMcqBatch", [context], user);
-      if (!batch || batch.ok !== true) throw new Error("Could not check the shared question bank.");
-      if (batch.exhausted === true) {
-        const completed = Math.max(0, Math.min(40, Number(batch.completed) || 0));
-        const bankCount = Math.max(0, Math.min(40, Number(batch.bankCount) || 0));
-        return json(200, { ok:true, ready:false, exhausted:true, date:request.date, day:request.day, completed, remaining:Math.max(0,40-completed), total:40, bankCount, message:completed===40?"You have completed all 40 questions in this daily MCQ bank.":"Your daily MCQ progress needs to be checked. No questions were marked complete by this response." });
-      }
-      if (batch.ready !== true || !Array.isArray(batch.questions) || batch.questions.length !== 10) {
-        // Student delivery is read-only with respect to bank generation. The
-        // independent scheduled/background generator owns Gemini calls and bank
-        // activation; a learner request only checks the published bank and returns
-        // a clear unavailable response when the next validated set is not ready.
-        await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"not_ready",questionsSaved:Number(batch.bankCount)||0,detail:`Verified student requested set ${Number(batch.setNumber)||1}. The complete 40-question bank is not yet published (${Number(batch.bankCount)||0}/40 rows visible); Student delivery did not trigger generation.`}], user);
-        return json(200, { ok:true, ready:false, preparing:false, date:request.date, day:request.day, bankCount:Number(batch.bankCount)||0, spreadsheetRows:Number(batch.spreadsheetRows)||0, completeBankCount:Number(batch.completeBankCount)||0, retrievalSource:"GEMINI_MCQ_POOL", retrievalReason:String(batch.reason||"bank_not_ready"), required:Number(batch.required)||((Number(batch.setNumber)||1)*10), completed:Number(batch.completed)||0, remaining:Number(batch.remaining)||Math.max(0,40-(Number(batch.completed)||0)), message:batch.message||"The next validated 10-question set is not available in the spreadsheet bank. Student retrieval did not trigger Gemini generation." });
-      }
-      await appsScript("appendGeminiMcqLog", [{date:request.date,event:"student_batch_request",status:"served",questionsSaved:Number(batch.bankCount)||0,detail:`A verified student received set ${Number(batch.setNumber)||1}; delivered mix: Easy ${Number(batch.setDifficultyCounts?.Easy)||0}, Hard ${Number(batch.setDifficultyCounts?.Hard)||0}, UPSC PYQ-style Easy (new) ${Number(batch.setCategoryCounts?.["UPSC PYQ EASY"])||0}, UPSC PYQ-style Hard (new) ${Number(batch.setCategoryCounts?.["UPSC PYQ HARD"])||0}, UPSC 2027 Expected Level ${Number(batch.setCategoryCounts?.["UPSC 2027 EXPECTED LEVEL"])||0}.`}], user);
-      return json(200, { ok:true, ready:true, date:request.date, day:request.day, subject:request.subject, focus:request.focus, questions:batch.questions, remaining:batch.remaining||0, completed:batch.completed||0, total:40, bankCount:batch.bankCount||40, setDifficultyCounts:batch.setDifficultyCounts||{}, setCategoryCounts:batch.setCategoryCounts||{}, setNumber:batch.setNumber||1, bankId:String(batch.bankId||'') });
+      const csatContext={date,day:hasPlan?day:0,revisionDate:currentIndiaIsoDate(),subject:hasPlan?String(plan.subject):"Daily CSAT practice",focus:hasPlan?String(plan.focus):"UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making",phase:hasPlan?String(plan.phase||"") :"",requestId:request.requestId,bankMode:"full",deliveryCount:isCsatDay?15:10};
+      const csat=await appsScript("readDailyCsatBatch",[csatContext],user);
+      if(!csat||csat.ok!==true)throw new Error("Could not check the shared Gemini CSAT bank.");
+      const gsReady=!hasPlan||isCsatDay||gs?.ready===true;
+      const ready=ca.ready===true&&csat.ready===true&&gsReady;
+      return json(200,{
+        ok:true,ready,date,day:hasPlan?day:null,dayType:!hasPlan?"missing-planner":isCsatDay?"csat":"non-csat",
+        planner:hasPlan?{day,subject:String(plan.subject),focus:String(plan.focus),phase:String(plan.phase||"")}:null,
+        currentAffairs:{ready:ca.ready===true,questions:Array.isArray(ca.questions)?ca.questions:[],count:Array.isArray(ca.questions)?ca.questions.length:0,required:caCount,bankId:String(ca.bankId||""),message:ca.message||""},
+        gs:{ready:!hasPlan||isCsatDay?true:gs?.ready===true,questions:Array.isArray(gs?.questions)?gs.questions:[],count:Array.isArray(gs?.questions)?gs.questions.length:0,required:hasPlan&&!isCsatDay?10:0,bankId:String(gs?.bankId||""),remaining:Number(gs?.remaining)||0,message:gs?.message||""},
+        csat:{ready:csat.ready===true,challenge:csat.challenge||null,questions:Array.isArray(csat.challenge?.questions)?csat.challenge.questions:[],count:Array.isArray(csat.challenge?.questions)?csat.challenge.questions.length:0,required:csat.ready===true&&Array.isArray(csat.challenge?.questions)?csat.challenge.questions.length:(isCsatDay?15:10),bankId:String(csat.bankId||""),setNumber:Number(csat.setNumber)||1,completed:Number(csat.completed)||0,remaining:Number(csat.remaining)||0,message:csat.message||""},
+        bankId:String(gs?.bankId||""),
+        message:!ca.ready?ca.message:!csat.ready?csat.message:(!gsReady?gs?.message:"Daily question banks are ready.")
+      });
+    }
+
+
+    if (action === "getDailyPlannerGsBatch") {
+      const request=args[0]||{},date=String(request.date||currentIndiaIsoDate());
+      const planner=await appsScript("getTelegramDailyPlan",[date],user),plan=planner?.item||null,day=Number(plan?.day);
+      if(!plan||!Number.isInteger(day)||day<1||day>108||String(plan.date||date)!==date||!String(plan.subject||"").trim()||!String(plan.focus||"").trim()||csatBankMode(plan)==="full")throw new Error("A matching non-CSAT planner day is required for planner-subject GS questions.");
+      const context={day,date,revisionDate:currentIndiaIsoDate(),phase:String(plan.phase||""),subject:String(plan.subject),focus:String(plan.focus),count:10,requestId:String(request.requestId||"")};
+      const batch=await appsScript("readDailyMcqBatch",[context],user);
+      if(!batch||batch.ok!==true)throw new Error("Could not check the planner-subject GS bank.");
+      if (batch.exhausted === true){const completed = Math.max(0, Math.min(40, Number(batch.completed) || 0));return json(200,{ok:true,ready:false,exhausted:true,completed,remaining:Math.max(0,40-completed),total:40,date,day,subject:context.subject,focus:context.focus});}
+      return json(200,{...batch,date,day,subject:context.subject,focus:context.focus,bankId:String(batch.bankId||''),setCategoryCounts:batch.setCategoryCounts,distributionLabel:"2 Hard · 2 Easy · 2 UPSC PYQ-style Easy · 2 UPSC PYQ-style Hard · 2 UPSC 2027 Expected Level"});
     }
 
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
@@ -1195,6 +1240,9 @@ Ended: ${nowIST} IST`;
 
   } catch (error) {
     const requestId = randomBytes(8).toString("hex");
+    if (requestedAction && (MCQ_DIAGNOSTIC_ACTIONS.has(requestedAction) || /Mcq|Csat|CurrentAffairs/i.test(requestedAction))) {
+      await persistMcqDiagnostic({ action: requestedAction, status: "api_failure", detail: `Request ${requestId}: ${safeMcqDiagnostic(error?.message || error, 360)}`, httpStatus: error?.status || "", durationMs: Date.now() - requestStartedAt });
+    }
     console.error(`[api] request ${requestId} failed:`, String(error?.message || error));
     if (requestedAction === "passkeyLoginOptions" || requestedAction === "passkeyLoginVerify") {
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Passkey login failed\nStage: ${requestedAction}\n${cleanAlertText(error?.message || "Login request failed.", 900)}\nRequest: ${requestId}`); }

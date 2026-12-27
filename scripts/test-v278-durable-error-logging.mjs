@@ -1,0 +1,13 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const api=fs.readFileSync(new URL("../netlify/functions/api.mjs",import.meta.url),"utf8");
+const csat=fs.readFileSync(new URL("../netlify/functions/gemini-daily-csat-scheduler.mjs",import.meta.url),"utf8");
+const gs=fs.readFileSync(new URL("../netlify/functions/gemini-daily-mcq-scheduler.mjs",import.meta.url),"utf8");
+assert.match(api,/async function persistMcqDiagnostic/);
+assert.match(api,/appsScript\("appendGeminiMcqLog"/);
+assert.match(api,/reportSiteOperationalEvent[\s\S]*?persistMcqDiagnostic/);
+assert.match(api,/MCQ_DIAGNOSTIC_ACTIONS\.has\(requestedAction\)/);
+assert.match(api,/safeMcqDiagnostic/);
+assert.match(csat,/event:"csat_scheduler_run",status:"deferred"/);
+assert.match(gs,/event:"scheduler_run",status:"deferred"/);
+console.log("v278 durable MCQ/CSAT error logging checks passed.");

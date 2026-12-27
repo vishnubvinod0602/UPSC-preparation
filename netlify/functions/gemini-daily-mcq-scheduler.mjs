@@ -2,13 +2,9 @@ import { getGeminiApiKeys, withGeminiApiKey } from "./_gemini-api-keys.mjs";
 import { adapt } from "./_compat.mjs";
 import { generateDailyConceptMcqs, getGeminiBankBatchDifficultyCounts, DEFAULT_FALLBACK_MODELS } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
-import { fetchPibCurrentAffairs, currentAffairsCoverageForGenerationDate } from "./_pib-current-affairs.mjs";
-import { isCsatPlannerDay } from "./_planner-routing.mjs";
 
 // Canonical planner-context builder shared by both scheduled generators.
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const FALLBACK_SUBJECT = "Current Affairs";
-const FALLBACK_FOCUS = "UPSC-relevant Current Affairs developments from official PIB releases; connect current developments to relevant GS concepts.";
 function buildSharedMcqContext(plan, isoDate) {
   const date = String(isoDate || "").trim();
   const parsedDate = new Date(`${date}T00:00:00Z`);
@@ -19,11 +15,12 @@ function buildSharedMcqContext(plan, isoDate) {
   const hasPlannerDay = Number.isInteger(rawDay) && rawDay >= 1 && rawDay <= 108
     && String(plan?.date || "").trim() === date
     && !!String(plan?.subject || "").trim() && !!String(plan?.focus || "").trim();
+  if (!hasPlannerDay) throw new Error("A complete published planner entry is required; daily questions cannot use Current Affairs as a fallback subject.");
   return {
-    date, revisionDate: date, day: hasPlannerDay ? rawDay : 0,
-    phase: String(hasPlannerDay ? plan.phase || "" : "Daily Current Affairs").trim(),
-    subject: hasPlannerDay ? String(plan.subject).trim() : FALLBACK_SUBJECT,
-    focus: hasPlannerDay ? String(plan.focus).trim() : FALLBACK_FOCUS
+    date, revisionDate: date, day: rawDay,
+    phase: String(plan.phase || "").trim(),
+    subject: String(plan.subject).trim(),
+    focus: String(plan.focus).trim()
   };
 }
 
@@ -128,31 +125,20 @@ export async function runGeminiDailyMcqScheduler(){
     stage="load today's study plan";
     const todayResult=await appsScript("getTelegramDailyPlan",[date]);
     let plan=todayResult.item||null;
-    // Never borrow a future planner row for today's bank. An unplanned IST date
-    // gets its own PIB-grounded Current Affairs bank, keyed to today's date.
+    // Daily question subjects must always come from the exact selected planner
+    // date. Do not borrow a future row and do not substitute the CA import when
+    // a date has no published planner entry.
     const candidateDay=Number(plan?.day);
     const hasTodayPlan=!!(plan&&Number.isInteger(candidateDay)&&candidateDay>=1&&candidateDay<=108&&String(plan.date||"").trim()===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
-    const planSelection=hasTodayPlan?"today":"current_affairs_fallback";
     if(!hasTodayPlan){
-      plan={day:0,date,phase:"Daily Current Affairs",subject:"Current Affairs",focus:"UPSC-relevant developments from official PIB releases; connect current developments to relevant GS concepts."};
+      await logGeminiEvent({date,event:"planner_subject_required",status:"waiting_for_plan",questionsSaved:bankCount,detail:"No complete planner entry is published for this date. Daily MCQ generation was not started; the Current Affairs question bank is not used as a substitute subject."});
+      return jsonResult(200,{ok:true,pending:true,blocked:true,reason:"No complete published planner entry exists for this date. Daily MCQs require the planner subject and focus.",date});
     }
+    const planSelection="today";
     const planDate=date;
-    const isCurrentAffairsFallback=!hasTodayPlan;
-    const isCsatPlan=isCsatPlannerDay(plan);
-    // Both banks exist on every planner date. On CSAT planner days the GS bank
-    // is specifically PIB-only current affairs; on other days it follows the
-    // selected GS subject and focus.
-    // A separate revision date creates a fresh daily bank even when the same
-    // upcoming planner row remains active for several calendar days.
+    // A separate revision date creates a fresh daily bank while subject and
+    // focus remain bound to this exact published planner row.
     const context={...buildSharedMcqContext(plan,date),count:TARGET_COUNT};
-    if (isCsatPlan) {
-      stage="prepare administrator Current Affairs GS bank for CSAT planner day";
-      const prepared=await appsScript("prepareCurrentAffairsDailyBank",[{date,schedulerToken:"CA_DAILY_SCHEDULER_INTERNAL"}]);
-      if(prepared.ready!==true||Number(prepared.count)!==40)throw new Error("Administrator Current Affairs bank did not prepare a complete 40-question daily GS bank. Gemini fallback is disabled on CSAT days.");
-      await logGeminiEvent({date,event:"current_affairs_gs_bank",status:"ready",questionsSaved:40,detail:`GS daily questions selected from administrator JSON bank ${prepared.bankId}; Gemini was not called.`});
-      checkpoint=(await appsScript("saveGeminiMcqSchedulerState",[date,{...checkpoint,notified:true,nextAttemptAt:0,attempts:0}])).state;
-      return jsonResult(200,{ok:true,ready:true,date,source:"ADMIN_CURRENT_AFFAIRS_JSON",count:40,bankId:prepared.bankId,geminiCalled:false});
-    }
     stage="read shared question bank";
     const pool=await appsScript("getGeminiMcqPool",[context]);
     bankCount=Math.max(0,Number(pool.count)||0);
@@ -169,16 +155,9 @@ export async function runGeminiDailyMcqScheduler(){
       const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
       const fallbacks=[...configuredFallbacks,...DEFAULT_FALLBACK_MODELS];
       context.difficultyCounts=getGeminiBankBatchDifficultyCounts(bankCount);
-      if(isCsatPlan||isCurrentAffairsFallback){
-        stage="discover PIB current-affairs with Gemini Google Search grounding";
-        context.currentDate=date;
-        const coverage=currentAffairsCoverageForGenerationDate(date);
-        context.pibCoverage=coverage;
-        context.pibSources=(await withGeminiApiKey(apiKey=>fetchPibCurrentAffairs({startDate:coverage.startDate,endDate:coverage.endDate,apiKey,model:process.env.GEMINI_MODEL||"gemini-3.8-flash"}),{keys:getGeminiApiKeys(),label:"Gemini PIB grounding"})).value;
-      }
       const attemptStarted=Date.now();
       stage="Gemini question generation";
-      await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using ${planSelection} ${hasTodayPlan?"study plan":"daily bank"} dated ${planDate}${isCsatPlan||isCurrentAffairsFallback?`; GS bank restricted to official PIB current affairs (${context.pibCoverage?.startDate||""} to ${context.pibCoverage?.endDate||""})`:"; GS bank follows today's planned subject"}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
+      await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using the published ${planSelection} study plan dated ${planDate}; subject: ${plan.subject}; focus: ${plan.focus}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
         const generated=(await withGeminiApiKey(apiKey=>generateDailyConceptMcqs(context,apiKey,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks),{keys:getGeminiApiKeys(),label:"Gemini GS question generation"})).value;
         stage="save generated questions to shared Apps Script bank";

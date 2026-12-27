@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v264: deployment and asset cache hardening. */
-const CACHE_NAME = 'upsc-studio-shell-v264';
+/* UPSC Studio service worker v279: deployment and asset cache hardening. */
+const CACHE_NAME = 'upsc-studio-shell-v279';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',

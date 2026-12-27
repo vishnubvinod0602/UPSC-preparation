@@ -6,7 +6,8 @@ assert.match(html,/dailyMcqClaimScope===scope&&dailyMcqClaimRequestId/,'in-memor
 assert.match(html,/upsc_daily_mcq_claim_v2/,'claim scope storage uses the versioned scoped format');
 assert.match(html,/function dailyMcqAttemptHasPendingSaves\(session\)/,'pending attempt and Error Lab saves are centrally detected');
 assert.match(html,/if\(dailyMcqBlockForPendingAttempt\(\)\)return;/,'new set generation is blocked while prior work is incomplete');
-assert.match(html,/const claimRequestId=request\.requestId;[\s\S]{0,500}dailyMcqPersistSession\(\)[\s\S]{0,300}dailyMcqClearClaimRequestId\(day\)/,'initial claim is durably stored before claim request ID is released');
+assert.match(html,/const dayForClaim=plan\|\|\{date:selectedDate,day:0\};let savedCa=null[\s\S]*?savedCa\.requestId:dailyMcqGetClaimRequestId\(dayForClaim\)/,'combined bundle reuses the persisted CA claim ID after refresh, including no-plan dates');
+assert.match(html,/session\.saved=true[\s\S]*?dailyMcqClearClaimRequestId\(\{date:session\.date,day:session\.plannerDay\|\|0\}\)/,'CA claim ID is released only after the CA attempt is confirmed saved');
 assert.match(html,/dailyMcqClearClaimRequestId\(s\.day\)/,'next-set claim is cleared only after the replacement session is persisted');
 assert.match(html,/if\(!dailyMcqPersistSession\(\)\)/,'storage failure prevents claim release');
 assert.match(html,/Save this set before loading more/,'next-set control communicates pending saves');
