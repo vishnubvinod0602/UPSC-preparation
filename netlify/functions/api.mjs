@@ -235,7 +235,7 @@ function validateRecord(record) {
   }
 
   if (
-    String(record.ciphertext).length > 90000 ||
+    String(record.ciphertext).length > 4500000 ||
     String(record.iv).length > 100
   ) {
     throw new Error("Encrypted record is too large or invalid.");

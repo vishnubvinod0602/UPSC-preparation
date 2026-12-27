@@ -134,7 +134,7 @@ function validateSchedule(schedule) {
 }
 function validateRecord(record) {
   if(!record||!ALLOWED_RECORD_TYPES.includes(String(record.recordType))||!record.ciphertext||!record.iv)throw new Error("Incomplete encrypted record.");
-  if(String(record.ciphertext).length>90000||String(record.iv).length>100)throw new Error("Encrypted record is too large or invalid.");
+  if(String(record.ciphertext).length>4500000||String(record.iv).length>100)throw new Error("Encrypted record is too large or invalid.");
 }
 /**
  * SERVER-SIDE READ ISOLATION
