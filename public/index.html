@@ -7849,17 +7849,17 @@ async function saveMRI(){
 }
 async function saveMRIInternal(){
  const attempted=Number(document.getElementById('mriAttempted').value)||0,correct=Number(document.getElementById('mriCorrect').value)||0;
- if(correct>attempted)return setText('mriStatus','Correct cannot exceed attempted.');
+ if(correct>attempted)throw new Error('Correct cannot exceed attempted.');
  const paperIsCsat=document.getElementById('mriPaper').value==='CSAT',maxAttempted=paperIsCsat?80:100;
- if(attempted>maxAttempted||correct>maxAttempted||attempted<0||correct<0)return setText('mriStatus',`Attempted and correct must be between 0 and ${maxAttempted} for this paper.`);
+ if(attempted>maxAttempted||correct>maxAttempted||attempted<0||correct<0)throw new Error(`Attempted and correct must be between 0 and ${maxAttempted} for this paper.`);
  const rcaInputCount=paperIsCsat?1:MRI_RCA.length;
  const rcaReasons=paperIsCsat?['Carelessness']:MRI_RCA;
  const mappedQuestions=new Map(),duplicateQuestions=new Set();let mappedTotal=0;
  for(let i=0;i<rcaInputCount;i++){
   const raw=document.getElementById('mriRcaQ'+i)?.value||'',parsed=mriParseQuestionNumbers(raw);
-  if(!parsed.valid)return setText('mriStatus',`Please correct Root Cause Analysis (${rcaReasons[i]}): ${parsed.error}.`);
+  if(!parsed.valid)throw new Error(`Please correct Root Cause Analysis (${rcaReasons[i]}): ${parsed.error}.`);
   const outOfRange=parsed.numbers.filter(question=>question>maxAttempted);
-  if(outOfRange.length)return setText('mriStatus',`Root Cause Analysis (${rcaReasons[i]}) contains question number(s) beyond this paper's ${maxAttempted} questions: ${outOfRange.slice(0,8).join(', ')}${outOfRange.length>8?'…':''}.`);
+  if(outOfRange.length)throw new Error(`Root Cause Analysis (${rcaReasons[i]}) contains question number(s) beyond this paper's ${maxAttempted} questions: ${outOfRange.slice(0,8).join(', ')}${outOfRange.length>8?'…':''}.`);
   mappedTotal+=parsed.count;
   for(const question of parsed.numbers){if(mappedQuestions.has(question))duplicateQuestions.add(question);else mappedQuestions.set(question,rcaReasons[i]);}
  }
@@ -7868,23 +7868,23 @@ async function saveMRIInternal(){
  if(cs){
   for(const section of csatSections){
    if(!Number.isInteger(section.attempted)||!Number.isInteger(section.correct)||section.attempted<0||section.correct<0||section.attempted>80||section.correct>section.attempted)
-    return setText('mriStatus',`${section.label}: enter whole-number counts, with correct questions not exceeding attempted questions.`);
+    throw new Error(`${section.label}: enter whole-number counts, with correct questions not exceeding attempted questions.`);
   }
   const reconciliation=mriValidateCsatSectionTotals(attempted,correct,csatSections);
-  if(!reconciliation.valid)return setText('mriStatus',reconciliation.message);
+  if(!reconciliation.valid)throw new Error(reconciliation.message);
  }
  if(mappedTotal!==wrong||mappedQuestions.size!==wrong||duplicateQuestions.size){
   const detail=mappedQuestions.size!==mappedTotal?` (${duplicateQuestions.size} question number(s) mapped under more than one reason)`:'';
-  return setText('mriStatus',`Questions were not properly mapped in Root Cause Analysis. Incorrect answers: ${wrong}; uniquely mapped questions: ${mappedQuestions.size}; total RCA entries: ${mappedTotal}${detail}. Please map each incorrect question exactly once before saving.`);
+  throw new Error(`Questions were not properly mapped in Root Cause Analysis. Incorrect answers: ${wrong}; uniquely mapped questions: ${mappedQuestions.size}; total RCA entries: ${mappedTotal}${detail}. Please map each incorrect question exactly once before saving.`);
  }
  const rca=rcaReasons.map((reason,i)=>({reason,questions:v('mriRcaQ'+i),count:mriCountQuestionNumbers(v('mriRcaQ'+i))}));
  const csatRoundData={round1:{time:v('mriR1Time'),accuracy:v('mriR1Acc')},round2:{time:v('mriR2Time'),accuracy:v('mriR2Acc')},round3:{time:v('mriR3Time'),accuracy:v('mriR3Acc')}},gsRoundData={round1:{time:v('mriGsR1Time'),accuracy:v('mriGsR1Acc')},round2:{time:v('mriGsR2Time'),accuracy:v('mriGsR2Acc')},round3:{time:v('mriGsR3Time'),accuracy:v('mriGsR3Acc')}};
  const data={testCode:(MRI_EDIT_RECORD_ID&&MRI_EDIT_ORIGINAL_TEST_CODE)?MRI_EDIT_ORIGINAL_TEST_CODE:t[0],testName:v('mriName'),date:v('mriDate'),paper:cs?'CSAT':'GS',totalQuestions:maxAttempted,attempted,correct,wrong,score:cs?2.5*correct-(5/6)*wrong:2*correct-(2/3)*wrong,selfAssessment:cs?{}:{contentCoverage:v('mriCoverage'),conceptualClarity:v('mriClarity'),questionPractice:v('mriPractice')},rootCauseAnalysis:rca,personalReflection:v('mriReflection'),otherReasons:v('mriOther'),gsDiagnostics:cs?null:{totalTime:v('mriGsTotalTime'),timeManagement:v('mriGsTimeManage'),stress:v('mriGsStress'),...gsRoundData},csatDiagnostics:cs?{preparationRating:v('mriPreparation'),practiceRating:v('mriPracticeCSAT'),comprehension:{attempted:csatSections[0]?.attempted||0,correct:csatSections[0]?.correct||0},logicalReasoning:{attempted:csatSections[1]?.attempted||0,correct:csatSections[1]?.correct||0},quantitativeAptitude:{attempted:csatSections[2]?.attempted||0,correct:csatSections[2]?.correct||0},totalTime:v('mriTotalTime'),comprehensionTime:v('mriCompTime'),timeManagement:v('mriTimeManage'),stress:v('mriStress'),easiestQuestions:v('mriEasy'),trapped:v('mriTrap'),...csatRoundData}:null,mentorFeedback:v('mriMentor'),actionPlan:v('mriAction')};
- if(!data.date||!data.testName)return setText('mriStatus','Test date and name are required.');
+ if(!data.date||!data.testName)throw new Error('Test date and name are required.');
  if(MRI_EDIT_RECORD_ID){
   const editingId=String(MRI_EDIT_RECORD_ID);
   const row=myRows('mri').find(x=>String(x.recordId)===editingId&&mine(x));
-  if(!row)return setText('mriStatus','The MRI record could not be found or is not yours. Refresh and try again.');
+  if(!row)throw new Error('The MRI record could not be found or is not yours. Refresh and try again.');
   const saveButton=document.getElementById('mriSaveButton');
   if(saveButton){saveButton.disabled=true;saveButton.textContent='Updating…';}
   try{
@@ -7914,8 +7914,7 @@ async function saveMRIInternal(){
    }
   }catch(saveError){
    if(saveButton){saveButton.disabled=false;saveButton.textContent='Update MRI evaluation';}
-   setText('mriStatus',`MRI evaluation was not updated: ${saveError.message||saveError}. Your edit remains open; correct the issue and try again.`);
-   return;
+   throw new Error(`MRI evaluation was not updated: ${saveError.message||saveError}. Your edit remains open; correct the issue and try again.`);
   }
  }else{
   // Treat the server's saved record ID as the commit acknowledgement. Do not

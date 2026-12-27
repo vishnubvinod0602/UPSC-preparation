@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+const wrapper = html.slice(html.indexOf('async function saveMRI(){'), html.indexOf('async function saveMRIInternal(){'));
+const body = html.slice(html.indexOf('async function saveMRIInternal(){'), html.indexOf('function renderMRIHistory(){'));
+assert.match(wrapper, /MRI evaluation was not saved: \$\{message\}/, 'Any thrown save/validation error must be shown in the MRI status area');
+assert.match(wrapper, /siteMessagePopup\(`MRI evaluation was not saved: \$\{message\}/, 'Any thrown save/validation error must trigger a visible error popup');
+assert.match(wrapper, /finally\s*\{[\s\S]*MRI_SAVE_IN_PROGRESS=false/, 'Save lock must always be released');
+assert.doesNotMatch(body, /return setText\('mriStatus'/, 'Validation must not silently return without invoking the common error UI');
+assert.match(body, /if\(!reconciliation\.valid\)throw new Error\(reconciliation\.message\)/, 'CSAT reconciliation failures must reach the common error UI');
+assert.match(body, /throw new Error\(`Questions were not properly mapped/, 'RCA validation failures must reach the common error UI');
+assert.match(body, /throw new Error\(`MRI evaluation was not updated:/, 'Edit-save failures must reach the common error UI');
+assert.match(body, /await gas\('saveRecord',\{recordType:'mri',\.\.\.encrypted\}\)/, 'New MRI saves must still call the backend');
+assert.match(body, /created\.ok!==true\|\|!created\.recordId/, 'Save success must require backend confirmation');
+console.log('v286 MRI validation/error popup, save-lock and backend-acknowledgement tests passed.');
