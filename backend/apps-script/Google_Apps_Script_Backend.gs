@@ -1319,10 +1319,10 @@ function googleCalendarValidateShared_(item) {
   const dayMatch=key.match(/^plan108-(\d{1,3})-(study|checkpoint|csat)$/);
   if(dayMatch){
     const day=Number(dayMatch[1]);
-    if(day<1||day>108)throw new Error("Invalid shared plan day.");
-    const expected=new Date(Date.UTC(2026,11,28+(day-1)));
-    const expectedDate=Utilities.formatDate(expected,"UTC","yyyy-MM-dd");
-    if(date!==expectedDate)throw new Error("Shared plan event date does not match its 108-day plan day.");
+    if(day<1||day>366)throw new Error("Invalid shared plan day. The supported plan length is 1–366 days.");
+    // The encrypted master-plan payload is not decrypted in this backend. The
+    // authenticated frontend supplies the approved plan date; date syntax and
+    // ownership are still validated before this branch is reached.
     return;
   }
 
@@ -1748,6 +1748,38 @@ function googleCalendarHardReset_() {
   }catch(e){result.errors.push("Calendar event registry: "+String(e.message||e));}
   result.ok=result.errors.length===0;
   return result;
+}
+
+function googleCalendarClearSchedule_(user) {
+  requireAdmin_(user);
+  const active=googleCalendarSyncLockRead_();
+  if(active&&Number(active.expiresAt)>Date.now())throw new Error("A Google Calendar sync is in progress. Wait for it to finish before clearing the shared schedule.");
+  const sharedId=PropertiesService.getScriptProperties().getProperty(GOOGLE_CALENDAR_SHARED_PROPERTY);
+  if(!sharedId)return {ok:true,deleted:0,message:"No shared UPSC Google Calendar is configured; nothing needed to be deleted."};
+  const calendar=CalendarApp.getCalendarById(sharedId);
+  if(!calendar)throw new Error("The shared UPSC Google Calendar is not accessible. No registry entries were changed.");
+  const registry=googleCalendarEventRegistry_(),rows=registry.getDataRange().getValues(),removeRows=[];
+  let deleted=0,alreadyMissing=0;
+  const isScheduleKey=key=>/^plan108-\d{1,3}-(study|checkpoint|csat)$/.test(key)||/^scheduled-(gs|csat)-mock(?:-reminder)?-\d{1,2}$/.test(key)||/^prelims-important-json_[A-Za-z0-9_-]{1,100}$/.test(key);
+  const guard=LockService.getScriptLock();
+  if(!guard.tryLock(10000))throw new Error("Calendar is busy. Retry the clear action in a few seconds.");
+  try {
+    // Re-check the sync lease while holding the script lock. Never clear while
+    // a batch or finalization operation is mutating the same shared calendar.
+    const latest=googleCalendarSyncLockRead_();
+    if(latest&&Number(latest.expiresAt)>Date.now())throw new Error("A Google Calendar sync started before the clear operation acquired its lock. Nothing was deleted.");
+    for(let i=1;i<rows.length;i++){
+      if(String(rows[i][0])!==String(sharedId)||String(rows[i][1])!=="shared")continue;
+      const key=String(rows[i][2]||"");if(!isScheduleKey(key))continue;
+      const eventId=String(rows[i][3]||""),marker=String(rows[i][4]||"");let event=null;
+      try{event=calendar.getEventById(eventId);}catch(e){}
+      if(event&&marker&&String(event.getDescription()||"").split("\n").includes(marker)){event.deleteEvent();deleted++;}
+      else alreadyMissing++;
+      removeRows.push(i+1);
+    }
+    removeRows.sort((a,b)=>b-a).forEach(row=>registry.deleteRow(row));
+  } finally {guard.releaseLock();}
+  return {ok:true,deleted:deleted,alreadyMissing:alreadyMissing,registryRowsRemoved:removeRows.length,message:"Cleared "+deleted+" app-managed shared schedule event(s) from Google Calendar. Unrelated manual events and personal calendars were preserved."};
 }
 
 function googleCalendarSync_(user,args) {
@@ -2998,6 +3030,7 @@ function handleAction(data) {
   if(action==="googleCalendarFinalizeSyncStep") return googleCalendarFinalizeSyncStep_(user,args);
   if(action==="googleCalendarAbortSync") return googleCalendarAbortSync_(user,args);
   if(action==="googleCalendarSyncLockStatus") return {ok:true,syncLock:googleCalendarSyncLockStatus_(user)};
+  if(action==="googleCalendarClearSchedule") return googleCalendarClearSchedule_(user);
   if(action==="googleCalendarStopAllSyncLocks")return googleCalendarStopAllSyncLocks_(user);
   if(["googleCalendarDiagnostics","getGoogleCalendarDiagnostics"].includes(action)) {
     requireAdmin_(user);

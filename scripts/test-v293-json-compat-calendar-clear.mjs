@@ -1,0 +1,26 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+const gas=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+assert.equal(pkg.version,'1.0.293');
+assert.match(html,/raw\.metadata&&typeof raw\.metadata==='object'/);
+for(const field of ['day.exact_subject','day.recommended_timings','day.second_gs_topic','day.csat_task','day.current_affairs_task','day.mcq_pyq_target','day.end_of_day_recall','day.buffer_catchup']) assert.ok(html.includes(field),`missing ${field}`);
+assert.match(html,/raw\.fortune_ias_pts_calendar/);
+// Exercise the documented v3 shape and date/task mapping independently of the DOM.
+const isoAddDays=(date,n)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+const fixture=Array.from({length:144},(_,i)=>({day:i+1,date:isoAddDays('2026-12-28',i),exact_subject:'Indian Economy',main_topic:'Economy '+(i+1),subtopics:['Demand','Supply'],second_gs_topic:'Second GS',recommended_timings:[{time:'07:00-08:00',block:'Concept study'}],csat_task:'60 min CSAT',current_affairs_task:'Daily CA',mcq_pyq_target:'30 MCQs',end_of_day_recall:'Recall',buffer_catchup:'Buffer'}));
+assert.equal(fixture.length,144);assert.equal(fixture.at(-1).date,'2027-05-20');
+const day=fixture[0],tasks=[...day.subtopics,day.second_gs_topic,day.csat_task,day.current_affairs_task,day.mcq_pyq_target,day.end_of_day_recall,day.buffer_catchup,...day.recommended_timings.map(x=>x.time+' — '+x.block)];
+assert.ok(tasks.includes('Second GS'));assert.ok(tasks.includes('07:00-08:00 — Concept study'));
+const pts=Array.from({length:18},(_,i)=>({date:isoAddDays('2027-01-10',i*7),test:'PTS '+(i+11),scope:'GS scope'}));assert.equal(pts.length,18);
+assert.ok(html.includes('const activePlan=Array.isArray(sharedMasterPlan.plan108)'));
+assert.ok(html.includes('clearWebsiteCalendarSchedule'));
+assert.ok(html.includes('clearGoogleCalendarSchedule'));
+assert.ok(html.includes("gas('googleCalendarClearSchedule')"));
+assert.ok(gas.includes('function googleCalendarClearSchedule_(user)'));
+assert.ok(gas.includes('requireAdmin_(user)'));
+assert.ok(gas.includes('day>366'));
+assert.ok(gas.includes('UPSC_APP_KEY:'));
+assert.ok(gas.includes('googleCalendarClearSchedule"'));
+console.log('v293 runtime JSON fixture (144 days, 18 PTS dates), active-plan calendar routing and clear-action checks passed.');

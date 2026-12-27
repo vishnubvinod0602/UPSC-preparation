@@ -567,6 +567,10 @@ async function googleCalendarSetEmail_(user,args) {
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid Google account email address.");
   return await appsScript("googleCalendarSetEmail", [{email}], user);
 }
+async function googleCalendarClearSchedule_(user) {
+  if(!user?.isAdmin) throw new Error("Administrator access only.");
+  return await appsScript("googleCalendarClearSchedule", [], user);
+}
 async function googleCalendarSync_(user,args) {
   const payload=args[0]||{};
   const events=payload.events;
@@ -930,6 +934,7 @@ async function handler(event) {
     if (action === "googleCalendarStatus") return json(200, await googleCalendarStatus_(user));
     if (action === "googleCalendarSetEmail") return json(200, await googleCalendarSetEmail_(user,args));
     if (action === "googleCalendarSync") return json(200, await googleCalendarSync_(user,args));
+    if (action === "googleCalendarClearSchedule") return json(200, await googleCalendarClearSchedule_(user));
     if (action === "googleCalendarFinalizeSync") return json(200, await googleCalendarFinalizeSync_(user,args));
     if (action === "googleCalendarFinalizeSyncStep") return json(200, await googleCalendarFinalizeSyncStep_(user,args));
     if (action === "googleCalendarAbortSync") return json(200, await googleCalendarAbortSync_(user,args));

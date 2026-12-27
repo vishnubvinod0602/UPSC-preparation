@@ -2971,16 +2971,17 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="topline"><h2>Study calendar</h2>
 <div class="actions calendar-controls">
 <button aria-pressed="true" class="btn btn-primary" id="calendarMonthMode" onclick="setCalendarMode('month')" type="button">Monthly calendar</button>
-<button aria-pressed="false" class="btn btn-secondary" id="calendarPlanMode" onclick="setCalendarMode('plan108')" type="button">Full 108-day plan</button>
+<button aria-pressed="false" class="btn btn-secondary" id="calendarPlanMode" onclick="setCalendarMode('plan108')" type="button">Full study plan</button>
 <input aria-label="Study calendar" class="form-control" id="calendarMonth" onchange="renderCalendar()" style="max-width:180px" type="month"/>
 </div>
 </div>
-<p class="muted">Switch between the monthly activity calendar and the complete shared 108-day study plan. Planned study is shared; logged activity remains personal.</p>
+<p class="muted">Switch between the monthly activity calendar and the complete shared study plan. Planned study is shared; logged activity remains personal.</p>
 <div class="card google-calendar-card">
-<div class="topline"><div><h3>Google Calendar integration</h3><p class="muted">Use your Google account email. The shared 108-day plan is placed in one calendar shared with both students; your personal records go to your individual calendar.</p></div><span class="pill badge" id="googleCalendarStatus">Checking connection…</span></div>
+<div class="topline"><div><h3>Google Calendar integration</h3><p class="muted">Use your Google account email. The shared study plan is placed in one calendar shared with both students; your personal records go to your individual calendar.</p></div><span class="pill badge" id="googleCalendarStatus">Checking connection…</span></div>
 <div class="actions calendar-controls">
 <label class="sr-only" for="googleCalendarEmail">Google account email</label><input autocomplete="email" class="form-control" id="googleCalendarEmail" placeholder="your Google account email" style="max-width:280px" type="email"/><button class="btn btn-primary" id="googleCalendarConnect" onclick="connectGoogleCalendar()" type="button">Save Google email &amp; share calendars</button>
 <button class="btn btn-primary" id="googleCalendarSync" onclick="syncGoogleCalendar()" type="button">Sync now</button>
+<button class="btn btn-danger" id="googleCalendarClearSchedule" onclick="clearGoogleCalendarSchedule()" type="button">Clear old schedule from Google Calendar</button>
 </div>
 <div aria-live="polite" class="muted" id="googleCalendarMessage" role="status">The Apps Script owner creates and manages the calendars. Google sends calendar-sharing invitations to the email addresses entered by each student.</div>
 <div aria-live="polite" hidden="" id="googleCalendarSyncLockNotice" role="status" style="margin:10px 0;padding:10px 12px;border:1px solid #d97706;border-radius:8px;background:#fffbeb;color:#92400e;font-size:13px"></div>
@@ -2990,7 +2991,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div id="googleCalendarProgressDetail" style="font-size:13px;color:var(--muted,#64748b)">No synchronization running.</div>
 </div>
 </div>
-<div id="calendarView"></div>
+<div class="actions" style="margin:10px 0"><button class="btn btn-danger" id="websiteCalendarClearSchedule" onclick="clearWebsiteCalendarSchedule()" type="button">Clear old schedule from website calendar</button><span class="muted">Administrator action. Personal study logs and non-schedule events are retained.</span></div><div id="calendarView"></div>
 </div>
 </section>
 <section class="tabpane hidden" id="tab-analytics">
@@ -3325,7 +3326,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <pre class="muted" id="migrationPreflightReport" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto"></pre>
 </section>
 <div class="admin-overview-grid">
-<div class="admin-overview-card"><span class="admin-overview-label">MASTER PLAN</span><strong>108 days</strong><small>28 Dec 2026 – 14 Apr 2027</small></div>
+<div class="admin-overview-card"><span class="admin-overview-label">MASTER PLAN</span><strong>${plan.length} days</strong><small>28 Dec 2026 – 14 Apr 2027</small></div>
 <div class="admin-overview-card"><span class="admin-overview-label">MOCK PHASE</span><strong>15 Apr</strong><small>Full-length tests begin</small></div>
 <div class="admin-overview-card"><span class="admin-overview-label">TIME ZONE</span><strong>IST</strong><small>Asia / Kolkata</small></div>
 <div class="admin-overview-card admin-overview-status"><span class="admin-overview-label">SYSTEM STATUS</span><strong>Admin tools</strong><small>Restricted to administrator account</small></div>
@@ -5103,10 +5104,11 @@ function buildGoogleCalendarEvents(){
 
   // Daily study events: the event name is ONLY the subject.
   // The description contains ONLY the subject and its assigned topics.
-  build108DayPlan().forEach(item=>{
+  const activePlan=Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:(sharedMasterPlan.calendarScheduleCleared?[]:build108DayPlan());
+  activePlan.forEach(item=>{
     const subject=String(item.subject||'').trim();
     const topics=String(item.focus||'').trim();
-    if(subject && item.phase!=='PTS / ART test day'){
+    if(subject && item.phase!=='PTS / ART test day' && !/^PTS \/ Test/i.test(String(item.phase||''))){
       const description=[
         `Subject: ${subject}`,
         topics?`Topics: ${topics}`:''
@@ -5134,12 +5136,12 @@ function buildGoogleCalendarEvents(){
     d.setUTCDate(d.getUTCDate()-1);
     return d.toISOString().slice(0,10);
   };
-  (Array.isArray(MOCK_DATES)?MOCK_DATES:[]).forEach((date,i)=>{
+  (sharedMasterPlan.calendarScheduleCleared?[]:(Array.isArray(MOCK_DATES)?MOCK_DATES:[])).forEach((date,i)=>{
     add(`scheduled-gs-mock-${i+1}`,date,`Important checkpoint: GS full-length mock ${i+1}`,'','shared');
     const reminderDate=dayBefore(date);
     if(reminderDate)add(`scheduled-gs-mock-reminder-${i+1}`,reminderDate,`Important checkpoint: Reminder — GS full-length mock ${i+1}`,'','shared');
   });
-  (Array.isArray(CSAT_MOCK_DATES)?CSAT_MOCK_DATES:[]).forEach((date,i)=>{
+  (sharedMasterPlan.calendarScheduleCleared?[]:(Array.isArray(CSAT_MOCK_DATES)?CSAT_MOCK_DATES:[])).forEach((date,i)=>{
     add(`scheduled-csat-mock-${i+1}`,date,`Important checkpoint: CSAT mock ${i+1}`,'','shared');
     const reminderDate=dayBefore(date);
     if(reminderDate)add(`scheduled-csat-mock-reminder-${i+1}`,reminderDate,`Important checkpoint: Reminder — CSAT mock ${i+1}`,'','shared');
@@ -5340,7 +5342,7 @@ function calendarLegend(){
 }
 function render108DayPlanCalendar(){
   const host=document.getElementById('calendarView'); if(!host)return;
-  const plan=build108DayPlan();
+  const plan=Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:(sharedMasterPlan.calendarScheduleCleared?[]:build108DayPlan());
   const fmt=value=>{if(!value)return '—';const d=new Date(`${value}T00:00:00`);return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});};
   const personalByDate={};
   // Personal records are deliberately filtered to the signed-in student's account.
@@ -5363,9 +5365,9 @@ function render108DayPlanCalendar(){
   });
   const phaseCounts={};plan.forEach(item=>phaseCounts[item.phase||'Other']=(phaseCounts[item.phase||'Other']||0)+1);
   host.innerHTML=`${calendarLegend()}<div class="grid calendar-plan-summary">
-    <div class="stat"><span>Plan duration</span><strong>108 days</strong></div>
+    <div class="stat"><span>Plan duration</span><strong>${plan.length} days</strong></div>
     <div class="stat"><span>Schedule dates</span><strong>${fmt(first)} – ${fmt(last)}</strong></div>
-    <div class="stat"><span>Days with your activity</span><strong>${loggedDays}/108</strong></div>
+    <div class="stat"><span>Days with your activity</span><strong>${loggedDays}/${plan.length}</strong></div>
     <div class="stat"><span>Plan checkpoints</span><strong>${plan.filter(x=>x.checkpoint).length}</strong></div>
   </div>
   <div class="actions" style="margin:12px 0;flex-wrap:wrap"><span class="pill badge">Shared plan</span><span class="muted">Each row shows the shared plan and every personal record you logged for that date. Other students' private records are not displayed.</span></div>
@@ -5381,7 +5383,7 @@ function renderCalendar() {
 
   // Shared 108-day planner: the calendar always reads the latest saved admin plan.
   // Students see the same planned subject/topic, while their completion logs remain personal.
-  const plan=build108DayPlan();
+  const plan=Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:(sharedMasterPlan.calendarScheduleCleared?[]:build108DayPlan());
   plan.forEach(item=>{
     add(item.date,`PLAN · Day ${item.day}: ${item.subject} — ${item.focus}`,'Planned study');
     if(item.checkpoint) add(item.date,`CHECKPOINT · ${item.checkpoint}`,'Planned checkpoint');
@@ -5392,7 +5394,7 @@ function renderCalendar() {
     const event=calendarEventMeta(r);
     if(event)add(event.date,event.label,event.kind);
   });
-  MOCK_DATES.forEach((d,i)=>add(d,`Scheduled GS full-length mock ${i+1}`,'Planned mock'));
+  (sharedMasterPlan.calendarScheduleCleared?[]:MOCK_DATES).forEach((d,i)=>add(d,`Scheduled GS full-length mock ${i+1}`,'Planned mock'));
   (sharedMasterPlan.importantDates||[]).forEach(item=>add(item.date,`PRELIMS MILESTONE · ${item.title}${item.type?' · '+item.type:''}${item.notes?' — '+item.notes:''}`,'Important exam date'));
   const start=(first.getDay()+6)%7;
   let cells='<div class="tablewrap"><table class="calendar"><thead><tr>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<th>${x}</th>`).join('')+'</tr></thead><tbody><tr>';
@@ -5404,8 +5406,37 @@ function renderCalendar() {
     if((start+day)%7===0 && day!==days)cells+='</tr><tr>';
   }
   cells+='</tr></tbody></table></div>';
-  document.getElementById('calendarView').innerHTML=calendarLegend()+'<p class="muted">The shared 108-day plan appears alongside your own recorded activities. Other students’ personal records are hidden.</p>'+cells;
+  document.getElementById('calendarView').innerHTML=calendarLegend()+'<p class="muted">The shared study plan appears alongside your own recorded activities. Other students’ personal records are hidden.</p>'+cells;
 }
+async function clearWebsiteCalendarSchedule(){
+  if(!window.isAdmin){googleCalendarMessage('Only an administrator can clear the shared study schedule.',true);return;}
+  const ok=await window.siteConfirmPopup('Remove the imported shared daily plan and imported Fortune IAS PTS schedule dates from the website calendar? Your syllabus, subject tracker, personal study logs, mock records and manually added important dates will remain.','Clear website schedule','Clear schedule','Cancel');
+  if(!ok)return;
+  const current=sharedMasterPlan&&typeof sharedMasterPlan==='object'?sharedMasterPlan:{};
+  const keepDates=(Array.isArray(current.importantDates)?current.importantDates:[]).filter(x=>!(x&&(x.source==='json_schedule'||(String(x.type||'')==='Fortune IAS PTS'&&String(x.id||'').startsWith('json_')))));
+  const next={...current,importantDates:keepDates,calendarScheduleCleared:true,updatedOn:today()};
+  delete next.plan108;
+  const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+  if(existing)await replaceRecord(existing,next);else await createRecord('masterplan',next,'calendarView');
+  sharedMasterPlan=next;adminPlanDraft=[];
+  const box=document.getElementById('masterPlan108');if(box)box.value='';
+  renderCalendar();renderAdminImportantDates();
+  await refreshAll();
+  googleCalendarMessage('Website schedule cleared. Google Calendar has not been changed yet; use the separate Google Calendar clear action, then Sync now when you are ready.');
+}
+async function clearGoogleCalendarSchedule(){
+  if(!window.isAdmin){googleCalendarMessage('Only an administrator can clear the shared Google Calendar schedule.',true);return;}
+  const ok=await window.siteConfirmPopup('Delete only UPSC-app-managed shared schedule events (daily plan, scheduled mock checkpoints and imported JSON PTS dates) from the shared Google Calendar? Manually created Google Calendar events and both students’ personal calendars will be preserved. This cannot be undone.','Clear Google Calendar schedule','Delete managed schedule','Cancel');
+  if(!ok)return;
+  const button=document.getElementById('googleCalendarClearSchedule');if(button){button.disabled=true;button.textContent='Clearing…';}
+  try{
+    const result=await gas('googleCalendarClearSchedule');
+    googleCalendarMessage(result.message||('Google Calendar schedule cleared. '+Number(result.deleted||0)+' managed events removed.'));
+    await refreshGoogleCalendarStatus();
+  }catch(error){googleCalendarMessage(error.message||'Could not clear Google Calendar schedule.',true);}
+  finally{if(button){button.disabled=false;button.textContent='Clear old schedule from Google Calendar';}}
+}
+
 function renderTopicWeakness() {
   const summary=document.getElementById('topicWeaknessSummary');
   const host=document.getElementById('topicWeaknessList');
@@ -6050,6 +6081,11 @@ function clearAdminJsonImport(){
 }
 function validateAdminJsonImport(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('The JSON root must be an object.');
+  // v3 timetable exports wrap exam metadata separately from the schedule.
+  const source=raw;
+  if(raw.metadata&&typeof raw.metadata==='object'&&!Array.isArray(raw.metadata)){
+    raw={...raw,...raw.metadata};
+  }
   const hasDailySchedule=Array.isArray(raw.daily_schedule);
   const mode=String(raw.mode||(hasDailySchedule?'replace':'merge')).toLowerCase();
   if(!['merge','replace'].includes(mode))throw new Error('mode must be "merge" or "replace".');
@@ -6082,10 +6118,13 @@ function validateAdminJsonImport(raw){
       const date=String(day.date||'');
       const expected=isoAddDays(firstDate,index);
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date!==expected)throw new Error('Day '+(index+1)+' must use the consecutive date '+expected+'.');
-      const main=String(day.main_topic||'').trim();
-      const tasks=Array.isArray(day.subtopics_and_tasks)?day.subtopics_and_tasks.slice():[day.subtopics,day.second_gs,day.csat,day.current_affairs,day.mcq_target,day.recall,day.buffer].map(x=>String(x||'').trim()).filter(x=>x&&!/^(none|skipped|none \(.*\)|replaced by .*|integrated in .*|headlines only)$/i.test(x));
-      if(!main||main.length>1200||!tasks.length||tasks.some(x=>typeof x!=='string'||!x.trim()||x.trim().length>1200))throw new Error('Day '+(index+1)+' needs main_topic and either subtopics_and_tasks[] or non-empty timetable fields (subtopics, second_gs, csat, current_affairs, mcq_target, recall, buffer).');
-      const subject=String(day.subject||subjectFor(main)).trim()||subjectFor(main);
+      const main=String(day.main_topic||day.topic||'').trim();
+      const subtopicList=Array.isArray(day.subtopics)?day.subtopics.map(x=>String(x||'').trim()).filter(Boolean):[];
+      const timedBlocks=Array.isArray(day.recommended_timings)?day.recommended_timings.map(x=>{if(!x||typeof x!=='object')return '';const time=String(x.time||'').trim(),block=String(x.block||'').trim();return [time,block].filter(Boolean).join(' — ');}).filter(Boolean):[];
+      const fieldTasks=[...subtopicList,day.second_gs_topic,day.csat_task,day.current_affairs_task,day.mcq_pyq_target,day.end_of_day_recall,day.buffer_catchup,day.second_gs,day.csat,day.current_affairs,day.mcq_target,day.recall,day.buffer].map(x=>Array.isArray(x)?x.join('; '):String(x||'').trim()).filter(x=>x&&!/^(none|skipped|none \(.*\)|replaced by .*|integrated in .*|headlines only)$/i.test(x));
+      const tasks=Array.isArray(day.subtopics_and_tasks)?day.subtopics_and_tasks.slice():[...fieldTasks,...timedBlocks];
+      if(!main||main.length>1200||!tasks.length||tasks.some(x=>typeof x!=='string'||!x.trim()||x.trim().length>1200))throw new Error('Day '+(index+1)+' needs main_topic and usable subtopics, daily activity fields or recommended_timings.');
+      const subject=String(day.subject||day.exact_subject||subjectFor(main)).trim()||subjectFor(main);
       if(subject.length>120)throw new Error('Day '+(index+1)+' subject must be no longer than 120 characters.');
       if(subject!=='Fortune IAS PTS'){
         generated[subject]=generated[subject]||[];
@@ -6095,13 +6134,12 @@ function validateAdminJsonImport(raw){
       const isTest=/pts|test/i.test(dayType)||/^fortune\s+ias\s+pts/i.test(main);
       const isRevision=/revision|consolidat|repair|mock analysis/i.test(dayType+' '+main);
       const phase=isTest?'PTS / Test':(isRevision?'Revision and consolidation':(/mentor/i.test(dayType)?'Mentor session':'First coverage'));
-      const checklistTasks=[String(day.subtopics||'').trim(),String(day.second_gs||'').trim(),String(day.csat||'').trim(),String(day.current_affairs||'').trim(),String(day.mcq_target||'').trim(),String(day.recall||'').trim(),String(day.buffer||'').trim()].filter(x=>x&&!/^(none|skipped|none \(.*\)|replaced by .*|integrated in .*|headlines only)$/i.test(x));
-      const finalTasks=(Array.isArray(day.subtopics_and_tasks)?tasks:checklistTasks);
+      const finalTasks=tasks.map(x=>String(x||'').trim()).filter(x=>x&&!/^(none|skipped|none \(.*\)|replaced by .*|integrated in .*|headlines only)$/i.test(x));
       if(!finalTasks.length)finalTasks.push(main);
       if(finalTasks.some(x=>x.length>1200))throw new Error('Day '+(index+1)+' contains a checklist task longer than 1,200 characters.');
-      const trackerDetail=String(day.subtopics||'').trim();
-      const trackerTopic=trackerDetail&&trackerDetail.toLowerCase()!==main.toLowerCase()?main+' — '+trackerDetail:main;
-      return {day:index+1,date,phase,subject,focus:main,trackerTopic,checkpoint:dayType,tasks:finalTasks.slice(0,30)};
+      const trackerDetail=subtopicList.join('; ');
+      const trackerTopic=trackerDetail?main+' — '+trackerDetail:main;
+      return {day:index+1,date,phase,subject,focus:main,trackerTopic,checkpoint:dayType,tasks:finalTasks.slice(0,30),weekday:String(day.weekday||''),exactSubject:String(day.exact_subject||day.subject||''),recommendedTimings:timedBlocks};
     });
     // The compact timetable schema intentionally omits a separate syllabus object.
     // Do not manufacture/replace the user's syllabus from timetable labels; import the
@@ -6151,7 +6189,9 @@ function validateAdminJsonImport(raw){
   });
   if(syllabus===undefined&&!checked.length&&!importedPlan)throw new Error('Include subjects/syllabus, daily_schedule and/or calendarEntries.');
   const metadata={};
-  ['title','period','expected_prelims_date','rbi_grade_exam_date','source_conflicts_resolved','exam_scope','daily_hour_framework','daily_execution_framework','revision_cycle','completion_checklist','notes','practicality_rules','international_relations_coverage','current_affairs_plan','mock_phase','source_alignment'].forEach(key=>{if(raw[key]!==undefined)metadata[key]=JSON.parse(JSON.stringify(raw[key]));});
+  ['title','period','start_date','end_date','total_days','expected_prelims_date','rbi_grade_exam_date','source_conflicts_resolved','source_conflicts_and_resolutions','exam_scope','daily_hour_framework','daily_hour_by_hour_framework','daily_execution_framework','revision_cycle','completion_checklist','syllabus_completion_checklist','notes','practicality_rules','international_relations_coverage','current_affairs_plan','current_affairs_coverage_plan','mock_phase','mock_test_and_analysis_calendar','source_alignment','weekly_timetable_template','csat_improvement_plan','schema_version','upsc_notification_expected','upsc_application_deadline_expected','upsc_mains_expected','verification_note','standardized_upsc_subjects'].forEach(key=>{if(raw[key]!==undefined)metadata[key]=JSON.parse(JSON.stringify(raw[key]));});
+  if(!metadata.period&&(raw.start_date||raw.end_date||raw.total_days!==undefined)){metadata.period={start:String(raw.start_date||days[0]?.date||''),end:String(raw.end_date||days[days.length-1]?.date||''),total_days:Number(raw.total_days||days.length),expected_prelims_date:raw.expected_prelims_date||'',rbi_grade_exam_date:raw.rbi_grade_exam_date||''};}
+  if(source.metadata)metadata.sourceMetadata=JSON.parse(JSON.stringify(source.metadata));
   return {mode,syllabus:syllabus?JSON.parse(JSON.stringify(syllabus)):null,plan108:importedPlan,calendarEntries:checked,studyPlanMetadata:metadata};
 }
 async function previewAdminJsonImportFile(){
@@ -6218,11 +6258,11 @@ async function applyAdminJsonImport(){
       const duplicate=nextDates.some(x=>String(x.date)===item.date&&String(x.title||'').trim().toLowerCase()===item.title.toLowerCase());
       if(duplicate)return;
       const id='json_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);
-      const record={id,title:item.title,date:item.date,type:item.type,notes:item.notes};
+      const record={id,title:item.title,date:item.date,type:item.type,notes:item.notes,source:'json_schedule'};
       nextDates.push(record);added.push(record);
     });
     if(nextDates.length>100)throw new Error('The shared plan supports at most 100 important calendar dates. Remove some existing dates before importing more.');
-    const data={...current,syllabus:nextSyllabus,importantDates:nextDates,...(parsed.plan108?{plan108:parsed.plan108}:{}),...(parsed.studyPlanMetadata?{studyPlanMetadata:parsed.studyPlanMetadata}:{}),updatedOn:today()};
+    const data={...current,syllabus:nextSyllabus,importantDates:nextDates,calendarScheduleCleared:false,...(parsed.plan108?{plan108:parsed.plan108}:{}),...(parsed.studyPlanMetadata?{studyPlanMetadata:parsed.studyPlanMetadata}:{}),updatedOn:today()};
     if(existing)await replaceRecord(existing,data);else await createRecord('masterplan',data,'adminJsonImportStatus');
     sharedMasterPlan=data;
     if(parsed.plan108){adminPlanDraft=parsed.plan108.map(x=>({...x,tasks:Array.isArray(x.tasks)?x.tasks.slice():[]}));const planBox=document.getElementById('masterPlan108');if(planBox)planBox.value=format108Plan(adminPlanDraft);refreshAdminSubjectFilter();renderAdminPlanEditor();try{const mirror=await gas('saveTelegramDailyPlan',adminPlanDraft);if(!mirror||mirror.rows!==adminPlanDraft.length)throw new Error('Telegram checklist mirror returned an incomplete acknowledgement.');}catch(syncError){console.error('Telegram daily plan import sync:',syncError);checklistSyncWarning=' Telegram checklist sync failed: '+syncError.message+'. Retry by saving the master plan again.';}}
