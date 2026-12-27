@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync('public/index.html','utf8');
 const gs=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert.equal(pkg.version,'1.0.283');
+assert.equal(pkg.version,'1.0.286');
 assert.match(html,/id="adminQuestionBankJsonImport"/);
 assert.match(html,/accept="\.json,application\/json"/);
 assert.match(html,/function previewAdminQuestionBankJson\(\)/);

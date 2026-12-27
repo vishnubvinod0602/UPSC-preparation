@@ -1,35 +1,42 @@
-# UPSC Study Website — Production Release v283
+# UPSC Study Website v283 — Daily MCQ separation, expanded Current Affairs pool, unrestricted date selection
 
-## Daily Concept MCQ: combined GS + Current Affairs; CSAT isolated
+## Included changes
 
-### Student-facing workflow
-- Daily Concept MCQ is presented as one combined practice area for planner-subject GS and administrator-imported Current Affairs.
-- Both question sections use the same selected date and the same Daily Concept MCQ load action.
-- On a valid planner date with a GS subject, the daily allocation is 10 GS questions plus 5 Current Affairs questions.
-- On a date without a planner entry, the daily allocation is 15 Current Affairs questions.
-- The GS bank remains a 40-question bank delivered 10 at a time with the configured difficulty/PYQ-style distribution.
-- Current Affairs remains sourced exclusively from the active administrator-imported JSON bank and retains no-repeat claims, source metadata, attempt saving and Error Lab integration.
-
-### CSAT isolation
-- Daily Concept MCQ API does not retrieve, inspect, generate or allocate CSAT questions.
-- CSAT remains exclusively in Daily CSAT Practice, with its separate Gemini bank, timer, attempts, scoring and history.
-- Existing CSAT features are preserved; they are not deleted or embedded in Daily Concept MCQ.
-
-### Reliability retained
-- Stable request IDs and no-repeat question claims.
-- Encrypted record size validation and chunked persistence.
-- Durable operational/error logging.
-- Separate save recovery for GS and Current Affairs attempts.
-- Existing administrator tools, PYQ JSON import, planner, dashboards, Telegram authentication and mock workflows are retained.
-
-## Deployment
-
-1. Replace the repository contents with this v283 release.
-2. Deploy the Apps Script project as a new version and update the existing Web App deployment to that version, so the backend matches this release.
-3. Deploy the Netlify site from the updated repository.
-4. Confirm the deployed frontend and Apps Script deployment are both updated; then sign in and test a planner GS date and a date without a planner entry.
-5. Verify Daily CSAT Practice separately. Do not clear the Current Affairs daily bank or claim sheets to reset student progress.
+1. **CSAT is independent of Daily Concept MCQ.** The Daily Concept MCQ endpoint retrieves only the published Current Affairs bank and planner-subject GS bank. It does not retrieve or check the Gemini CSAT bank. CSAT practice remains in its dedicated workspace and keeps its own shared bank and timed-attempt flow.
+2. **Current Affairs pool expands beyond 40 questions.** For each selected date, the allocator preserves every existing daily question row and its index, then appends distinct questions from the active administrator-imported JSON bank. A student's earlier claims remain valid; additional questions become available without clearing claims or repeating already claimed questions. The active bank must still contain at least 40 valid questions.
+3. **Date picker accepts any date.** Removed planner start/end constraints. If the selected date has a matching GS planner entry, the page loads the planner GS batch; otherwise it loads the imported Current Affairs batch only. A date without a planner entry is not rejected.
+4. Updated UI descriptions, quota messaging, cache version and regression tests.
 
 ## Validation
 
-`npm run build` completed successfully, including static implementation validation and the full regression suite through v283. This validates source/build checks only; no live Apps Script or Netlify deployment was performed.
+- `npm run build` passed.
+- Static source validation and all existing regression tests passed, including the new v283 separation/date/pool tests.
+- ZIP integrity must be verified after packaging.
+- No live Netlify or Apps Script deployment was performed.
+
+## Deployment — both services required
+
+### 1. Netlify
+
+- Replace the repository contents with this release.
+- Commit and push the updated files.
+- Confirm the Netlify production deploy succeeds.
+
+### 2. Google Apps Script
+
+- Open the Apps Script project connected to the production spreadsheet.
+- Replace the backend source with `backend/apps-script/Google_Apps_Script_Backend.gs` from this release.
+- Save and create a **new version**.
+- Update the existing Web App deployment to use that new version. Keep the existing deployment URL and configured access settings.
+
+### 3. Verify
+
+- Open the site in a fresh browser session or hard-refresh it.
+- In Daily Concept MCQ, choose a date outside the 108-day planner and load the bank. It should not be blocked by planner date bounds.
+- Choose a planner GS date and confirm the planner-subject GS batch plus imported Current Affairs load.
+- Confirm CSAT is started only from the dedicated CSAT workspace; the Daily Concept MCQ route must not show a Gemini CSAT-bank readiness error.
+- If a date previously had 40 CA questions, its old question indexes and claims remain in place; distinct questions from the active imported bank are appended to that date's pool.
+
+## Data safety
+
+Do **not** clear `CURRENT_AFFAIRS_CLAIMS`, `CURRENT_AFFAIRS_DAILY`, or the active Current Affairs question bank. Existing claims are preserved to prevent repeats. The new code expands existing date pools in place.

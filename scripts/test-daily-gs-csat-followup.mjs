@@ -9,7 +9,7 @@ assert.match(scheduler,/day: hasPlannerDay \? rawDay : 0/,'missing planner day r
 assert.doesNotMatch(scheduler,/getCurrentAffairsQuestionBankStatus|prepareCurrentAffairsDailyBank|phase:"Daily Current Affairs"/,'CSAT scheduler never uses CA questions as a Gemini context or GS substitute');
 assert.match(html,/result\.questions\.length!==\(Number\(result\.deliveryCount\)\|\|10\)/,'CSAT UI validates the server-selected 10- or 15-question batch');
 assert.match(html,/id="tab-csat"|id="csatTimedWorkspace"/,'CSAT has its own dedicated workspace');
-assert.match(html,/CSAT practice is handled in its own workspace/,'Daily Concept MCQ UI points to the separate CSAT workspace');
+assert.match(html,/CSAT practice is handled only in its dedicated workspace/,'Daily Concept MCQ UI points to the separate CSAT workspace');
 assert.match(html,/questions\.length-attempted/,'CSAT attempt unattempted count uses active set size');
 assert.match(html,/\[10,15\]\.includes\(state\.challenge\.questions\.length\)/,'refresh recovery supports 10- and 15-question CSAT sets');
 assert.match(api,/readDailyCsatBatch/,'CSAT retrieval uses the shared Gemini bank');

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const root=new URL('../',import.meta.url);
+const api=await readFile(new URL('netlify/functions/api.mjs',root),'utf8');
+const html=await readFile(new URL('public/index.html',root),'utf8');
+const start=api.indexOf('if (action === "getDailyConceptMcqBatch")');
+const end=api.indexOf('if (action === "getDailyPlannerGsBatch")',start);
+const route=api.slice(start,end);
+assert.match(route,/caCount=hasPlannerGs\?5:15/,'GS planner dates require 5 CA; CSAT and no-planner dates require 15');
+assert.match(route,/count:10,requestId/,'regular GS planner dates retrieve 10 Gemini GS questions');
+assert.doesNotMatch(route,/readDailyCsatBatch|getDailyCsatConceptBatch|GEMINI_CSAT/,'CSAT remains outside Daily Concept MCQ');
+assert.match(route,/currentAffairs:\{ready:caReady,questions:caReady\?ca\.questions:\[\],count:caReady\?ca\.questions\.length:0,required:caCount/,'API returns required CA count for each date type');
+assert.match(html,/if\(Number\(result\.currentAffairs\?\.required\)>0&&result\.currentAffairs\?\.ready/,'frontend renders CA on planner and non-planner dates');
+assert.match(html,/Gemini GS \+ .*Current Affairs questions/,'GS planner summary reports 10 GS plus 5 CA');
+assert.match(html,/Current Affairs questions · CSAT remains separate/,'CSAT planner summary reports 15 CA');
+assert.match(html,/const allReady=\(Number\(result\.currentAffairs\?\.required\)===0\|\|result\.currentAffairs\?\.ready===true\)/,'readiness includes CA allocation');
+console.log('v286 daily MCQ source distribution passed: GS=10 Gemini+5 CA; CSAT=15 CA; no-plan=15 CA; CSAT bank excluded.');

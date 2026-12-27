@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const root=new URL('../',import.meta.url);
+const api=await readFile(new URL('netlify/functions/api.mjs',root),'utf8');
+const html=await readFile(new URL('public/index.html',root),'utf8');
+const routeStart=api.indexOf('if (action === "getDailyConceptMcqBatch")');
+const routeEnd=api.indexOf('if (action === "getDailyPlannerGsBatch")',routeStart);
+const route=api.slice(routeStart,routeEnd);
+assert.match(route,/caCount=hasPlannerGs\?5:15/);
+assert.match(route,/caCount>0\?await appsScript\("readDailyCurrentAffairsBatch"/);
+assert.match(route,/if\(hasPlannerGs\)/);
+assert.match(html,/daily-ca-question-card/,'Current Affairs questions use isolated card layout');
+assert.match(html,/label class="daily-ca-option"/,'Current Affairs options use dedicated flex layout');
+assert.match(html,/#dailyCaQuiz label\.daily-ca-option input\[type=radio\]/,'radio controls are explicitly sized and aligned');
+assert.match(html,/Gemini GS \+ .*Current Affairs questions/,'planner-day summary shows both question sources');
+assert.match(html,/if\(Number\(result.currentAffairs\?\.required\)>0/,'frontend renders Current Affairs on planner dates too');
+assert.match(html,/const allReady=\(Number\(result\.currentAffairs\?\.required\)===0\|\|result\.currentAffairs\?\.ready===true\)/);
+console.log('v286 planner-day GS+CA delivery and Current Affairs display layout passed.');
