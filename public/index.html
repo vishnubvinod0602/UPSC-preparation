@@ -3183,6 +3183,14 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div aria-hidden="true" class="admin-hero-mark">✦</div>
 </div>
+  <section class="card admin-calendar-maintenance" id="adminCalendarScheduleControls" aria-label="Clear old website and Google Calendar schedules" style="display:block;position:relative;margin:16px 0 22px;border:2px solid #d7a35a;background:#fffdf8;padding:18px">
+    <div class="topline"><div><span class="admin-section-tag">CALENDAR MAINTENANCE</span><h3 style="margin:8px 0 4px">Clear old study schedules</h3><p class="muted" style="margin:0">Use these separate administrator actions before importing a replacement timetable. Each action requires confirmation.</p></div><span class="pill badge">Admin only</span></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px">
+      <div class="card" style="padding:14px;margin:0"><h4>Website calendar</h4><p class="muted">Removes the imported shared daily plan and imported JSON PTS dates from the website calendar. Personal study logs, mock records, syllabus, subject tracker and manually added important dates are retained.</p><button class="btn btn-danger" id="websiteCalendarClearSchedule" onclick="clearWebsiteCalendarSchedule()" type="button">Clear old website schedule</button></div>
+      <div class="card" style="padding:14px;margin:0"><h4>Google Calendar</h4><p class="muted">Deletes registered UPSC-app-managed shared schedule events only. Manually created events and both students’ personal calendars are preserved.</p><button class="btn btn-danger" id="googleCalendarClearSchedule" onclick="clearGoogleCalendarSchedule()" type="button">Clear old Google Calendar schedule</button></div>
+    </div>
+    <div aria-live="polite" class="notice" id="googleCalendarMessage" role="status" style="margin-top:12px">Calendar maintenance actions are ready. Website and Google Calendar schedules are cleared separately.</div>
+  </section>
 <section class="admin-dashboard-home" aria-label="Administration dashboard">
   <div class="admin-dashboard-heading"><div><span class="admin-section-tag">ADMIN DASHBOARD</span><h3>Administration workspace</h3><p>Choose a feature to open its controls. Each tool is accessible from this dashboard.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="adminGoTo('adminOperationsCard')">System overview</button></div>
   <div class="admin-feature-grid">
@@ -3196,14 +3204,7 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminCommunicationAnchor')"><span class="admin-feature-icon">◉</span><span><strong>Communications</strong><small>Telegram reminders and delivery schedule</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminMasterPlanAnchor')"><span class="admin-feature-icon">☷</span><span><strong>Academic structure</strong><small>Shared syllabus and 108-day plan</small></span><span class="admin-feature-arrow">›</span></button>
   </div>
-  <section class="card" id="adminCalendarScheduleControls" style="margin-top:18px;border:1px solid #d7a35a;background:#fffdf8">
-    <div class="topline"><div><span class="admin-section-tag">CALENDAR MAINTENANCE</span><h3 style="margin:8px 0 4px">Clear old study schedules</h3><p class="muted" style="margin:0">Use these separate administrator actions before importing a replacement timetable. Each action requires confirmation.</p></div><span class="pill badge">Admin only</span></div>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px">
-      <div class="card" style="padding:14px;margin:0"><h4>Website calendar</h4><p class="muted">Removes the imported shared daily plan and imported JSON PTS dates from the website calendar. Personal study logs, mock records, syllabus, subject tracker and manually added important dates are retained.</p><button class="btn btn-danger" id="websiteCalendarClearSchedule" onclick="clearWebsiteCalendarSchedule()" type="button">Clear old website schedule</button></div>
-      <div class="card" style="padding:14px;margin:0"><h4>Google Calendar</h4><p class="muted">Deletes registered UPSC-app-managed shared schedule events only. Manually created events and both students’ personal calendars are preserved.</p><button class="btn btn-danger" id="googleCalendarClearSchedule" onclick="clearGoogleCalendarSchedule()" type="button">Clear old Google Calendar schedule</button></div>
-    </div>
-    <div aria-live="polite" class="notice" id="googleCalendarMessage" role="status" style="margin-top:12px">Calendar maintenance actions are ready. Website and Google Calendar schedules are cleared separately.</div>
-  </section>
+
 </section>
 <div class="admin-feature-view" hidden data-admin-view="overview" aria-hidden="true">
 <button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>

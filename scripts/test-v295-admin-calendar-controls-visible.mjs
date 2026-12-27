@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const adminStart=html.indexOf('<section class="tabpane hidden admin-console" id="tab-admin">');
+const heroEnd=html.indexOf('</div>', html.indexOf('<div class="admin-hero">',adminStart))+6;
+const dashboardStart=html.indexOf('<section class="admin-dashboard-home"',heroEnd);
+const controlsStart=html.indexOf('<section class="card admin-calendar-maintenance" id="adminCalendarScheduleControls"',heroEnd);
+assert(adminStart>=0 && heroEnd>adminStart && controlsStart>heroEnd && controlsStart<dashboardStart,'Calendar controls appear immediately after admin hero and before dashboard feature grid');
+const controlsEnd=html.indexOf('</section>',controlsStart)+10;
+const controls=html.slice(controlsStart,controlsEnd);
+assert(controls.includes('display:block'),'Calendar controls explicitly remain visible');
+assert(controls.includes('onclick="clearWebsiteCalendarSchedule()"'),'Website clear action wired');
+assert(controls.includes('onclick="clearGoogleCalendarSchedule()"'),'Google Calendar clear action wired');
+assert(controls.includes('id="googleCalendarMessage"'),'Accessible status message retained');
+console.log('v295 prominent Admin Command Center calendar controls test passed');
