@@ -1,0 +1,14 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const gs=fs.readFileSync("backend/apps-script/Google_Apps_Script_Backend.gs","utf8");
+const start=gs.indexOf("function setTelegramChecklist_(user,args) {");
+const end=gs.indexOf("\nfunction toggleTelegramChecklist_",start);
+const body=gs.slice(start,end);
+assert.ok(start>=0&&end>start);
+assert.match(body,/lock\.waitLock\(20000\)/);
+assert.match(body,/for\(let attempt=0;attempt<3;attempt\+\+\)/);
+assert.match(body,/String\(r\[3\]\)\.toUpperCase\(\)==="TRUE"/);
+assert.match(body,/verifiedRows\.every/);
+assert.doesNotMatch(body,/deleteRow/,"Checklist save must not delete student progress rows.");
+assert.match(body,/Your existing checklist rows were preserved/);
+console.log("v304 Telegram checklist read-back and preservation tests passed");

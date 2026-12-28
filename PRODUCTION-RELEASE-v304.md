@@ -1,5 +1,10 @@
-# v304 — Netlify build test-version alignment
+# v304 — Telegram checklist save verification fix
 
-The latest Netlify log showed the build progressed past the v297 calendar test and failed at `scripts/test-question-bank-import-v270.mjs`, which still expected package version 1.0.301. A repository-wide scan found two additional stale assertions in the v293 JSON/calendar and v296 checklist tests. All three stale assertions now expect 1.0.304, matching package.json.
+- `setTelegramChecklist` now validates the date before reading the plan.
+- Extends lock wait to 20 seconds.
+- Upserts intended state across existing duplicate composite keys without deleting progress rows during a save.
+- Verifies the exact user/date/task composite key on read-back, normalizes boolean TRUE representations, and retries read-back three times after flush.
+- Returns the completed task list only after the write is verified.
+- Does not delete student progress, alter question banks, or modify claims.
 
-No application behavior, student records, spreadsheet data, calendar events, or backend integrations were changed.
+Deploy both Apps Script and Netlify. No live request was made and the reported request ID cannot be replayed from this export.

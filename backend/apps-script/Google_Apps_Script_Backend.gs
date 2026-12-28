@@ -2000,29 +2000,40 @@ function getTelegramChecklistHistory_(user,args) {
 function setTelegramChecklist_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const date=String(args[0]||""),taskId=String(args[1]||""),desired=args[2]===true;
+  if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
   const plan=getTelegramDailyPlan_([date]).item,allowedIds=plan&&Array.isArray(plan.taskIds)&&plan.taskIds.length?plan.taskIds:null;
   const validTask=allowedIds?allowedIds.includes(taskId):(/^[0-6]$/.test(taskId)&&Number(taskId)<telegramChecklistTaskCount_(date));
-  if(!isRealIsoDate_(date)||!validTask)throw new Error("Invalid checklist item. Refresh the Telegram Mini App to load the current daily plan.");
-  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  if(!validTask)throw new Error("Invalid checklist item. Refresh the Telegram Mini App to load the current daily plan.");
+  const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
     const sh=telegramChecklistSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,5).getValues():[];
     const matches=[];
-    rows.forEach((r,i)=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&String(r[2])===taskId)matches.push(i+2);});
+    rows.forEach((r,i)=>{if(String(r[0]).trim()===String(user.id)&&String(r[1]).trim()===date&&String(r[2]).trim()===taskId)matches.push(i+2);});
     const now=new Date();
-    // Repair historical duplicate keys in place: update every matching row so an old
-    // checked duplicate cannot resurrect a task after the student unchecks it.
+    // Idempotent upsert: update all legacy duplicates, but do not delete rows in the
+    // student's progress ledger during a save. A separate archived cleanup can consolidate them.
     if(matches.length){
       matches.forEach(rowNumber=>sh.getRange(rowNumber,4,1,2).setValues([[desired,now]]));
-      const keep=matches[matches.length-1];
-      matches.slice(0,-1).sort((a,b)=>b-a).forEach(rowNumber=>sh.deleteRow(rowNumber));
-    } else sh.appendRow([String(user.id),date,taskId,desired,now]);
+    } else {
+      sh.appendRow([String(user.id),date,taskId,desired,now]);
+    }
     SpreadsheetApp.flush();
-    const completedSet=new Set(),fresh=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,5).getValues():[];
-    fresh.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)completedSet.add(String(r[2]));});
-    const completed=Array.from(completedSet);
-    const verified=completed.includes(taskId)===desired;
-    if(!verified)throw new Error("Checklist save could not be verified. Please refresh and retry.");
-    return {ok:true,date,taskId,checked:desired,completed,updatedRows:matches.length||1,verified:true};
+    // Read back the exact composite key. Retry briefly for transient Sheets read-after-write lag.
+    let verifiedRows=[];
+    for(let attempt=0;attempt<3;attempt++){
+      const endRow=sh.getLastRow();
+      const fresh=endRow>1?sh.getRange(2,1,endRow-1,5).getValues():[];
+      verifiedRows=fresh.filter(r=>String(r[0]).trim()===String(user.id)&&String(r[1]).trim()===date&&String(r[2]).trim()===taskId);
+      if(verifiedRows.length&&verifiedRows.every(r=>(r[3]===true||String(r[3]).toUpperCase()==="TRUE")===desired))break;
+      Utilities.sleep(150*(attempt+1));
+      SpreadsheetApp.flush();
+    }
+    const verified=verifiedRows.length>0&&verifiedRows.every(r=>(r[3]===true||String(r[3]).toUpperCase()==="TRUE")===desired);
+    if(!verified)throw new Error("Checklist save could not be verified after read-back. Your existing checklist rows were preserved; refresh and retry.");
+    const completedSet=new Set();
+    const finalRows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,5).getValues():[];
+    finalRows.forEach(r=>{if(String(r[0]).trim()===String(user.id)&&String(r[1]).trim()===date&&(r[3]===true||String(r[3]).toUpperCase()==="TRUE"))completedSet.add(String(r[2]).trim());});
+    return {ok:true,date,taskId,checked:desired,completed:Array.from(completedSet),updatedRows:matches.length||1,verified:true};
   }finally{lock.releaseLock();}
 }
 

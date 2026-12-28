@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync('public/index.html','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
 const sw=fs.readFileSync('public/sw.js','utf8');
-assert.equal(pkg.version,'1.0.304');
+assert.equal(pkg.version,'1.0.301');
 assert.match(sw,/upsc-studio-shell-v298/);
 assert.match(html,/const tasks=Array\.isArray\(day\.subtopics_and_tasks\)\?day\.subtopics_and_tasks\.slice\(\):fieldTasks;/,'Checklist tasks must come only from study tasks, never recommended timing blocks.');
 assert.match(html,/recommendedTimings:timedBlocks/,'Recommended timetable blocks must remain available as separate schedule metadata.');
