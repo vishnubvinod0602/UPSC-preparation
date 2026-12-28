@@ -1209,6 +1209,14 @@ Ended: ${nowIST} IST`;
       return json(200, result);
     }
 
+    if (action === "getPreviousChecklistAccessCodeStatus" || action === "savePreviousChecklistAccessCode" || action === "clearPreviousChecklistAccessCode") {
+      const admin = await requireAdmin(event);
+      return json(200, await appsScript(action, args, admin));
+    }
+    if (action === "setPreviousDayChecklist") {
+      return json(200, await appsScript(action, args, user));
+    }
+
     if (action === "getAdminSettings") {
       const admin = await requireAdmin(event);
       const result = await appsScript("getAdminSettings", [], admin);

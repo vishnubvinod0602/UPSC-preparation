@@ -323,6 +323,43 @@ function saveTelegramProfile(user,args) {
   return {ok:true,displayName:name,customized:true};
 }
 
+
+const PREVIOUS_CHECKLIST_CODE_HASH_KEY_="PREVIOUS_CHECKLIST_ACCESS_CODE_HASH";
+const PREVIOUS_CHECKLIST_CODE_SALT_KEY_="PREVIOUS_CHECKLIST_ACCESS_CODE_SALT";
+function previousChecklistCodeHash_(code,salt){
+  const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(salt)+"|"+String(code),Utilities.Charset.UTF_8);
+  return Utilities.base64Encode(bytes);
+}
+function getPreviousChecklistAccessCodeStatus_(user){
+  requireAdmin_(user);
+  const props=PropertiesService.getScriptProperties();
+  return {ok:true,configured:!!props.getProperty(PREVIOUS_CHECKLIST_CODE_HASH_KEY_)};
+}
+function savePreviousChecklistAccessCode_(user,args){
+  requireAdmin_(user);
+  const code=String(args[0]||"");
+  if(code.length<8||code.length>64||!/[A-Za-z]/.test(code)||!/[0-9]/.test(code))throw new Error("Use 8–64 characters with at least one letter and one number.");
+  const salt=Utilities.getUuid()+Utilities.getUuid();
+  const props=PropertiesService.getScriptProperties();
+  props.setProperties({[PREVIOUS_CHECKLIST_CODE_SALT_KEY_]:salt,[PREVIOUS_CHECKLIST_CODE_HASH_KEY_]:previousChecklistCodeHash_(code,salt)});
+  return {ok:true,configured:true,message:"Previous-day checklist access code saved. Share it privately with students."};
+}
+function clearPreviousChecklistAccessCode_(user){
+  requireAdmin_(user);
+  const props=PropertiesService.getScriptProperties();
+  props.deleteProperty(PREVIOUS_CHECKLIST_CODE_HASH_KEY_);props.deleteProperty(PREVIOUS_CHECKLIST_CODE_SALT_KEY_);
+  return {ok:true,configured:false};
+}
+function setPreviousDayChecklist_(user,args){
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const date=String(args[0]||""),taskId=String(args[1]||""),desired=args[2]===true,code=String(args[3]||"");
+  if(!isRealIsoDate_(date)||date>=Utilities.formatDate(new Date(),Session.getScriptTimeZone()||"Asia/Kolkata","yyyy-MM-dd"))throw new Error("This access code is only required and accepted for a previous date.");
+  const props=PropertiesService.getScriptProperties(),hash=props.getProperty(PREVIOUS_CHECKLIST_CODE_HASH_KEY_),salt=props.getProperty(PREVIOUS_CHECKLIST_CODE_SALT_KEY_);
+  if(!hash||!salt)throw new Error("The administrator has not configured a previous-day checklist access code.");
+  if(code.length<8||code.length>64||previousChecklistCodeHash_(code,salt)!==hash)throw new Error("Incorrect previous-day checklist access code.");
+  return setTelegramChecklist_(user,[date,taskId,desired]);
+}
+
 function getAdminSettings(user) {
   requireAdmin_(user);
   return {ok:true,adminLabel:user.name||("Telegram ID "+user.id),schedule:getSchedule(getMeta("TELEGRAM_SCHEDULE")),telegramConfigured:false,recipientsConfigured:false};
@@ -3136,6 +3173,10 @@ function handleAction(data) {
   if(action==="publishGroupStats")return publishGroupStats(user,args);
   if(action==="saveRecord")return saveRecord(user,args);
   if(action==="updateRecord"||action==="deleteRecord")return updateOrDeleteRecord(user,action,args);
+  if(action==="getPreviousChecklistAccessCodeStatus")return getPreviousChecklistAccessCodeStatus_(user);
+  if(action==="savePreviousChecklistAccessCode")return savePreviousChecklistAccessCode_(user,args);
+  if(action==="clearPreviousChecklistAccessCode")return clearPreviousChecklistAccessCode_(user);
+  if(action==="setPreviousDayChecklist")return setPreviousDayChecklist_(user,args);
   if(action==="getAdminSettings")return getAdminSettings(user);
   if(action==="saveTelegramDailyPlan")return saveTelegramDailyPlan_(user,args);
   if(action==="saveAdminSettings")return saveAdminSettings(user,args);

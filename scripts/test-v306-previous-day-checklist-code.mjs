@@ -1,0 +1,18 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const html=fs.readFileSync("public/index.html","utf8");
+const gs=fs.readFileSync("backend/apps-script/Google_Apps_Script_Backend.gs","utf8");
+const api=fs.readFileSync("netlify/functions/api.mjs","utf8");
+assert.match(html,/id="previousChecklistAccessCode"/);
+assert.match(html,/id="previousChecklistDate"/);
+assert.match(html,/gas\('setPreviousDayChecklist',date,id,desired,code\)/);
+assert.match(html,/loadPreviousChecklistCodeStatus\(\)/);
+assert.match(gs,/function savePreviousChecklistAccessCode_/);
+assert.match(gs,/Utilities\.computeDigest/);
+assert.match(gs,/function setPreviousDayChecklist_/);
+assert.match(gs,/date>=Utilities\.formatDate/);
+assert.match(gs,/previousChecklistCodeHash_\(code,salt\)!==hash/);
+assert.match(gs,/return setTelegramChecklist_\(user,\[date,taskId,desired\]\)/);
+assert.match(api,/action === "setPreviousDayChecklist"/);
+assert.match(api,/savePreviousChecklistAccessCode/);
+console.log("v306 previous-day checklist code authentication tests passed");

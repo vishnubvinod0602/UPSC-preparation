@@ -2719,6 +2719,16 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div id="plan108Phases"></div>
 <div class="tablewrap"><table class="table"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
+<section class="card" id="previousDayChecklistCard" style="margin-top:18px">
+ <div class="topline"><div><span class="section-kicker">PERSONAL PROGRESS</span><h2>Previous-day checklist</h2></div><span class="pill badge">Website only</span></div>
+ <p class="muted">Choose a previous study-plan date to review and update its tasks. Each change requires the access code shared by the administrator.</p>
+ <div class="actions" style="align-items:end;flex-wrap:wrap">
+  <label>Study date <input id="previousChecklistDate" type="date"/></label>
+  <button class="btn btn-primary" type="button" onclick="loadPreviousDayChecklist()">Load checklist</button>
+ </div>
+ <div class="notice" id="previousChecklistStatus" aria-live="polite">Select a date and load its checklist.</div>
+ <div id="previousChecklistTasks"></div>
+</section>
 <div class="notice" style="margin-top:12px">Daily throughout: 30 minutes of CSAT practice, current affairs and short active recall. Weekly rhythm: Wednesday peer/doubt analysis, Saturday revision and backlog repair, Sunday PYQ lab plus a short weekly quiz. Use PTS sectional tests only on the marked dates; do not add PTS ART or comprehensive GS tests to this plan. Full-length mocks belong to the separate phase after 14 April.</div>
 </div>
 <div class="card" id="upsc-study-method-guide"><div class="section-kicker">HOW TO USE THE PLAN</div><h2>UPSC study cycle: learn → retrieve → practise → repair → revisit</h2><div class="grid"><div class="entry"><b>1. Learn with a source limit</b><p class="muted">Use one primary source for the topic, add only essential clarifications, and avoid repeatedly switching books or videos.</p></div><div class="entry"><b>2. Retrieve before rereading</b><p class="muted">Close the source and write or speak the key provisions, causes, maps, examples or processes from memory. Reopen the source only to correct gaps.</p></div><div class="entry"><b>3. Practise and analyse</b><p class="muted">Attempt topic-wise PYQs and MCQs. For every wrong, guessed or skipped question, record the reason and the correction—not just the answer.</p></div><div class="entry"><b>4. Revisit at spaced intervals</b><p class="muted">The tracker schedules revision checks at 1, 7, 15 and 30 days. Use active recall first; move a topic back to focused practice if recall is weak.</p></div><div class="entry"><b>5. Protect test analysis and recovery</b><p class="muted">Reserve time after each test for error repair, CSAT practice and rest. Do not compensate for a missed day by doubling the next day's topic load.</p></div></div><p class="muted">The 108-day roadmap is a planning scaffold, not a guarantee of syllabus mastery. Adjust topic volume to available time and baseline; prioritise retention, question quality and error correction over checklist speed or hours logged.</p></div>
@@ -3356,6 +3366,14 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <span id="adminCommunicationAnchor" class="admin-jump-anchor"></span>
 <div class="card admin-card" id="adminCommunicationCard">
 <div class="notice admin-status" id="adminStatus">Loading admin settings…</div>
+<div class="admin-reminder-tile" style="margin:14px 0">
+ <div class="topline"><div><span class="section-kicker">PREVIOUS-DAY CHECKLIST ACCESS</span><h3>Student access code</h3></div><span class="pill badge">Website only</span></div>
+ <p class="muted">Set or rotate the code students must enter whenever they change a checklist item for a past date. The server stores only a salted hash.</p>
+ <label for="previousChecklistAccessCode">New shared code</label>
+ <input id="previousChecklistAccessCode" type="password" autocomplete="new-password" minlength="8" maxlength="64" placeholder="Enter a new code (8–64 characters)"/>
+ <div class="actions"><button class="btn btn-primary" type="button" onclick="savePreviousChecklistAccessCode()">Save / rotate code</button><button class="secondary btn btn-subtle-neutral" type="button" onclick="clearPreviousChecklistAccessCode()">Disable previous-day code</button></div>
+ <div class="muted" id="previousChecklistCodeStatus" aria-live="polite">Loading access-code status…</div>
+</div>
 <div class="admin-reminder-grid">
 <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">◷</span><span class="admin-tile-type">DAILY</span></div><h3>Daily study checklist</h3><label class="checkline admin-check"><input id="sDailyEnabled" type="checkbox"/> Enabled</label><label>Delivery time · IST</label><input aria-label="Delivery time · IST" id="sDailyTime" type="time" value="07:00"/></div>
 <div class="admin-reminder-tile"><div class="admin-tile-top"><span class="admin-icon">📰</span><span class="admin-tile-type">NEWSPAPER</span></div><h3>Morning newspaper reminder</h3><label class="checkline admin-check"><input id="sNewspaperEnabled" type="checkbox"/> Enabled</label><label>Delivery time · IST</label><input aria-label="Delivery time · IST" id="sNewspaperTime" type="time" value="06:30"/></div>
@@ -7735,7 +7753,46 @@ async function stopAllCalendarSyncLocks() {
   finally{await refreshCalendarSyncLockStatus();await refreshGoogleCalendarStatus();}
 }
 
+
+async function savePreviousChecklistAccessCode(){
+ const input=document.getElementById('previousChecklistAccessCode'),status=document.getElementById('previousChecklistCodeStatus'),code=String(input?.value||'');
+ if(!code){status.textContent='Enter a code first.';return;}
+ try{const r=await gas('savePreviousChecklistAccessCode',code);if(!r?.ok)throw new Error('Server did not confirm the code save.');input.value='';status.textContent='Access code saved. Share it privately with students.';status.className='notice ok';}
+ catch(e){status.textContent=e.message||'Could not save access code.';status.className='notice warn';}
+}
+async function clearPreviousChecklistAccessCode(){
+ const status=document.getElementById('previousChecklistCodeStatus');if(!window.confirm('Disable previous-day checklist access-code protection?'))return;
+ try{const r=await gas('clearPreviousChecklistAccessCode');if(!r?.ok)throw new Error('Server did not confirm the change.');status.textContent='Previous-day access code disabled.';status.className='notice ok';}
+ catch(e){status.textContent=e.message;status.className='notice warn';}
+}
+async function loadPreviousChecklistCodeStatus(){
+ if(!window.isAdmin)return;const status=document.getElementById('previousChecklistCodeStatus');if(!status)return;
+ try{const r=await gas('getPreviousChecklistAccessCodeStatus');status.textContent=r.configured?'An access code is configured. Enter a new code to rotate it.':'No access code configured; previous-day changes are locked.';}
+ catch(e){status.textContent='Could not load access-code status: '+e.message;}
+}
+async function loadPreviousDayChecklist(){
+ const date=String(document.getElementById('previousChecklistDate')?.value||''),container=document.getElementById('previousChecklistTasks'),status=document.getElementById('previousChecklistStatus');container.innerHTML='';
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>=today()){status.textContent='Choose a valid previous date.';return;}
+ status.textContent='Loading checklist…';
+ try{
+  const [plan,saved]=await Promise.all([gas('getTelegramDailyPlan',date),gas('getTelegramChecklist',date)]);
+  const item=plan?.item;if(!item||!Array.isArray(item.tasks)||!item.tasks.length)throw new Error('No checklist tasks are published for this date.');
+  const ids=Array.isArray(item.taskIds)?item.taskIds:item.tasks.map((_,i)=>String(i)),completed=new Set((saved.completed||[]).map(String));
+  item.tasks.forEach((label,i)=>{
+   const id=String(ids[i]??i),row=document.createElement('label');row.className='checkline';row.style.cssText='display:flex;gap:10px;padding:9px 4px';
+   const cb=document.createElement('input');cb.type='checkbox';cb.checked=completed.has(id);
+   cb.addEventListener('change',async()=>{const desired=cb.checked,code=window.prompt('Enter the previous-day checklist access code shared by the administrator:');if(code===null){cb.checked=!desired;return;}cb.disabled=true;status.textContent='Authenticating and saving…';
+    try{const result=await gas('setPreviousDayChecklist',date,id,desired,code);if(!result?.verified)throw new Error('Server did not verify this checklist change.');status.textContent='Authenticated checklist change saved.';status.className='notice ok';}
+    catch(e){cb.checked=!desired;status.textContent=e.message||'Could not save checklist change.';status.className='notice warn';}finally{cb.disabled=false;}
+   });
+   const span=document.createElement('span');span.textContent=String(label);row.append(cb,span);container.append(row);
+  });
+  status.textContent='Day '+(item.day||'')+' · '+date+' · '+completed.size+'/'+item.tasks.length+' completed. Code is required for each change.';
+ }catch(e){status.textContent=e.message||'Could not load checklist.';status.className='notice warn';}
+}
+
 async function loadAdminSettings() {
+  loadPreviousChecklistCodeStatus();
   if(!window.isAdmin)return;
   const el=document.getElementById('adminStatus');
   try {
