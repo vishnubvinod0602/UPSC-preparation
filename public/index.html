@@ -5113,7 +5113,7 @@ function buildGoogleCalendarEvents(){
 
   // Daily study events: the event name is ONLY the subject.
   // The description contains ONLY the subject and its assigned topics.
-  const activePlan=Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:(sharedMasterPlan.calendarScheduleCleared?[]:build108DayPlan());
+  const activePlan=sharedMasterPlan.calendarScheduleCleared?[]:(Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:build108DayPlan());
   activePlan.forEach(item=>{
     const subject=String(item.subject||'').trim();
     const topics=String(item.focus||'').trim();
@@ -5351,7 +5351,7 @@ function calendarLegend(){
 }
 function render108DayPlanCalendar(){
   const host=document.getElementById('calendarView'); if(!host)return;
-  const plan=Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:(sharedMasterPlan.calendarScheduleCleared?[]:build108DayPlan());
+  const plan=sharedMasterPlan.calendarScheduleCleared?[]:(Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:build108DayPlan());
   const fmt=value=>{if(!value)return '—';const d=new Date(`${value}T00:00:00`);return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});};
   const personalByDate={};
   // Personal records are deliberately filtered to the signed-in student's account.
@@ -5392,7 +5392,7 @@ function renderCalendar() {
 
   // Shared 108-day planner: the calendar always reads the latest saved admin plan.
   // Students see the same planned subject/topic, while their completion logs remain personal.
-  const plan=Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:(sharedMasterPlan.calendarScheduleCleared?[]:build108DayPlan());
+  const plan=sharedMasterPlan.calendarScheduleCleared?[]:(Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length?sharedMasterPlan.plan108:build108DayPlan());
   plan.forEach(item=>{
     add(item.date,`PLAN · Day ${item.day}: ${item.subject} — ${item.focus}`,'Planned study');
     if(item.checkpoint) add(item.date,`CHECKPOINT · ${item.checkpoint}`,'Planned checkpoint');
@@ -5421,17 +5421,29 @@ async function clearWebsiteCalendarSchedule(){
   if(!window.isAdmin){googleCalendarMessage('Only an administrator can clear the shared study schedule.',true);return;}
   const ok=await window.siteConfirmPopup('Remove the imported shared daily plan and imported Fortune IAS PTS schedule dates from the website calendar? Your syllabus, subject tracker, personal study logs, mock records and manually added important dates will remain.','Clear website schedule','Clear schedule','Cancel');
   if(!ok)return;
-  const current=sharedMasterPlan&&typeof sharedMasterPlan==='object'?sharedMasterPlan:{};
-  const keepDates=(Array.isArray(current.importantDates)?current.importantDates:[]).filter(x=>!(x&&(x.source==='json_schedule'||(String(x.type||'')==='Fortune IAS PTS'&&String(x.id||'').startsWith('json_')))));
-  const next={...current,importantDates:keepDates,calendarScheduleCleared:true,updatedOn:today()};
-  delete next.plan108;
-  const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
-  if(existing)await replaceRecord(existing,next);else await createRecord('masterplan',next,'calendarView');
-  sharedMasterPlan=next;adminPlanDraft=[];
-  const box=document.getElementById('masterPlan108');if(box)box.value='';
-  renderCalendar();renderAdminImportantDates();
-  await refreshAll();
-  googleCalendarMessage('Website schedule cleared. Google Calendar has not been changed yet; use the separate Google Calendar clear action, then Sync now when you are ready.');
+  const button=document.getElementById('websiteCalendarClearSchedule');
+  if(button){button.disabled=true;button.textContent='Clearing website schedule…';}
+  try{
+    const current=sharedMasterPlan&&typeof sharedMasterPlan==='object'?sharedMasterPlan:{};
+    const keepDates=(Array.isArray(current.importantDates)?current.importantDates:[]).filter(x=>!(x&&(x.source==='json_schedule'||String(x.id||'').startsWith('json_')||String(x.type||'')==='Fortune IAS PTS')));
+    const next={...current,importantDates:keepDates,calendarScheduleCleared:true,calendarScheduleClearedAt:new Date().toISOString(),updatedOn:today()};
+    delete next.plan108;
+    const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+    let saved;
+    if(existing)saved=await replaceRecord(existing,next);else saved=await createRecord('masterplan',next,'calendarView');
+    if(!saved)throw new Error('The website did not acknowledge the schedule update.');
+    // Update the live view immediately; the clear flag takes precedence over any stale plan payload.
+    sharedMasterPlan=next;adminPlanDraft=[];
+    const box=document.getElementById('masterPlan108');if(box)box.value='';
+    renderCalendar();render108DayPlanCalendar();renderAdminImportantDates();
+    await refreshAll({throwOnError:true});
+    if(sharedMasterPlan.calendarScheduleCleared!==true||Array.isArray(sharedMasterPlan.plan108)&&sharedMasterPlan.plan108.length)throw new Error('The saved website calendar state did not reload as cleared. Check for another administrator master-plan record.');
+    googleCalendarMessage('Website schedule cleared and verified after reload. Your syllabus, subject tracker, personal logs, mock records and manually added important dates were preserved.');
+  }catch(error){
+    googleCalendarMessage('Website schedule could not be cleared: '+(error.message||String(error)),true);
+  }finally{
+    if(button){button.disabled=false;button.textContent='Clear old website schedule';}
+  }
 }
 async function clearGoogleCalendarSchedule(){
   if(!window.isAdmin){googleCalendarMessage('Only an administrator can clear the shared Google Calendar schedule.',true);return;}
@@ -6131,8 +6143,9 @@ function validateAdminJsonImport(raw){
       const subtopicList=Array.isArray(day.subtopics)?day.subtopics.map(x=>String(x||'').trim()).filter(Boolean):[];
       const timedBlocks=Array.isArray(day.recommended_timings)?day.recommended_timings.map(x=>{if(!x||typeof x!=='object')return '';const time=String(x.time||'').trim(),block=String(x.block||'').trim();return [time,block].filter(Boolean).join(' — ');}).filter(Boolean):[];
       const fieldTasks=[...subtopicList,day.second_gs_topic,day.csat_task,day.current_affairs_task,day.mcq_pyq_target,day.end_of_day_recall,day.buffer_catchup,day.second_gs,day.csat,day.current_affairs,day.mcq_target,day.recall,day.buffer].map(x=>Array.isArray(x)?x.join('; '):String(x||'').trim()).filter(x=>x&&!/^(none|skipped|none \(.*\)|replaced by .*|integrated in .*|headlines only)$/i.test(x));
-      const tasks=Array.isArray(day.subtopics_and_tasks)?day.subtopics_and_tasks.slice():[...fieldTasks,...timedBlocks];
-      if(!main||main.length>1200||!tasks.length||tasks.some(x=>typeof x!=='string'||!x.trim()||x.trim().length>1200))throw new Error('Day '+(index+1)+' needs main_topic and usable subtopics, daily activity fields or recommended_timings.');
+      // The hour-by-hour timetable is schedule metadata, not checklist work. Keep it in recommendedTimings for the Study Plan/PDF/calendar views, but never mirror it as a student checklist task.
+      const tasks=Array.isArray(day.subtopics_and_tasks)?day.subtopics_and_tasks.slice():fieldTasks;
+      if(!main||main.length>1200||!tasks.length||tasks.some(x=>typeof x!=='string'||!x.trim()||x.trim().length>1200))throw new Error('Day '+(index+1)+' needs main_topic and at least one usable study task (subtopics or daily activity fields). Hour-by-hour recommended_timings are not checklist tasks.');
       const subject=String(day.subject||day.exact_subject||subjectFor(main)).trim()||subjectFor(main);
       if(subject.length>120)throw new Error('Day '+(index+1)+' subject must be no longer than 120 characters.');
       if(subject!=='Fortune IAS PTS'){
@@ -6333,7 +6346,7 @@ async function saveMasterPlan() {
     const priorByDate=new Map(priorPlan.map(row=>[String(row.date),row]));
     const plan108=parsedPlan.map(row=>{const prior=priorByDate.get(String(row.date));return {...row,...(prior&&Array.isArray(prior.tasks)?{tasks:prior.tasks.slice()}: {})};});
     const existing=allRecords.filter(r=>r.recordType==='masterplan'&&r.data).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
-    const data={...sharedMasterPlan,syllabus,sources:JSON.parse(JSON.stringify(adminSyllabusSources||{})),phases,plan108,importantDates:Array.isArray(sharedMasterPlan.importantDates)?sharedMasterPlan.importantDates:[],updatedOn:today()};
+    const data={...sharedMasterPlan,syllabus,sources:JSON.parse(JSON.stringify(adminSyllabusSources||{})),phases,plan108,importantDates:Array.isArray(sharedMasterPlan.importantDates)?sharedMasterPlan.importantDates:[],calendarScheduleCleared:false,updatedOn:today()};
     if(existing) await replaceRecord(existing,data);
     else await createRecord('masterplan',data,'masterPlanStatus');
     sharedMasterPlan=data;
