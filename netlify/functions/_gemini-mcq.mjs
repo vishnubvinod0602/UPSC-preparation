@@ -197,7 +197,7 @@ Phase: ${plan.phase}
 Subject: ${plan.subject}
 Today's focus: ${plan.focus}
 Allowed syllabusArea values for this planner entry: ${JSON.stringify(plan.syllabusAreas)}.
-Every question MUST include exactly one syllabusArea field selected from those allowed values. The tag must describe the tested concept, not merely repeat a keyword.
+Every question MUST include exactly one syllabusArea field selected from those allowed values. The tag must describe the tested concept, not merely repeat a keyword. The syllabusArea must be substantively demonstrated by the stem, concept, and explanation; do not tag a question by superficial keyword overlap. Cover the actual syllabus subtopics implied by the selected planner subject/focus, not unrelated areas.
 
 DIFFICULTY DISTRIBUTION REQUIRED FOR THE COMPLETE 40-QUESTION DAILY BANK (exact counts):
 - Easy: exactly 8
@@ -226,6 +226,12 @@ ASSESSMENT PURPOSE:
 - Use established, stable UPSC-level knowledge. Where current-affairs linkage is required, anchor it in verified source context and explain the stable GS concept. Avoid unsupported volatile claims. Do not invent facts, constitutional articles, committees, dates, quotations, or source references. If the focus is too broad, narrow the question to a well-established core concept and make the current-affairs linkage explicit only when supported.
 - Do not reveal the correct answer in the stem or options.
 - No duplicate concepts or near-duplicate questions in this set.
+- SYLLABUS COMPLETENESS: Treat the selected planner subject and focus as the controlling syllabus scope. Identify its major examinable subtopics internally, then distribute the 40 questions across those subtopics rather than repeating one narrow concept. For a broad planner focus, cover foundational definitions, constitutional/institutional or scientific mechanisms, processes, implications, exceptions and applied use-cases as relevant. For a narrow focus, remain focused but test its important dimensions comprehensively.
+- Each question must be answerable from the information in the stem plus standard UPSC CSE syllabus knowledge; do not rely on unstated assumptions or obscure facts.
+- Every question explanation must be instructional: explain the governing principle, why the selected answer is correct, and the key reason the distractors are incorrect or misleading. Explain each option's misconception in distractorMisconceptions at the matching option index.
+- Avoid incomplete stems such as “Consider the following” without statements, missing data/units, missing passage/table references, undefined abbreviations, or options that do not answer the question asked.
+- Use India-specific constitutional, economic, geographic and institutional context where the syllabus requires it; distinguish Union/State/local powers and similarly named institutions accurately.
+- Do not invent a claim of full syllabus coverage from a single daily bank. This bank covers the selected day's subject/focus; full-syllabus coverage is achieved across the complete planner and separate revision/mock activities.
 Return JSON matching the supplied schema only.`;
   let response,payload,message='';
   for(let attempt=0;attempt<MODEL_ATTEMPTS;attempt++){

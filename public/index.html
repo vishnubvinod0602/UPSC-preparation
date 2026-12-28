@@ -3183,6 +3183,11 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 </div>
 <div aria-hidden="true" class="admin-hero-mark">✦</div>
 </div>
+  <section class="card" id="adminSpreadsheetCleanup" style="margin:16px 0 22px;padding:18px;border:2px solid #b7c9df;background:#f7faff" aria-label="Spreadsheet cleanup point">
+    <div class="topline"><div><span class="admin-section-tag">SPREADSHEET HEALTH</span><h3 style="margin:8px 0 4px">One-point sheet cleanup</h3><p class="muted" style="margin:0">Scan the connected spreadsheet, preview safe duplicate repairs, then archive and repair approved duplicates. Protected data and question claims are excluded.</p></div><span class="pill badge">Admin only</span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="adminSheetCleanupScan" type="button" onclick="adminSpreadsheetCleanupScan()">Scan all supported sheets</button><button class="btn btn-danger" id="adminSheetCleanupRun" type="button" onclick="adminSpreadsheetCleanupRun()" disabled>Repair safe duplicates</button></div>
+    <div id="adminSheetCleanupReport" class="notice" aria-live="polite" role="status" style="margin-top:12px">Run a scan to see duplicate counts and protected sheets. No data changes during scanning.</div>
+  </section>
   <section class="card admin-calendar-maintenance" id="adminCalendarScheduleControls" aria-label="Clear old website and Google Calendar schedules" style="display:block;position:relative;margin:16px 0 22px;border:2px solid #d7a35a;background:#fffdf8;padding:18px">
     <div class="topline"><div><span class="admin-section-tag">CALENDAR MAINTENANCE</span><h3 style="margin:8px 0 4px">Clear old study schedules</h3><p class="muted" style="margin:0">Use these separate administrator actions before importing a replacement timetable. Each action requires confirmation.</p></div><span class="pill badge">Admin only</span></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px">
@@ -5445,6 +5450,10 @@ async function clearWebsiteCalendarSchedule(){
     if(button){button.disabled=false;button.textContent='Clear old website schedule';}
   }
 }
+let adminSheetCleanupPreview=null;
+async function adminSpreadsheetCleanupScan(){const b=document.getElementById('adminSheetCleanupScan'),r=document.getElementById('adminSheetCleanupReport'),run=document.getElementById('adminSheetCleanupRun');if(!window.isAdmin){r.textContent='Administrator access only.';return;}b.disabled=true;b.textContent='Scanning…';run.disabled=true;try{const x=await gas('adminSpreadsheetCleanupPreview');if(!x||x.ok!==true)throw new Error(x&&x.error||'Scan failed');adminSheetCleanupPreview=x;const lines=(x.items||[]).map(v=>`${v.sheet}: ${v.duplicates} duplicate rows · ${v.rows} total`).join('\n');r.style.whiteSpace='pre-line';r.textContent=`Safe duplicate rows identified: ${x.safeToRepair}\n${lines}\n\nProtected: ${(x.protectedSheets||[]).join(', ')}\n${x.note||''}`;run.disabled=!(x.safeToRepair>0);}catch(e){r.textContent='Scan failed: '+(e.message||e);}finally{b.disabled=false;b.textContent='Scan all supported sheets';}}
+async function adminSpreadsheetCleanupRun(){if(!window.isAdmin||!adminSheetCleanupPreview||!(adminSheetCleanupPreview.safeToRepair>0))return;const r=document.getElementById('adminSheetCleanupReport');const typed=prompt('This archives duplicate rows, then removes duplicate entries from TelegramChecklistProgress, WeeklyReportSnapshots and GEMINI_MCQ_BANK_REGISTRY. Claims, question banks, encrypted records and calendar events are excluded.\n\nType CLEANUP SAFE DUPLICATES to continue.');if(typed!=='CLEANUP SAFE DUPLICATES')return;const b=document.getElementById('adminSheetCleanupRun');b.disabled=true;b.textContent='Repairing…';try{const x=await gas('adminSpreadsheetCleanupRun',{confirmation:typed});if(!x||x.ok!==true)throw new Error(x&&x.error||'Cleanup was not confirmed');const done=(x.summary||[]).map(v=>`${v.sheet}: ${v.archived} archived`).join('\n');r.textContent=`Cleanup completed.\n${done}\nArchive: ${x.archiveSheet}\n${x.note||''}\n\nRun another scan to verify.`;adminSheetCleanupPreview=null;}catch(e){r.textContent='Cleanup failed: '+(e.message||e)+'. No success was reported; check the archive sheet before retrying.';}finally{b.disabled=false;b.textContent='Repair safe duplicates';}}
+
 async function clearGoogleCalendarSchedule(){
   if(!window.isAdmin){googleCalendarMessage('Only an administrator can clear the shared Google Calendar schedule.',true);return;}
   const ok=await window.siteConfirmPopup('Delete only UPSC-app-managed shared schedule events (daily plan, scheduled mock checkpoints and imported JSON PTS dates) from the shared Google Calendar? Manually created Google Calendar events and both students’ personal calendars will be preserved. This cannot be undone.','Clear Google Calendar schedule','Delete managed schedule','Cancel');
@@ -7417,7 +7426,8 @@ function renderTimer(mode) {
   const state = timerSnapshot[mode]; if (!state) return;
   const display = document.getElementById(mode+'TimerDisplay');
   const status = document.getElementById(mode+'TimerStatus');
-  if (display) display.textContent = formatTimerDuration(state.elapsedMs || 0);
+  const elapsed = Number(state.elapsedMs || 0) + (state.status === 'running' && Number.isFinite(state._receivedAt) ? Math.max(0, Date.now() - state._receivedAt) : 0);
+  if (display) display.textContent = formatTimerDuration(elapsed);
   if (status) status.textContent = state.status === 'running' ? 'Running · server-synchronised' : state.status === 'paused' ? 'Paused · time preserved' : 'Not running';
   const set = (suffix,enabled)=>{const el=document.getElementById(mode+suffix);if(el)el.disabled=!enabled;};
   set('Start',state.status==='idle'); set('Pause',state.status==='running'); set('Resume',state.status==='paused'); set('Stop',state.status!=='idle');
@@ -7428,15 +7438,12 @@ async function loadTimerState() {
       gas('studyTimer',{mode:'individual',action:'state'}),
       gas('studyTimer',{mode:'shared',action:'state'})
     ]);
-    timerSnapshot.individual=individual.timer; timerSnapshot.shared=shared.timer;
+    timerSnapshot.individual={...individual.timer,_receivedAt:Date.now()}; timerSnapshot.shared={...shared.timer,_receivedAt:Date.now()};
     renderTimer('individual'); renderTimer('shared');
     if(timerDisplayInterval)clearInterval(timerDisplayInterval);
     timerDisplayInterval=setInterval(()=>{
-      ['individual','shared'].forEach(mode=>{
-        const state=timerSnapshot[mode]; if(!state)return;
-        if(state.status==='running') { state.elapsedMs += 1000; renderTimer(mode); }
-      });
-    },1000);
+      ['individual','shared'].forEach(mode=>renderTimer(mode));
+    },250);
   } catch(e) { const el=document.getElementById('timerMessage');if(el)el.textContent='Could not load timer state: '+e.message; }
 }
 async function setupTelegramTimerBot() {
@@ -7616,6 +7623,7 @@ function showTab(name) {
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'admin') loadGeminiAdminLogs();
   if (name === 'calendar') refreshGoogleCalendarStatus();
+  if (name === 'timer') loadTimerState();
   if (name === 'mcq') { if(!document.getElementById('dailyMcqDate')?.value) initialiseDailyMcqDate(); refreshDailyMcqQuota(); }
   if (name === 'settings') { loadPasskeyDevices(); loadDashboardDisplayName(); loadProfilePhoto(); if(window.isAdmin && currentEmail) refreshCalendarSyncLockStatus(); }
 }

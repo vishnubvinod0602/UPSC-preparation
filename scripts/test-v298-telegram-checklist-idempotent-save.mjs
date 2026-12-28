@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const mini=fs.readFileSync('public/telegram-mini-app.html','utf8');
+const api=fs.readFileSync('netlify/functions/api.mjs','utf8');
+const gs=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+assert.match(mini,/api\('setTelegramChecklist',dateIST\(\),id,desired\)/,'Mini App must send intended checked state');
+assert.doesNotMatch(mini,/api\('toggleTelegramChecklist',dateIST\(\),id\)/,'Mini App must not use non-idempotent toggle writes');
+assert.match(api,/"setTelegramChecklist"/,'Netlify API must route set checklist action');
+assert.match(gs,/function setTelegramChecklist_\(user,args\)/,'Apps Script must expose idempotent checklist setter');
+assert.match(gs,/if\(action==="setTelegramChecklist"\)return setTelegramChecklist_\(getUser\(data\),args\)/,'Apps Script dispatcher must route setter');
+console.log('v298 Telegram checklist idempotent-save tests passed.');

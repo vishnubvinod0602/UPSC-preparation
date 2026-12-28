@@ -1181,7 +1181,7 @@ Ended: ${nowIST} IST`;
       // This allows students to finish yesterday's bank without corrupting today's record.
       return json(200, await appsScript(action, [date], user));
     }
-    if (action === "getTelegramChecklist" || action === "getTelegramChecklistHistory" || action === "toggleTelegramChecklist") {
+    if (action === "getTelegramChecklist" || action === "getTelegramChecklistHistory" || action === "toggleTelegramChecklist" || action === "setTelegramChecklist") {
       return json(200, await appsScript(action, args, user));
     }
     if (action === "getTelegramGroupChecklistSummary") {
@@ -1231,6 +1231,11 @@ Ended: ${nowIST} IST`;
       );
 
       return json(200, result);
+    }
+
+    if (action === "adminSpreadsheetCleanupPreview" || action === "adminSpreadsheetCleanupRun") {
+      const admin = await requireAdmin(event);
+      return json(200, await appsScript(action, args, admin));
     }
 
     if (action === "sendTelegramTest") {

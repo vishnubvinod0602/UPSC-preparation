@@ -100,7 +100,7 @@ if (!telegramSetup.includes('"pinChatMessage"') || !telegramSetup.includes("butt
 if (!api.includes('action === "getTelegramGroupChecklistSummary"')) failures.push("Authenticated two-student checklist summary route is missing.");
 if (!api.includes('action === "getTelegramDailyPlan"')) failures.push("Telegram Mini App daily-plan API route is missing.");
 if (!api.includes('action === "toggleTelegramChecklist"')) failures.push("Telegram checklist toggle API route is missing.");
-if (!miniApp.includes("api('toggleTelegramChecklist',dateIST(),id)")) failures.push("Mini App checklist toggle must pass the stable published task ID as a separate API argument.");
+if (!miniApp.includes("api('setTelegramChecklist',dateIST(),id,desired)")) failures.push("Mini App checklist must persist the desired checked state with the stable published task ID.");
 if (!gs.includes('transition: { changed, previousStatus, currentStatus: state.status, previousElapsedMs }')) failures.push("Timer transition metadata must be returned atomically from Apps Script.");
 if (!api.includes('transition.changed === true')) failures.push("Timer announcements must depend on the atomic timer transition result.");
 if (!api.includes('date !== indiaDateApi_()')) failures.push("Partner checklist summary must be restricted to today's checklist.");

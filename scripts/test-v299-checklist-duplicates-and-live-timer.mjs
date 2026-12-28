@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+const mini=fs.readFileSync('public/telegram-mini-app.html','utf8');
+const gs=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+assert.match(gs,/matches\.forEach\(rowNumber=>sh\.getRange\(rowNumber,4,1,2\)\.setValues\(\[\[desired,now\]\]\)\)/,'All historical duplicate checklist rows must be updated');
+assert.match(gs,/const completedSet=new Set\(\)/,'Checklist save response must de-duplicate completed task IDs');
+assert.match(gs,/if\(!verified\)throw new Error\("Checklist save could not be verified\./,'Checklist write must be verified after flush');
+assert.match(html,/Number\(state\.elapsedMs \|\| 0\) \+ \(state\.status === 'running' && Number\.isFinite\(state\._receivedAt\)/,'Website timer must derive elapsed time from a timestamp, not accumulated interval ticks');
+assert.match(html,/setInterval\(\(\)=>\{\s*\['individual','shared'\]\.forEach\(mode=>renderTimer\(mode\)\);\s*\},250\)/,'Website timer display must continuously repaint');
+assert.match(html,/if \(name === 'timer'\) loadTimerState\(\)/,'Opening the timer workspace must refresh server timer state');
+assert.match(mini,/state\._receivedAt\?Math\.max\(0,Date\.now\(\)-state\._receivedAt\):0/,'Telegram timer must use elapsed wall-clock time between refreshes');
+console.log('v299 checklist duplicate repair and continuous timer tests passed.');

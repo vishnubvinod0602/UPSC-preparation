@@ -1019,14 +1019,20 @@ function saveWeeklyReportSnapshot(user, args) {
   const sheet = weeklyReportSheet_();
   const values = sheet.getDataRange().getValues();
   const now = new Date().toISOString();
-  let rowIndex = -1;
+  const matches = [];
   for (let i = 1; i < values.length; i++) {
-    if (String(values[i][0]) === snapshot.weekStart && String(values[i][2]) === String(user.id)) { rowIndex = i + 1; break; }
+    if (String(values[i][0]) === snapshot.weekStart && String(values[i][2]) === String(user.id)) matches.push(i + 1);
   }
   const row = [snapshot.weekStart, snapshot.weekEnd, String(user.id), snapshot.studentName, JSON.stringify(snapshot), now];
-  if (rowIndex > 0) sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
-  else sheet.appendRow(row);
-  return { ok: true, snapshot: snapshot, updatedAt: now };
+  if (matches.length) {
+    // Update one authoritative row, then remove only duplicate snapshots for this
+    // exact student/week key. Other weeks and students are untouched.
+    const keep = matches[matches.length - 1];
+    sheet.getRange(keep, 1, 1, row.length).setValues([row]);
+    matches.slice(0, -1).sort((a,b) => b-a).forEach(r => sheet.deleteRow(r));
+  } else sheet.appendRow(row);
+  SpreadsheetApp.flush();
+  return { ok: true, snapshot: snapshot, updatedAt: now, deduplicatedRows: Math.max(0,matches.length-1) };
 }
 function getWeeklyReports_() {
   const sheet = weeklyReportSheet_();
@@ -1981,32 +1987,67 @@ function setTelegramDailyMcqCompletion_(user,args){
 function getTelegramChecklist_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const date=String(args[0]||"");if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
-  const sh=telegramChecklistSheet_(),last=sh.getLastRow(),done=[];
-  if(last>1){const rows=sh.getRange(2,1,last-1,5).getValues();rows.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)done.push(String(r[2]));});}
-  return {ok:true,date,completed:done};
+  const sh=telegramChecklistSheet_(),last=sh.getLastRow(),done=new Set();
+  if(last>1){const rows=sh.getRange(2,1,last-1,5).getValues();rows.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)done.add(String(r[2]));});}
+  return {ok:true,date,completed:Array.from(done)};
 }
 function getTelegramChecklistHistory_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const from=String(args[0]||"0000-01-01"),to=String(args[1]||"9999-12-31");if(!isRealIsoDate_(from)||!isRealIsoDate_(to)||from>to)throw new Error("Invalid checklist history date range.");const sh=telegramChecklistSheet_(),last=sh.getLastRow(),days={};
-  if(last>1)sh.getRange(2,1,last-1,5).getValues().forEach(r=>{const d=String(r[1]||"");if(String(r[0])===String(user.id)&&d>=from&&d<=to&&r[3]===true)days[d]=(days[d]||0)+1;});
-  return {ok:true,days:Object.keys(days).sort().map(date=>({date,completedCount:days[date]}))};
+  if(last>1)sh.getRange(2,1,last-1,5).getValues().forEach(r=>{const d=String(r[1]||"");if(String(r[0])===String(user.id)&&d>=from&&d<=to&&r[3]===true){if(!days[d])days[d]=new Set();days[d].add(String(r[2]));}});
+  return {ok:true,days:Object.keys(days).sort().map(date=>({date,completedCount:days[date].size}))};
 }
-function toggleTelegramChecklist_(user,args) {
+function setTelegramChecklist_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const date=String(args[0]||""),taskId=String(args[1]||"");
+  const date=String(args[0]||""),taskId=String(args[1]||""),desired=args[2]===true;
   const plan=getTelegramDailyPlan_([date]).item,allowedIds=plan&&Array.isArray(plan.taskIds)&&plan.taskIds.length?plan.taskIds:null;
   const validTask=allowedIds?allowedIds.includes(taskId):(/^[0-6]$/.test(taskId)&&Number(taskId)<telegramChecklistTaskCount_(date));
   if(!isRealIsoDate_(date)||!validTask)throw new Error("Invalid checklist item. Refresh the Telegram Mini App to load the current daily plan.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
     const sh=telegramChecklistSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,5).getValues():[];
-    const idx=rows.findIndex(r=>String(r[0])===String(user.id)&&String(r[1])===date&&String(r[2])===taskId);
-    const current=idx>=0&&rows[idx][3]===true,next=!current,now=new Date();
-    if(idx>=0)sh.getRange(idx+2,4,1,2).setValues([[next,now]]);else sh.appendRow([String(user.id),date,taskId,next,now]);
+    const matches=[];
+    rows.forEach((r,i)=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&String(r[2])===taskId)matches.push(i+2);});
+    const now=new Date();
+    // Repair historical duplicate keys in place: update every matching row so an old
+    // checked duplicate cannot resurrect a task after the student unchecks it.
+    if(matches.length){
+      matches.forEach(rowNumber=>sh.getRange(rowNumber,4,1,2).setValues([[desired,now]]));
+      const keep=matches[matches.length-1];
+      matches.slice(0,-1).sort((a,b)=>b-a).forEach(rowNumber=>sh.deleteRow(rowNumber));
+    } else sh.appendRow([String(user.id),date,taskId,desired,now]);
     SpreadsheetApp.flush();
-    const completed=[];const fresh=sh.getRange(2,1,Math.max(0,sh.getLastRow()-1),5).getValues();fresh.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)completed.push(String(r[2]));});
-    return {ok:true,date,taskId,completed};
+    const completedSet=new Set(),fresh=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,5).getValues():[];
+    fresh.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)completedSet.add(String(r[2]));});
+    const completed=Array.from(completedSet);
+    const verified=completed.includes(taskId)===desired;
+    if(!verified)throw new Error("Checklist save could not be verified. Please refresh and retry.");
+    return {ok:true,date,taskId,checked:desired,completed,updatedRows:matches.length||1,verified:true};
   }finally{lock.releaseLock();}
+}
+
+function toggleTelegramChecklist_(user,args) {
+  if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
+  const date=String(args[0]||""),taskId=String(args[1]||"");
+  if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const sh=telegramChecklistSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,5).getValues():[];
+    const matches=[];rows.forEach((r,i)=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&String(r[2])===taskId)matches.push(i+2);});
+    const current=matches.length>0&&rows[matches[matches.length-1]-2][3]===true;
+    // Validate against the plan and commit the inverse while holding the same lock.
+    const plan=getTelegramDailyPlan_([date]).item,allowedIds=plan&&Array.isArray(plan.taskIds)&&plan.taskIds.length?plan.taskIds:null;
+    const validTask=allowedIds?allowedIds.includes(taskId):(/^[0-6]$/.test(taskId)&&Number(taskId)<telegramChecklistTaskCount_(date));
+    if(!validTask)throw new Error("Invalid checklist item. Refresh the Telegram Mini App to load the current daily plan.");
+    const desired=!current,now=new Date();
+    if(matches.length){matches.forEach(r=>sh.getRange(r,4,1,2).setValues([[desired,now]]));const keep=matches[matches.length-1];matches.slice(0,-1).sort((a,b)=>b-a).forEach(r=>sh.deleteRow(r));}
+    else sh.appendRow([String(user.id),date,taskId,desired,now]);
+    SpreadsheetApp.flush();
+    const completedSet=new Set(),fresh=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,5).getValues():[];
+    fresh.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)completedSet.add(String(r[2]));});
+    if(completedSet.has(taskId)!==desired)throw new Error("Checklist toggle could not be verified. Refresh and retry.");
+    return {ok:true,date,taskId,checked:desired,completed:Array.from(completedSet),verified:true};
+  } finally {lock.releaseLock();}
 }
 
 
@@ -2264,11 +2305,18 @@ function geminiMcqUpsertRegistry_(ctx,key,legacy){
   // A bank can be active for only one planner date/day. Archive previous
   // revisions for that same slot without deleting their questions or claims.
   rows.forEach((r,i)=>{if(String(r[2])===date&&Number(r[3])===day&&String(r[1])!==key&&String(r[7]).toUpperCase()==="ACTIVE")sh.getRange(i+2,8).setValue("ARCHIVED");});
-  const found=rows.findIndex(r=>String(r[1])===key&&String(r[2])===date&&Number(r[3])===day);
+  const matching = [];
+  rows.forEach((r,i)=>{ if(String(r[1])===key&&String(r[2])===date&&Number(r[3])===day) matching.push(i+2); });
   const record=["mcq_"+key,key,date,day,String(c.revisionDate||""),String(c.subject||""),String(c.focus||""),"ACTIVE",now];
-  if(found>=0)sh.getRange(found+2,1,1,9).setValues([record]);else sh.appendRow(record);
+  if(matching.length){
+    const keep=matching[matching.length-1];
+    sh.getRange(keep,1,1,9).setValues([record]);
+    matching.slice(0,-1).sort((a,b)=>b-a).forEach(r=>sh.deleteRow(r));
+  } else sh.appendRow(record);
   SpreadsheetApp.flush();
-  return {bankId:record[0],poolKey:key,planDate:date,day,status:"ACTIVE",legacyRecovered:legacy===true};
+  const verify=sh.getDataRange().getValues().slice(1).filter(r=>String(r[1])===key&&String(r[2])===date&&Number(r[3])===day&&String(r[7]).toUpperCase()==="ACTIVE");
+  if(verify.length!==1)throw new Error("MCQ registry upsert verification failed; no bank data or claims were deleted.");
+  return {bankId:record[0],poolKey:key,planDate:date,day,status:"ACTIVE",registryRows:1,deduplicatedRows:Math.max(0,matching.length-1),legacyRecovered:legacy===true};
 }
 function geminiMcqActivePoolKeyForContext_(ctx){
   const c=ctx||{},date=String(c.date||""),day=Number(c.day);
@@ -3004,6 +3052,7 @@ function handleAction(data) {
   if(action==="getTelegramChecklist")return getTelegramChecklist_(getUser(data),args);
   if(action==="getTelegramChecklistHistory")return getTelegramChecklistHistory_(getUser(data),args);
   if(action==="toggleTelegramChecklist")return toggleTelegramChecklist_(getUser(data),args);
+  if(action==="setTelegramChecklist")return setTelegramChecklist_(getUser(data),args);
   if(action==="getSentNotificationKeys")return getSentNotificationKeys();
   if(action==="claimNotification")return claimNotification(args);
   if(action==="markNotificationSent")return markNotificationSent(args);
@@ -3022,6 +3071,8 @@ function handleAction(data) {
   if(action==="preparePasskeyLoginVerification")return preparePasskeyLoginVerification_(args);
   const user=getUser(data);
   if(action==="finalizePasskeyLogin")return finalizePasskeyLogin_(user,args);
+  if(action==="adminSpreadsheetCleanupPreview")return adminSpreadsheetCleanupPlan_(user);
+  if(action==="adminSpreadsheetCleanupRun")return adminSpreadsheetCleanupRun_(user,args);
   // Calendar action aliases support older and newer Netlify dashboard builds.
   if(["googleCalendarStatus","getGoogleCalendarStatus","googleCalendarGetStatus","calendarStatus"].includes(action)) return googleCalendarStatus_(user);
   if(["googleCalendarSetEmail","setGoogleCalendarEmail","googleCalendarRegister"].includes(action)) return googleCalendarSetEmail_(user,args);
@@ -3093,6 +3144,26 @@ function handleAction(data) {
   if(action==="revokePasskey")return revokePasskey(user,args);
   throw new Error("Unknown Apps Script action.");
 }
+
+/** Admin cleanup. Archive duplicate rows before removal; never touches claims, banks, encrypted records or calendar events. */
+function adminSpreadsheetCleanupPlan_(user) {
+  requireAdmin_(user); const ss=getDatabase();
+  const specs=[
+    {name:TELEGRAM_CHECKLIST_SHEET,headers:5,key:r=>[r[0],r[1],r[2]].map(String).join("\u001f"),label:"Telegram checklist duplicate user/date/task rows"},
+    {name:WEEKLY_REPORT_SHEET,headers:6,key:r=>[r[0],r[2]].map(String).join("\u001f"),label:"Weekly report duplicate week/student snapshots"},
+    {name:GEMINI_MCQ_REGISTRY_SHEET_,headers:9,key:r=>[r[1],r[2],r[3]].map(String).join("\u001f"),label:"Gemini registry duplicate bank/date/day rows"}
+  ];
+  const items=specs.map(x=>{const sh=ss.getSheetByName(x.name);if(!sh||sh.getLastRow()<3)return {sheet:x.name,label:x.label,rows:0,duplicates:0};const a=sh.getRange(2,1,sh.getLastRow()-1,Math.max(x.headers,sh.getLastColumn())).getValues(),seen=new Set();let duplicates=0;a.forEach(r=>{if(r.every(v=>v===""||v===null))return;const k=x.key(r);if(seen.has(k))duplicates++;else seen.add(k);});return {sheet:x.name,label:x.label,rows:a.length,duplicates};});
+  return {ok:true,mode:"preview",safeToRepair:items.reduce((n,x)=>n+x.duplicates,0),items,protectedSheets:["EncryptedRecords","GEMINI_MCQ_CLAIMS","CURRENT_AFFAIRS_CLAIMS","CURRENT_AFFAIRS_DAILY","CURRENT_AFFAIRS_QBANK","GEMINI_MCQ_POOL","GEMINI_CSAT_POOL","PYQRepositoryV1","GoogleCalendarEventRegistry calendar events"],note:"Preview only. Cleanup archives duplicate rows before removing them. Claims, question banks, calendar events and encrypted records are not modified."};
+}
+function adminSpreadsheetCleanupRun_(user,args) {
+  requireAdmin_(user);if(String((args[0]||{}).confirmation||"")!=="CLEANUP SAFE DUPLICATES")throw new Error('Type "CLEANUP SAFE DUPLICATES" to confirm.');
+  const lock=LockService.getScriptLock();lock.waitLock(20000);try{const ss=getDatabase(),name="AdminCleanupArchive";let archive=ss.getSheetByName(name);if(!archive){archive=ss.insertSheet(name);archive.appendRow(["ArchivedAt","SourceSheet","OriginalRow","RowJSON","CleanupKey"]);archive.setFrozenRows(1);}
+    const specs=[{name:TELEGRAM_CHECKLIST_SHEET,headers:5,key:r=>[r[0],r[1],r[2]].map(String).join("\u001f")},{name:WEEKLY_REPORT_SHEET,headers:6,key:r=>[r[0],r[2]].map(String).join("\u001f")},{name:GEMINI_MCQ_REGISTRY_SHEET_,headers:9,key:r=>[r[1],r[2],r[3]].map(String).join("\u001f")}],summary=[];
+    specs.forEach(x=>{const sh=ss.getSheetByName(x.name);if(!sh||sh.getLastRow()<3){summary.push({sheet:x.name,archived:0});return;}const width=Math.max(x.headers,sh.getLastColumn()),a=sh.getRange(2,1,sh.getLastRow()-1,width).getValues(),seen=new Set(),remove=[];for(let i=a.length-1;i>=0;i--){const r=a[i];if(r.every(v=>v===""||v===null))continue;const k=x.key(r);if(seen.has(k))remove.push({row:i+2,values:r,key:k});else seen.add(k);}if(remove.length){const stamp=new Date().toISOString(),rows=remove.map(v=>[stamp,x.name,v.row,JSON.stringify(v.values),v.key]);archive.getRange(archive.getLastRow()+1,1,rows.length,5).setValues(rows);SpreadsheetApp.flush();remove.sort((a,b)=>b.row-a.row).forEach(v=>sh.deleteRow(v.row));}summary.push({sheet:x.name,archived:remove.length});});SpreadsheetApp.flush();return {ok:true,mode:"complete",summary,archiveSheet:name,note:"Duplicate rows archived before removal. Claims, question banks, encrypted records and calendar events were not intentionally modified."};
+  }finally{lock.releaseLock();}
+}
+
 function doPost(e) {
   let action = "unknown";
   let bodyLength = 0;

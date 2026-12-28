@@ -15,6 +15,6 @@ assert.match(site,/tasks:(?:tasks|finalTasks)\.slice\(0,30\)/,'Imported plan mus
 assert.match(site,/gas\('saveTelegramDailyPlan',adminPlanDraft\)/,'JSON import must automatically sync the checklist');
 assert.match(site,/gas\('saveTelegramDailyPlan',plan108\)/,'Manual master-plan save must sync the checklist');
 assert.match(mini,/applyDailyPlan\(plan\)/,'Mini App must refresh checklist tasks from the published plan');
-assert.match(mini,/api\('toggleTelegramChecklist',dateIST\(\),id\)/,'Mini App must save stable plan task IDs');
+assert.match(mini,/api\('setTelegramChecklist',dateIST\(\),id,desired\)/,'Mini App must save stable plan task IDs and intended state');
 assert.match(mini,/plan\?\.item/,'Mini App must render the active daily plan task list');
 console.log('v289 Telegram checklist plan sync compatibility tests passed.');

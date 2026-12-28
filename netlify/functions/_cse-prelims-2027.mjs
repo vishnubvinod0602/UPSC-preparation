@@ -40,7 +40,7 @@ export function classifyCsePrelimsGsArea(subject, focus = "") {
 const GS_AREA_EVIDENCE = {
   "History and Indian National Movement": /\b(history|historical|civilisation|dynasty|empire|movement|nationalism|freedom|reform|heritage|architecture|literature|art|culture|archaeolog)\b/i,
   "Indian and World Geography": /\b(geograph|latitude|longitude|monsoon|climate|river|mountain|plateau|ocean|soil|resource|population|migration|map|region|earthquake|volcano|erosion)\b/i,
-  "Indian Polity and Governance": /\b(constitution|parliament|legislature|executive|judiciar|federal|governance|fundamental|rights|directive|amendment|election|commission|panchayat|municipal|accountability|ordinance|bill|court)\b/i,
+  "Indian Polity and Governance": /\b(constitution|parliament|legislature|executive|judiciar|federal\\w*|governance|fundamental|rights|directive|amendment|election|commission|panchayat|municipal|accountability|ordinance|bill|court)\b/i,
   "Economic and Social Development": /\b(econom|bank|rbi|budget|fiscal|monetary|inflation|poverty|inclusion|demograph|employment|tax|gdp|trade|market|development|finance|investment|subsidy)\b/i,
   "Environment, Ecology, Biodiversity and Climate Change": /\b(environment|ecolog|biodivers|climate|conservation|ecosystem|wildlife|forest|pollution|wetland|species|protected|carbon|emission|habitat|sustainab)\b/i,
   "General Science and Science & Technology": /\b(science|technology|scientific|space|isro|biotech|artificial intelligence|quantum|semiconductor|nuclear|physics|chemistry|biology|genetic|satellite|energy|vaccine)\b/i,
@@ -56,6 +56,17 @@ export function validateCsePrelimsGsQuestionScope(questions, subject, focus = ""
     const declaredArea = String(question?.syllabusArea || "").trim();
     if (!declaredArea || !areas.includes(declaredArea)) {
       throw new Error(`Question ${index + 1} has no valid syllabusArea tag for the selected CSE Prelims GS syllabus (${areas.join(", ")}).`);
+    }
+    const evidencePattern = GS_AREA_EVIDENCE[declaredArea];
+    const searchable = [question?.stem, question?.concept, question?.conceptTag, question?.explanation].join(" ");
+    if (!evidencePattern || !evidencePattern.test(searchable)) {
+      throw new Error(`Question ${index + 1} is tagged as ${declaredArea}, but its content does not demonstrate a clear connection to that syllabus area.`);
+    }
+    if (String(question?.explanation || "").trim().length < 80) {
+      throw new Error(`Question ${index + 1} needs a teaching-quality explanation of at least 80 characters.`);
+    }
+    if (String(question?.concept || "").trim().length < 8 || String(question?.conceptTag || "").trim().length < 3) {
+      throw new Error(`Question ${index + 1} is missing a meaningful concept or concept tag.`);
     }
   }
   return { areas, validatedCount: questions.length };
