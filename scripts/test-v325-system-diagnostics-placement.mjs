@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const panel = html.match(/<section class="admin-reminder-tile" id="systemDiagnosticsPanel"[\s\S]*?<\/section>/);
+assert.ok(panel, 'System Diagnostics panel must exist');
+const diagnosticsViewStart = html.indexOf('data-admin-view="diagnostics"');
+const communicationsViewStart = html.indexOf('data-admin-view="communications"');
+assert.ok(diagnosticsViewStart >= 0 && communicationsViewStart > diagnosticsViewStart, 'Admin feature views must exist');
+const panelStart = html.indexOf('id="systemDiagnosticsPanel"');
+assert.ok(panelStart > diagnosticsViewStart && panelStart < communicationsViewStart, 'System Diagnostics must be inside the visible Diagnostics feature view, not Communications');
+assert.match(html, /adminGoTo\('systemDiagnosticsPanel'\)/, 'Dashboard must contain a direct System Diagnostics tile');
+assert.match(html, /systemDiagnosticsPanel:'diagnostics'/, 'Dashboard navigation must route System Diagnostics to diagnostics view');
+assert.match(html, /id="runSystemDiagnosticsButton"/, 'Run diagnostics control must exist');
+assert.match(html, /function runSystemDiagnostics\(/, 'System diagnostics runner must exist');
+assert.match(html, /function escapeHtml\(/, 'Diagnostic HTML escaping helper must exist');
+console.log('v325 system diagnostics placement and navigation: PASS');

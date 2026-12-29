@@ -3258,6 +3258,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
     <button class="admin-feature-button" type="button" onclick="adminGoTo('geminiAdminLogsCard')"><span class="admin-feature-icon">✦</span><span><strong>AI generation activity</strong><small>Gemini generation and delivery logs</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminPasskeySettingsCard')"><span class="admin-feature-icon">⌑</span><span><strong>Security &amp; passkeys</strong><small>Review additional passkey approval requests</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('migrationPreflightCard')"><span class="admin-feature-icon">⛨</span><span><strong>Security diagnostics</strong><small>Encryption and storage checks</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('systemDiagnosticsPanel')"><span class="admin-feature-icon">◉</span><span><strong>System Diagnostics</strong><small>Gemini, API, Apps Script, Telegram, Calendar and study features</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminCommunicationAnchor')"><span class="admin-feature-icon">◉</span><span><strong>Communications</strong><small>Telegram reminders and delivery schedule</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminMasterPlanAnchor')"><span class="admin-feature-icon">☷</span><span><strong>Academic structure</strong><small>Shared syllabus and 108-day plan</small></span><span class="admin-feature-arrow">›</span></button>
   </div>
@@ -3383,6 +3384,12 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 <div><div class="admin-eyebrow dark">04 / SECURITY DIAGNOSTICS</div><h2>Encryption migration diagnostics</h2><p>Administrator-only, read-only checks for record isolation and passkey migration readiness.</p></div>
 <span class="admin-section-tag">ADMIN ONLY</span>
 </div>
+<section class="admin-reminder-tile" id="systemDiagnosticsPanel" style="margin:16px 0">
+ <div class="topline"><div><span class="section-kicker">SYSTEM HEALTH</span><h3>Admin System Diagnostics</h3></div><span class="pill badge">Read-only + live Gemini probe</span></div>
+ <p class="muted">Checks website/API, Apps Script, storage, Calendar, PYQ, reports, timer, checklist, passkeys and each Gemini account. The Gemini test sends one tiny request per configured key.</p>
+ <div class="actions"><button class="btn btn-primary" id="runSystemDiagnosticsButton" type="button" onclick="runSystemDiagnostics()">Run all diagnostics</button><button class="btn btn-secondary" id="copySystemDiagnosticsButton" type="button" onclick="copySystemDiagnostics()" disabled>Copy report</button><span class="muted" id="systemDiagnosticsUpdated">Not run yet</span></div>
+ <div id="systemDiagnosticsResults" aria-live="polite" style="margin-top:12px"><p class="muted">Run diagnostics to see service health.</p></div>
+</section>
 <section class="card" id="migrationPreflightCard" style="margin:16px 0">
 <div class="topline"><div><span class="section-kicker">SECURITY CHECK</span><h3>Encryption migration preflight</h3></div><span class="pill badge">Read-only</span></div>
 <p class="muted">Admin-only diagnostic. It compares the fresh records API response with the records already loaded in your dashboard, checks local decryption and ownership metadata, and tests PRF repeatability in two separate user-initiated passkey prompts. It does not change or migrate records.</p>
@@ -3408,12 +3415,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 <span id="adminCommunicationAnchor" class="admin-jump-anchor"></span>
 <div class="card admin-card" id="adminCommunicationCard">
 <div class="notice admin-status" id="adminStatus">Loading admin settings…</div>
-<section class="admin-reminder-tile" id="systemDiagnosticsPanel" style="margin:16px 0">
- <div class="topline"><div><span class="section-kicker">SYSTEM HEALTH</span><h3>Admin System Diagnostics</h3></div><span class="pill badge">Read-only + live Gemini probe</span></div>
- <p class="muted">Checks website/API, Apps Script, storage, Calendar, PYQ, reports, timer, checklist, passkeys and each Gemini account. The Gemini test sends one tiny request per configured key.</p>
- <div class="actions"><button class="btn btn-primary" id="runSystemDiagnosticsButton" type="button" onclick="runSystemDiagnostics()">Run all diagnostics</button><button class="btn btn-secondary" id="copySystemDiagnosticsButton" type="button" onclick="copySystemDiagnostics()" disabled>Copy report</button><span class="muted" id="systemDiagnosticsUpdated">Not run yet</span></div>
- <div id="systemDiagnosticsResults" aria-live="polite" style="margin-top:12px"><p class="muted">Run diagnostics to see service health.</p></div>
-</section>
+
 <div class="admin-reminder-tile" style="margin:14px 0">
  <div class="topline"><div><span class="section-kicker">PREVIOUS-DAY CHECKLIST ACCESS</span><h3>Student access code</h3></div><span class="pill badge">Website only</span></div>
  <p class="muted">Set or rotate the code students must enter whenever they change a checklist item for a past date. The server stores only a salted hash.</p>
@@ -9254,6 +9256,7 @@ body.is-authenticated #workspace .dashboard-reference .ref-card h3 {margin-top:0
     geminiAdminLogsCard:'ai',
     adminPasskeySettingsCard:'passkeys',
     migrationPreflightCard:'diagnostics',
+    systemDiagnosticsPanel:'diagnostics',
     adminCommunicationAnchor:'communications',
     adminCommunicationCard:'communications',
     adminExaminationAnchor:'examinations',

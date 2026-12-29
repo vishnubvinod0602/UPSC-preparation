@@ -19,7 +19,7 @@ assert.match(gsWorker, /x-upsc-worker-secret/);
 assert.match(csatWorker, /x-upsc-worker-secret/);
 assert.match(gsWorker, /runGeminiDailyMcqScheduler/);
 assert.match(csatWorker, /runGeminiDailyCsatScheduler/);
-assert.match(sw, /upsc-studio-shell-v324/);
+assert.match(sw, /upsc-studio-shell-v325/);
 assert.match(sw, /upsc-v259-readable-text\.css\?v=259/);
 assert.match(sw, /upsc-v260-login-contrast\.css\?v=260/);
 
