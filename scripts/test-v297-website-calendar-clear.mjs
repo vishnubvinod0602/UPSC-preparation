@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync('public/index.html','utf8');
 const sw=fs.readFileSync('public/sw.js','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert.equal(pkg.version,'1.0.325');
-assert.match(sw,/upsc-studio-shell-v325/);
+assert.equal(pkg.version,'1.0.326');
+assert.match(sw,/upsc-studio-shell-v326/);
 // The cleared tombstone must take precedence over stale plan108 data in every calendar renderer/export path.
 assert.equal((html.match(/sharedMasterPlan\.calendarScheduleCleared\?\[\]:\(Array\.isArray\(sharedMasterPlan\.plan108\)/g)||[]).length,3);
 const clear=html.slice(html.indexOf('async function clearWebsiteCalendarSchedule()'),html.indexOf('async function clearGoogleCalendarSchedule()'));

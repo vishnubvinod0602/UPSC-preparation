@@ -3387,7 +3387,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 <section class="admin-reminder-tile" id="systemDiagnosticsPanel" style="margin:16px 0">
  <div class="topline"><div><span class="section-kicker">SYSTEM HEALTH</span><h3>Admin System Diagnostics</h3></div><span class="pill badge">Read-only + live Gemini probe</span></div>
  <p class="muted">Checks website/API, Apps Script, storage, Calendar, PYQ, reports, timer, checklist, passkeys and each Gemini account. The Gemini test sends one tiny request per configured key.</p>
- <div class="actions"><button class="btn btn-primary" id="runSystemDiagnosticsButton" type="button" onclick="runSystemDiagnostics()">Run all diagnostics</button><button class="btn btn-secondary" id="copySystemDiagnosticsButton" type="button" onclick="copySystemDiagnostics()" disabled>Copy report</button><span class="muted" id="systemDiagnosticsUpdated">Not run yet</span></div>
+ <div class="actions"><button class="btn btn-primary" id="runSystemDiagnosticsButton" type="button" onclick="runSystemDiagnostics()">Run all diagnostics</button><button class="btn btn-secondary" id="exportSystemDiagnosticsPdfButton" type="button" onclick="exportSystemDiagnosticsPdf()" disabled>Export detailed PDF</button><button class="btn btn-secondary" id="copySystemDiagnosticsButton" type="button" onclick="copySystemDiagnostics()" disabled>Copy JSON</button><span class="muted" id="systemDiagnosticsUpdated">Not run yet</span></div>
  <div id="systemDiagnosticsResults" aria-live="polite" style="margin-top:12px"><p class="muted">Run diagnostics to see service health.</p></div>
 </section>
 <section class="card" id="migrationPreflightCard" style="margin:16px 0">
@@ -7874,7 +7874,7 @@ async function runSystemDiagnostics(){
  const runButton=document.getElementById('runSystemDiagnosticsButton'),copyButton=document.getElementById('copySystemDiagnosticsButton');
  if(!out||!stamp)return;
  const startedAt=Date.now(),results=[];
- let healthPromise=null,healthData=null;
+ let healthPromise=null,healthData=null,healthHeaders={};
  const add=(name,status,detail,category='Core',durationMs=0,extra={})=>results.push({name,status,detail,category,durationMs,...extra});
  const check=async(name,fn,category='Core')=>{
   const t=Date.now();
@@ -7890,7 +7890,7 @@ async function runSystemDiagnostics(){
    const t=Date.now(),r=await fetch('/.netlify/functions/api?action=health',{cache:'no-store',headers:{'Cache-Control':'no-cache'}});
    const d=await r.json().catch(()=>null);
    if(!r.ok||!d)throw new Error('Health endpoint failed (HTTP '+r.status+').');
-   healthData=d;healthData.__latencyMs=Date.now()-t;return d;
+   healthData=d;healthData.__latencyMs=Date.now()-t;healthHeaders={csp:r.headers.get('content-security-policy')||'',xContentType:r.headers.get('x-content-type-options')||'',xFrame:r.headers.get('x-frame-options')||'',referrer:r.headers.get('referrer-policy')||''};return d;
   })();
   return healthPromise;
  };
@@ -8063,10 +8063,62 @@ async function runSystemDiagnostics(){
   },'Authentication']
  ]);
 
+
+ // Browser, deployment and security checks complement the backend feature probes.
+ await runGroup([
+  ['Browser runtime and required diagnostic controls',async()=>{
+   const required=['systemDiagnosticsPanel','systemDiagnosticsResults','runSystemDiagnosticsButton','exportSystemDiagnosticsPdfButton'];
+   const missing=required.filter(id=>!document.getElementById(id));
+   if(missing.length)throw new Error('Required diagnostics UI elements are missing: '+missing.join(', '));
+   if(!document.documentElement||!document.body)throw new Error('Document shell is incomplete.');
+   return `Document ready · ${required.length} required diagnostics controls present · ${navigator.userAgent.slice(0,100)}`;
+  },'Browser'],
+  ['Browser network and secure-context status',async()=>{
+   if(navigator.onLine===false)throw new Error('Browser reports that it is offline.');
+   if(!window.isSecureContext)return {__diagnosticStatus:'warning',detail:'Page is not running in a secure context. HTTPS is required for passkeys and some browser APIs.'};
+   return `Online · secure context · ${location.protocol}//${location.host}`;
+  },'Browser'],
+  ['Browser storage availability',async()=>{
+   const key='__upsc_diag_'+Date.now();
+   try{localStorage.setItem(key,'1');const ok=localStorage.getItem(key)==='1';localStorage.removeItem(key);if(!ok)throw new Error('Storage read-back mismatch.');}
+   catch(error){try{localStorage.removeItem(key);}catch(_){}throw new Error('Local storage unavailable: '+String(error?.message||error));}
+   return 'Local storage write/read/delete round-trip passed; no user data was inspected.';
+  },'Browser'],
+  ['PWA manifest validity',async()=>{
+   const r=await fetch('/manifest.webmanifest',{cache:'no-store'});if(!r.ok)throw new Error('Manifest returned HTTP '+r.status+'.');
+   const m=await r.json();if(!m||typeof m.name!=='string'||!Array.isArray(m.icons))throw new Error('Manifest is missing name or icons.');
+   return `Manifest valid · ${m.name} · ${m.icons.length} icon entries`;
+  },'Deployment'],
+  ['Service-worker registration',async()=>{
+   if(!('serviceWorker' in navigator))return {__diagnosticStatus:'warning',detail:'This browser does not support service workers.'};
+   const reg=await navigator.serviceWorker.getRegistration('/');
+   if(!reg)return {__diagnosticStatus:'warning',detail:'No service worker is registered for this origin. Check /sw.js registration and browser permissions.'};
+   return `Registration present · ${reg.active?'active':reg.waiting?'waiting':reg.installing?'installing':'no active worker'} · scope ${reg.scope}`;
+  },'Deployment'],
+  ['Critical static asset availability',async()=>{
+   const paths=['/sw.js','/manifest.webmanifest','/dashdark/upsc-dashdark.css','/dashdark/upsc-approved-design.css','/icons/icon-192.png'];
+   const checks=await Promise.all(paths.map(async path=>{const r=await fetch(path,{method:'HEAD',cache:'no-store'});return {path,ok:r.ok,status:r.status};}));
+   const missing=checks.filter(x=>!x.ok);if(missing.length)throw new Error('Unavailable assets: '+missing.map(x=>`${x.path} (HTTP ${x.status})`).join(', '));
+   return `${checks.length}/${checks.length} critical static assets available.`;
+  },'Deployment'],
+  ['Security response headers',async()=>{
+   await getHealth();
+   const missing=[];if(!healthHeaders.csp)missing.push('Content-Security-Policy');if(!healthHeaders.xContentType)missing.push('X-Content-Type-Options');if(!healthHeaders.xFrame)missing.push('X-Frame-Options');if(!healthHeaders.referrer)missing.push('Referrer-Policy');
+   if(missing.length)return {__diagnosticStatus:'warning',detail:'Missing response headers: '+missing.join(', ')};
+   return 'CSP, MIME-sniffing protection, frame protection and referrer policy headers are present.';
+  },'Security'],
+  ['API response performance',async()=>{
+   const d=await getHealth(),ms=Number(d.__latencyMs)||0;
+   if(ms>5000)return {__diagnosticStatus:'warning',detail:`Health endpoint took ${ms} ms; investigate Netlify cold starts or upstream latency.`};
+   return `Health endpoint responded in ${ms} ms.`;
+  },'Performance']
+ ]);
+
  const failed=results.filter(x=>x.status==='failed').length,warning=results.filter(x=>x.status==='warning').length,healthy=results.filter(x=>x.status==='healthy').length;
  const elapsed=Date.now()-startedAt;
  const report={schemaVersion:2,checkedAt:new Date().toISOString(),elapsedMs:elapsed,summary:{total:results.length,healthy,warning,failed},results};
  lastSystemDiagnosticsReport=report;
+ const pdfButton=document.getElementById('exportSystemDiagnosticsPdfButton');if(pdfButton)pdfButton.disabled=false;
  const statusLabel={healthy:'Healthy',warning:'Warning',failed:'Failed'};
  const statusColor={healthy:'#16834a',warning:'#b7791f',failed:'#c0392b'};
  const groups=[...new Set(results.map(x=>x.category))];
@@ -8077,6 +8129,32 @@ async function runSystemDiagnostics(){
  stamp.textContent=`${new Date().toLocaleString()} · ${healthy} healthy · ${warning} warning · ${failed} failed · ${elapsed} ms`;
  if(copyButton)copyButton.disabled=false;
  if(runButton){runButton.disabled=false;runButton.textContent='Run all diagnostics again';}
+}
+
+
+function exportSystemDiagnosticsPdf(){
+ if(!lastSystemDiagnosticsReport){alert('Run System Diagnostics before exporting a report.');return;}
+ const report=lastSystemDiagnosticsReport;
+ // Open synchronously from the button click so popup blockers do not discard the report.
+ const printWindow=window.open('','_blank');
+ if(!printWindow){alert('The report window was blocked. Allow pop-ups for this website, then try again.');return;}
+ const statusText={healthy:'HEALTHY',warning:'WARNING',failed:'FAILED'};
+ const counts=report.summary||{};
+ const recommendations=report.results.filter(x=>x.status!=='healthy').map(x=>({name:x.name,status:x.status,detail:x.detail,action:(x.category==='Gemini'?'Review the corresponding Gemini API key, model access, quota and account-level restrictions in Netlify.':x.category==='Storage'?'Inspect the reported spreadsheet tabs and headers. Back up the spreadsheet before making any schema repair; do not delete encrypted records or KDF metadata.':x.category==='Security'?'Review the missing security response headers in Netlify configuration.':'Review the service and configuration details above, then rerun diagnostics after correcting the underlying issue.')}));
+ const rows=report.results.map((x,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(x.category)}</td><td>${escapeHtml(x.name)}</td><td class="${escapeHtml(x.status)}">${statusText[x.status]||'UNKNOWN'}</td><td>${escapeHtml(x.detail||'—')}</td><td class="num">${Number(x.durationMs)||0}</td></tr>`).join('');
+ const actionRows=recommendations.length?recommendations.map((x,i)=>`<tr><td>${i+1}</td><td><b>${escapeHtml(x.name)}</b><p>${escapeHtml(x.detail||'')}</p><p><b>Suggested next step:</b> ${escapeHtml(x.action)}</p></td></tr>`).join(''):'<tr><td>No warnings or failures were reported. Continue routine monitoring and controlled end-to-end testing.</td></tr>';
+ const checked=new Date(report.checkedAt);
+ const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UPSC Study Website · System Diagnostics Report</title><style>
+ @page{size:A4 landscape;margin:14mm}*{box-sizing:border-box}body{font:11px/1.45 Arial,sans-serif;color:#172033;margin:0}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px;border-bottom:1px solid #cbd5e1;padding-bottom:5px}.sub{color:#526174}.summary{display:flex;gap:12px;margin:16px 0}.metric{border:1px solid #cbd5e1;border-radius:7px;padding:10px 14px;min-width:110px}.metric b{display:block;font-size:22px}.healthy{color:#167344}.warning{color:#9a6200}.failed{color:#b42318}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #d8dee8;padding:6px;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f7;text-align:left}td:nth-child(1){width:4%}td:nth-child(2){width:10%}td:nth-child(3){width:20%}td:nth-child(4){width:8%;font-weight:bold}td:nth-child(5){width:50%}td:nth-child(6){width:8%;text-align:right}.num{text-align:right}.note{background:#f4f7fb;padding:10px;border-left:3px solid #64748b;margin-top:14px}.footer{margin-top:22px;color:#64748b;font-size:9px}@media print{.no-print{display:none}tr{break-inside:avoid}h2{break-after:avoid}}
+ </style></head><body><div class="no-print" style="padding:8px;background:#fff4d6;margin-bottom:12px">Choose <b>Save as PDF</b> in the print destination. This report is generated locally in your browser from the latest diagnostic results. <button onclick="window.print()">Print / Save as PDF</button></div>
+ <h1>UPSC Study Website — System Diagnostics Report</h1><div class="sub">Administrator diagnostic report · Checked ${escapeHtml(checked.toLocaleString())} · Duration ${Number(report.elapsedMs)||0} ms · Schema v${escapeHtml(report.schemaVersion||'1')}</div>
+ <div class="summary"><div class="metric"><b>${Number(counts.total)||0}</b>Total checks</div><div class="metric"><b class="healthy">${Number(counts.healthy)||0}</b>Healthy</div><div class="metric"><b class="warning">${Number(counts.warning)||0}</b>Warnings</div><div class="metric"><b class="failed">${Number(counts.failed)||0}</b>Failed</div></div>
+ <h2>Detailed diagnostic results</h2><table><thead><tr><th>#</th><th>Category</th><th>Check</th><th>Status</th><th>Finding / evidence</th><th>ms</th></tr></thead><tbody>${rows}</tbody></table>
+ <h2>Recommended follow-up actions</h2><table><thead><tr><th style="width:5%">#</th><th>Finding and suggested next step</th></tr></thead><tbody>${actionRows}</tbody></table>
+ <div class="note"><b>Scope and safety:</b> These checks are primarily read-only. The Gemini live credential test sends a small generation request to each configured key and may consume a small amount of quota. A healthy endpoint response does not prove all user journeys, record isolation, question uniqueness, Telegram delivery, calendar writes, or passkey sign-in. Do not delete encrypted records or key-derivation metadata as a diagnostic repair.</div>
+ <div class="footer">Generated by UPSC Study Website Admin System Diagnostics. This report contains diagnostic status and error details, not API keys, tokens, passwords or encrypted student record contents.</div>
+ <script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));<\/script></body></html>`;
+ printWindow.document.open();printWindow.document.write(html);printWindow.document.close();
 }
 
 async function loadAdminSettings() {

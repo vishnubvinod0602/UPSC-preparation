@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const sw = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
+assert.equal(pkg.version, '1.0.326');
+assert.match(html, /id="exportSystemDiagnosticsPdfButton"[^>]*onclick="exportSystemDiagnosticsPdf\(\)"/);
+assert.match(html, /function exportSystemDiagnosticsPdf\(\)/);
+assert.match(html, /System Diagnostics Report/);
+assert.match(html, /Recommended follow-up actions/);
+assert.match(html, /Save as PDF/);
+for (const label of ['Browser runtime and required diagnostic controls','Browser network and secure-context status','Browser storage availability','PWA manifest validity','Service-worker registration','Critical static asset availability','Security response headers','API response performance']) assert.ok(html.includes(label), `Missing diagnostic: ${label}`);
+assert.match(html, /diagnostic results/);
+assert.match(sw, /upsc-studio-shell-v326/);
+console.log('v326 expanded diagnostics and PDF report tests passed.');
