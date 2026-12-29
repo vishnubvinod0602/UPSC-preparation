@@ -7926,8 +7926,7 @@ async function runSystemDiagnostics(){
    const d=await getHealth(),count=Number(d.geminiAccountCount)||0;
    const labels=Array.isArray(d.geminiAccountLabels)?d.geminiAccountLabels.map(x=>`${x.slot}: ${x.label}`).join(' · '):'Labels unavailable';
    if(count===0)throw new Error('No Gemini API credentials are configured.');
-   if(count<6)return {__diagnosticStatus:'warning',detail:`${count}/6 configured. Expected six accounts for the current setup. ${labels}`};
-   return `${count} independent credential slots configured · ${labels}`;
+   return `${count} unique credential slot(s) detected from Netlify environment variables · ${labels}. The diagnostic does not assume a fixed account count.`;
   },'Gemini']
  ]);
 
@@ -8102,8 +8101,10 @@ async function runSystemDiagnostics(){
    return `${checks.length}/${checks.length} critical static assets available.`;
   },'Deployment'],
   ['Security response headers',async()=>{
-   await getHealth();
-   const missing=[];if(!healthHeaders.csp)missing.push('Content-Security-Policy');if(!healthHeaders.xContentType)missing.push('X-Content-Type-Options');if(!healthHeaders.xFrame)missing.push('X-Frame-Options');if(!healthHeaders.referrer)missing.push('Referrer-Policy');
+   const pageResponse=await fetch('/',{method:'HEAD',cache:'no-store'});
+   if(!pageResponse.ok)throw new Error(`Could not inspect the deployed document headers (HTTP ${pageResponse.status}).`);
+   const headers={csp:pageResponse.headers.get('content-security-policy')||'',xContentType:pageResponse.headers.get('x-content-type-options')||'',xFrame:pageResponse.headers.get('x-frame-options')||'',referrer:pageResponse.headers.get('referrer-policy')||''};
+   const missing=[];if(!headers.csp)missing.push('Content-Security-Policy');if(!headers.xContentType)missing.push('X-Content-Type-Options');if(!headers.xFrame)missing.push('X-Frame-Options');if(!headers.referrer)missing.push('Referrer-Policy');
    if(missing.length)return {__diagnosticStatus:'warning',detail:'Missing response headers: '+missing.join(', ')};
    return 'CSP, MIME-sniffing protection, frame protection and referrer policy headers are present.';
   },'Security'],
@@ -8140,7 +8141,19 @@ function exportSystemDiagnosticsPdf(){
  if(!printWindow){alert('The report window was blocked. Allow pop-ups for this website, then try again.');return;}
  const statusText={healthy:'HEALTHY',warning:'WARNING',failed:'FAILED'};
  const counts=report.summary||{};
- const recommendations=report.results.filter(x=>x.status!=='healthy').map(x=>({name:x.name,status:x.status,detail:x.detail,action:(x.category==='Gemini'?'Review the corresponding Gemini API key, model access, quota and account-level restrictions in Netlify.':x.category==='Storage'?'Inspect the reported spreadsheet tabs and headers. Back up the spreadsheet before making any schema repair; do not delete encrypted records or KDF metadata.':x.category==='Security'?'Review the missing security response headers in Netlify configuration.':'Review the service and configuration details above, then rerun diagnostics after correcting the underlying issue.')}));
+ const recommendations=report.results.filter(x=>x.status!=='healthy').map(x=>{
+  const detail=String(x.detail||''),name=String(x.name||''),category=String(x.category||'');
+  let action='Inspect the evidence, correct the underlying configuration or service issue, then rerun this check.';
+  if(/429|quota_or_rate_limit/i.test(detail))action='Open the corresponding Google AI Studio project, inspect model-specific quota and billing, then wait for quota reset or enable eligible billing. Keep this key in rotation only when its quota is available.';
+  else if(/401|403|invalid_key_or_permission/i.test(detail))action='Verify the key belongs to the intended AI Studio project, is active, has Generative Language API access and is stored in the matching Netlify environment variable. Never paste the key into logs or reports.';
+  else if(/empty_response|prompt_blocked|output_truncated/i.test(detail))action='Inspect Gemini candidate finishReason, promptFeedback and safety metadata; verify the configured model supports generateContent. Treat HTTP 200 without usable text as a failed credential/model probe.';
+  else if(/timeout|network_error/i.test(detail))action='Check provider latency and Netlify outbound connectivity. Retry with the configured timeout and ensure response-body parsing is included within the timeout budget.';
+  else if(/header mismatch/i.test(detail))action='Compare the reported sheet’s actual header row with the expected schema. Back up the spreadsheet and use a non-destructive migration that preserves existing rows; never reset EncryptedRecords or KDF_SALT.';
+  else if(/Security response headers/i.test(name)||category==='Security')action='Inspect response headers on the deployed document URL and API routes. Apply required headers in netlify.toml and redeploy; verify with a fresh HEAD/GET request.';
+  else if(/account pool/i.test(name))action='Compare detected unique account slots with the number you intend to configure. Add missing credentials in Netlify environment variables; duplicate keys are intentionally counted once.';
+  else if(category==='Storage')action='Back up the spreadsheet, inspect the exact sheet/header evidence, and perform only a targeted non-destructive schema migration.';
+  return {name,status:x.status,detail,action};
+ });
  const rows=report.results.map((x,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(x.category)}</td><td>${escapeHtml(x.name)}</td><td class="${escapeHtml(x.status)}">${statusText[x.status]||'UNKNOWN'}</td><td>${escapeHtml(x.detail||'—')}</td><td class="num">${Number(x.durationMs)||0}</td></tr>`).join('');
  const actionRows=recommendations.length?recommendations.map((x,i)=>`<tr><td>${i+1}</td><td><b>${escapeHtml(x.name)}</b><p>${escapeHtml(x.detail||'')}</p><p><b>Suggested next step:</b> ${escapeHtml(x.action)}</p></td></tr>`).join(''):'<tr><td>No warnings or failures were reported. Continue routine monitoring and controlled end-to-end testing.</td></tr>';
  const checked=new Date(report.checkedAt);

@@ -25,6 +25,6 @@ assert.ok(geminiCheck.includes("await response.json()"), "Gemini probe must pars
 assert.ok(geminiCheck.includes('error?.name === "AbortError"'), "Gemini body-read timeout must remain classified as timeout");
 assert.ok(geminiCheck.includes("await requireAdmin(event)"), "Gemini credential probe must remain administrator-only");
 
-assert.match(sw, /upsc-studio-shell-v326/);
-assert.equal(JSON.parse(fs.readFileSync("package.json", "utf8")).version, "1.0.326");
+assert.match(sw, /upsc-studio-shell-v327/);
+assert.equal(JSON.parse(fs.readFileSync("package.json", "utf8")).version, "1.0.327");
 console.log("v319 calendar diagnostic response mapping, notification readiness, Gemini timeout and cache-version checks passed.");

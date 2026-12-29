@@ -19,7 +19,7 @@ assert.match(api, /action === "diagnoseGeminiAccounts"/);
 assert.match(api, /await requireAdmin\(event\)/);
 assert.match(api, /getGeminiApiKeyEntries\(\)/);
 assert.match(api, /x-goog-api-key/);
-assert.match(api, /maxOutputTokens: 8/);
+assert.match(api, /maxOutputTokens: 16/);
 assert.match(api, /Promise\.all\(accounts\.map/);
 assert.match(api, /latencyMs/);
 assert.doesNotMatch(api.slice(api.indexOf('if (action === "diagnoseGeminiAccounts")'), api.indexOf('if (action === "auditCsePrelimsStoredContent")')), /return json\(200,\s*\{[^}]*key:\s*account\.key/s);

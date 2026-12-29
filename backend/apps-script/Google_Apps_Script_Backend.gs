@@ -584,14 +584,20 @@ function storageDiagnostics(user) {
       return;
     }
     const lastRow = sh.getLastRow();
-    const actual = lastRow > 0
-      ? sh.getRange(1, 1, 1, required[name].length).getDisplayValues()[0]
+    const lastColumn = Math.max(sh.getLastColumn(), required[name].length);
+    const actual = lastRow > 0 && lastColumn > 0
+      ? sh.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(value => String(value || "").trim())
       : [];
+    const expected = required[name];
+    const headersMatch = expected.length === actual.filter(Boolean).length && expected.every((h, i) => actual[i] === h);
     sheets[name] = {
       exists: true,
       lastRow: lastRow,
+      lastColumn: sh.getLastColumn(),
       dataRows: Math.max(0, lastRow - 1),
-      headersMatch: required[name].every((h, i) => String(actual[i] || "").trim() === h)
+      headersMatch,
+      expectedHeaders: expected,
+      actualHeaders: actual.slice(0, Math.min(actual.length, 24))
     };
   });
 

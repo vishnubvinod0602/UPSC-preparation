@@ -8,8 +8,8 @@ const env = fs.readFileSync('ENV.example', 'utf8');
 const dotEnv = fs.existsSync('.env.example') ? fs.readFileSync('.env.example', 'utf8') : null;
 const netlify = fs.readFileSync('netlify.toml', 'utf8');
 
-assert.equal(pkg.version, '1.0.326', 'package version must match this release');
-assert.match(sw, /upsc-studio-shell-v326/, 'service worker cache must be versioned for this release');
+assert.equal(pkg.version, '1.0.327', 'package version must match this release');
+assert.match(sw, /upsc-studio-shell-v327/, 'service worker cache must be versioned for this release');
 if (dotEnv !== null) assert.equal(dotEnv, env, '.env.example and ENV.example must not drift when the optional local copy exists');
 assert.match(env, /^GEMINI_API_KEY=/m);
 assert.match(env, /^GEMINI_API_KEY_BACKUP=/m);

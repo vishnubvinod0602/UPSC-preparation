@@ -815,7 +815,7 @@ async function handler(event) {
         const started = Date.now();
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 9000);
+          const timer = setTimeout(() => controller.abort(), 15000);
           let response, payload;
           try {
             response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -823,7 +823,7 @@ async function handler(event) {
               headers: { "Content-Type": "application/json", "x-goog-api-key": account.key },
               body: JSON.stringify({
                 contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }],
-                generationConfig: { temperature: 0, maxOutputTokens: 8 }
+                generationConfig: { temperature: 0, maxOutputTokens: 16 }
               }),
               signal: controller.signal
             });
@@ -843,11 +843,22 @@ async function handler(event) {
             return { slot: account.keySlot, label: account.accountLabel, ok: false, status: response.status, reason, detail: providerMessage, latencyMs: elapsedMs };
           }
           const text = (payload?.candidates?.[0]?.content?.parts || []).map(part => String(part.text || "")).join("").trim();
-          if (!text) return { slot: account.keySlot, label: account.accountLabel, ok: false, status: response.status, reason: "empty_response", detail: "Gemini returned HTTP success without generated text.", latencyMs: elapsedMs };
+          if (!text) {
+            const blockReason = String(payload?.promptFeedback?.blockReason || "").trim();
+            const finishReason = String(payload?.candidates?.[0]?.finishReason || "").trim();
+            const safetyRatings = Array.isArray(payload?.candidates?.[0]?.safetyRatings)
+              ? payload.candidates[0].safetyRatings.filter(x => x?.blocked).map(x => String(x.category || "blocked")).join(", ") : "";
+            const reason = blockReason || safetyRatings ? "prompt_blocked" : finishReason === "MAX_TOKENS" ? "output_truncated" : "empty_response";
+            const detail = blockReason ? `Gemini blocked the diagnostic prompt (${blockReason}).`
+              : safetyRatings ? `Gemini blocked the diagnostic response (${safetyRatings}).`
+              : finishReason ? `Gemini returned no text (finish reason: ${finishReason}).`
+              : "Gemini returned HTTP success without candidate text or a usable finish reason.";
+            return { slot: account.keySlot, label: account.accountLabel, ok: false, status: response.status, reason, detail, latencyMs: elapsedMs };
+          }
           return { slot: account.keySlot, label: account.accountLabel, ok: true, status: response.status, reason: "ready", detail: "Gemini accepted the credential and generated a test response.", latencyMs: elapsedMs };
         } catch (error) {
           const timedOut = error?.name === "AbortError" || error?.name === "TimeoutError";
-          return { slot: account.keySlot, label: account.accountLabel, ok: false, status: 0, reason: timedOut ? "timeout" : "network_error", detail: timedOut ? "Gemini did not respond within 9 seconds." : String(error?.message || error).slice(0, 220), latencyMs: Date.now() - started };
+          return { slot: account.keySlot, label: account.accountLabel, ok: false, status: 0, reason: timedOut ? "timeout" : "network_error", detail: timedOut ? "Gemini did not respond within 15 seconds." : String(error?.message || error).slice(0, 220), latencyMs: Date.now() - started };
         }
       }));
       // The diagnostic operation itself succeeded even when every credential is
