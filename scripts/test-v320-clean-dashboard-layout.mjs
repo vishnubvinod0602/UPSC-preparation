@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+const sw=fs.readFileSync('public/sw.js','utf8');
+const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+assert.equal(pkg.version,'1.0.321');
+assert.match(sw,/upsc-studio-shell-v321/);
+assert.match(html,/<style id="v320-clean-dashboard-layout">/);
+for(const selector of ['#referenceTopbar','#workspaceSidebar','.ref-kpis','.ref-top-grid','.ref-bottom-grid','#dashboardDailyChecklist','.ref-lower-grid','.ref-feature-hub']) assert.ok(html.includes(selector),`Missing dashboard layout selector ${selector}`);
+for(const id of ['refTests','refOverall','refGsAccuracy','refCsatAccuracy','refRecentChange','refProgress','refTrendChart','refInsights','refSubjects','refMriTable']) assert.ok(html.includes(`id="${id}"`),`Dashboard data target ${id} must remain intact`);
+assert.match(html,/@media\(max-width:760px\)/);
+console.log('v320 clean dashboard layout, responsive breakpoints, existing dashboard data targets and cache version passed.');

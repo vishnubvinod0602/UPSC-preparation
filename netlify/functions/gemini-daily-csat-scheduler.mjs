@@ -1,4 +1,4 @@
-import { getGeminiApiKeys, withGeminiApiKey } from "./_gemini-api-keys.mjs";
+import { getGeminiApiKeyEntries, withGeminiApiKey } from "./_gemini-api-keys.mjs";
 import { validateCsatBankStorageContract } from "./_csat-bank-contract.mjs";
 import { adapt } from "./_compat.mjs";
 import { generateDailyCsatSet } from "./_gemini-csat.mjs";
@@ -67,11 +67,12 @@ export async function runGeminiDailyCsatScheduler(){
     const started=Date.now();
     try{
       const csatModel=String(process.env.GEMINI_CSAT_MODEL||process.env.GEMINI_MODEL||"gemini-3.8-flash").trim();
-      const generated=(await withGeminiApiKey(apiKey=>generateDailyCsatSet(apiKey,csatModel,{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count}),{keys:getGeminiApiKeys(),label:"Gemini CSAT generation"})).value;
+      const generationResult=await withGeminiApiKey(apiKey=>generateDailyCsatSet(apiKey,csatModel,{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count}),{keys:getGeminiApiKeyEntries(),label:"Gemini CSAT generation"});
+      const generated=generationResult.value;
       validateCsatBankStorageContract(generated,bankMode);
       const saved=await appsScript("saveGeminiCsatPool",[context,generated,count,count]);
       await appsScript("saveGeminiCsatRetryState",[revisionDate,0]);
-      await log({date:revisionDate,event:"csat_generation_batch",status:saved.created===false?"stale_batch":"success",geminiModel:generated.model||csatModel||"unknown",questionsSaved:Number(saved.count)>0?40:0,durationMs:Date.now()-started,detail:`CSAT ${bankMode} bank ${count+1}/${requiredSets} ${saved.created===false?"was not appended because another scheduler advanced the bank":"generated in one request, validated and saved"}; model ${generated.model}.`});
+      await log({date:revisionDate,event:"csat_generation_batch",status:saved.created===false?"stale_batch":"success",geminiModel:generated.model||csatModel||"unknown",questionsSaved:Number(saved.count)>0?40:0,durationMs:Date.now()-started,detail:`CSAT ${bankMode} bank ${count+1}/${requiredSets} ${saved.created===false?"was not appended because another scheduler advanced the bank":"generated in one request, validated and saved"}; model ${generated.model}; Gemini account ${generationResult.accountLabel} (${generationResult.keySlot}); account attempts ${generationResult.attempts}.`});
       return json(200,{ok:true,pending:Number(saved.count)<requiredSets,count:Number(saved.count)||count,requiredSets,bankMode,revisionDate});
     }catch(error){
       const retryMs=Math.max(RETRY_DELAY_MS,Number(error.retryAfterMs)||RETRY_DELAY_MS);

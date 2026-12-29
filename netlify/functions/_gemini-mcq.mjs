@@ -183,9 +183,9 @@ export function buildGeminiModelCandidates(primary, fallbackModels = []) {
 
 // Keep the scheduled invocation bounded while allowing a primary model and fallbacks.
 // Each candidate receives the remaining shared budget, rather than a fresh full timeout.
-const GENERATION_BUDGET_MS = 28000;
+const GENERATION_BUDGET_MS = 60000;
 const MODEL_ATTEMPTS = 1;
-const REQUEST_TIMEOUT_MS = 24000;
+const REQUEST_TIMEOUT_MS = 58000;
 async function requestModel(plan,apiKey,model,deadline){
   const prompt = `${CSE_PRELIMS_2027_CONTENT_POLICY}
 
@@ -271,7 +271,7 @@ Return JSON matching the supplied schema only.`;
   }
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error('Gemini returned malformed questions.'), {status:502,model}); }
 }
-export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = DEFAULT_FALLBACK_MODELS) {
+export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DEFAULT, fallbackModels = DEFAULT_FALLBACK_MODELS, sharedDeadline = 0) {
   const plan=validateDailyPlanContext({...context,count:40});
   const difficultyCounts = context?.difficultyCounts;
   if (!difficultyCounts || ["Hard", "Easy", "UPSC-level"].some(k => !Number.isInteger(Number(difficultyCounts[k])) || Number(difficultyCounts[k]) < 0) || ["Hard", "Easy", "UPSC-level"].reduce((n,k)=>n+Number(difficultyCounts[k]),0)!==40) throw new Error("A valid 40-question difficulty distribution is required.");
@@ -282,7 +282,10 @@ export async function generateDailyConceptMcqs(context, apiKey, model = MODEL_DE
   // One primary plus up to three independently configured fallbacks. Four bounded
   // attempts fit inside the single wall-clock budget; all share one quota reservation.
   const models=buildGeminiModelCandidates(primary,[...(Array.isArray(fallbackModels)?fallbackModels:[]),...DEFAULT_FALLBACK_MODELS]);
-  const deadline=Date.now()+GENERATION_BUDGET_MS;
+  // The scheduler supplies one deadline shared across every configured API key.
+  // Direct callers retain the normal single-key 60-second budget.
+  const suppliedDeadline=Number(sharedDeadline);
+  const deadline=Number.isFinite(suppliedDeadline)&&suppliedDeadline>Date.now()?suppliedDeadline:Date.now()+GENERATION_BUDGET_MS;
   const failures=[];
   for(let index=0;index<models.length;index++){
     const candidate=models[index];

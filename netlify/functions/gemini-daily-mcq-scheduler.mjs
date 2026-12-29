@@ -1,4 +1,4 @@
-import { getGeminiApiKeys, withGeminiApiKey } from "./_gemini-api-keys.mjs";
+import { getGeminiApiKeyEntries, withGeminiApiKey } from "./_gemini-api-keys.mjs";
 import { adapt } from "./_compat.mjs";
 import { generateDailyConceptMcqs, getGeminiBankBatchDifficultyCounts, DEFAULT_FALLBACK_MODELS } from "./_gemini-mcq.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
@@ -150,7 +150,7 @@ export async function runGeminiDailyMcqScheduler(){
     if(bankCount>=TARGET_COUNT){
       await logGeminiEvent({date,event:"generation_limit",status:"stopped",questionsSaved:bankCount,detail:"Today's 40-question generation limit has been reached. Gemini generation is disabled for the remainder of this IST date; the next bank starts on the next India date."});
     }
-    let generatedAndSaved=false,generatedModel="",generationDurationMs=0;
+    let generatedAndSaved=false,generatedModel="",generationDurationMs=0,generatedAccountLabel="",generatedKeySlot="",generatedAccountAttempts=0;
     if(bankCount<TARGET_COUNT){
       const configuredFallbacks=String(process.env.GEMINI_FALLBACK_MODELS||"").split(",").map(x=>x.trim()).filter(Boolean);
       const fallbacks=[...configuredFallbacks,...DEFAULT_FALLBACK_MODELS];
@@ -159,7 +159,11 @@ export async function runGeminiDailyMcqScheduler(){
       stage="Gemini question generation";
       await logGeminiEvent({date,event:"generation_full_bank",status:"started",questionsSaved:bankCount,detail:`Using the published ${planSelection} study plan dated ${planDate}; subject: ${plan.subject}; focus: ${plan.focus}. Single Gemini request target: 40 questions; Hard ${context.difficultyCounts.Hard}, Easy ${context.difficultyCounts.Easy}, UPSC-level ${context.difficultyCounts["UPSC-level"]}.`});
       try{
-        const generated=(await withGeminiApiKey(apiKey=>generateDailyConceptMcqs(context,apiKey,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks),{keys:getGeminiApiKeys(),label:"Gemini GS question generation"})).value;
+        const generationResult=await withGeminiApiKey((apiKey,_keyIndex,deadline)=>generateDailyConceptMcqs(context,apiKey,process.env.GEMINI_MODEL||"gemini-3.8-flash",fallbacks,deadline),{keys:getGeminiApiKeyEntries(),label:"Gemini GS question generation",budgetMs:60000});
+        const generated=generationResult.value;
+        generatedAccountLabel=generationResult.accountLabel;
+        generatedKeySlot=generationResult.keySlot;
+        generatedAccountAttempts=generationResult.attempts;
         stage="save generated questions to shared Apps Script bank";
         const saved=await appsScript("saveGeminiMcqPool",[context,generated.questions,bankCount]);
         if(saved.created!==true){
@@ -203,7 +207,7 @@ export async function runGeminiDailyMcqScheduler(){
     }
     if(generatedAndSaved){
       const difficultySummary={Hard:Number(mix.Hard)||0,Easy:Number(mix.Easy)||0,"UPSC-level":Number(mix["UPSC-level"])||0};
-      await logGeminiEvent({date,event:"generation_full_bank",status:"success",geminiModel:generatedModel,questionsSaved:count,durationMs:generationDurationMs,detail:`Database read-back confirmed the saved 40-question bank and complete mix. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}.`});
+      await logGeminiEvent({date,event:"generation_full_bank",status:"success",geminiModel:generatedModel,questionsSaved:count,durationMs:generationDurationMs,detail:`Database read-back confirmed the saved 40-question bank and complete mix. Hard ${difficultySummary.Hard}, Easy ${difficultySummary.Easy}, UPSC-level ${difficultySummary["UPSC-level"]}. Gemini account: ${generatedAccountLabel} (${generatedKeySlot}); account attempts: ${generatedAccountAttempts}.`});
     }
 
     stage="activate newly completed question bank";

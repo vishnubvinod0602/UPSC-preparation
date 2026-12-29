@@ -11,6 +11,6 @@ assert.match(js,/window\.print\(\)/);
 assert.match(js,/Save as PDF/);
 assert.match(js,/escapeHtml|function esc/);
 assert.match(js,/day\.tasks|d\.tasks/);
-assert.match(sw,/upsc-studio-shell-v298/);
+assert.match(sw,/upsc-studio-shell-v321/);
 assert.match(sw,/\/assets\//);
 console.log('v292 study plan PDF export checks passed.');

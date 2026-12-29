@@ -5,6 +5,12 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const failures = [];
+const geminiKeys = await readFile(join(root, "netlify/functions/_gemini-api-keys.mjs"), "utf8");
+if (!geminiKeys.includes("getGeminiApiKeyEntries") || !geminiKeys.includes("GEMINI_API_ACCOUNT_LABELS")) failures.push("Gemini independent AI Studio account metadata support is missing.");
+if (!geminiKeys.includes("independent AI Studio account(s)") || !geminiKeys.includes("sharedDeadline")) failures.push("Gemini account-level failover or shared generation deadline is missing.");
+const apiSourceForGeminiHealth = await readFile(join(root, "netlify/functions/api.mjs"), "utf8");
+if (!apiSourceForGeminiHealth.includes("geminiAccountCount") || !apiSourceForGeminiHealth.includes("geminiAccountLabels")) failures.push("Admin health diagnostics must report configured Gemini account slots without exposing keys.");
+
 const checked = [];
 const requiredEnv = [
   "ADMIN_TELEGRAM_ID", "ALLOWED_TELEGRAM_IDS", "APPS_SCRIPT_URL", "NETLIFY_API_SECRET",
@@ -42,6 +48,9 @@ const api = await readFile(join(root, "netlify/functions/api.mjs"), "utf8");
 const html = await readFile(join(root, "public/index.html"), "utf8");
 const toml = await readFile(join(root, "netlify.toml"), "utf8");
 const envExample = await readFile(join(root, "ENV.example"), "utf8");
+const localEnvExample = await readFile(join(root, ".env.example"), "utf8");
+if (localEnvExample !== envExample) failures.push(".env.example and ENV.example must remain identical to prevent deployment-template drift.");
+if (!envExample.includes("GEMINI_API_KEYS=") || !envExample.includes("GEMINI_API_ACCOUNT_LABELS")) failures.push("ENV.example must document additional Gemini backup keys and optional account labels.");
 const gs = await readFile(join(root, "backend/apps-script/Google_Apps_Script_Backend.gs"), "utf8");
 const appsScriptManifest = await readFile(join(root, "backend/apps-script/appsscript.json"), "utf8");
 if (!appsScriptManifest || !appsScriptManifest.includes("timeZone")) failures.push("Apps Script manifest is missing or invalid.");
@@ -74,7 +83,7 @@ if (!html.includes("function gas(")) failures.push("Frontend API request helper 
 if (!html.includes("function toggleProfileMenu()") || !html.includes("initProfileMenuAccessibility") || !html.includes("event.key==='ArrowDown'") || !html.includes("ref-profile-menu[hidden]")) failures.push("Profile dropdown arrow and keyboard navigation implementation is missing.");
 const geminiModule = await readFile(join(root, "netlify/functions/_gemini-mcq.mjs"), "utf8");
 const csatScheduler = await readFile(join(root, "netlify/functions/gemini-daily-csat-scheduler.mjs"), "utf8");
-if (!csatScheduler.includes("generateDailyCsatSet(apiKey,csatModel") || !csatScheduler.includes("getGeminiApiKeys()") || csatScheduler.includes("GEMINI_CSAT_API_KEY")) failures.push("GS and CSAT generation must use the shared primary/backup Gemini key rotation; no separate CSAT key is allowed.");
+if (!csatScheduler.includes("generateDailyCsatSet(apiKey,csatModel") || !csatScheduler.includes("getGeminiApiKeyEntries()") || csatScheduler.includes("GEMINI_CSAT_API_KEY")) failures.push("GS and CSAT generation must use the shared primary/backup Gemini key rotation; no separate CSAT key is allowed.");
 if (api.includes("GEMINI_CSAT_API_KEY")) failures.push("API health checks must not require a separate CSAT Gemini API key.");
 if (!api.includes('action === "getDailyConceptMcqBatch"') || !api.includes('appsScript("readDailyMcqBatch"')) failures.push("Authenticated spreadsheet-only daily MCQ retrieval API action is missing.");
 if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distractorMisconceptions")) failures.push("Gemini MCQ structured concept-diagnostic output schema is missing.");
@@ -82,7 +91,7 @@ if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDail
 if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
 if (!envExample.includes("GEMINI_API_KEY=") || !envExample.includes("GEMINI_API_KEY_BACKUP=") || envExample.includes("GEMINI_CSAT_API_KEY=")) failures.push("Shared primary and backup Gemini API keys must be documented; no separate CSAT key may be configured.");
 if (!envExample.includes("GEMINI_MODEL=") || !envExample.includes("GEMINI_CSAT_MODEL=")) failures.push("Separate GS and CSAT Gemini model variables must be documented.");
-if (!api.includes('getGeminiApiKeys().length === 0') || !api.includes('"GEMINI_MODEL"')) failures.push("API health checks must accept either the primary or backup shared Gemini API key and require the default model.");
+if (!api.includes("geminiAccounts.length === 0") || !api.includes('"GEMINI_MODEL"')) failures.push("API health checks must accept the configured independent Gemini account pool and require the default model.");
 
 const callbackAckAt = telegramTimer.indexOf('await acknowledge("Processing your request…")');
 const adminResetAt = telegramTimer.indexOf('appsScript("adminReset"');
@@ -101,7 +110,7 @@ if (!api.includes('action === "getTelegramGroupChecklistSummary"')) failures.pus
 if (!api.includes('action === "getTelegramDailyPlan"')) failures.push("Telegram Mini App daily-plan API route is missing.");
 if (!api.includes('action === "toggleTelegramChecklist"')) failures.push("Telegram checklist toggle API route is missing.");
 if (!miniApp.includes("api('setTelegramChecklist',dateIST(),id,desired)")) failures.push("Mini App checklist must persist the desired checked state with the stable published task ID.");
-if (!gs.includes('transition: { changed, previousStatus, currentStatus: state.status, previousElapsedMs }')) failures.push("Timer transition metadata must be returned atomically from Apps Script.");
+if (!gs.includes('transition: { changed, action, previousStatus: previousState.status, previousElapsedMs, logged, duplicateLog }')) failures.push("Timer transition metadata must be returned atomically from Apps Script.");
 if (!api.includes('transition.changed === true')) failures.push("Timer announcements must depend on the atomic timer transition result.");
 if (!api.includes('date !== indiaDateApi_()')) failures.push("Partner checklist summary must be restricted to today's checklist.");
 if (!miniApp.includes('id="retryBtn"') || !miniApp.includes('refreshTimers()') || !miniApp.includes('refreshProgress()')) failures.push("Mini App retry and authoritative refresh handling are missing.");
@@ -119,7 +128,7 @@ for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
-if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && !["GEMINI_API_KEY", "GEMINI_API_KEY_BACKUP", "GEMINI_MODEL", "GEMINI_CSAT_MODEL"].includes(name))) failures.push("ENV.example must contain required variables and only optional shared Gemini key/model settings.");
+if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && !["GEMINI_API_KEY", "GEMINI_API_KEY_BACKUP", "GEMINI_API_KEYS", "GEMINI_MODEL", "GEMINI_CSAT_MODEL"].includes(name))) failures.push("ENV.example must contain required variables and only optional shared Gemini key/model settings.");
 if (envExample.includes("GEMINI_FALLBACK_MODELS")) failures.push("Fallback configuration must not appear in the public ENV.example template.");
 const mcqScheduler = await readFile(join(root, "netlify/functions/gemini-daily-mcq-scheduler.mjs"), "utf8");
 if (!mcqScheduler.includes('process.env.GEMINI_FALLBACK_MODELS') || !mcqScheduler.includes('generateDailyConceptMcqs(context')) failures.push("Fallback configuration and generation must remain server-side in the scheduled MCQ worker.");

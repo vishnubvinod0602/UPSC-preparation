@@ -2390,6 +2390,48 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
   <link rel="stylesheet" href="/dashdark/upsc-v259-readable-text.css?v=259">
   <link rel="stylesheet" href="/dashdark/upsc-v260-login-contrast.css?v=260">
 <link rel="stylesheet" href="/assets/css/study-plan-pdf.css?v=292">
+<style id="v320-clean-dashboard-layout">
+/* v320: unified, calmer dashboard hierarchy; existing controls and data bindings remain intact. */
+:root{--v320-ink:#17333a;--v320-muted:#657a7e;--v320-line:#e1e9e7;--v320-canvas:#f4f7f6;--v320-teal:#176b65;--v320-teal-dark:#104b4c;--v320-card:#fff}
+body.is-authenticated,body.is-authenticated #signedIn{background:var(--v320-canvas)!important;color:var(--v320-ink)!important}
+body.is-authenticated #workspace:not(.hidden){grid-template-columns:248px minmax(0,1fr)!important;grid-template-rows:72px minmax(0,1fr)!important;column-gap:0!important;row-gap:0!important;padding:0 22px 26px 0!important;min-height:100vh!important;background:var(--v320-canvas)!important}
+#referenceTopbar{height:72px!important;min-height:72px!important;padding:0 24px!important;gap:22px!important;background:var(--v320-teal-dark)!important;border-bottom:3px solid #d8b56b!important;box-shadow:0 2px 10px #143d3d16!important}
+.ref-brand{min-width:245px!important;gap:10px!important}.ref-brand-mark{width:40px!important;height:40px!important;flex-basis:40px!important;border-radius:11px!important}.ref-brand strong{font-size:16px!important;letter-spacing:-.3px!important}
+.ref-topnav{gap:12px!important}.ref-topnav button{padding:9px 10px!important;border-radius:8px!important;font-size:12px!important}.ref-topnav button:hover{background:#ffffff16!important}
+body.is-authenticated #workspaceSidebar{grid-column:1!important;grid-row:2!important;position:sticky!important;top:84px!important;width:230px!important;height:calc(100vh - 96px)!important;max-height:calc(100vh - 96px)!important;margin:0 10px 0 12px!important;padding:13px 10px!important;border:1px solid #dce7e3!important;border-radius:14px!important;background:#fff!important;box-shadow:0 4px 18px #183d3810!important;overflow-y:auto!important}
+body.is-authenticated #workspaceSidebar .sidebar-heading{padding:4px 8px 10px!important;border-bottom:1px solid #edf1ef!important;margin-bottom:7px!important}
+body.is-authenticated #workspaceSidebar .sidebar-heading-label,body.is-authenticated #workspaceSidebar .nav-group-label{color:#78908b!important;font-size:9px!important;letter-spacing:.12em!important}
+body.is-authenticated #workspaceSidebar .nav-group-label{padding:14px 9px 5px!important}
+body.is-authenticated #workspaceSidebar .tab{min-height:37px!important;margin:2px 0!important;padding:7px 9px!important;border-radius:8px!important;color:#42585b!important;font-size:11px!important;font-weight:650!important}
+body.is-authenticated #workspaceSidebar .tab .nav-icon{color:var(--v320-teal)!important}
+body.is-authenticated #workspaceSidebar .tab:hover{background:#eff6f3!important;color:var(--v320-teal-dark)!important}
+body.is-authenticated #workspaceSidebar .tab.active{background:var(--v320-teal)!important;color:#fff!important;box-shadow:none!important}
+body.is-authenticated #workspaceSidebar .tab.active .nav-icon{color:#fff!important}
+body.is-authenticated #workspace>.tabpane{grid-column:2!important;grid-row:2!important;min-width:0!important;padding:22px 0 30px 14px!important}
+body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!important}
+.dashboard-reference .ref-welcome{align-items:center!important;justify-content:space-between!important;gap:18px!important;margin:0 0 18px!important;padding:2px 2px 0!important}
+.ref-welcome-title{gap:11px!important}.ref-sprout{font-size:27px!important}.ref-welcome h1{font-size:25px!important;color:var(--v320-ink)!important}.ref-welcome p{font-size:12px!important;color:var(--v320-muted)!important}
+.ref-welcome-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important}.ref-welcome-actions button{min-height:36px!important;padding:0 12px!important;border:1px solid #d7e5df!important;border-radius:9px!important;background:#fff!important;color:var(--v320-teal-dark)!important;font-size:10px!important;font-weight:750!important}
+.welcome-right{display:flex!important;align-items:center!important;gap:10px!important}.date-chip{padding:9px 12px!important;border:1px solid var(--v320-line)!important;border-radius:9px!important;background:#fff!important;color:#496268!important;font-size:11px!important}.parliament-card{display:none!important}
+.ref-kpis{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:11px!important;margin:0 0 16px!important}
+.ref-kpi{min-height:88px!important;padding:12px!important;gap:10px!important;border:1px solid var(--v320-line)!important;border-radius:12px!important;background:var(--v320-card)!important;box-shadow:0 2px 8px #173b3708!important}
+.ref-icon{width:39px!important;height:39px!important;flex-basis:39px!important;border-radius:10px!important;font-size:19px!important}
+.ref-kpi strong{font-size:22px!important;color:var(--v320-ink)!important}.ref-kpi small{font-size:10px!important;color:var(--v320-muted)!important}.ref-change{font-size:9px!important}
+.ref-top-grid{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)!important;gap:14px!important;margin:0 0 14px!important}
+.ref-card{min-width:0!important;padding:16px!important;border:1px solid var(--v320-line)!important;border-radius:13px!important;background:#fff!important;box-shadow:0 2px 8px #173b3708!important}
+.ref-card h2{margin:0 0 13px!important;color:var(--v320-ink)!important;font-size:15px!important;font-weight:780!important;letter-spacing:-.2px!important}
+.ref-prep-body{gap:17px!important;min-height:150px!important}.ref-ring{flex-basis:142px!important;width:142px!important;height:142px!important}.ref-ring:before{inset:11px!important}.ref-ring strong{font-size:27px!important}.ref-ring span{font-size:11px!important}.ref-bars{gap:15px!important}.ref-bars label{font-size:11px!important;color:#385257!important}.ref-bars i{height:8px!important}
+.ref-chart{min-height:160px!important}.ref-bottom-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important;margin-top:14px!important}.ref-bottom-grid>.ref-card{min-height:230px!important}
+.ref-insight>span{flex-basis:36px!important;height:36px!important;border-radius:10px!important;font-size:18px!important;background:#eaf4f0!important;color:var(--v320-teal)!important}.ref-insight b{font-size:11px!important;color:var(--v320-ink)!important}.ref-insight small,.ref-subtitle{font-size:10px!important;color:var(--v320-muted)!important}
+.ref-subject{grid-template-columns:82px minmax(40px,1fr) 32px!important;font-size:10px!important}.ref-subject i{height:8px!important}.ref-analysis-btn{width:100%!important;margin:12px 0 0!important;padding:10px!important;border-radius:8px!important;background:var(--v320-teal)!important;font-size:11px!important}
+#dashboardDailyChecklist{margin:16px 0!important;padding:16px!important;border:1px solid var(--v320-line)!important;border-radius:13px!important;background:#fff!important;box-shadow:0 2px 8px #173b3708!important}
+.ref-lower-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;margin-top:14px!important}.ref-lower-grid>.ref-card{padding:16px!important}.ref-links{gap:7px!important}.ref-links button{padding:10px!important;border:1px solid #e1eae6!important;border-radius:8px!important;background:#f9fbfa!important;color:#365258!important;font-size:10px!important}.ref-links button:hover{background:#edf6f2!important;border-color:#b9d7ca!important}
+.ref-feature-hub{margin-top:17px!important;padding:17px!important;border:1px solid var(--v320-line)!important;border-radius:13px!important;background:#fff!important}.ref-feature-heading{margin-bottom:12px!important}.ref-feature-heading h2{color:var(--v320-ink)!important;font-size:17px!important}.ref-feature-grid{gap:9px!important}.ref-feature-grid button{border-radius:9px!important}
+@media(max-width:1200px){body.is-authenticated #workspace:not(.hidden){grid-template-columns:218px minmax(0,1fr)!important;padding-right:12px!important}body.is-authenticated #workspaceSidebar{width:205px!important;margin-left:8px!important}.ref-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}.ref-top-grid{grid-template-columns:1fr!important}.ref-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ref-bottom-grid>.ref-card:last-child{grid-column:1/-1!important}}
+@media(max-width:760px){body.is-authenticated #workspace:not(.hidden){display:flex!important;flex-direction:column!important;gap:0!important;padding:0 10px 18px!important}#referenceTopbar{width:100%!important;height:auto!important;min-height:62px!important;flex-wrap:wrap!important;padding:8px 11px!important;gap:8px!important;margin:0 0 10px!important}.ref-brand{min-width:0!important;flex:1 1 auto!important}.ref-brand strong{font-size:13px!important}.ref-brand-mark{width:34px!important;height:34px!important;flex-basis:34px!important}.ref-topnav{display:none!important}.ref-profile{gap:6px!important}.ref-profile-copy strong{font-size:10px!important}.ref-profile-copy small{font-size:8px!important}body.is-authenticated #workspaceSidebar{position:relative!important;top:auto!important;width:100%!important;height:auto!important;max-height:none!important;margin:0 0 12px!important;padding:8px!important;border-radius:11px!important}body.is-authenticated #workspace>.tabpane{padding:0!important}.dashboard-reference .ref-welcome{align-items:flex-start!important;flex-direction:column!important;gap:10px!important;margin-bottom:13px!important}.ref-welcome h1{font-size:21px!important}.ref-welcome p{font-size:11px!important}.welcome-right{width:100%!important;justify-content:flex-start!important}.ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.ref-kpi{min-height:76px!important;padding:9px!important}.ref-icon{width:34px!important;height:34px!important;flex-basis:34px!important;font-size:17px!important}.ref-kpi strong{font-size:19px!important}.ref-kpi small{font-size:9px!important}.ref-top-grid,.ref-bottom-grid,.ref-lower-grid{grid-template-columns:1fr!important;gap:10px!important}.ref-bottom-grid>.ref-card:last-child{grid-column:auto!important}.ref-card{padding:13px!important}.ref-prep-body{flex-direction:row!important;gap:12px!important;min-height:0!important}.ref-ring{flex-basis:118px!important;width:118px!important;height:118px!important}.ref-bars{gap:12px!important}.ref-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:420px){.ref-prep-body{flex-direction:column!important}.ref-ring{flex-basis:132px!important;width:132px!important;height:132px!important}.ref-bars{width:100%!important}.ref-feature-grid,.ref-links{grid-template-columns:1fr!important}.ref-welcome-actions{width:100%!important}.ref-welcome-actions button{flex:1 1 auto!important}}
+</style>
+
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -2720,13 +2762,13 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div id="plan108Phases"></div>
 <div class="tablewrap"><table class="table"><thead><tr><th>Day</th><th>Date</th><th>Phase</th><th>Subject</th><th>Daily focus</th></tr></thead><tbody id="plan108Rows"></tbody></table></div>
 <section class="card" id="previousDayChecklistCard" style="margin-top:18px">
- <div class="topline"><div><span class="section-kicker">PERSONAL PROGRESS</span><h2>Previous-day checklist</h2></div><span class="pill badge">Website only</span></div>
- <p class="muted">Choose a previous study-plan date to review and update its tasks. Each change requires the access code shared by the administrator.</p>
+ <div class="topline"><div><span class="section-kicker">PERSONAL PROGRESS</span><h2>Daily checklist · today and previous days</h2></div><span class="pill badge">Website only</span></div>
+ <p class="muted">Choose today or a previous study-plan date to review and update tasks individually. Previous-day changes require the administrator access code; today’s changes do not.</p>
  <div class="actions" style="align-items:end;flex-wrap:wrap">
   <label>Study date <input id="previousChecklistDate" type="date"/></label>
   <button class="btn btn-primary" type="button" onclick="loadPreviousDayChecklist()">Load checklist</button>
  </div>
- <div class="notice" id="previousChecklistStatus" aria-live="polite">Select a date and load its checklist.</div>
+ <div class="notice" id="previousChecklistStatus" aria-live="polite">Select today or a previous date to check each task individually.</div>
  <div id="previousChecklistTasks"></div>
 </section>
 <div class="notice" style="margin-top:12px">Daily throughout: 30 minutes of CSAT practice, current affairs and short active recall. Weekly rhythm: Wednesday peer/doubt analysis, Saturday revision and backlog repair, Sunday PYQ lab plus a short weekly quiz. Use PTS sectional tests only on the marked dates; do not add PTS ART or comprehensive GS tests to this plan. Full-length mocks belong to the separate phase after 14 April.</div>
@@ -3367,9 +3409,9 @@ body.is-authenticated #workspaceSidebar.menu-open .tab:not(.hidden){
 <div class="card admin-card" id="adminCommunicationCard">
 <div class="notice admin-status" id="adminStatus">Loading admin settings…</div>
 <section class="admin-reminder-tile" id="systemDiagnosticsPanel" style="margin:16px 0">
- <div class="topline"><div><span class="section-kicker">SYSTEM HEALTH</span><h3>Admin System Diagnostics</h3></div><span class="pill badge">Read-only checks</span></div>
- <p class="muted">Check website/API, Apps Script, Gemini key configuration, study plan, checklist, and admin settings. This does not write or delete data.</p>
- <div class="actions"><button class="btn btn-primary" type="button" onclick="runSystemDiagnostics()">Run all diagnostics</button><span class="muted" id="systemDiagnosticsUpdated">Not run yet</span></div>
+ <div class="topline"><div><span class="section-kicker">SYSTEM HEALTH</span><h3>Admin System Diagnostics</h3></div><span class="pill badge">Read-only + live Gemini probe</span></div>
+ <p class="muted">Checks website/API, Apps Script, storage, Calendar, PYQ, reports, timer, checklist, passkeys and each Gemini account. The Gemini test sends one tiny request per configured key.</p>
+ <div class="actions"><button class="btn btn-primary" id="runSystemDiagnosticsButton" type="button" onclick="runSystemDiagnostics()">Run all diagnostics</button><button class="btn btn-secondary" id="copySystemDiagnosticsButton" type="button" onclick="copySystemDiagnostics()" disabled>Copy report</button><span class="muted" id="systemDiagnosticsUpdated">Not run yet</span></div>
  <div id="systemDiagnosticsResults" aria-live="polite" style="margin-top:12px"><p class="muted">Run diagnostics to see service health.</p></div>
 </section>
 <div class="admin-reminder-tile" style="margin:14px 0">
@@ -7784,7 +7826,7 @@ async function loadPreviousChecklistCodeStatus(){
 }
 async function loadPreviousDayChecklist(){
  const date=String(document.getElementById('previousChecklistDate')?.value||''),container=document.getElementById('previousChecklistTasks'),status=document.getElementById('previousChecklistStatus');container.innerHTML='';
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>=today()){status.textContent='Choose a valid previous date.';return;}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today()){status.textContent='Choose today or a valid previous date.';return;}
  status.textContent='Loading checklist…';
  try{
   const [plan,saved]=await Promise.all([gas('getTelegramDailyPlan',date),gas('getTelegramChecklist',date)]);
@@ -7793,41 +7835,242 @@ async function loadPreviousDayChecklist(){
   item.tasks.forEach((label,i)=>{
    const id=String(ids[i]??i),row=document.createElement('label');row.className='checkline';row.style.cssText='display:flex;gap:10px;padding:9px 4px';
    const cb=document.createElement('input');cb.type='checkbox';cb.checked=completed.has(id);
-   cb.addEventListener('change',async()=>{const desired=cb.checked,code=window.prompt('Enter the previous-day checklist access code shared by the administrator:');if(code===null){cb.checked=!desired;return;}cb.disabled=true;status.textContent='Authenticating and saving…';
-    try{const result=await gas('setPreviousDayChecklist',date,id,desired,code);if(!result?.verified)throw new Error('Server did not verify this checklist change.');status.textContent='Authenticated checklist change saved.';status.className='notice ok';}
+   cb.addEventListener('change',async()=>{const desired=cb.checked;let code='';if(date<today()){code=window.prompt('Enter the previous-day checklist access code shared by the administrator:');if(code===null){cb.checked=!desired;return;}}cb.disabled=true;status.textContent=date<today()?'Authenticating and saving…':'Saving today’s checklist item…';
+    try{const result=date<today()?await gas('setPreviousDayChecklist',date,id,desired,code):await gas('setTelegramChecklist',date,id,desired);if(!result?.verified&&!result?.ok)throw new Error('Server did not verify this checklist change.');const count=Array.isArray(result.completed)?result.completed.length:completed.size+(desired?1:-1);status.textContent=(date<today()?'Previous-day ':'Today’s ')+'checklist item saved individually · '+count+'/'+item.tasks.length+' completed.';status.className='notice ok';}
     catch(e){cb.checked=!desired;status.textContent=e.message||'Could not save checklist change.';status.className='notice warn';}finally{cb.disabled=false;}
    });
    const span=document.createElement('span');span.textContent=String(label);row.append(cb,span);container.append(row);
   });
-  status.textContent='Day '+(item.day||'')+' · '+date+' · '+completed.size+'/'+item.tasks.length+' completed. Code is required for each change.';
+  status.textContent='Day '+(item.day||'')+' · '+date+' · '+completed.size+'/'+item.tasks.length+' completed. Each task is saved separately.'+(date<today()?' Previous-day access code is required for each change.':' Today’s changes do not require the previous-day code.');
  }catch(e){status.textContent=e.message||'Could not load checklist.';status.className='notice warn';}
 }
 
 
+let lastSystemDiagnosticsReport=null;
+function diagnosticDateShift(iso,days){
+ const d=new Date(String(iso)+'T12:00:00');
+ d.setDate(d.getDate()+days);
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+async function copySystemDiagnostics(){
+ if(!lastSystemDiagnosticsReport)return;
+ const text=JSON.stringify(lastSystemDiagnosticsReport,null,2);
+ try{
+  await navigator.clipboard.writeText(text);
+  const stamp=document.getElementById('systemDiagnosticsUpdated');
+  if(stamp)stamp.textContent='Diagnostic report copied · '+new Date().toLocaleString();
+ }catch(error){
+  alert('Could not copy the report. Please use your browser clipboard permissions.');
+ }
+}
 async function runSystemDiagnostics(){
  const out=document.getElementById('systemDiagnosticsResults'),stamp=document.getElementById('systemDiagnosticsUpdated');
- const results=[];out.textContent='Running read-only diagnostics…';
- const add=(name,status,detail)=>results.push({name,status,detail});
- const check=async(name,fn)=>{try{const v=await fn();add(name,'healthy',typeof v==='string'?v:JSON.stringify(v));}catch(e){add(name,'failed',String(e?.message||e));}};
- await check('Netlify API + Apps Script reachability',async()=>{
-  const r=await fetch('/.netlify/functions/api?action=health',{cache:'no-store'});const d=await r.json();
-  if(!r.ok||!d.appsScriptReachable)throw new Error(d.missingEnvironmentVariables?.length?'Missing environment configuration: '+d.missingEnvironmentVariables.join(', '):'Apps Script is unreachable');
-  return `API reachable · Apps Script ${d.appsScriptHttpStatus} · authenticated=${d.appsScriptAuthenticated}`;
- });
- await check('Gemini API key configuration',async()=>{
-  const r=await fetch('/.netlify/functions/api?action=health',{cache:'no-store'});const d=await r.json();
-  if(!r.ok)throw new Error('Health endpoint failed');
-  if(!d.geminiPrimaryConfigured&&!d.geminiBackupConfigured)throw new Error('No primary or backup Gemini key configured');
-  if(!d.geminiBackupConfigured)throw new Error('Primary configured; backup key missing');
-  return `Primary configured · Backup configured · Additional keys: ${d.geminiAdditionalKeyCount||0}. Key validity and failover not tested.`;
- });
- await check('Admin settings read',async()=>{const d=await gas('getAdminSettings');if(!d)throw new Error('Empty response');return 'Settings endpoint responded';});
- await check('Published study plan',async()=>{const d=await gas('getTelegramDailyPlan',today());if(!d?.item)throw new Error('No published plan entry for today');return `Plan day ${d.item.day||'?'} · ${d.item.date||today()}`;});
- await check('Checklist read',async()=>{const d=await gas('getTelegramChecklist',today());if(!d||!Array.isArray(d.completed))throw new Error('Checklist response incomplete');return `${d.completed.length} completed tasks returned`;});
- await check('Previous-day access-code service',async()=>{const d=await gas('getPreviousChecklistAccessCodeStatus');return d.configured?'Access code configured':'Access code not configured';});
- const labels={healthy:'Healthy',warning:'Warning',failed:'Failed'};
- out.innerHTML=results.map(x=>`<div class="admin-reminder-tile" style="margin:8px 0;padding:10px"><div class="topline"><strong>${escapeHtml(x.name)}</strong><span class="pill badge">${labels[x.status]}</span></div><div class="muted">${escapeHtml(x.detail)}</div></div>`).join('');
- const failed=results.filter(x=>x.status==='failed').length;stamp.textContent=`${new Date().toLocaleString()} · ${results.length-failed}/${results.length} passed`;
+ const runButton=document.getElementById('runSystemDiagnosticsButton'),copyButton=document.getElementById('copySystemDiagnosticsButton');
+ if(!out||!stamp)return;
+ const startedAt=Date.now(),results=[];
+ let healthPromise=null,healthData=null;
+ const add=(name,status,detail,category='Core',durationMs=0,extra={})=>results.push({name,status,detail,category,durationMs,...extra});
+ const check=async(name,fn,category='Core')=>{
+  const t=Date.now();
+  try{
+   const value=await fn();
+   if(value&&typeof value==='object'&&value.__diagnosticStatus){
+    add(name,value.__diagnosticStatus,value.detail||'',category,Date.now()-t,value.extra||{});
+   }else add(name,'healthy',typeof value==='string'?value:JSON.stringify(value),category,Date.now()-t);
+  }catch(error){add(name,'failed',String(error?.message||error||'Unknown diagnostic error'),category,Date.now()-t);}
+ };
+ const getHealth=()=>{
+  if(!healthPromise)healthPromise=(async()=>{
+   const t=Date.now(),r=await fetch('/.netlify/functions/api?action=health',{cache:'no-store',headers:{'Cache-Control':'no-cache'}});
+   const d=await r.json().catch(()=>null);
+   if(!r.ok||!d)throw new Error('Health endpoint failed (HTTP '+r.status+').');
+   healthData=d;healthData.__latencyMs=Date.now()-t;return d;
+  })();
+  return healthPromise;
+ };
+ const runGroup=async(tasks)=>Promise.all(tasks.map(([name,fn,category])=>check(name,fn,category)));
+ const now=today(),yesterday=diagnosticDateShift(now,-1);
+ const todayDate=new Date(now+'T12:00:00');
+ const dayOfWeek=todayDate.getDay();
+ const mondayShift=dayOfWeek===0?-6:1-dayOfWeek;
+ const weekStart=diagnosticDateShift(now,mondayShift),weekEnd=diagnosticDateShift(weekStart,6);
+ const recentFrom=diagnosticDateShift(now,-7);
+
+ out.innerHTML='<p class="muted">Running read-only checks. Gemini credential validation sends one tiny test request per configured key.</p>';
+ if(runButton){runButton.disabled=true;runButton.textContent='Diagnostics running…';}
+ if(copyButton)copyButton.disabled=true;
+
+ await runGroup([
+  ['Netlify API health',async()=>{
+   const d=await getHealth();
+   return `API responded · ${d.service||'UPSC API'} · ${healthData.__latencyMs} ms`;
+  },'Core'],
+  ['Apps Script connectivity and authentication',async()=>{
+   const d=await getHealth();
+   if(!d.appsScriptReachable)throw new Error(`Apps Script unreachable (HTTP ${d.appsScriptHttpStatus||'—'}). Check deployment URL, access and timeout.`);
+   if(d.appsScriptAuthenticated!==true)throw new Error('Apps Script responded but authentication was not confirmed.');
+   return `Reachable and authenticated · HTTP ${d.appsScriptHttpStatus||'—'} · source ${d.appsScriptUrlSource||'unknown'}`;
+  },'Core'],
+  ['Server environment configuration',async()=>{
+   const d=await getHealth(),missing=Array.isArray(d.missingEnvironmentVariables)?d.missingEnvironmentVariables:[];
+   if(missing.length)return {__diagnosticStatus:'warning',detail:`Missing or blank variables: ${missing.join(', ')}`};
+   return 'All required server environment variables are present.';
+  },'Configuration'],
+  ['Gemini account pool configuration',async()=>{
+   const d=await getHealth(),count=Number(d.geminiAccountCount)||0;
+   const labels=Array.isArray(d.geminiAccountLabels)?d.geminiAccountLabels.map(x=>`${x.slot}: ${x.label}`).join(' · '):'Labels unavailable';
+   if(count===0)throw new Error('No Gemini API credentials are configured.');
+   if(count<6)return {__diagnosticStatus:'warning',detail:`${count}/6 configured. Expected six accounts for the current setup. ${labels}`};
+   return `${count} independent credential slots configured · ${labels}`;
+  },'Gemini']
+ ]);
+
+ await runGroup([
+  ['Gemini live credential and quota test',async()=>{
+   const d=await gas('diagnoseGeminiAccounts');
+   if(!Array.isArray(d.results))throw new Error('Gemini diagnostic returned an incomplete response.');
+   d.results.forEach(item=>{
+    const status=item.ok?'healthy':(item.reason==='quota_or_rate_limit'||item.reason==='provider_unavailable'||item.reason==='timeout'?'warning':'failed');
+    add(`Gemini · ${item.label||item.slot}`,status,`${item.reason||'unknown'} · HTTP ${item.status||'—'} · ${Number(item.latencyMs)||0} ms · ${item.detail||''}`,'Gemini',Number(item.latencyMs)||0,{slot:item.slot});
+   });
+   if(!d.results.length)throw new Error('No Gemini accounts were tested.');
+   const ok=d.results.filter(x=>x.ok).length;
+   if(ok===d.results.length)return `All ${ok} account(s) accepted a live test request on ${d.model}.`;
+   if(ok>0)return {__diagnosticStatus:'warning',detail:`${ok}/${d.results.length} accounts passed; failed accounts are listed separately. Model: ${d.model}.`};
+   throw new Error(`0/${d.results.length} accounts passed. Review the per-account provider error details.`);
+  },'Gemini'],
+  ['Admin settings and notification schedule',async()=>{
+   const d=await gas('getAdminSettings');
+   if(!d?.ok||!d.schedule||typeof d.schedule!=='object')throw new Error('Admin settings or schedule object is missing.');
+   const required=['daily','newspaper','csat','revision','mock'],missing=required.filter(k=>!d.schedule[k]||typeof d.schedule[k]!=='object');
+   if(missing.length)return {__diagnosticStatus:'warning',detail:`Settings responded, but schedule entries are missing: ${missing.join(', ')}.`};
+   if(!d.telegramConfigured||!d.recipientsConfigured)return {__diagnosticStatus:'warning',detail:`Settings readable · ${required.length} schedule groups present · Telegram ${d.telegramConfigured?'configured':'not configured'} · recipients ${d.recipientsConfigured?'configured':'not configured'}. Notification delivery is not fully configured.`};
+   return `Settings readable · ${required.length} schedule groups present · Telegram configured · recipients configured`;
+  },'Admin'],
+  ['Published study plan · today',async()=>{
+   const d=await gas('getTelegramDailyPlan',now),p=d?.item;
+   if(!p)return {__diagnosticStatus:'warning',detail:`No published study-plan entry found for ${now}.`};
+   return `Day ${p.day||'?'} · ${p.subject||'Subject not specified'} · ${p.date||now}`;
+  },'Study plan'],
+  ['Checklist read · today',async()=>{
+   const d=await gas('getTelegramChecklist',now);
+   if(!d||!Array.isArray(d.completed))throw new Error('Today checklist response is missing its completed array.');
+   return `${d.completed.length} completed item(s) returned for ${now}.`;
+  },'Checklist']
+ ]);
+
+ await runGroup([
+  ['Checklist read · previous day',async()=>{
+   const d=await gas('getTelegramChecklist',yesterday);
+   if(!d||!Array.isArray(d.completed))throw new Error('Previous-day checklist response is missing its completed array.');
+   return `${d.completed.length} completed item(s) returned for ${yesterday}.`;
+  },'Checklist'],
+  ['Previous-day checklist access code',async()=>{
+   const d=await gas('getPreviousChecklistAccessCodeStatus');
+   if(d?.ok!==true)throw new Error('Access-code status endpoint returned an invalid response.');
+   if(!d.configured)return {__diagnosticStatus:'warning',detail:'No previous-day checklist access code is configured.'};
+   return 'Access code configured; stored hash status confirmed. The code itself is never read.';
+  },'Checklist'],
+  ['Admin operations and required sheets',async()=>{
+   const d=await gas('getAdminOperationsOverview');
+   if(d?.ok!==true||!d.sheets)throw new Error('Operations overview is incomplete.');
+   const entries=Object.entries(d.sheets),missing=entries.filter(([,x])=>!x.exists).map(([name])=>name);
+   const present=entries.length-missing.length;
+   if(missing.length)return {__diagnosticStatus:'warning',detail:`${present}/${entries.length} reported sheets exist. Missing: ${missing.join(', ')}.`};
+   return `${present}/${entries.length} reported sheets exist · PYQ ${Number(d.pyq?.repositoryCount)||0} · mocks ${Number(d.mocks?.submitted)||0} submitted / ${Number(d.mocks?.active)||0} active`;
+  },'Storage'],
+  ['Storage and encrypted-record integrity',async()=>{
+   const d=await gas('storageDiagnostics');
+   if(!d?.sheets)throw new Error('Storage diagnostics did not return sheet checks.');
+   const entries=Object.entries(d.sheets),bad=entries.filter(([,x])=>!x.exists||x.headersMatch!==true).map(([name,x])=>`${name} (${!x.exists?'missing':'header mismatch'})`);
+   if(bad.length)throw new Error(`Storage schema problem: ${bad.join(', ')}.`);
+   return `${entries.length} required sheet(s) exist with matching headers · record-type counts returned without exposing record contents`;
+  },'Storage']
+ ]);
+
+ await runGroup([
+  ['Google Calendar permissions and configuration',async()=>{
+   const response=await gas('googleCalendarDiagnostics');
+   if(!response||response.ok!==true||!response.calendarDiagnostics)throw new Error('Calendar diagnostic returned an invalid or incomplete response.');
+   const d=response.calendarDiagnostics;
+   const problems=[];
+   if(!d.calendarPermission)problems.push('Calendar permission unavailable');
+   if(!d.spreadsheetReadable)problems.push('Calendar student spreadsheet unreadable');
+   if(!d.studentsSheet?.exists)problems.push('Calendar student registry sheet missing');
+   if(!d.sharedCalendar?.configured)problems.push('Shared calendar not configured');
+   else if(!d.sharedCalendar?.accessible)problems.push('Shared calendar inaccessible');
+   const inaccessibleStudents=(Array.isArray(d.students)?d.students:[]).filter(x=>x.personalCalendarIdSaved&&!x.personalCalendarAccessible).length;
+   if(inaccessibleStudents)problems.push(`${inaccessibleStudents} saved student calendar(s) inaccessible`);
+   if(problems.length)return {__diagnosticStatus:'warning',detail:problems.join(' · ')};
+   return `Calendar permission granted · spreadsheet readable · shared calendar accessible · ${Number(d.studentsSheet?.registered)||0} registered student(s) · ${Number(d.visibleCalendars)||0} visible calendar(s)`;
+  },'Calendar'],
+  ['Gemini generation history and recent failures',async()=>{
+   const d=await gas('getGeminiMcqLogs',100);
+   if(!d?.ok||!Array.isArray(d.logs))throw new Error('Gemini logs did not return a valid list.');
+   const recent=d.logs.slice(0,20),bad=recent.filter(x=>/failed|retry|error|quota|timeout|deferred/i.test(String(x.status||'')));
+   const last=recent[0];
+   if(!recent.length)return {__diagnosticStatus:'warning',detail:'No Gemini generation activity has been logged yet.'};
+   if(bad.length)return {__diagnosticStatus:'warning',detail:`${recent.length} log(s) read · ${bad.length} failure/retry status(es) in the latest 20 · latest: ${last.event||'event'} / ${last.status||'unknown'}.`};
+   return `${recent.length} latest log(s) read · no failure/retry status in the latest 20 · latest ${last.event||'event'}: ${last.status||'unknown'}`;
+  },'Gemini'],
+  ['Daily MCQ quota endpoint',async()=>{
+   const d=await gas('getDailyConceptMcqQuota');
+   if(!d||typeof d!=='object')throw new Error('Daily MCQ quota returned no structured data.');
+   const used=Number(d.used??d.count??d.questionsUsed),limit=Number(d.limit??d.dailyLimit??10);
+   return `Quota endpoint responded · ${Number.isFinite(used)?`${used}/${limit} used`:'usage fields returned by backend'} · read-only; no questions generated or claimed`;
+  },'MCQ'],
+  ['PYQ repository status',async()=>{
+   const d=await gas('getPyqRepositoryStatus');
+   if(!d||typeof d!=='object')throw new Error('PYQ repository status was empty.');
+   return `${Number(d.repositoryCount)||0} active questions · GS ${Number(d.gsCount)||0} · CSAT ${Number(d.csatCount)||0} · Drive scan ${d.driveScanned===true?'performed':'not performed (read-only)'}`;
+  },'PYQ']
+ ]);
+
+ await runGroup([
+  ['PYQ mock history',async()=>{
+   const d=await gas('getPyqMockHistory');
+   if(!d||typeof d!=='object')throw new Error('PYQ mock history response was empty.');
+   return 'Mock history endpoint responded; no mock was created, started or submitted.';
+  },'Mocks'],
+  ['Weekly reports read',async()=>{
+   const d=await gas('getWeeklyReports');
+   if(d===null||d===undefined)throw new Error('Weekly reports endpoint returned no data.');
+   const count=Array.isArray(d)?d.length:(Array.isArray(d.reports)?d.reports.length:null);
+   return count===null?'Weekly reports endpoint responded with structured data.':`${count} report record(s) returned.`;
+  },'Reports'],
+  ['Weekly study timer logger',async()=>{
+   const d=await gas('getWeeklyTimerSummary',{weekStart,weekEnd});
+   if(!d?.ok)throw new Error('Weekly timer summary response is incomplete.');
+   const individual=Number(d.individualTimerMs)||0,shared=Number(d.sharedTimerMs)||0;
+   return `${weekStart} to ${weekEnd} · individual ${Math.round(individual/60000)} min · shared ${Math.round(shared/60000)} min · read-only`;
+  },'Timer'],
+  ['Checklist history read',async()=>{
+   const d=await gas('getTelegramChecklistHistory',recentFrom,now);
+   if(!d?.ok||!Array.isArray(d.days))throw new Error('Checklist history response is incomplete.');
+   return `${d.days.length} day record(s) returned for ${recentFrom} to ${now}.`;
+  },'Checklist'],
+  ['Passkey management read',async()=>{
+   const d=await gas('listPasskeys');
+   if(!d||typeof d!=='object')throw new Error('Passkey list response was empty.');
+   const list=Array.isArray(d)?d:(Array.isArray(d.credentials)?d.credentials:(Array.isArray(d.passkeys)?d.passkeys:null));
+   return list?`${list.length} passkey credential(s) listed; no credential was changed.`:'Passkey management endpoint responded; no credential was changed.';
+  },'Authentication']
+ ]);
+
+ const failed=results.filter(x=>x.status==='failed').length,warning=results.filter(x=>x.status==='warning').length,healthy=results.filter(x=>x.status==='healthy').length;
+ const elapsed=Date.now()-startedAt;
+ const report={schemaVersion:2,checkedAt:new Date().toISOString(),elapsedMs:elapsed,summary:{total:results.length,healthy,warning,failed},results};
+ lastSystemDiagnosticsReport=report;
+ const statusLabel={healthy:'Healthy',warning:'Warning',failed:'Failed'};
+ const statusColor={healthy:'#16834a',warning:'#b7791f',failed:'#c0392b'};
+ const groups=[...new Set(results.map(x=>x.category))];
+ out.innerHTML=`<div class="admin-reminder-tile" style="margin:8px 0;padding:12px"><div class="topline"><strong>Diagnostic summary</strong><span class="pill badge">${failed?'Issues found':warning?'Warnings':'All checks passed'}</span></div><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px"><span><strong style="color:#16834a">${healthy}</strong> Healthy</span><span><strong style="color:#b7791f">${warning}</strong> Warning</span><span><strong style="color:#c0392b">${failed}</strong> Failed</span><span>${results.length} checks · ${elapsed} ms</span></div></div>`+
+ groups.map(group=>`<div style="margin-top:14px"><div class="section-kicker">${escapeHtml(group)}</div>`+
+ results.filter(x=>x.category===group).map(x=>`<div class="admin-reminder-tile" style="margin:7px 0;padding:10px;border-left:3px solid ${statusColor[x.status]||'#888'}"><div class="topline"><strong>${escapeHtml(x.name)}</strong><span class="pill badge">${statusLabel[x.status]||'Unknown'}</span></div><div class="muted" style="margin-top:5px">${escapeHtml(x.detail)}</div><div class="muted" style="font-size:11px;margin-top:4px">${Number(x.durationMs)||0} ms</div></div>`).join('')+'</div>').join('')+
+ '<p class="muted" style="margin-top:14px">Read-only checks do not create, edit or delete study records. The Gemini live test sends one tiny generation request to each configured account and may consume a small amount of quota. Timer persistence, MCQ generation and uniqueness, scoring, imports, Telegram delivery, calendar writes, passkey sign-in and student isolation still require separate controlled end-to-end tests.</p>';
+ stamp.textContent=`${new Date().toLocaleString()} · ${healthy} healthy · ${warning} warning · ${failed} failed · ${elapsed} ms`;
+ if(copyButton)copyButton.disabled=false;
+ if(runButton){runButton.disabled=false;runButton.textContent='Run all diagnostics again';}
 }
 
 async function loadAdminSettings() {

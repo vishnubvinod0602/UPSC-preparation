@@ -1,4 +1,4 @@
-import { getGeminiApiKeys } from "./_gemini-api-keys.mjs";
+import { getGeminiApiKeyEntries } from "./_gemini-api-keys.mjs";
 
 import { adapt } from "./_compat.mjs";
 import { getAppsScriptConfig, getAppsScriptSecret } from "./_apps-script-config.mjs";
@@ -685,7 +685,8 @@ async function handler(event) {
         "TELEGRAM_TIMER_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "WEBAUTHN_ORIGIN", "WEBAUTHN_RP_ID", "GEMINI_MODEL"
       ];
       const missingVariables = requiredVariables.filter(name => !String(process.env[name] || "").trim());
-      if (getGeminiApiKeys().length === 0) missingVariables.push("GEMINI_API_KEY or GEMINI_API_KEY_BACKUP");
+      const geminiAccounts = getGeminiApiKeyEntries();
+      if (geminiAccounts.length === 0) missingVariables.push("GEMINI_API_KEY or GEMINI_API_KEY_BACKUP");
       const upstream = await appsScriptPing();
       return json(200, {
         ok: missingVariables.length === 0 && upstream.reachable,
@@ -697,9 +698,11 @@ async function handler(event) {
         appsScriptService: upstream.service,
         appsScriptUrlSource: config.source,
         apiSecretConfigured: secret.length >= 32,
-        geminiPrimaryConfigured: !!String(process.env.GEMINI_API_KEY || "").trim(),
-        geminiBackupConfigured: !!String(process.env.GEMINI_API_KEY_BACKUP || "").trim(),
-        geminiAdditionalKeyCount: String(process.env.GEMINI_API_KEYS || "").split(/[\\n,]+/).map(x=>x.trim()).filter(Boolean).length,
+        geminiPrimaryConfigured: geminiAccounts.length >= 1,
+        geminiBackupConfigured: geminiAccounts.length >= 2,
+        geminiAdditionalKeyCount: Math.max(0, geminiAccounts.length - 2),
+        geminiAccountCount: geminiAccounts.length,
+        geminiAccountLabels: geminiAccounts.map(item => ({ slot: item.keySlot, label: item.accountLabel })),
         missingEnvironmentVariables: missingVariables
       });
     }
@@ -801,6 +804,62 @@ async function handler(event) {
     }
 
     const user = await sessionUser(event);
+
+    // Admin-only, read-only live credential diagnostic. One tiny request is sent
+    // independently through each configured AI Studio key; no key is returned.
+    if (action === "diagnoseGeminiAccounts") {
+      const admin = await requireAdmin(event);
+      const accounts = getGeminiApiKeyEntries();
+      const model = String(process.env.GEMINI_MODEL || "gemini-3.8-flash").trim();
+      const results = await Promise.all(accounts.map(async (account) => {
+        const started = Date.now();
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 9000);
+          let response, payload;
+          try {
+            response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": account.key },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }],
+                generationConfig: { temperature: 0, maxOutputTokens: 8 }
+              }),
+              signal: controller.signal
+            });
+            payload = await response.json().catch(error => { if (error?.name === "AbortError") throw error; return {}; });
+          } finally {
+            clearTimeout(timer);
+          }
+          const elapsedMs = Date.now() - started;
+          if (!response.ok) {
+            const providerMessage = String(payload?.error?.message || `Gemini HTTP ${response.status}`)
+              .replace(/(?:AIza[0-9A-Za-z_-]{20,}|Bearer\\s+\\S+)/gi, "[REDACTED]")
+              .slice(0, 220);
+            let reason = "provider_error";
+            if (response.status === 401 || response.status === 403) reason = "invalid_key_or_permission";
+            else if (response.status === 429) reason = "quota_or_rate_limit";
+            else if (response.status >= 500) reason = "provider_unavailable";
+            return { slot: account.keySlot, label: account.accountLabel, ok: false, status: response.status, reason, detail: providerMessage, latencyMs: elapsedMs };
+          }
+          const text = (payload?.candidates?.[0]?.content?.parts || []).map(part => String(part.text || "")).join("").trim();
+          if (!text) return { slot: account.keySlot, label: account.accountLabel, ok: false, status: response.status, reason: "empty_response", detail: "Gemini returned HTTP success without generated text.", latencyMs: elapsedMs };
+          return { slot: account.keySlot, label: account.accountLabel, ok: true, status: response.status, reason: "ready", detail: "Gemini accepted the credential and generated a test response.", latencyMs: elapsedMs };
+        } catch (error) {
+          const timedOut = error?.name === "AbortError" || error?.name === "TimeoutError";
+          return { slot: account.keySlot, label: account.accountLabel, ok: false, status: 0, reason: timedOut ? "timeout" : "network_error", detail: timedOut ? "Gemini did not respond within 9 seconds." : String(error?.message || error).slice(0, 220), latencyMs: Date.now() - started };
+        }
+      }));
+      return json(200, {
+        ok: accounts.length > 0 && results.some(item => item.ok),
+        model,
+        configuredAccounts: accounts.length,
+        healthyAccounts: results.filter(item => item.ok).length,
+        failedAccounts: results.filter(item => !item.ok).length,
+        checkedAt: new Date().toISOString(),
+        results
+      });
+    }
 
     if (action === "auditCsePrelimsStoredContent") {
       const admin = await requireAdmin(event);

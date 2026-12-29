@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+const backend=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const fn=html.slice(html.indexOf('async function loadPreviousDayChecklist()'),html.indexOf('async function runSystemDiagnostics()'));
+assert.match(fn,/date>today\(\)/,'date selector must allow today and reject future dates');
+assert.match(fn,/date<today\(\).*window\.prompt/s,'previous dates must retain the access-code prompt');
+assert.match(fn,/gas\('setPreviousDayChecklist',date,id,desired,code\)/,'previous-day changes must use protected endpoint');
+assert.match(fn,/gas\('setTelegramChecklist',date,id,desired\)/,'today changes must use normal individual checklist endpoint');
+assert.match(fn,/cb\.addEventListener\('change'/,'each task must have an independent change handler');
+assert.match(backend,/function setPreviousDayChecklist_\(user,args\)/);
+assert.match(backend,/function setTelegramChecklist_\(user,args\)/);
+console.log('v314 daily checklist today + previous-day individual toggle tests passed');

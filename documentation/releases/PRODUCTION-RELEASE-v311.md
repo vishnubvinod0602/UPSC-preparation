@@ -1,0 +1,3 @@
+# v311 — Expanded Admin System Diagnostics
+
+Expanded the read-only diagnostics panel to check additional service endpoints: admin operations overview, storage diagnostics, Google Calendar diagnostics, Gemini logs, daily MCQ quota, PYQ repository and mock history, weekly reports, weekly timer summary, checklist history, and passkey management. Removed Current Affairs batch retrieval because that endpoint may allocate/claim questions and is not safe for a read-only diagnostic. Added explicit UI qualification that endpoint response checks are not end-to-end tests; generation, failover, scoring, imports, writes, Telegram delivery, calendar mutations, passkey authentication and isolation need controlled tests. No records are changed by the panel.

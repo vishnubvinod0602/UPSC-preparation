@@ -17,7 +17,7 @@ assert.match(backend,/required=1/,'The full CSAT pool must be persisted as one b
 assert.match(scheduler,/const requiredSets=1/,'Full CSAT bank must be generated in one scheduled Gemini request.');
 assert.doesNotMatch(scheduler,/GEMINI_CSAT_API_KEY/);
 assert.match(scheduler,/withGeminiApiKey\(apiKey=>generateDailyCsatSet\(apiKey,csatModel/);
-assert.match(scheduler,/getGeminiApiKeys\(\)/);
+assert.match(scheduler,/getGeminiApiKeyEntries\(\)/);
 assert.match(scheduler,/process\.env\.GEMINI_CSAT_MODEL\|\|process\.env\.GEMINI_MODEL/);
 assert.match(scheduler,/const csatModel=String\(process\.env\.GEMINI_CSAT_MODEL\|\|process\.env\.GEMINI_MODEL/);
 assert.match(api,/appsScript\("readDailyCsatBatch"/);

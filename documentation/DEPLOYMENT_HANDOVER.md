@@ -2,7 +2,7 @@
 
 ## What changed in this release
 - Removed the deployed Apps Script URL from source code. The Netlify function now reads it only from `APPS_SCRIPT_URL`.
-- Added `.env.example` with placeholders for the 14 requested Netlify environment variables; it contains no live credentials.
+- Added `ENV.example` / `.env.example` with placeholders for the 14 requested Netlify environment variables; it contains no live credentials.
 - Added `.gitignore` protection for `.env`, Netlify local state, build output, and dependencies.
 - Added authenticated Apps Script health action. The health endpoint sends a POST containing the Netlify secret and verifies the Apps Script response, so it checks secret equality as well as reachability.
 - Corrected the Netlify health and diagnostics response fields for environment-supplied URLs.

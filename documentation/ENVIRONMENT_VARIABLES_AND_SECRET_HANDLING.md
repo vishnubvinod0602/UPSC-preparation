@@ -4,7 +4,7 @@ This release removes the Apps Script deployment URL from source code. Netlify mu
 
 ## Required Netlify environment variables
 
-Set all 14 names below in **Netlify → Site configuration → Environment variables**. `.env.example` contains placeholders only and is not a source of live credentials.
+Set all 14 names below in **Netlify → Site configuration → Environment variables**. `ENV.example` / `.env.example` contains placeholders only and is not a source of live credentials.
 
 | Variable | Required value |
 |---|---|

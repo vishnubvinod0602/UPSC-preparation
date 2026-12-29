@@ -1,43 +1,79 @@
 /**
- * Server-only Gemini API key rotation.
- * Configure GEMINI_API_KEY (primary) and GEMINI_API_KEY_BACKUP (backup).
- * Optional GEMINI_API_KEYS accepts a comma/newline-separated ordered list.
- * Never expose key values to browser code, logs, or API responses.
+ * Server-only Gemini credential pool.
+ * Supports separate Google AI Studio accounts using ordered independent keys:
+ * GEMINI_API_KEY (primary), GEMINI_API_KEY_BACKUP, and GEMINI_API_KEYS
+ * (comma/newline-separated additional account keys).
+ * Optional labels: GEMINI_API_ACCOUNT_LABELS=Primary,Backup 1,Backup 2,...
+ * Labels are descriptive only; account identity is not inferred from an API key.
  */
-export function getGeminiApiKeys(env = process.env) {
-  const values = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_BACKUP, ...String(env.GEMINI_API_KEYS || "").split(/[,\n\r]+/)];
+function cleanKey(value) {
+  const key = String(value || "").trim();
+  return key && !/^(?:YOUR_|<|>)/i.test(key) ? key : "";
+}
+function cleanLabel(value, fallback) {
+  return String(value || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 64) || fallback;
+}
+export function getGeminiApiKeyEntries(env = process.env) {
+  const labels = String(env.GEMINI_API_ACCOUNT_LABELS || "").split(/[,\n\r]+/).map(x => x.trim());
+  const raw = [
+    [env.GEMINI_API_KEY, "primary", "Primary AI Studio account"],
+    [env.GEMINI_API_KEY_BACKUP, "backup-1", "Backup AI Studio account 1"],
+    ...String(env.GEMINI_API_KEYS || "").split(/[,\n\r]+/).map((key, i) => [key, `backup-${i + 2}`, `Backup AI Studio account ${i + 2}`])
+  ];
   const seen = new Set();
-  return values.map(value => String(value || "").trim())
-    .filter(value => value && !/^YOUR_|^<|>$/.test(value))
-    .filter(value => { if (seen.has(value)) return false; seen.add(value); return true; });
+  const entries = [];
+  for (const [value, keySlot, fallback] of raw) {
+    const key = cleanKey(value);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    entries.push({ key, keySlot, accountLabel: cleanLabel(labels[entries.length], fallback) });
+  }
+  return entries;
+}
+export function getGeminiApiKeys(env = process.env) {
+  return getGeminiApiKeyEntries(env).map(entry => entry.key);
 }
 function shouldRotate(error) {
   const message = String(error?.message || error || "");
   const status = Number(error?.status || 0);
   const nested = Array.isArray(error?.failures) ? error.failures : [];
-  if (nested.some(item => [400,401,403,408,429,500,502,503,504].includes(Number(item?.status)))) return true;
-  return [400,401,403,408,429,500,502,503,504].includes(status) ||
+  if (nested.some(item => [400, 401, 403, 408, 429, 500, 502, 503, 504].includes(Number(item?.status)))) return true;
+  return [400, 401, 403, 408, 429, 500, 502, 503, 504].includes(status) ||
     /API_KEY_INVALID|API key not valid|invalid api key|unauthorized|permission.?denied|quota|rate.?limit|temporar|timeout|unavailable/i.test(message);
 }
-export async function withGeminiApiKey(operation, { keys = getGeminiApiKeys(), label = "Gemini" } = {}) {
-  if (!keys.length) throw new Error(`${label} is not configured. Set GEMINI_API_KEY and optionally GEMINI_API_KEY_BACKUP in Netlify environment variables.`);
+export async function withGeminiApiKey(operation, { keys, label = "Gemini", budgetMs = 0, deadline = 0 } = {}) {
+  const entries = (keys === undefined ? getGeminiApiKeyEntries() : keys.map((item, index) =>
+    typeof item === "string"
+      ? { key: cleanKey(item), keySlot: index === 0 ? "primary" : index === 1 ? "backup-1" : `backup-${index}`, accountLabel: `AI Studio account ${index + 1}` }
+      : { key: cleanKey(item?.key), keySlot: String(item?.keySlot || `account-${index + 1}`), accountLabel: cleanLabel(item?.accountLabel, `AI Studio account ${index + 1}`) }
+  )).filter(item => item.key);
+  if (!entries.length) throw new Error(`${label} is not configured. Set GEMINI_API_KEY, GEMINI_API_KEY_BACKUP and/or GEMINI_API_KEYS in Netlify environment variables.`);
   const failures = [];
-  for (let index = 0; index < keys.length; index++) {
+  const sharedDeadline = Number(deadline) > 0 ? Number(deadline) : (Number(budgetMs) > 0 ? Date.now() + Number(budgetMs) : 0);
+  for (let index = 0; index < entries.length; index++) {
+    if (sharedDeadline && Date.now() >= sharedDeadline) {
+      const timeout = new Error(`${label} exhausted its shared ${Math.ceil((Number(budgetMs) || 60000) / 1000)}-second deadline before another AI Studio account could be attempted.`);
+      timeout.status = 504; timeout.code = "GEMINI_SHARED_DEADLINE_EXCEEDED";
+      timeout.failures = failures.map(item => ({ accountSlot: item.accountSlot, status: item.status || 0, message: String(item.message || item).slice(0, 300) }));
+      throw timeout;
+    }
+    const entry = entries[index];
     try {
-      const result = await operation(keys[index], index);
-      return { value: result, keySlot: index === 0 ? "primary" : index === 1 ? "backup" : `key-${index + 1}` };
+      const result = await operation(entry.key, index, sharedDeadline, {
+        keySlot: entry.keySlot, accountLabel: entry.accountLabel, attempt: index + 1, totalAccounts: entries.length
+      });
+      return { value: result, keySlot: entry.keySlot, accountLabel: entry.accountLabel, attempts: index + 1, totalAccounts: entries.length,
+        failedAccounts: failures.map(item => ({ accountSlot: item.accountSlot, status: item.status || 0 })) };
     } catch (error) {
-      failures.push(error);
-      if (!shouldRotate(error) || index === keys.length - 1) {
+      failures.push({ accountSlot: entry.keySlot, status: Number(error?.status || 0), message: String(error?.message || error).slice(0, 300) });
+      if (!shouldRotate(error) || index === entries.length - 1) {
         if (failures.length > 1) {
-          const finalError = new Error(`${label} failed after trying ${failures.length} configured API keys. Last error: ${String(error?.message || error).slice(0,500)}`);
-          finalError.status = error?.status; finalError.code = error?.code;
-          finalError.failures = failures.map(item => ({status:item?.status||0,message:String(item?.message||item).slice(0,300)}));
-          throw finalError;
+          const finalError = new Error(`${label} failed after trying ${failures.length} independent AI Studio account(s). Last error: ${String(error?.message || error).slice(0, 500)}`);
+          finalError.status = error?.status; finalError.code = error?.code; finalError.failures = failures; throw finalError;
         }
         throw error;
       }
     }
   }
-  throw failures[failures.length - 1] || new Error(`${label} failed.`);
+  throw new Error(`${label} failed after exhausting configured AI Studio accounts.`);
 }

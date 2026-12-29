@@ -9,7 +9,7 @@
 - `documentation/`: guides and release history.
 
 ## Netlify deployment
-Deploy the ZIP project root to the existing Netlify site. Do not deploy only `public/`. Keep root `netlify.toml`, `package.json`, `.env.example`, `public/`, and `netlify/functions/` together.
+Deploy the ZIP project root to the existing Netlify site. Do not deploy only `public/`. Keep root `netlify.toml`, `package.json`, `ENV.example` / `.env.example`, `public/`, and `netlify/functions/` together.
 
 ## Google Apps Script deployment
 1. Open the existing Apps Script project connected to the existing spreadsheet.

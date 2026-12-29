@@ -736,8 +736,44 @@ function timerElapsedMs_(state, nowMs) {
 function timerLogSheet_() {
   const ss = getDatabase();
   let sheet = ss.getSheetByName(TIMER_LOG_SHEET);
-  if (!sheet) { sheet = ss.insertSheet(TIMER_LOG_SHEET); sheet.appendRow(TIMER_LOG_HEADERS); sheet.setFrozenRows(1); }
+  if (!sheet) sheet = ss.insertSheet(TIMER_LOG_SHEET);
+  // Repair a partially-created or legacy sheet without overwriting existing data.
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, TIMER_LOG_HEADERS.length).setValues([TIMER_LOG_HEADERS]);
+  } else {
+    const header = sheet.getRange(1, 1, 1, TIMER_LOG_HEADERS.length).getValues()[0];
+    if (String(header[0] || "") !== "SessionId") {
+      throw new Error("Study timer log has an unexpected header; refusing to write session data.");
+    }
+    if (header.length < TIMER_LOG_HEADERS.length) {
+      sheet.getRange(1, 1, 1, TIMER_LOG_HEADERS.length).setValues([TIMER_LOG_HEADERS]);
+    }
+  }
+  sheet.setFrozenRows(1);
   return sheet;
+}
+function timerSessionRowExists_(sheet, sessionId) {
+  if (!sessionId || sheet.getLastRow() < 2) return false;
+  const found = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1)
+    .createTextFinder(String(sessionId)).matchEntireCell(true).findNext();
+  return !!found;
+}
+function appendTimerSessionOnce_(state, mode, ownerId, now, durationMs) {
+  const sheet = timerLogSheet_();
+  const sessionId = String(state.sessionId || "");
+  if (!sessionId) throw new Error("Cannot log a study session without a session ID.");
+  // ScriptLock is held by studyTimer; checking and appending are one critical section.
+  if (timerSessionRowExists_(sheet, sessionId)) return { logged: true, duplicate: true };
+  const endedAt = new Date(now).toISOString();
+  const row = [sessionId, mode, String(ownerId), state.startedAt, endedAt,
+    Math.max(0, Math.floor(Number(durationMs) || 0)), endedAt];
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, TIMER_LOG_HEADERS.length).setValues([row]);
+  SpreadsheetApp.flush();
+  // Verify persistence before clearing the active timer state.
+  if (!timerSessionRowExists_(sheet, sessionId)) {
+    throw new Error("Study session was not confirmed in the timer log. The timer remains available to retry End.");
+  }
+  return { logged: true, duplicate: false };
 }
 function publicTimerState_(state, nowMs) {
   return { mode: state.mode, status: state.status, sessionId: state.sessionId || "", startedAt: state.startedAt || "", elapsedMs: timerElapsedMs_(state, nowMs), serverNow: new Date(nowMs).toISOString() };
@@ -980,38 +1016,51 @@ function studyTimer(user, args) {
   try {
     const now = Date.now();
     let state = readTimerState_(mode, user);
-    const previousStatus = state.status;
-    const previousElapsedMs = timerElapsedMs_(state, now);
+    const previousState = JSON.parse(JSON.stringify(state));
     let changed = false;
+    let logged = false;
+    let duplicateLog = false;
+    let previousElapsedMs = 0;
     if (action === "start") {
       if (state.status === "idle") {
         state = { mode, status: "running", sessionId: Utilities.getUuid(), startedAt: new Date(now).toISOString(), segmentStartedAt: now, accumulatedMs: 0 };
-        writeTimerState_(mode, user, state); changed = true;
+        writeTimerState_(mode, user, state);
+        changed = true;
       }
     } else if (action === "pause") {
       if (state.status === "running") {
-        state.accumulatedMs = previousElapsedMs;
+        state.accumulatedMs = timerElapsedMs_(state, now);
         state.status = "paused"; state.segmentStartedAt = 0;
-        writeTimerState_(mode, user, state); changed = true;
+        writeTimerState_(mode, user, state);
+        changed = true;
       }
     } else if (action === "resume") {
       if (state.status === "paused") {
         state.status = "running";
         state.segmentStartedAt = now;
-        writeTimerState_(mode, user, state); changed = true;
+        writeTimerState_(mode, user, state);
+        changed = true;
       }
     } else if (action === "stop") {
       if (state.status !== "idle") {
-        const duration = previousElapsedMs;
-        timerLogSheet_().appendRow([state.sessionId, mode, mode === "individual" ? user.id : "SHARED", state.startedAt, new Date(now).toISOString(), duration, new Date(now).toISOString()]);
+        previousElapsedMs = timerElapsedMs_(state, now);
+        const logResult = appendTimerSessionOnce_(state, mode, mode === "individual" ? user.id : "SHARED", now, previousElapsedMs);
+        logged = logResult.logged;
+        duplicateLog = logResult.duplicate;
+        // Only clear active state after the sheet confirms the session exists.
         state = emptyTimerState_(mode);
-        writeTimerState_(mode, user, state); changed = true;
+        writeTimerState_(mode, user, state);
+        changed = true;
       }
     }
-    return { ok: true, timer: publicTimerState_(state, now), transition: { changed, previousStatus, currentStatus: state.status, previousElapsedMs }, controls: "Any authenticated student may control the shared timer; individual timers are account-specific." };
+    return {
+      ok: true,
+      timer: publicTimerState_(state, now),
+      transition: { changed, action, previousStatus: previousState.status, previousElapsedMs, logged, duplicateLog },
+      controls: "Any authenticated student may control the shared timer; individual timers are account-specific."
+    };
   } finally { lock.releaseLock(); }
 }
-
 
 function weeklyReportSheet_() {
   const ss = getDatabase();
