@@ -697,6 +697,9 @@ async function handler(event) {
         appsScriptService: upstream.service,
         appsScriptUrlSource: config.source,
         apiSecretConfigured: secret.length >= 32,
+        geminiPrimaryConfigured: !!String(process.env.GEMINI_API_KEY || "").trim(),
+        geminiBackupConfigured: !!String(process.env.GEMINI_API_KEY_BACKUP || "").trim(),
+        geminiAdditionalKeyCount: String(process.env.GEMINI_API_KEYS || "").split(/[\\n,]+/).map(x=>x.trim()).filter(Boolean).length,
         missingEnvironmentVariables: missingVariables
       });
     }

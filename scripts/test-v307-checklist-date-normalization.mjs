@@ -1,0 +1,10 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const gs=fs.readFileSync("backend/apps-script/Google_Apps_Script_Backend.gs","utf8");
+const set=gs.slice(gs.indexOf("function setTelegramChecklist_(user,args)"),gs.indexOf("\nfunction toggleTelegramChecklist_"));
+assert.ok((set.match(/telegramPlanDate_\(r\[1\],"Asia\/Kolkata"\)/g)||[]).length>=3);
+const get=gs.slice(gs.indexOf("function getTelegramChecklist_(user,args)"),gs.indexOf("\nfunction getTelegramChecklistHistory_"));
+assert.match(get,/telegramPlanDate_\(r\[1\],"Asia\/Kolkata"\)/);
+const history=gs.slice(gs.indexOf("function getTelegramChecklistHistory_(user,args)"),gs.indexOf("\nfunction setTelegramChecklist_"));
+assert.match(history,/telegramPlanDate_\(r\[1\],"Asia\/Kolkata"\)/);
+console.log("v307 checklist date normalization tests passed");

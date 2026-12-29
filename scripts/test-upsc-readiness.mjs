@@ -15,11 +15,13 @@ assert.match(readiness[1], /66(?:\.0)?/);
 assert.match(readiness[1], /mocks\.length>=2/);
 assert.match(readiness[1], /decided>=30/);
 assert.match(readiness[1], /Daily Gemini MCQ accuracy/);
-assert.match(readiness[1], /dailyMcqDecided>0/);
+assert.match(readiness[1], /dailyMcqDecided>=10/);
 assert.match(readiness[1], /dailyMcqCorrect\/dailyMcqDecided/);
-assert.match(readiness[1], /if\(dailyMcqDecided===0\).*daily question accuracy begins contributing to GS readiness immediately/);
-assert.doesNotMatch(readiness[1], /dailyMcqDecided<30/);
+assert.match(readiness[1], /dailyMcqDecided<10/);
+
 assert.match(readiness[1], /pyqTopics\.size>=5/);
+assert.match(readiness[1], /100-question GS full-length mock records/);
+assert.match(readiness[1], /r\.recordId&&!pairedMriIds\.has\(r\.recordId\)&&!gsMockIds\.has\(r\.recordId\)/);
 assert.match(readiness[1], /standaloneMri/);
 assert.match(readiness[1], /pairedMriIds/);
 assert.match(readiness[1], /coverage<60/);

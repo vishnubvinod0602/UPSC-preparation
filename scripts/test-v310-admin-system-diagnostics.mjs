@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const html=fs.readFileSync("public/index.html","utf8");
+const api=fs.readFileSync("netlify/functions/api.mjs","utf8");
+assert.match(html,/id="systemDiagnosticsPanel"/);
+assert.match(html,/function runSystemDiagnostics\(\)/);
+assert.match(html,/getAdminSettings/);
+assert.match(html,/getTelegramDailyPlan/);
+assert.match(html,/getTelegramChecklist/);
+assert.match(html,/getPreviousChecklistAccessCodeStatus/);
+assert.match(html,/api\?action=health/);
+assert.match(api,/geminiPrimaryConfigured/);
+assert.match(api,/geminiBackupConfigured/);
+assert.match(api,/geminiAdditionalKeyCount/);
+console.log("v310 admin system diagnostics tests passed");

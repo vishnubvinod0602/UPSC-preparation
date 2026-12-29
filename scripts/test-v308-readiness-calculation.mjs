@@ -1,0 +1,13 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const html=fs.readFileSync("public/index.html","utf8");
+const body=html.match(/function renderPrelimsReadiness\(\)\s*\{([\s\S]*?)\n\}\n\nfunction renderRevisionEffectiveness/)[1];
+assert.match(body,/dailyMcqDecided>=10/);
+assert.doesNotMatch(body,/if\(dailyMcqDecided>0\)add/);
+assert.match(body,/attempted\)\+Number\(r\.data\.unattempted\)===100/);
+assert.match(body,/correct\)\+Number\(r\.data\.wrong\)===Number\(r\.data\.attempted/);
+assert.match(body,/pyqTopics\.size>=5/);
+assert.match(body,/logged topic coverage only, not accuracy/);
+assert.match(body,/r\.recordId&&!pairedMriIds\.has\(r\.recordId\)&&!gsMockIds\.has\(r\.recordId\)/);
+assert.match(body,/Missing components are excluded/);
+console.log("v308 readiness calculation regression tests passed");

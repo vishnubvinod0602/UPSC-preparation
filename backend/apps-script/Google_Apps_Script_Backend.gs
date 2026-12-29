@@ -2025,13 +2025,13 @@ function getTelegramChecklist_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const date=String(args[0]||"");if(!isRealIsoDate_(date))throw new Error("Invalid checklist date.");
   const sh=telegramChecklistSheet_(),last=sh.getLastRow(),done=new Set();
-  if(last>1){const rows=sh.getRange(2,1,last-1,5).getValues();rows.forEach(r=>{if(String(r[0])===String(user.id)&&String(r[1])===date&&r[3]===true)done.add(String(r[2]));});}
+  if(last>1){const rows=sh.getRange(2,1,last-1,5).getValues();rows.forEach(r=>{if(String(r[0]).trim()===String(user.id)&&telegramPlanDate_(r[1],"Asia/Kolkata")===date&&(r[3]===true||String(r[3]).toUpperCase()==="TRUE"))done.add(String(r[2]).trim());});}
   return {ok:true,date,completed:Array.from(done)};
 }
 function getTelegramChecklistHistory_(user,args) {
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const from=String(args[0]||"0000-01-01"),to=String(args[1]||"9999-12-31");if(!isRealIsoDate_(from)||!isRealIsoDate_(to)||from>to)throw new Error("Invalid checklist history date range.");const sh=telegramChecklistSheet_(),last=sh.getLastRow(),days={};
-  if(last>1)sh.getRange(2,1,last-1,5).getValues().forEach(r=>{const d=String(r[1]||"");if(String(r[0])===String(user.id)&&d>=from&&d<=to&&r[3]===true){if(!days[d])days[d]=new Set();days[d].add(String(r[2]));}});
+  if(last>1)sh.getRange(2,1,last-1,5).getValues().forEach(r=>{const d=telegramPlanDate_(r[1],"Asia/Kolkata");if(String(r[0]).trim()===String(user.id)&&d>=from&&d<=to&&(r[3]===true||String(r[3]).toUpperCase()==="TRUE")){if(!days[d])days[d]=new Set();days[d].add(String(r[2]));}});
   return {ok:true,days:Object.keys(days).sort().map(date=>({date,completedCount:days[date].size}))};
 }
 function setTelegramChecklist_(user,args) {
@@ -2045,7 +2045,7 @@ function setTelegramChecklist_(user,args) {
   try{
     const sh=telegramChecklistSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,5).getValues():[];
     const matches=[];
-    rows.forEach((r,i)=>{if(String(r[0]).trim()===String(user.id)&&String(r[1]).trim()===date&&String(r[2]).trim()===taskId)matches.push(i+2);});
+    rows.forEach((r,i)=>{if(String(r[0]).trim()===String(user.id)&&telegramPlanDate_(r[1],"Asia/Kolkata")===date&&String(r[2]).trim()===taskId)matches.push(i+2);});
     const now=new Date();
     // Idempotent upsert: update all legacy duplicates, but do not delete rows in the
     // student's progress ledger during a save. A separate archived cleanup can consolidate them.
@@ -2060,7 +2060,7 @@ function setTelegramChecklist_(user,args) {
     for(let attempt=0;attempt<3;attempt++){
       const endRow=sh.getLastRow();
       const fresh=endRow>1?sh.getRange(2,1,endRow-1,5).getValues():[];
-      verifiedRows=fresh.filter(r=>String(r[0]).trim()===String(user.id)&&String(r[1]).trim()===date&&String(r[2]).trim()===taskId);
+      verifiedRows=fresh.filter(r=>String(r[0]).trim()===String(user.id)&&telegramPlanDate_(r[1],"Asia/Kolkata")===date&&String(r[2]).trim()===taskId);
       if(verifiedRows.length&&verifiedRows.every(r=>(r[3]===true||String(r[3]).toUpperCase()==="TRUE")===desired))break;
       Utilities.sleep(150*(attempt+1));
       SpreadsheetApp.flush();
@@ -2069,7 +2069,7 @@ function setTelegramChecklist_(user,args) {
     if(!verified)throw new Error("Checklist save could not be verified after read-back. Your existing checklist rows were preserved; refresh and retry.");
     const completedSet=new Set();
     const finalRows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,5).getValues():[];
-    finalRows.forEach(r=>{if(String(r[0]).trim()===String(user.id)&&String(r[1]).trim()===date&&(r[3]===true||String(r[3]).toUpperCase()==="TRUE"))completedSet.add(String(r[2]).trim());});
+    finalRows.forEach(r=>{if(String(r[0]).trim()===String(user.id)&&telegramPlanDate_(r[1],"Asia/Kolkata")===date&&(r[3]===true||String(r[3]).toUpperCase()==="TRUE"))completedSet.add(String(r[2]).trim());});
     return {ok:true,date,taskId,checked:desired,completed:Array.from(completedSet),updatedRows:matches.length||1,verified:true};
   }finally{lock.releaseLock();}
 }
