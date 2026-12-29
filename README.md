@@ -23,7 +23,7 @@ Production-oriented UPSC preparation platform with a student dashboard, admin co
 ├── netlify.toml             # Netlify build, routing, headers and schedules
 ├── package.json             # Build/test commands and pinned direct dependencies
 ├── ENV.example              # Canonical deployment environment template
-└── .env.example             # Identical local-development copy of ENV.example
+└── .env.example             # Optional local copy; ENV.example is canonical
 ```
 
 ## Local validation

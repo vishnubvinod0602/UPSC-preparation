@@ -48,8 +48,10 @@ const api = await readFile(join(root, "netlify/functions/api.mjs"), "utf8");
 const html = await readFile(join(root, "public/index.html"), "utf8");
 const toml = await readFile(join(root, "netlify.toml"), "utf8");
 const envExample = await readFile(join(root, "ENV.example"), "utf8");
-const localEnvExample = await readFile(join(root, ".env.example"), "utf8");
-if (localEnvExample !== envExample) failures.push(".env.example and ENV.example must remain identical to prevent deployment-template drift.");
+let localEnvExample = null;
+try { localEnvExample = await readFile(join(root, ".env.example"), "utf8"); }
+catch (error) { if (error?.code !== "ENOENT") throw error; }
+if (localEnvExample !== null && localEnvExample !== envExample) failures.push("When present, .env.example and canonical ENV.example must be identical.");
 if (!envExample.includes("GEMINI_API_KEYS=") || !envExample.includes("GEMINI_API_ACCOUNT_LABELS")) failures.push("ENV.example must document additional Gemini backup keys and optional account labels.");
 const gs = await readFile(join(root, "backend/apps-script/Google_Apps_Script_Backend.gs"), "utf8");
 const appsScriptManifest = await readFile(join(root, "backend/apps-script/appsscript.json"), "utf8");
