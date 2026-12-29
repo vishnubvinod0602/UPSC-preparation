@@ -850,8 +850,12 @@ async function handler(event) {
           return { slot: account.keySlot, label: account.accountLabel, ok: false, status: 0, reason: timedOut ? "timeout" : "network_error", detail: timedOut ? "Gemini did not respond within 9 seconds." : String(error?.message || error).slice(0, 220), latencyMs: Date.now() - started };
         }
       }));
+      // The diagnostic operation itself succeeded even when every credential is
+      // invalid, over quota, or unreachable. Keep transport/action success separate
+      // from the per-account health result so the browser can display every failure.
       return json(200, {
-        ok: accounts.length > 0 && results.some(item => item.ok),
+        ok: true,
+        diagnosticPassed: accounts.length > 0 && results.some(item => item.ok),
         model,
         configuredAccounts: accounts.length,
         healthyAccounts: results.filter(item => item.ok).length,
