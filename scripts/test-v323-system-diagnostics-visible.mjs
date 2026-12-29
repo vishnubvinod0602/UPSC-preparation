@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+assert.match(html, /onclick="adminGoTo\('systemDiagnosticsPanel'\)"/, 'Admin dashboard must expose a dedicated System diagnostics tile');
+assert.match(html, /data-admin-view="system"/, 'System diagnostics must have its own visible admin view');
+assert.match(html, /systemDiagnosticsPanel/, 'System diagnostics panel must be present in the dedicated view');
+assert.match(html, /systemDiagnosticsPanel:'system'/, 'System diagnostics tile must route to its dedicated view');
+assert.match(html, /'diagnostics','system','communications'/, 'Admin view allowlist must include the system diagnostics view');
+const systemView = html.slice(html.indexOf('data-admin-view="system"'), html.indexOf('data-admin-view="communications"'));
+assert.match(systemView, /runSystemDiagnostics\(\)/, 'Run all diagnostics control must be inside the system view');
+console.log('v323 dedicated System Diagnostics navigation and visibility test passed.');
