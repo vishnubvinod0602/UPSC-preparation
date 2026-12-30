@@ -6,7 +6,7 @@ const html=await readFile(new URL('public/index.html',root),'utf8');
 const routeStart=api.indexOf('if (action === "getDailyConceptMcqBatch")');
 const routeEnd=api.indexOf('if (action === "getDailyPlannerGsBatch")',routeStart);
 const route=api.slice(routeStart,routeEnd);
-assert.match(route,/caCount=hasPlan\?\(hasPlannerGs\?0:5\):15/);
+assert.match(route,/caCount=hasPlan\?5:15/);
 assert.match(route,/caCount>0\?await appsScript\("readDailyCurrentAffairsBatch"/);
 assert.match(route,/if\(hasPlannerGs\)/);
 assert.match(html,/daily-ca-question-card/,'Current Affairs questions use isolated card layout');

@@ -1018,14 +1018,15 @@ async function handler(event) {
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("A valid India date is required for daily MCQs.");
       const plannerResult=await appsScript("getTelegramDailyPlan",[date],user),plan=plannerResult?.item||null,day=Number(plan?.day);
       const hasPlan=!!(plan&&Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||date)===date&&String(plan.subject||"").trim()&&String(plan.focus||"").trim());
-      // Daily Concept MCQ never retrieves or checks the Gemini CSAT bank.
-      // Student delivery did not trigger generation; it only reads published banks.
-      // CSAT-only planner rows simply have no planner-GS set; CSAT practice
-      // remains exclusively in the dedicated CSAT workspace.
-      const hasPlannerGs=hasPlan&&csatBankMode(plan)!=="full",caCount=hasPlan?(hasPlannerGs?0:5):15;
+      // Daily Concept MCQ combines the planner-subject GS bank with the imported
+      // Current Affairs bank. On GS planner days the daily paper is exactly
+      // 10 GS + 5 Current Affairs. CSAT-only planner days retain 5 CA questions;
+      // dates without a planner entry retain the 15-question CA-only fallback.
+      // The dedicated CSAT workspace remains completely independent.
+      const hasPlannerGs=hasPlan&&csatBankMode(plan)!=="full",caCount=hasPlan?5:15;
       const requestId=String(request.requestId||"");
-      // On a GS planner day, Daily Concept MCQ is Gemini planner-GS only.
-      // Do not claim, retrieve, or require imported Current Affairs for that day.
+      // Student delivery did not trigger generation; it only reads already-published banks.
+      // The GS and CA claims are independently idempotent in their own claim sheets.
       const ca=caCount>0?await appsScript("readDailyCurrentAffairsBatch",[{date,count:caCount,requestId}],user):{ok:true,ready:true,questions:[],count:0,bankId:"",message:"Current Affairs is separate from planner-day Gemini MCQs."};
       if(!ca||ca.ok!==true)throw new Error("Could not check the imported Current Affairs question bank.");
       let gs=null;

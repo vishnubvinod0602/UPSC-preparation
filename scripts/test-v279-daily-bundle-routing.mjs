@@ -10,7 +10,7 @@ const routeEnd=api.indexOf('if (action === "getDailyPlannerGsBatch")',routeStart
 assert.ok(routeStart>=0&&routeEnd>routeStart,'combined daily MCQ endpoint exists');
 const route=api.slice(routeStart,routeEnd);
 assert.match(route,/readDailyCurrentAffairsBatch/,'CA JSON bank supplies daily CA questions');
-assert.match(route,/caCount=hasPlan\?\(hasPlannerGs\?0:5\):15/,'GS planner days use Gemini planner questions without an imported CA allocation');
+assert.match(route,/caCount=hasPlan\?5:15/,'GS planner days combine 10 GS with 5 imported CA questions');
 assert.doesNotMatch(route,/readDailyCsatBatch|getDailyCsatConceptBatch/,'Daily Concept MCQ must not retrieve or inspect the CSAT bank');
 assert.match(route,/hasPlannerGs=hasPlan&&csatBankMode\(plan\)!==\"full\"/,'planner GS delivery excludes CSAT-only planner entries without calling the CSAT bank');
 assert.match(route,/if\(hasPlannerGs\)/,'planner GS is only delivered when the selected planner entry has a GS subject');
