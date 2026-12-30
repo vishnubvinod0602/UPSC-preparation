@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const root = new URL("../", import.meta.url);
+const html = await readFile(new URL("public/index.html", root), "utf8");
+const api = await readFile(new URL("netlify/functions/api.mjs", root), "utf8");
+const sw = await readFile(new URL("public/sw.js", root), "utf8");
+const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
+
+assert.equal(pkg.version, "1.0.366");
+assert.match(api, /releaseVersion: "1\.0\.366"/);
+assert.match(sw, /upsc-studio-shell-v366/);
+assert.match(html, /DIAGNOSTIC_FRAMEWORK_VERSION='2\.0\.0'/);
+assert.match(html, /DIAGNOSTIC_RELEASE='1\.0\.366'/);
+assert.match(html, /Diagnostic timed out after \$\{timeoutMs\} ms/);
+assert.match(html, /return \{id:slug\(.*severity,layer,impact:/s);
+assert.match(html, /healthScore/);
+assert.match(html, /criticalFailures/);
+assert.match(html, /coverage,recommendations,results/);
+assert.match(html, /One-to-one feature panel coverage/);
+assert.match(html, /Resources module link integrity/);
+assert.match(html, /Analytics module structure/);
+assert.match(html, /Weekly report UI and history controls/);
+assert.match(html, /Help and support content integrity/);
+assert.match(html, /Expected release 1\.0\.366/);
+assert.match(html, /Suggested remediation:/);
+assert.match(html, /Framework \$\{DIAGNOSTIC_FRAMEWORK_VERSION\}/);
+assert.match(html, /Health score \$\{Number\(counts\.healthScore\)/);
+console.log("v365 high-level diagnostics: metadata, timeout protection, module coverage, health scoring, remediation, report schema, release and cache alignment passed.");

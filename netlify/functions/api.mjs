@@ -692,7 +692,7 @@ async function handler(event) {
       return json(200, {
         ok: missingVariables.length === 0 && upstream.reachable,
         service: "UPSC Prelims Studio API",
-        releaseVersion: "1.0.339",
+        releaseVersion: "1.0.366",
         appsScriptConfigured: true,
         appsScriptReachable: upstream.reachable,
         appsScriptAuthenticated: upstream.authenticated,

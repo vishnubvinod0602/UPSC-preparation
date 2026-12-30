@@ -12,7 +12,7 @@ assert.match(ui, /getWeeklyTimerSummary',\{weekStart,weekEnd\}/);
 assert.match(ui, /getTelegramChecklistHistory',recentFrom,now/);
 assert.match(ui, /storageDiagnostics/);
 assert.match(ui, /googleCalendarDiagnostics/);
-assert.match(ui, /schemaVersion:2/);
+assert.match(ui, /schemaVersion:3/);
 assert.match(ui, /healthy.*warning.*failed/s);
 
 assert.match(api, /action === "diagnoseGeminiAccounts"/);
