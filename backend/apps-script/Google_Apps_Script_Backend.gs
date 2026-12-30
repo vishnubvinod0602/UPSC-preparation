@@ -2470,7 +2470,22 @@ function importManualGeminiGsBank_(user,args){
   });
   Object.keys(categories).forEach(k=>{if(categories[k]!==8)throw new Error("Daily GS bank must contain exactly 8 questions for "+k+".");});
   const key=geminiMcqPoolKey_(ctx),pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),existing=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key&&geminiMcqRowIsCurrentRevision_(r,ctx)):[];
-  if(existing.length)throw new Error("A daily GS bank already exists for this exact planner date and revision. Existing questions were not overwritten.");
+  if(existing.length){
+    // Idempotent recovery: an earlier import may have saved all 40 rows but
+    // failed while activating the registry. Resume activation only when the
+    // stored bank is complete and every question matches this exact upload.
+    const ordered=existing.slice().sort((a,b)=>Number(a[1])-Number(b[1]));
+    const sameCompleteBank=geminiMcqRowsAreComplete_(ordered)&&ordered.every((row,index)=>{
+      try{
+        const stored=JSON.parse(String(row[2]||"{}")),incoming=questions[index];
+        const fields=["stem","options","correctIndex","concept","conceptTag","syllabusArea","difficulty","upscCategory","explanation","distractorMisconceptions"];
+        return Number(row[1])===index&&fields.every(field=>JSON.stringify(stored[field])===JSON.stringify(incoming[field]));
+      }catch(_){return false;}
+    });
+    if(!sameCompleteBank)throw new Error("A daily GS bank already exists for this exact planner date and revision, but it does not exactly match this upload or is incomplete. Existing questions and claims were preserved; ask an administrator to inspect the bank before retrying.");
+    const resumedActivation=activateGeminiMcqPool_([ctx]);
+    return {ok:true,created:false,resumed:true,activated:true,count:40,date:ctx.date,day:Number(ctx.day),title,sourceFile,bankId:resumedActivation.active.bankId,categoryCounts:categories,mode:"manual-excel",message:"The previously saved matching bank was safely activated; no duplicate questions were written."};
+  }
   const result=saveGeminiMcqPool_(user,[ctx,questions,0]);
   if(!result.created||Number(result.count)!==40)throw new Error("Daily GS bank could not be saved completely. The bank was not activated.");
   const activation=activateGeminiMcqPool_([ctx]);
