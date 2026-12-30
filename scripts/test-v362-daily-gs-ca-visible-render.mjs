@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('public/index.html','utf8');
+const api=fs.readFileSync('netlify/functions/api.mjs','utf8');
+assert.match(api,/const hasPlannerGs=hasPlan&&csatBankMode\(plan\)!=="full",caCount=hasPlan\?5:15/);
+assert.match(api,/count:caCount,requestId/);
+assert.match(html,/Questions 1–10 are from the GS question bank and Questions 11–15 are from the published Current Affairs bank/);
+assert.match(html,/Question \$\{i\+11\} of 15 · Current Affairs/);
+assert.match(html,/result\.currentAffairs\.questions\.length===5/);
+assert.match(html,/Current Affairs bank unavailable:/);
+console.log('v362 daily GS+CA visible-render contract passed: 10 GS + 5 CA, visible numbering 11–15, explicit unavailable state.');

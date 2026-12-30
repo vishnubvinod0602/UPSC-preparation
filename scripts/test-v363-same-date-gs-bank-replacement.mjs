@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const source=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const start=source.indexOf('function importManualGeminiGsBank_');
+const end=source.indexOf('\nfunction geminiExpectedBatchMix_',start);
+assert(start>=0&&end>start,'manual GS import function exists');
+const fn=source.slice(start,end);
+assert.match(fn,/geminiMcqRowIsCurrentRevision_\(x\.row,ctx\)/,'replacement is scoped to the exact date/revision');
+assert.match(fn,/matching\.map\(x=>x\.sheetRow\)\.sort\(\(a,b\)=>b-a\)/,'existing same-date rows are replaced safely');
+assert.match(fn,/claimRecordsPreserved:true/,'claim rows are not deleted');
+assert.match(fn,/previous questions were restored/,'failed writes restore previous rows');
+assert.match(fn,/geminiMcqValidateBank_\(questions\)/,'new bank is fully validated before replacement');
+assert.doesNotMatch(fn,/Existing questions were not overwritten/,'old reject-on-existing behaviour removed');
+console.log('v363 same-date GS bank replacement checks passed');

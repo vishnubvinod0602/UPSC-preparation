@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+const api=await readFile(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');
+const gas=await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+assert.match(api,/caCount=hasPlan\?5:15/);
+assert.match(api,/readDailyCurrentAffairsBatch/);
+assert.match(html,/Question \$\{i\+11\} of 15 · Current Affairs/);
+assert.match(html,/Daily set/); assert.match(html,/15 total/);
+const importer=gas.slice(gas.indexOf('function importManualGeminiGsBank_'),gas.indexOf('function geminiExpectedBatchMix_'));
+assert.match(importer,/Same planner date\/revision is a deliberate replacement/);
+assert.match(importer,/const backup=matching\.map\(x=>x\.row\)/);
+assert.match(importer,/Replacement bank read-back verification failed/);
+assert.match(importer,/previous questions were restored/);
+assert.match(importer,/activateGeminiMcqPool_\(\[ctx\]\)/);
+console.log('v364 GS/CA composition, rendering, same-date replacement, rollback and activation contracts passed.');

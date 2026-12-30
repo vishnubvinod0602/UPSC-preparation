@@ -1,0 +1,3 @@
+# v363 — Same-date Daily GS bank replacement
+
+A newly imported, fully validated 40-question JSON/Excel bank now replaces the existing GS questions when its planner date and revision date resolve to the same PoolKey. Replacement is limited to that exact bank key; other dates and banks remain untouched. The stable PoolKey and registry mapping are retained. Writes are verified and the previous rows are restored if the replacement write fails. Existing claim records are preserved; administrators should be aware that a retry for an already-claimed set may resolve against the newly published question indexes.

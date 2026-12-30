@@ -2488,12 +2488,34 @@ function importManualGeminiGsBank_(user,args){
   const ctx=args&&args[0]||{},questions=args&&args[1],title=String(args&&args[2]||"Daily GS Practice").trim(),sourceFile=String(args&&args[3]||"Excel import").slice(0,180);
   if(!isRealIsoDate_(String(ctx.date||""))||!isRealIsoDate_(String(ctx.revisionDate||""))||!Number.isInteger(Number(ctx.day))||Number(ctx.day)<1||Number(ctx.day)>108||!String(ctx.subject||"").trim()||!String(ctx.focus||"").trim())throw new Error("Manual GS import requires a valid planner date, revision date, day, subject and focus.");
   const validation=geminiMcqValidateBank_(questions);
-  const key=geminiMcqPoolKey_(ctx),pool=geminiMcqPoolSheet_(),last=pool.getLastRow(),existing=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key&&geminiMcqRowIsCurrentRevision_(r,ctx)):[];
-  if(existing.length)throw new Error("A daily GS bank already exists for this exact planner date and revision. Existing questions were not overwritten.");
-  const result=saveGeminiMcqPool_(user,[ctx,questions,0]);
-  if(!result.created||Number(result.count)!==40)throw new Error("Daily GS bank could not be saved completely. The bank was not activated.");
+  const key=geminiMcqPoolKey_(ctx),pool=geminiMcqPoolSheet_();
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  let replaced=0;
+  try{
+    const last=pool.getLastRow(),all=last>1?pool.getRange(2,1,last-1,4).getValues():[];
+    const matching=all.map((row,i)=>({row,sheetRow:i+2})).filter(x=>String(x.row[0])===key&&geminiMcqRowIsCurrentRevision_(x.row,ctx));
+    // Same planner date/revision is a deliberate replacement: the latest validated
+    // JSON is authoritative. Keep the stable PoolKey so registry routing remains intact.
+    const seen=new Set();
+    all.forEach(row=>{if(String(row[0])===key)return;try{const q=JSON.parse(String(row[2]||"{}")),fp=geminiMcqQuestionFingerprint_(q);if(fp)seen.add(fp);}catch(_){}});
+    questions.forEach((q,i)=>{const fp=geminiMcqQuestionFingerprint_(q);if(seen.has(fp))throw new Error("Duplicate daily MCQ rejected: question "+(i+1)+" repeats a question in another saved bank.");seen.add(fp);});
+    const backup=matching.map(x=>x.row);
+    matching.map(x=>x.sheetRow).sort((a,b)=>b-a).forEach(row=>pool.deleteRow(row));
+    const rows=questions.map((q,i)=>[key,i,JSON.stringify(q),new Date()]);
+    const start=pool.getLastRow()+1;
+    try{
+      pool.getRange(start,1,rows.length,4).setValues(rows);SpreadsheetApp.flush();
+      const check=pool.getRange(start,1,rows.length,4).getValues();
+      if(check.length!==40||check.some((r,i)=>String(r[0])!==key||Number(r[1])!==i||!String(r[2]||"")))throw new Error("Replacement bank read-back verification failed.");
+    }catch(writeError){
+      const end=pool.getLastRow();if(end>=start)pool.getRange(start,1,end-start+1,4).clearContent();
+      if(backup.length){const restoreAt=pool.getLastRow()+1;pool.getRange(restoreAt,1,backup.length,4).setValues(backup);}
+      SpreadsheetApp.flush();throw new Error("Daily GS replacement failed; the previous questions were restored. "+String(writeError.message||writeError));
+    }
+    replaced=backup.length;
+  }finally{lock.releaseLock();}
   const activation=activateGeminiMcqPool_([ctx]);
-  return {ok:true,created:true,activated:true,count:40,date:ctx.date,day:Number(ctx.day),title,sourceFile,bankId:activation.active.bankId,categoryCounts:validation.categoryCounts,difficultyCounts:validation.difficultyCounts,mode:"manual-excel"};
+  return {ok:true,created:replaced===0,replaced:replaced>0,replacedRows:replaced,activated:true,count:40,date:ctx.date,revisionDate:ctx.revisionDate,day:Number(ctx.day),title,sourceFile,bankId:activation.active.bankId,categoryCounts:validation.categoryCounts,difficultyCounts:validation.difficultyCounts,mode:"manual-excel",claimRecordsPreserved:true};
 }
 
 function geminiExpectedBatchMix_(existingCount){

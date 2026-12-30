@@ -5,7 +5,10 @@ const api=fs.readFileSync(new URL('../netlify/functions/api.mjs',import.meta.url
 const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
 // Manual Excel publishing must use the exact same durable GS pool and activation path as generated banks.
 const importer=gas.slice(gas.indexOf('function importManualGeminiGsBank_'),gas.indexOf('function geminiExpectedBatchMix_'));
-assert.match(importer,/saveGeminiMcqPool_\(user,\[ctx,questions,0\]\)/);
+assert.match(importer,/const backup=matching\.map\(x=>x\.row\)/);
+assert.match(importer,/Same planner date\/revision is a deliberate replacement/);
+assert.match(importer,/Replacement bank read-back verification failed/);
+assert.match(importer,/previous questions were restored/);
 assert.match(importer,/activateGeminiMcqPool_\(\[ctx\]\)/);
 assert.match(importer,/geminiMcqPoolSheet_\(\)/);
 assert.match(importer,/geminiMcqRowIsCurrentRevision_/);

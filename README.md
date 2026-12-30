@@ -222,3 +222,9 @@ Student retrieval continued to fail at the final five-category distribution asse
 The change is in the Apps Script backend. Deploy the v358 backend source as a new Apps Script Web App version and ensure the website is configured to call that exact deployment. The prior v357 source may still emit the same generic error because its check did not normalize category strings. Live student retrieval has not been verified from this environment.
 
 Do not delete the bank, registry or claims sheets. The enhanced error will include only aggregate category counts if the problem persists.
+
+## v364 regression reconciliation
+- Updated the historical v284 daily-question contract test to require the current 10 GS + 5 Current Affairs planner-day composition and visible CA numbering 11–15.
+- Updated v349/v351/v352 manual-import preservation tests to validate the v363 same-date replacement implementation, backup/rollback, read-back verification, shared GS pool and Error Lab isolation.
+- Added `scripts/test-v364-regression-contracts.mjs` for combined daily composition, rendering, replacement, rollback and activation contracts.
+- No spreadsheet reset, encryption salt change, or deletion of existing claim records is part of this release.

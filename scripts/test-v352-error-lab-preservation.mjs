@@ -4,9 +4,10 @@ const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8
 const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
 const importer=gas.slice(gas.indexOf('function importManualGeminiGsBank_'),gas.indexOf('function geminiExpectedBatchMix_'));
 // Manual GS import may only write the GS pool/registry; it must never clear Error Lab records.
-assert.match(importer,/saveGeminiMcqPool_/);
+assert.match(importer,/geminiMcqPoolSheet_\(\)/);
+assert.match(importer,/const backup=matching\.map\(x=>x\.row\)/);
 assert.match(importer,/activateGeminiMcqPool_/);
-assert.doesNotMatch(importer,/deleteRecord|deleteRows|clearContent|deleteSheet|recordType\s*[:=]\s*["']error/i);
+assert.doesNotMatch(importer,/deleteRecord|deleteRows|deleteSheet|recordType\s*[:=]\s*["']error/i);
 // Preserve the student's private Error Lab save, read, edit and retry flows.
 assert.match(html,/recordType:'error'/);
 assert.match(html,/function openErrorRecordForm\(id,mode='edit'\)/);
