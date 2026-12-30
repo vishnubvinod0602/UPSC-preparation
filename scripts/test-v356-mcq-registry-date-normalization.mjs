@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+const source = fs.readFileSync(path.join("backend","apps-script","Google_Apps_Script_Backend.gs"),"utf8");
+assert.match(source,/function geminiMcqRegistryDateKey_\(/);
+assert.match(source,/geminiMcqRegistryDateKey_\(r\[2\]\)===date/);
+assert.match(source,/geminiMcqRegistryDateKey_\(r\[2\]\)===date&&Number\(r\[3\]\)===day/);
+assert.match(source,/const verify=sh\.getDataRange\(\)\.getValues\(\)\.slice\(1\)\.filter/);
+assert.match(source,/MCQ registry upsert verification failed/);
+console.log("v356 MCQ registry date normalization regression: passed");

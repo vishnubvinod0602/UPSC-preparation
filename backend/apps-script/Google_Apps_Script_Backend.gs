@@ -2506,15 +2506,28 @@ function geminiMcqRegistrySheet_(){
   if(!sh){sh=ss.insertSheet(GEMINI_MCQ_REGISTRY_SHEET_);sh.appendRow(["BankId","PoolKey","PlanDate","Day","RevisionDate","Subject","Focus","Status","ActivatedAt"]);sh.setFrozenRows(1);}
   return sh;
 }
+function geminiMcqRegistryDateKey_(value){
+  if(value instanceof Date&&!isNaN(value.getTime())){
+    let timezone="Asia/Kolkata";
+    try{const ss=getDatabase();if(ss&&typeof ss.getSpreadsheetTimeZone==="function")timezone=ss.getSpreadsheetTimeZone()||timezone;}catch(_){}
+    try{return Utilities.formatDate(value,timezone,"yyyy-MM-dd");}catch(_){return Utilities.formatDate(value,"Asia/Kolkata","yyyy-MM-dd");}
+  }
+  const text=String(value==null?"":value).trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(text))return text;
+  // Accept a date-time string returned by Sheets integrations, but never
+  // reinterpret arbitrary locale-formatted text as a planner date.
+  const iso=text.match(/^(\d{4}-\d{2}-\d{2})T/);
+  return iso?iso[1]:"";
+}
 function geminiMcqUpsertRegistry_(ctx,key,legacy){
   const c=ctx||{},date=String(c.date||""),day=Number(c.day);
   if(!isRealIsoDate_(date)||!Number.isInteger(day)||day<0||day>108||!isRealIsoDate_(String(c.revisionDate||date)))throw new Error("A valid daily revision date and day are required to map a published MCQ bank.");
   const sh=geminiMcqRegistrySheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,9).getValues():[],now=new Date();
   // A bank can be active for only one planner date/day. Archive previous
   // revisions for that same slot without deleting their questions or claims.
-  rows.forEach((r,i)=>{if(String(r[2])===date&&Number(r[3])===day&&String(r[1])!==key&&String(r[7]).toUpperCase()==="ACTIVE")sh.getRange(i+2,8).setValue("ARCHIVED");});
+  rows.forEach((r,i)=>{if(geminiMcqRegistryDateKey_(r[2])===date&&Number(r[3])===day&&String(r[1])!==key&&String(r[7]).toUpperCase()==="ACTIVE")sh.getRange(i+2,8).setValue("ARCHIVED");});
   const matching = [];
-  rows.forEach((r,i)=>{ if(String(r[1])===key&&String(r[2])===date&&Number(r[3])===day) matching.push(i+2); });
+  rows.forEach((r,i)=>{ if(String(r[1])===key&&geminiMcqRegistryDateKey_(r[2])===date&&Number(r[3])===day) matching.push(i+2); });
   const record=["mcq_"+key,key,date,day,String(c.revisionDate||""),String(c.subject||""),String(c.focus||""),"ACTIVE",now];
   if(matching.length){
     const keep=matching[matching.length-1];
@@ -2522,7 +2535,7 @@ function geminiMcqUpsertRegistry_(ctx,key,legacy){
     matching.slice(0,-1).sort((a,b)=>b-a).forEach(r=>sh.deleteRow(r));
   } else sh.appendRow(record);
   SpreadsheetApp.flush();
-  const verify=sh.getDataRange().getValues().slice(1).filter(r=>String(r[1])===key&&String(r[2])===date&&Number(r[3])===day&&String(r[7]).toUpperCase()==="ACTIVE");
+  const verify=sh.getDataRange().getValues().slice(1).filter(r=>String(r[1])===key&&geminiMcqRegistryDateKey_(r[2])===date&&Number(r[3])===day&&String(r[7]).toUpperCase()==="ACTIVE");
   if(verify.length!==1)throw new Error("MCQ registry upsert verification failed; no bank data or claims were deleted.");
   return {bankId:record[0],poolKey:key,planDate:date,day,status:"ACTIVE",registryRows:1,deduplicatedRows:Math.max(0,matching.length-1),legacyRecovered:legacy===true};
 }
@@ -2531,7 +2544,7 @@ function geminiMcqActivePoolKeyForContext_(ctx){
   if(!isRealIsoDate_(date)||!Number.isInteger(day)||day<0||day>108)return "";
   const sh=geminiMcqRegistrySheet_(),last=sh.getLastRow();if(last<2)return "";
   const rows=sh.getRange(2,1,last-1,9).getValues();
-  const matches=rows.filter(r=>String(r[2])===date&&Number(r[3])===day&&String(r[7]).toUpperCase()==="ACTIVE");
+  const matches=rows.filter(r=>geminiMcqRegistryDateKey_(r[2])===date&&Number(r[3])===day&&String(r[7]).toUpperCase()==="ACTIVE");
   if(matches.length!==1)return "";
   return String(matches[0][1]||"");
 }
