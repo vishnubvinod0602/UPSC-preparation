@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const api=fs.readFileSync('netlify/functions/api.mjs','utf8');
+const gas=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const html=fs.readFileSync('public/index.html','utf8');
+const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+assert.equal(pkg.version,'1.0.335');
+assert.match(gas,/function passkeyListCacheKey_\(userId\)/);
+assert.match(gas,/CacheService\.getScriptCache\(\)/);
+assert.match(gas,/cache\.put\(cacheKey, JSON\.stringify\(result\), 20\)/);
+assert.match(gas,/invalidatePasskeyListCache_\(user\.id\)/);
+assert.match(api,/upstreamTimeout \? 503 : 400/);
+assert.match(api,/"Retry-After": "5"/);
+assert.match(html,/passkeyDeviceListPromise/);
+assert.match(html,/passkeyDeviceListLoadedAt/);
+assert.match(html,/loadPasskeyDevices\(\{force:true\}\)/);
+console.log('v333 passkey list resilience tests passed.');

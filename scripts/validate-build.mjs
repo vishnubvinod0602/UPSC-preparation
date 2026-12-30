@@ -85,13 +85,16 @@ if (!html.includes("function gas(")) failures.push("Frontend API request helper 
 if (!html.includes("function toggleProfileMenu()") || !html.includes("initProfileMenuAccessibility") || !html.includes("event.key==='ArrowDown'") || !html.includes("ref-profile-menu[hidden]")) failures.push("Profile dropdown arrow and keyboard navigation implementation is missing.");
 const geminiModule = await readFile(join(root, "netlify/functions/_gemini-mcq.mjs"), "utf8");
 const csatScheduler = await readFile(join(root, "netlify/functions/gemini-daily-csat-scheduler.mjs"), "utf8");
-if (!csatScheduler.includes("generateDailyCsatSet(apiKey,csatModel") || !csatScheduler.includes("getGeminiApiKeyEntries()") || csatScheduler.includes("GEMINI_CSAT_API_KEY")) failures.push("GS and CSAT generation must use the shared primary/backup Gemini key rotation; no separate CSAT key is allowed.");
+if (!csatScheduler.includes("Automatic CSAT generation is disabled") || !csatScheduler.includes("admin-json-import")) failures.push("Automatic CSAT generation must be disabled in favour of administrator JSON publishing.");
+const geminiKeyPoolSource = await readFile(join(root, "netlify/functions/_gemini-api-keys.mjs"), "utf8");
+if (!geminiKeyPoolSource.includes("env.GEMINI_CSAT_API_KEY")) failures.push("Legacy CSAT API credential must be included as an additional GS fallback account.");
+if (!html.includes("adminDailyCsatJsonImport") || !html.includes("publishAdminDailyCsatJson") || !api.includes("importManualGeminiCsatBank")) failures.push("Admin manual daily CSAT JSON publisher is missing.");
 if (api.includes("GEMINI_CSAT_API_KEY")) failures.push("API health checks must not require a separate CSAT Gemini API key.");
 if (!api.includes('action === "getDailyConceptMcqBatch"') || !api.includes('appsScript("readDailyMcqBatch"')) failures.push("Authenticated spreadsheet-only daily MCQ retrieval API action is missing.");
 if (!geminiModule.includes("responseSchema") || !geminiModule.includes("distractorMisconceptions")) failures.push("Gemini MCQ structured concept-diagnostic output schema is missing.");
 if (!html.includes("generateDailyConceptMcqs()") || !html.includes("loadMoreDailyMcqBatch()") || !html.includes("submitDailyMcqBatch()") || !html.includes("selectDailyMcqOption(") || !html.includes("recordType:'error'")) failures.push("Daily MCQ all-at-once UI or automatic private error logging is missing.");
 if (html.includes("process.env.GEMINI_API_KEY") || html.includes("generativelanguage.googleapis.com") || html.includes("AIza")) failures.push("Gemini API credentials or direct Gemini calls must not appear in frontend code.");
-if (!envExample.includes("GEMINI_API_KEY=") || !envExample.includes("GEMINI_API_KEY_BACKUP=") || envExample.includes("GEMINI_CSAT_API_KEY=")) failures.push("Shared primary and backup Gemini API keys must be documented; no separate CSAT key may be configured.");
+if (!envExample.includes("GEMINI_API_KEY=") || !envExample.includes("GEMINI_API_KEY_BACKUP=") || !envExample.includes("GEMINI_CSAT_API_KEY=")) failures.push("Primary, backup and legacy CSAT credentials must be documented for the shared GS account pool.");
 if (!envExample.includes("GEMINI_MODEL=") || !envExample.includes("GEMINI_CSAT_MODEL=")) failures.push("Separate GS and CSAT Gemini model variables must be documented.");
 if (!api.includes("geminiAccounts.length === 0") || !api.includes('"GEMINI_MODEL"')) failures.push("API health checks must accept the configured independent Gemini account pool and require the default model.");
 
@@ -130,7 +133,7 @@ for (const name of requiredEnv) {
   if (!new RegExp(`^${name}=`, "m").test(envExample)) failures.push(`Environment template is missing ${name}.`);
 }
 const envNames = [...envExample.matchAll(/^([A-Z0-9_]+)=/gm)].map(match => match[1]);
-if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && !["GEMINI_API_KEY", "GEMINI_API_KEY_BACKUP", "GEMINI_API_KEYS", "GEMINI_MODEL", "GEMINI_CSAT_MODEL"].includes(name))) failures.push("ENV.example must contain required variables and only optional shared Gemini key/model settings.");
+if (requiredEnv.some(name => !envNames.includes(name)) || envNames.some(name => !requiredEnv.includes(name) && !["GEMINI_API_KEY", "GEMINI_API_KEY_BACKUP", "GEMINI_API_KEYS", "GEMINI_CSAT_API_KEY", "GEMINI_MODEL", "GEMINI_CSAT_MODEL"].includes(name))) failures.push("ENV.example must contain required variables and only optional shared Gemini key/model settings.");
 if (envExample.includes("GEMINI_FALLBACK_MODELS")) failures.push("Fallback configuration must not appear in the public ENV.example template.");
 const mcqScheduler = await readFile(join(root, "netlify/functions/gemini-daily-mcq-scheduler.mjs"), "utf8");
 if (!mcqScheduler.includes('process.env.GEMINI_FALLBACK_MODELS') || !mcqScheduler.includes('generateDailyConceptMcqs(context')) failures.push("Fallback configuration and generation must remain server-side in the scheduled MCQ worker.");

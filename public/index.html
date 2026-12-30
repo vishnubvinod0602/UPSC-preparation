@@ -3314,6 +3314,18 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
     <div id="adminQuestionBankPublishedList" style="margin-top:12px"></div>
   </section>
   <div class="divider" style="margin:22px 0;border-top:1px solid #e5ebf1"></div>
+  <section class="admin-questionbank-import" id="adminDailyCsatJsonImport" aria-labelledby="adminDailyCsatJsonTitle">
+    <span class="admin-section-tag">DAILY CSAT · MANUAL PUBLISHING</span>
+    <h3 id="adminDailyCsatJsonTitle" style="margin:8px 0 5px">Import externally prepared daily CSAT bank</h3>
+    <p class="muted">Automatic Gemini CSAT generation is disabled. Upload a complete 40-question bank prepared outside the website. The importer validates the full passage/question distribution, answer options, explanations and duplicates before publishing to the shared Daily CSAT workspace.</p>
+    <div class="grid" style="grid-template-columns:minmax(150px,220px) minmax(0,1fr);align-items:end;gap:12px">
+      <div><label for="adminDailyCsatDate">Practice date</label><input class="form-control" type="date" id="adminDailyCsatDate"/></div>
+      <div><label for="adminDailyCsatJsonFile">CSAT bank JSON</label><input class="form-control" type="file" accept=".json,application/json" id="adminDailyCsatJsonFile"/></div>
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="btn btn-primary" type="button" id="adminDailyCsatPublish" onclick="publishAdminDailyCsatJson()">Validate &amp; publish daily CSAT</button></div>
+    <pre class="notice" id="adminDailyCsatStatus" role="status" aria-live="polite">Admin-only import. Expected fields: conceptTitle, currentAffairsConcept, passages (8 × 2 questions), questions (24 non-passage questions).</pre>
+  </section>
+  <div class="divider" style="margin:22px 0;border-top:1px solid #e5ebf1"></div>
   <section aria-labelledby="adminPyqJsonTitle" class="admin-questionbank-import" id="adminPyqJsonImport">
     <span class="admin-section-tag">AUTHENTIC PYQ REPOSITORY</span>
     <h3 id="adminPyqJsonTitle" style="margin:8px 0 5px">Add authentic PYQs from structured JSON</h3>
@@ -4213,8 +4225,9 @@ async function startPasskeyRecovery(){
   }catch(e){status.textContent=e.message||'Could not create recovery request.';}
 }
 async function checkPasskeyRecovery(){const el=document.getElementById('passkeyRecoveryStatus');if(!activeRecoveryToken){el.textContent='Create a recovery QR request first.';return;}try{const r=await gas('getPasskeyRecoveryStatus',{token:activeRecoveryToken});el.textContent=r.status==='APPROVED'?'Approved. Select “Register approved passkey” to add this device. Approval is single-use.':r.status==='PENDING'?'Awaiting administrator approval. Your current passkey remains active.':`Request status: ${r.status}. Create a new request if it has expired.`;}catch(e){el.textContent=e.message;}}
-async function loadPasskeyDevices(){const host=document.getElementById('passkeyDeviceList');try{const r=await gas('listPasskeys');host.innerHTML='';const items=r.credentials||[];if(!items.length){host.textContent='No passkeys registered.';return;}items.forEach((c,i)=>{const row=document.createElement('div');row.className='entry';const label=document.createElement('span');label.textContent=`Device ${i+1} · ${c.deviceType||'passkey'} · ${c.backedUp?'synced':'device-bound'}`;const btn=document.createElement('button');btn.className='btn btn-danger';btn.textContent='Revoke';btn.onclick=()=>revokePasskeyDevice(c.credentialId,btn);row.append(label,btn);host.appendChild(row);});}catch(e){host.textContent=e.message||'Could not load passkeys.';}}
-async function revokePasskeyDevice(id,button){if(!cryptoKey)return alert('Unlock records with another registered passkey before revoking a device.');if(!confirm('Revoke this passkey and delete its encrypted study-key wrapper? This device will no longer unlock records.'))return;button.disabled=true;try{await gas('revokePasskey',{credentialId:id});await loadPasskeyDevices();document.getElementById('passkeySetupStatus').textContent='Passkey revoked. Its encrypted key wrapper was deleted.';}catch(e){button.disabled=false;alert(e.message||'Could not revoke passkey.');}}
+let passkeyDeviceListPromise=null,passkeyDeviceListLoadedAt=0;
+async function loadPasskeyDevices({force=false}={}){const host=document.getElementById('passkeyDeviceList');if(!host)return;if(passkeyDeviceListPromise)return passkeyDeviceListPromise;if(!force&&passkeyDeviceListLoadedAt&&Date.now()-passkeyDeviceListLoadedAt<15000)return;passkeyDeviceListPromise=(async()=>{try{const r=await gas('listPasskeys');host.innerHTML='';const items=r.credentials||[];if(!items.length){host.textContent='No passkeys registered.';passkeyDeviceListLoadedAt=Date.now();return;}items.forEach((c,i)=>{const row=document.createElement('div');row.className='entry';const label=document.createElement('span');label.textContent=`Device ${i+1} · ${c.deviceType||'passkey'} · ${c.backedUp?'synced':'device-bound'}`;const btn=document.createElement('button');btn.className='btn btn-danger';btn.textContent='Revoke';btn.onclick=()=>revokePasskeyDevice(c.credentialId,btn);row.append(label,btn);host.appendChild(row);});passkeyDeviceListLoadedAt=Date.now();}catch(e){host.textContent='Passkey devices could not be refreshed right now. Your existing passkeys are not changed. Please retry shortly.';console.warn('Passkey device list unavailable:',e);throw e;}finally{passkeyDeviceListPromise=null;}})();return passkeyDeviceListPromise;}
+async function revokePasskeyDevice(id,button){if(!cryptoKey)return alert('Unlock records with another registered passkey before revoking a device.');if(!confirm('Revoke this passkey and delete its encrypted study-key wrapper? This device will no longer unlock records.'))return;button.disabled=true;try{await gas('revokePasskey',{credentialId:id});passkeyDeviceListLoadedAt=0;await loadPasskeyDevices({force:true});document.getElementById('passkeySetupStatus').textContent='Passkey revoked. Its encrypted key wrapper was deleted.';}catch(e){button.disabled=false;alert(e.message||'Could not revoke passkey.');}}
 async function loadRecoveryRequests(){const host=document.getElementById('adminRecoveryRequests');if(!window.isAdmin){host.textContent='Administrator access only.';return;}try{const r=await gas('listPasskeyRecoveryRequests');host.textContent=(r.requests||[]).length?`${r.requests.length} pending request(s). Verify the student's identity out-of-band before approving.`:'No pending recovery requests.';}catch(e){host.textContent=e.message;}}
 async function inspectPasskeyRecovery(){const token=document.getElementById('recoveryApprovalToken').value.trim(),status=document.getElementById('adminRecoveryStatus');if(!window.isAdmin){status.textContent='Administrator access only.';return;}try{const r=await gas('inspectPasskeyRecoveryRequest',{token});status.textContent=`Valid pending request for authorised student ID ${r.studentId}. Created ${new Date(r.createdAt).toLocaleString()}; expires ${new Date(r.expiresAt).toLocaleString()}. Independently verify the student before approving.`;}catch(e){status.textContent=e.message||'Could not verify request.';}}
 async function approvePasskeyRecovery(){const token=document.getElementById('recoveryApprovalToken').value.trim(),status=document.getElementById('adminRecoveryStatus');if(!window.isAdmin){status.textContent='Administrator access only.';return;}try{const r=await gas('approvePasskeyRecoveryRequest',{token});status.textContent=`Approved recovery for authorised student ${r.studentId}. The student must register a replacement passkey with access to the encrypted study-key wrapper.`;document.getElementById('recoveryApprovalToken').value='';await loadRecoveryRequests();}catch(e){status.textContent=e.message||'Approval failed.';}}
@@ -6146,6 +6159,34 @@ async function publishAdminQuestionBankJson(){
     if(status){status.textContent='Published successfully. '+data.questionCount+' questions are now available in the student Question Bank.';status.className='notice ok';}
   }catch(e){if(status){status.textContent=e.message||'Could not publish question bank.';status.className='notice warn';}}
   finally{if(button){button.disabled=!adminQuestionBankDraft;button.textContent='Publish shared question bank';}}
+}
+async function publishAdminDailyCsatJson(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  const file=document.getElementById('adminDailyCsatJsonFile')?.files?.[0],date=String(document.getElementById('adminDailyCsatDate')?.value||''),status=document.getElementById('adminDailyCsatStatus'),button=document.getElementById('adminDailyCsatPublish');
+  const say=(message,kind='notice')=>{if(status){status.textContent=message;status.className=kind;}};
+  try{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Select the practice date.');
+    if(!file)throw new Error('Choose the prepared CSAT JSON file.');
+    if(file.size>2*1024*1024)throw new Error('CSAT JSON exceeds the 2 MB limit.');
+    const challenge=JSON.parse(await file.text());
+    if(!challenge||!Array.isArray(challenge.passages)||challenge.passages.length!==8||!Array.isArray(challenge.questions)||challenge.questions.length!==40)throw new Error('A complete bank must contain 8 passages and 40 total questions (16 passage-linked + 24 other).');
+    const passageQuestions=challenge.passages.flatMap((p,i)=>{if(!Array.isArray(p.questions)||p.questions.length!==2)throw new Error('Passage '+(i+1)+' must contain exactly two questions.');return p.questions;});
+    // The flat questions array already contains all 40 questions, including the 16 passage-linked items. Passage nesting is a second representation for reading delivery, not extra questions.
+    const all=challenge.questions,stems=new Set();
+    if(all.length!==40)throw new Error('Exactly 40 questions are required.');
+    all.forEach((q,i)=>{if(!q||!String(q.stem||'').trim()||!Array.isArray(q.options)||q.options.length!==4||new Set(q.options.map(x=>String(x).trim().toLowerCase())).size!==4||!Number.isInteger(Number(q.correctIndex))||Number(q.correctIndex)<0||Number(q.correctIndex)>3||!String(q.explanation||'').trim())throw new Error('Question '+(i+1)+' has invalid options, answer or explanation.');const key=String(q.stem).toLowerCase().replace(/\s+/g,' ').trim();if(stems.has(key))throw new Error('Duplicate question stem at question '+(i+1)+'.');stems.add(key);});
+    if(all.filter(q=>q.section==='Passage Comprehension').length!==16||all.filter(q=>q.section==='Logical Reasoning').length!==8||all.filter(q=>q.section==='Quantitative Aptitude').length!==8||all.filter(q=>q.section==='Decision Making').length!==8)throw new Error('Required mix: 16 passage, 8 logical reasoning, 8 quantitative aptitude and 8 decision-making questions.');
+    if(!String(challenge.conceptTitle||'').trim()||String(challenge.currentAffairsConcept||'').trim().split(/\s+/).length<180)throw new Error('Add a concept title and a concept note of at least 180 words.');
+    if(challenge.passages.some((p,i)=>String(p.text||'').trim().split(/\s+/).length<180||String(p.text||'').trim().split(/\s+/).length>260))throw new Error('Each reading passage must contain 180–260 words.');
+    challenge.bankMode='full';challenge.sourceMode='manual';challenge.sources=Array.isArray(challenge.sources)?challenge.sources:[];
+    if(!await window.siteConfirmPopup('Publish the complete 40-question CSAT bank for '+date+'? An existing bank for the same planner date will not be overwritten.','Publish daily CSAT','Publish','Cancel'))return;
+    button.disabled=true;button.textContent='Publishing…';
+    const planResult=await gas('getTelegramDailyPlan',date),plan=planResult?.item||null,day=Number(plan?.day),validPlan=Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||'')===date;
+    const context={date,revisionDate:date,day:validPlan?day:0,subject:validPlan?String(plan.subject||'Daily CSAT practice'):'Daily CSAT practice',focus:validPlan?String(plan.focus||'UPSC CSAT practice'):'UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making',bankMode:'full'};
+    const result=await gas('importManualGeminiCsatBank',{context,challenge});
+    say('Published successfully for '+date+'. Shared CSAT bank is available to students.','notice ok');
+  }catch(error){say('Not published: '+String(error?.message||error),'notice warn');}
+  finally{if(button){button.disabled=false;button.textContent='Validate & publish daily CSAT';}}
 }
 function importedQuestionBankRows(){return allRecords.filter(r=>r.recordType==='questionbank'&&r.data&&!r.decryptError&&Array.isArray(r.data.questions)).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));}
 function renderAdminPublishedQuestionBanks(){

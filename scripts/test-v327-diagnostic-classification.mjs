@@ -6,7 +6,7 @@ const api = await readFile(new URL('netlify/functions/api.mjs', root), 'utf8');
 const gas = await readFile(new URL('backend/apps-script/Google_Apps_Script_Backend.gs', root), 'utf8');
 const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
 const sw = await readFile(new URL('public/sw.js', root), 'utf8');
-assert.equal(pkg.version, '1.0.332');
+assert.equal(pkg.version, '1.0.335');
 assert.match(html, /does not assume a fixed account count/);
 assert.ok(html.includes("pageResponse=await fetch('/',{method:'HEAD'"));
 assert.match(html, /model-specific quota and billing/);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { getGeminiSdkDiagnostics } from '../netlify/functions/_gemini-sdk.mjs';
 const pkg=JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 assert.equal(pkg.dependencies['@google/genai'],'2.30.0');
-assert.equal(pkg.version,'1.0.332');
+assert.equal(pkg.version,'1.0.335');
 const d=getGeminiSdkDiagnostics();
 assert.equal(d.sdk,'@google/genai');
 assert.equal(d.cacheTtlSeconds,3600);

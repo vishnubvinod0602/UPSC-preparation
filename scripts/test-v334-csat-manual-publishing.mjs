@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const keys=await readFile(new URL('../netlify/functions/_gemini-api-keys.mjs',import.meta.url),'utf8');
+const scheduler=await readFile(new URL('../netlify/functions/gemini-daily-csat-scheduler.mjs',import.meta.url),'utf8');
+const api=await readFile(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');
+const gas=await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+assert.match(keys,/env\.GEMINI_CSAT_API_KEY/,'CSAT credential must join GS account rotation');
+assert.match(scheduler,/Automatic CSAT generation is disabled/,'scheduled CSAT generation must not consume quota');
+assert.match(api,/action === "importManualGeminiCsatBank"/,'manual CSAT import API must exist');
+assert.match(gas,/function importManualGeminiCsatBank_/,'Apps Script admin importer must exist');
+assert.match(gas,/c\.sourceMode!=="manual"/,'manual imports may use external sources without fabricated PIB citations');
+assert.match(html,/id="adminDailyCsatJsonImport"/,'admin UI must expose manual CSAT import');
+assert.match(html,/publishAdminDailyCsatJson/,'admin UI must publish manual CSAT bank');
+console.log('v334 manual CSAT publishing and shared GS credential tests passed.');

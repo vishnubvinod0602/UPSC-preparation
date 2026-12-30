@@ -1,8 +1,8 @@
 /**
  * Server-only Gemini credential pool.
  * Supports separate Google AI Studio accounts using ordered independent keys:
- * GEMINI_API_KEY (primary), GEMINI_API_KEY_BACKUP, and GEMINI_API_KEYS
- * (comma/newline-separated additional account keys).
+ * GEMINI_API_KEY (primary), GEMINI_API_KEY_BACKUP, GEMINI_API_KEYS, and
+ * GEMINI_CSAT_API_KEY (legacy CSAT credential, also eligible for GS generation).
  * Optional labels: GEMINI_API_ACCOUNT_LABELS=Primary,Backup 1,Backup 2,...
  * Labels are descriptive only; account identity is not inferred from an API key.
  */
@@ -19,6 +19,7 @@ export function getGeminiApiKeyEntries(env = process.env) {
     [env.GEMINI_API_KEY, "primary", "Primary AI Studio account"],
     [env.GEMINI_API_KEY_BACKUP, "backup-1", "Backup AI Studio account 1"],
     ...String(env.GEMINI_API_KEYS || "").split(/[,\n\r]+/).map((key, i) => [key, `backup-${i + 2}`, `Backup AI Studio account ${i + 2}`])
+    , [env.GEMINI_CSAT_API_KEY, "csat-credential", "CSAT credential (shared GS fallback)"]
   ];
   const seen = new Set();
   const entries = [];

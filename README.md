@@ -59,3 +59,13 @@ The automated build validates source syntax, configuration contracts, asset refe
 - The fallback intentionally bypasses explicit context-cache resources, so a temporary dependency installation problem cannot take down MCQ/CSAT generation. Cache use remains available on the SDK path.
 - Corrected CSAT 429 retry metadata to the five-minute retry interval expected by the scheduler regression test (120 seconds in the current policy test).
 - Full project regression build passed in the local environment. Live Gemini credentials, remote cache creation and external integrations were not exercised.
+
+## v1.0.334 — Passkey list reliability
+
+- Added a short-lived, per-student Google Apps Script CacheService cache for passkey device-list reads. Cache entries expire after 20 seconds and are invalidated after registration and revocation.
+- Reduced passkey-list spreadsheet reads to the eight columns required by the credential record.
+- Coalesced duplicate browser passkey-list refreshes and added a short client-side display cache to avoid repeated Apps Script calls during login/settings navigation.
+- Apps Script upstream timeout failures now return HTTP 503 with `Retry-After: 5` and `retryable: true`, instead of being misclassified as HTTP 400.
+- Added `test-v333-passkey-list-resilience.mjs` to the production build.
+
+**Apps Script deployment note:** Because the cache and sheet-read optimization are in `backend/apps-script/Google_Apps_Script_Backend.gs`, copy the updated backend into the Apps Script project and deploy a new Web App version. Deploying only the Netlify ZIP will not update the Apps Script backend.

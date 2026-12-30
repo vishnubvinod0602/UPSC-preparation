@@ -26,5 +26,5 @@ assert.ok(geminiCheck.includes('error?.name === "AbortError"'), "Gemini body-rea
 assert.ok(geminiCheck.includes("await requireAdmin(event)"), "Gemini credential probe must remain administrator-only");
 
 assert.match(sw, /upsc-studio-shell-v328/);
-assert.equal(JSON.parse(fs.readFileSync("package.json", "utf8")).version, "1.0.332");
+assert.equal(JSON.parse(fs.readFileSync("package.json", "utf8")).version, "1.0.335");
 console.log("v319 calendar diagnostic response mapping, notification readiness, Gemini timeout and cache-version checks passed.");

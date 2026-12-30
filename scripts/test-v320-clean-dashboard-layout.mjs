@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync('public/index.html','utf8');
 const sw=fs.readFileSync('public/sw.js','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert.equal(pkg.version,'1.0.332');
+assert.equal(pkg.version,'1.0.335');
 assert.match(sw,/upsc-studio-shell-v328/);
 assert.match(html,/<style id="v320-clean-dashboard-layout">/);
 for(const selector of ['#referenceTopbar','#workspaceSidebar','.ref-kpis','.ref-top-grid','.ref-bottom-grid','#dashboardDailyChecklist','.ref-lower-grid','.ref-feature-hub']) assert.ok(html.includes(selector),`Missing dashboard layout selector ${selector}`);

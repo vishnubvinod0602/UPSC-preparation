@@ -417,14 +417,41 @@ function getPasskeySheet_() {
   if(!sheet){sheet=ss.insertSheet(PASSKEY_SHEET);sheet.appendRow(PASSKEY_HEADERS);sheet.setFrozenRows(1);}
   return sheet;
 }
+function passkeyListCacheKey_(userId) {
+  // User-scoped cache: never share credential metadata across student accounts.
+  return "passkeys_v1_" + String(userId || "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80);
+}
+function invalidatePasskeyListCache_(userId) {
+  try { CacheService.getScriptCache().remove(passkeyListCacheKey_(userId)); } catch (e) { /* cache is an optimization only */ }
+}
 function listPasskeys(user) {
-  const sheet=getPasskeySheet_(),last=sheet.getLastRow();if(last<2)return {ok:true,credentials:[]};
-  const rows=sheet.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues();
-  return {ok:true,credentials:rows.filter(r=>String(r[0])===user.id).map(r=>({
+  const cache = CacheService.getScriptCache(), cacheKey = passkeyListCacheKey_(user.id);
+  // Device-list reads are frequent after login and when opening Settings. A
+  // short-lived per-user cache avoids repeated SpreadsheetApp cold reads. The
+  // cache is invalidated immediately after passkey registration/revocation.
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.ok === true && Array.isArray(parsed.credentials)) return parsed;
+    }
+  } catch (e) { /* malformed/expired cache falls through to authoritative sheet */ }
+
+  const sheet=getPasskeySheet_(),last=sheet.getLastRow();
+  if(last<2) {
+    const empty={ok:true,credentials:[]};
+    try { cache.put(cacheKey, JSON.stringify(empty), 20); } catch (e) {}
+    return empty;
+  }
+  // Read only the columns needed by the passkey record, not the two timestamp columns.
+  const rows=sheet.getRange(2,1,last-1,8).getValues();
+  const result={ok:true,credentials:rows.filter(r=>String(r[0])===String(user.id)).map(r=>({
     credentialId:String(r[1]),publicKey:String(r[2]),counter:Number(r[3]||0),
     transports:JSON.parse(String(r[4]||"[]")),deviceType:String(r[5]||"unknown"),
     backedUp:String(r[6])==="true"||r[6]===true,prfSalt:String(r[7]||"")
   }))};
+  try { cache.put(cacheKey, JSON.stringify(result), 20); } catch (e) { /* large cache entries must not break passkey operations */ }
+  return result;
 }
 function savePasskeyChallenge(user,args) {
   const item=args[0]||{},purpose=String(item.purpose||""),challengeId=String(item.challengeId||"");
@@ -507,6 +534,7 @@ function savePasskey(user,args) {
     const now=new Date().toISOString();
     sheet.appendRow([user.id,String(c.credentialId),String(c.publicKey),Number(c.counter||0),JSON.stringify(transports),String(c.deviceType||"unknown"),c.backedUp===true?"true":"false",String(c.prfSalt),now,now]);
   }finally{lock.releaseLock();}
+  invalidatePasskeyListCache_(user.id);
   return {ok:true};
 }
 function getPasskeyWrapSheet_() {
@@ -560,7 +588,7 @@ function consumeApprovedPasskeyRecovery(user,args){const token=String((args[0]||
 function listPasskeyRecoveryRequests(user){if(!user.isAdmin)throw new Error("Administrator access only.");const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)return {ok:true,requests:[]};const rows=sh.getRange(2,1,last-1,9).getValues();return {ok:true,requests:rows.filter(r=>String(r[3])==="PENDING"&&Number(r[5])>Date.now()).map(r=>({requestId:String(r[0]),studentId:String(r[2]),createdAt:String(r[4]),expiresAt:Number(r[5]),type:String(r[8])}))};}
 function inspectPasskeyRecoveryRequest(user,args){if(!user.isAdmin)throw new Error("Administrator access only.");const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Invalid QR recovery token.");const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Recovery request not found.");const rows=sh.getRange(2,1,last-1,9).getValues(),r=rows.find(x=>String(x[1])===recoveryHash_(token));if(!r||String(r[3])!=="PENDING"||Number(r[5])<Date.now())throw new Error("Recovery request not found, expired or already processed.");return {ok:true,studentId:String(r[2]),createdAt:String(r[4]),expiresAt:Number(r[5]),status:String(r[3])};}
 function approvePasskeyRecoveryRequest(user,args){if(!user.isAdmin)throw new Error("Administrator access only.");const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Invalid QR recovery token.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Recovery request not found.");const rows=sh.getRange(2,1,last-1,9).getValues(),hash=recoveryHash_(token),i=rows.findIndex(r=>String(r[1])===hash);if(i<0)throw new Error("Recovery request not found or token already used.");const r=rows[i];if(String(r[3])!=="PENDING"||Number(r[5])<Date.now())throw new Error("Recovery request expired or already processed.");sh.getRange(i+2,4,1,5).setValues([["APPROVED",r[4],r[5],user.id,new Date().toISOString()]]);return {ok:true,approved:true,studentId:String(r[2])};}finally{lock.releaseLock();}}
-function revokePasskey(user,args){const credentialId=String((args[0]||{}).credentialId||"");if(!/^[A-Za-z0-9_-]{20,1024}$/.test(credentialId))throw new Error("Invalid credential ID.");const sh=getPasskeySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Passkey not found.");const rows=sh.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues(),i=rows.findIndex(r=>String(r[0])===user.id&&String(r[1])===credentialId);if(i<0)throw new Error("Passkey not found for this account.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{sh.deleteRow(i+2);const ws=getPasskeyWrapSheet_(),wl=ws.getLastRow();if(wl>=2){const wr=ws.getRange(2,1,wl-1,7).getValues();for(let n=wr.length-1;n>=0;n--)if(String(wr[n][0])===user.id&&String(wr[n][1])===credentialId)ws.deleteRow(n+2);}}finally{lock.releaseLock();}return {ok:true,revoked:true};}
+function revokePasskey(user,args){const credentialId=String((args[0]||{}).credentialId||"");if(!/^[A-Za-z0-9_-]{20,1024}$/.test(credentialId))throw new Error("Invalid credential ID.");const sh=getPasskeySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Passkey not found.");const rows=sh.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues(),i=rows.findIndex(r=>String(r[0])===user.id&&String(r[1])===credentialId);if(i<0)throw new Error("Passkey not found for this account.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{sh.deleteRow(i+2);const ws=getPasskeyWrapSheet_(),wl=ws.getLastRow();if(wl>=2){const wr=ws.getRange(2,1,wl-1,7).getValues();for(let n=wr.length-1;n>=0;n--)if(String(wr[n][0])===user.id&&String(wr[n][1])===credentialId)ws.deleteRow(n+2);}}finally{lock.releaseLock();}invalidatePasskeyListCache_(user.id);return {ok:true,revoked:true};}
 
 /**
  * READ-ONLY ADMIN STORAGE DIAGNOSTIC
@@ -2175,7 +2203,7 @@ function geminiCsatNormalizeStem_(value){return String(value||"").normalize?Stri
 function geminiCsatAllQuestionStems_(challenge){if(!challenge||typeof challenge!=="object")return [];const out=[];if(Array.isArray(challenge.questions))challenge.questions.forEach(q=>{if(q&&q.stem)out.push(geminiCsatNormalizeStem_(q.stem));});if(Array.isArray(challenge.passages))challenge.passages.forEach(p=>{if(Array.isArray(p&&p.questions))p.questions.forEach(q=>{if(q&&q.stem)out.push(geminiCsatNormalizeStem_(q.stem));});});return Array.from(new Set(out.filter(Boolean)));}
 function geminiCsatChallengeIsValid_(c,miniMode){
   const mini=miniMode===true,passageCount=mini?2:8,passageQuestionsExpected=mini?1:2,total=mini?4:40,nonPassageExpected=mini?2:24;
-  if(!c||typeof c!=="object"||!String(c.conceptTitle||"").trim()||geminiCsatWordCount_(c.currentAffairsConcept)<180||!Array.isArray(c.passages)||c.passages.length!==passageCount||!Array.isArray(c.questions)||c.questions.length!==total||!Array.isArray(c.sources)||!c.sources.length||c.sources.some(x=>!x||!String(x.title||"").trim()||!/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(String(x.url||""))))return false;
+  if(!c||typeof c!=="object"||!String(c.conceptTitle||"").trim()||geminiCsatWordCount_(c.currentAffairsConcept)<180||!Array.isArray(c.passages)||c.passages.length!==passageCount||!Array.isArray(c.questions)||c.questions.length!==total||!Array.isArray(c.sources)||(c.sourceMode!=="manual"&&(!c.sources.length||c.sources.some(x=>!x||!String(x.title||"").trim()||!/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(String(x.url||""))))))return false;
   if(c.bankMode&&String(c.bankMode)!==(mini?"mini":"full"))return false;
   const passageQuestions=[];
   for(let i=0;i<c.passages.length;i++){
@@ -2221,6 +2249,15 @@ function saveGeminiCsatPool_(user,args){if(!user||!/^[0-9]+$/.test(String(user.i
   const duplicates=candidate.filter(stem=>historical.has(stem));if(duplicates.length)throw new Error("CSAT bank rejected: "+duplicates.length+" question stem(s) duplicate previously published CSAT questions. Generate a fresh bank before publishing.");
   const own=new Set();for(const stem of candidate){if(own.has(stem))throw new Error("CSAT bank rejected: duplicate question stems inside the 40-question bank.");own.add(stem);}
   sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();return {ok:true,created:true,count:1};}finally{lock.releaseLock();}}
+function importManualGeminiCsatBank_(user,args){
+  requireAdmin_(user);
+  const ctx=args&&args[0]||{},challenge=args&&args[1]||{};
+  if(!isRealIsoDate_(String(ctx.date||"")))throw new Error("A valid CSAT bank date is required.");
+  if(String(ctx.bankMode||"full")!=="full")throw new Error("Only complete 40-question daily CSAT banks can be published.");
+  challenge.sourceMode="manual";challenge.bankMode="full";challenge.sources=Array.isArray(challenge.sources)?challenge.sources:[];
+  const result=saveGeminiCsatPool_(user,[ctx,challenge,0,0]);
+  return {ok:true,created:result.created!==false,count:result.count||1,mode:"manual-json",date:ctx.date};
+}
 function readDailyCsatBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
   const ctx=args&&args[0]||{},requestedCount=Number(ctx.deliveryCount)===15?15:10,key=geminiCsatPoolKey_(ctx),requestId=String(ctx.requestId||"").trim();
@@ -3199,6 +3236,7 @@ function handleAction(data) {
   if(action==="saveGeminiCsatRetryState")return saveGeminiCsatRetryState_(user,args);
   if(action==="getGeminiCsatPool")return getGeminiCsatPool_(user,args);
   if(action==="saveGeminiCsatPool")return saveGeminiCsatPool_(user,args);
+  if(action==="importManualGeminiCsatBank")return importManualGeminiCsatBank_(user,args);
   if(action==="readDailyCsatBatch")return readDailyCsatBatch_(user,args);
   if(action==="publishCurrentAffairsQuestionBank")return publishCurrentAffairsQuestionBank_(user,args);
   if(action==="deleteCurrentAffairsQuestionBank")return deleteCurrentAffairsQuestionBank_(user,args);

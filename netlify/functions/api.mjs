@@ -931,6 +931,14 @@ async function handler(event) {
       if (!user.isAdmin) throw new Error("Administrator access only.");
       return json(200, await appsScript("syncPyqDriveRepository", [args[0] || {}], user));
     }
+    if (action === "importManualGeminiCsatBank") {
+      const admin = await requireAdmin(event);
+      const payload = args[0] || {};
+      if (!payload.context || !payload.challenge || !Array.isArray(payload.challenge.passages) || !Array.isArray(payload.challenge.questions)) {
+        throw new Error("CSAT import requires context, passages and questions.");
+      }
+      return json(200, await appsScript("importManualGeminiCsatBank", [payload.context, payload.challenge], admin));
+    }
     if (action === "importPyqJsonBank") {
       const admin = await requireAdmin(event);
       const payload = args[0] || {};
@@ -1353,11 +1361,14 @@ Ended: ${nowIST} IST`;
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Server/API error\nAction: ${cleanAlertText(requestedAction, 100)}\n${cleanAlertText(error?.message || "Request failed.", 900)}\nRequest: ${requestId}`); }
       catch (alertError) { console.error("Login Bot API-error alert failed:", alertError?.message || "Unknown error"); }
     }
-    return json(400, {
+    const errorMessage = String(error?.message || "Request failed.");
+    const upstreamTimeout = /Apps Script network.*(?:timed out|timeout|aborted)|AbortError|TimeoutError/i.test(errorMessage);
+    return json(upstreamTimeout ? 503 : 400, {
       ok: false,
       requestId,
-      error: error.message || "Request failed."
-    });
+      error: errorMessage,
+      ...(upstreamTimeout ? { retryable: true, upstream: "apps_script" } : {})
+    }, upstreamTimeout ? { "Retry-After": "5" } : {});
   }
 }
 

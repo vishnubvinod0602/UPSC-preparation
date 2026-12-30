@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const start = html.indexOf("async function publishAdminDailyCsatJson()");
+assert.notEqual(start, -1, "manual CSAT publisher must exist");
+const end = html.indexOf("\nfunction importedQuestionBankRows", start);
+assert.notEqual(end, -1, "manual CSAT publisher must have a clear function boundary");
+const fn = html.slice(start, end);
+assert.match(fn, /challenge\.questions\.length!==40/, "the flat question list must contain exactly 40 questions");
+assert.match(fn, /const all=challenge\.questions,stems=new Set\(\)/, "validation must count the flat 40-question list only once");
+assert.doesNotMatch(fn, /const all=\[\.\.\.passageQuestions,\.\.\.challenge\.questions\]/, "passage-linked questions must not be double-counted");
+assert.match(fn, /all\.filter\(q=>q\.section==='Passage Comprehension'\)\.length!==16/, "16 passage questions must be validated");
+assert.match(fn, /all\.filter\(q=>q\.section==='Logical Reasoning'\)\.length!==8/, "8 logical reasoning questions must be validated");
+assert.match(fn, /all\.filter\(q=>q\.section==='Quantitative Aptitude'\)\.length!==8/, "8 quantitative aptitude questions must be validated");
+assert.match(fn, /all\.filter\(q=>q\.section==='Decision Making'\)\.length!==8/, "8 decision-making questions must be validated");
+console.log("v335 manual CSAT 40-question import count regression passed.");

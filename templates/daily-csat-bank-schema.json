@@ -1,0 +1,37 @@
+{
+  "conceptTitle": "Replace with the daily CSAT concept title",
+  "currentAffairsConcept": "Write at least 180 words. This note is shown with the daily CSAT practice bank.",
+  "passages": [
+    {
+      "text": "Replace with a distinct reading passage of 180–260 words.",
+      "questions": [
+        {
+          "section": "Passage Comprehension",
+          "passageIndex": 0,
+          "stem": "Replace with a question grounded in passage 1.",
+          "options": ["Option A", "Option B", "Option C", "Option D"],
+          "correctIndex": 0,
+          "explanation": "Explain why the correct option follows from the passage."
+        },
+        {
+          "section": "Passage Comprehension",
+          "passageIndex": 0,
+          "stem": "Replace with a second distinct question grounded in passage 1.",
+          "options": ["Option A", "Option B", "Option C", "Option D"],
+          "correctIndex": 1,
+          "explanation": "Explain the answer clearly."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "section": "Logical Reasoning",
+      "stem": "Replace with a logical reasoning question.",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correctIndex": 0,
+      "explanation": "Explain the reasoning."
+    }
+  ],
+  "sources": []
+}
