@@ -96,7 +96,9 @@ export async function generateWithGeminiSdk({ apiKey, model, contents, config = 
   if (!String(apiKey || '').trim()) throw Object.assign(new Error('Gemini API key is missing.'), { status: 401 });
   const GoogleGenAI = await getSdk();
   if (!GoogleGenAI) return generateWithRestFallback({ apiKey: String(apiKey).trim(), model, contents, config, systemInstruction, timeoutMs });
-  const ai = new GoogleGenAI({ apiKey: String(apiKey).trim(), httpOptions: { timeout: Math.max(1000, timeoutMs) } });
+  // Gemini API rejects manually configured deadlines below 10 seconds. Clamp SDK HTTP timeout to its documented minimum; callers still enforce their own shared generation budget.
+  const sdkTimeoutMs = Math.max(10000, Number(timeoutMs) || 55000);
+  const ai = new GoogleGenAI({ apiKey: String(apiKey).trim(), httpOptions: { timeout: sdkTimeoutMs } });
   const accountId = digest(apiKey).slice(0, 24);
   const effectiveConfig = { ...config };
   const stableContext = systemInstruction || config.systemInstruction;

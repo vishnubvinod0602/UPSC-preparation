@@ -29,6 +29,22 @@ try {
   assert.equal(result.usage.promptTokens, 20);
   assert.equal(getGeminiSdkDiagnostics().sdk, '@google/genai');
   console.log('v330 missing-SDK REST fallback regression passed');
+// The Google GenAI API rejects manually configured deadlines below 10 seconds.
+let observedSdkTimeout = 0;
+class FakeGoogleGenAI {
+  constructor(options) { observedSdkTimeout = options?.httpOptions?.timeout || 0; this.models = { generateContent: async () => ({ text: '{"sdk":true}', candidates: [{ content: { parts: [{ text: '{"sdk":true}' }] } }], usageMetadata: {} }) };
+    this.caches = { create: async () => ({ name: 'test-cache' }) };
+  }
+}
+try {
+  setGeminiSdkForTests(FakeGoogleGenAI);
+  const sdkResult = await generateWithGeminiSdk({ apiKey: 'test-key', model: 'gemini-4-test', contents: [{ role: 'user', parts: [{ text: 'test' }] }], timeoutMs: 2000, cache: false });
+  assert.equal(sdkResult.output, '{"sdk":true}');
+  assert.ok(observedSdkTimeout >= 10000, `SDK timeout must be at least 10000ms (received ${observedSdkTimeout})`);
+} finally {
+  setGeminiSdkForTests(null);
+}
+
 } finally {
   globalThis.fetch = originalFetch;
   setGeminiSdkForTests(undefined);
