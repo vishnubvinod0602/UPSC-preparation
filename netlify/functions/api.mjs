@@ -1025,9 +1025,13 @@ async function handler(event) {
       // The dedicated CSAT workspace remains completely independent.
       const hasPlannerGs=hasPlan&&csatBankMode(plan)!=="full",caCount=hasPlan?5:15;
       const requestId=String(request.requestId||"");
+      // CA has its own count-scoped idempotency key. Older releases used the
+      // shared GS requestId; changing from a 15-question CA-only claim to a
+      // 5-question planner-day claim could therefore collide with that older
+      // claim and make the CA half unavailable while GS still rendered.
+      const caRequestId=String(request.caRequestId||`${requestId}_ca_${caCount}`).slice(0,120);
       // Student delivery did not trigger generation; it only reads already-published banks.
-      // The GS and CA claims are independently idempotent in their own claim sheets.
-      const ca=caCount>0?await appsScript("readDailyCurrentAffairsBatch",[{date,count:caCount,requestId}],user):{ok:true,ready:true,questions:[],count:0,bankId:"",message:"Current Affairs is separate from planner-day Gemini MCQs."};
+      const ca=caCount>0?await appsScript("readDailyCurrentAffairsBatch",[{date,count:caCount,requestId:caRequestId}],user):{ok:true,ready:true,questions:[],count:0,bankId:"",message:"Current Affairs is separate from planner-day Gemini MCQs."};
       if(!ca||ca.ok!==true)throw new Error("Could not check the imported Current Affairs question bank.");
       let gs=null;
       if(hasPlannerGs){
@@ -1040,7 +1044,7 @@ async function handler(event) {
       return json(200,{
         ok:true,ready:caReady&&gsReady,date,day:hasPlan?day:null,dayType:!hasPlan?"no-planner":hasPlannerGs?"planner-gs":"planner-no-gs",
         planner:hasPlan?{day,subject:String(plan.subject),focus:String(plan.focus),phase:String(plan.phase||"")}:null,
-        currentAffairs:{ready:caReady,questions:caReady?ca.questions:[],count:caReady?ca.questions.length:0,required:caCount,bankId:String(ca.bankId||""),message:ca.message||""},
+        currentAffairs:{ready:caReady,questions:caReady?ca.questions:[],count:caReady?ca.questions.length:0,required:caCount,bankId:String(ca.bankId||""),requestId:caRequestId,message:ca.message||""},
         gs:{ready:!hasPlannerGs?true:gs?.ready===true,questions:Array.isArray(gs?.questions)?gs.questions:[],count:Array.isArray(gs?.questions)?gs.questions.length:0,required:hasPlannerGs?10:0,bankId:String(gs?.bankId||""),remaining:Number(gs?.remaining)||0,message:gs?.message||""},
         message:!caReady?(ca.message||"The imported Current Affairs batch is unavailable."):(!gsReady?(gs?.message||"The planner-subject GS bank is still being prepared."):"Daily Concept MCQ banks checked. CSAT practice is separate.")
       });

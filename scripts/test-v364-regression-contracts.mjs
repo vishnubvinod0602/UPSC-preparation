@@ -5,8 +5,8 @@ const api=await readFile(new URL('../netlify/functions/api.mjs',import.meta.url)
 const gas=await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
 assert.match(api,/caCount=hasPlan\?5:15/);
 assert.match(api,/readDailyCurrentAffairsBatch/);
-assert.match(html,/Question \$\{i\+11\} of 15 · Current Affairs/);
-assert.match(html,/Daily set/); assert.match(html,/15 total/);
+assert.match(html,/Question \$\{i\+questionOffset\+1\} of 15 · Current Affairs/);
+assert.match(html,/Daily set/); assert.match(html,/15 total/); assert.match(api,/requestId:caRequestId/); assert.match(html,/Complete daily paper loaded: 15 questions/);
 const importer=gas.slice(gas.indexOf('function importManualGeminiGsBank_'),gas.indexOf('function geminiExpectedBatchMix_'));
 assert.match(importer,/Same planner date\/revision is a deliberate replacement/);
 assert.match(importer,/const backup=matching\.map\(x=>x\.row\)/);

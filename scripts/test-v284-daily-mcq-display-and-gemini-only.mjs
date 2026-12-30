@@ -14,6 +14,6 @@ assert.match(html,/label class="daily-ca-option"/);
 assert.match(html,/#dailyCaQuiz label\.daily-ca-option input\[type=radio\]/);
 assert.match(html,/Daily set/);
 assert.match(html,/15 total/);
-assert.match(html,/Question \$\{i\+11\} of 15 · Current Affairs/);
-assert.match(html,/const allReady=\(Number\(result\.currentAffairs\?\.required\)===0\|\|result\.currentAffairs\?\.ready===true\)/);
+assert.match(html,/Question \$\{i\+questionOffset\+1\} of 15 · Current Affairs/);
+assert.match(html,/const allReady=\(expectedCa===0\|\|result\.currentAffairs\?\.ready===true\)/);
 console.log('v284 updated: 10 GS + 5 CA daily planner composition and CA display passed.');
