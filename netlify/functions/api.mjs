@@ -691,6 +691,7 @@ async function handler(event) {
       return json(200, {
         ok: missingVariables.length === 0 && upstream.reachable,
         service: "UPSC Prelims Studio API",
+        releaseVersion: "1.0.328",
         appsScriptConfigured: true,
         appsScriptReachable: upstream.reachable,
         appsScriptAuthenticated: upstream.authenticated,
@@ -823,7 +824,7 @@ async function handler(event) {
               headers: { "Content-Type": "application/json", "x-goog-api-key": account.key },
               body: JSON.stringify({
                 contents: [{ role: "user", parts: [{ text: "Reply with exactly OK." }] }],
-                generationConfig: { temperature: 0, maxOutputTokens: 16 }
+                generationConfig: { temperature: 0, maxOutputTokens: 128 }
               }),
               signal: controller.signal
             });

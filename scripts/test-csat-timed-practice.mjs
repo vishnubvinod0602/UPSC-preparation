@@ -16,5 +16,5 @@ const api=await readFile(new URL('../netlify/functions/api.mjs',import.meta.url)
 const backend=await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
 assert.match(html,/persistDailyCsatAttempt/);assert.match(html,/retrySaveDailyCsatAttempt/);assert.match(html,/sessionStorage\.setItem\(DAILY_CSAT_STATE_KEY/);assert.match(html,/restoreDailyCsatChallenge\(\)/);assert.match(html,/Current-affairs source references/);
 assert.match(backend,/record\.idempotencyKey/);assert.match(backend,/duplicate:true/);
-const generator=await readFile(new URL('../netlify/functions/_gemini-csat.mjs',import.meta.url),'utf8');assert.match(generator,/google_search/);assert.match(generator,/groundingMetadata/);assert.match(generator,/error\.code='GEMINI_RATE_LIMITED'/);assert.match(generator,/Do not hammer other models in the same quota pool/);
+const generator=await readFile(new URL('../netlify/functions/_gemini-csat.mjs',import.meta.url),'utf8');assert.match(generator,/googleSearch/);assert.match(generator,/groundingMetadata/);assert.match(generator,/GEMINI_RATE_LIMITED/);assert.match(generator,/status===429/);
 console.log('Daily CSAT 40-question validation, four 10-question sets, source grounding, 30-minute refresh recovery, save retry, idempotent server persistence, planner routing and UI integration checks passed.');

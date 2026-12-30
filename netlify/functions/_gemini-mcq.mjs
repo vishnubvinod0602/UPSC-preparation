@@ -1,3 +1,4 @@
+import { generateWithGeminiSdk } from "./_gemini-sdk.mjs";
 import { CSE_PRELIMS_2027_CONTENT_POLICY, classifyCsePrelimsGsArea, validateCsePrelimsGsQuestionScope } from "./_cse-prelims-2027.mjs";
 
 const MODEL_DEFAULT = "gemini-3.8-flash";
@@ -233,40 +234,35 @@ ASSESSMENT PURPOSE:
 - Use India-specific constitutional, economic, geographic and institutional context where the syllabus requires it; distinguish Union/State/local powers and similarly named institutions accurately.
 - Do not invent a claim of full syllabus coverage from a single daily bank. This bank covers the selected day's subject/focus; full-syllabus coverage is achieved across the complete planner and separate revision/mock activities.
 Return JSON matching the supplied schema only.`;
-  let response,payload,message='';
-  for(let attempt=0;attempt<MODEL_ATTEMPTS;attempt++){
-    const remaining=deadline-Date.now();
-    if(remaining<=250)throw Object.assign(new Error('The Gemini generation time budget was reached.'),{status:503,model});
-    try{
-      response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
-        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(apiKey).trim()},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],...(Array.isArray(plan.pibSources)&&plan.pibSources.length?{tools:[{google_search:{}}]}:{}),generationConfig:{temperature:0.35,responseMimeType:'application/json',responseSchema:RESPONSE_SCHEMA,maxOutputTokens:16000}}),
-        signal:AbortSignal.timeout(Math.max(500,Math.min(REQUEST_TIMEOUT_MS,remaining-200)))
-      });
-      payload=await response.json().catch(()=>({}));
-      if(response.ok)break;
-      message=String(payload?.error?.message||`Gemini request failed (${response.status}).`).slice(0,500);
-      if(!isTemporaryGeminiFailure(response.status,message)||attempt===MODEL_ATTEMPTS-1)throw Object.assign(new Error(message),{status:response.status,model});
-    }catch(error){
-      if(error?.name==='AbortError'||error?.name==='TimeoutError'||error?.name==='TypeError'){
-        message='Temporary network or timeout failure while contacting Gemini.';
-        if(attempt===MODEL_ATTEMPTS-1)throw Object.assign(new Error(message),{status:503,model});
-      }else if(error?.status){throw error;}else{
-        message=String(error?.message||'Temporary Gemini connection failure.');
-        if(attempt===MODEL_ATTEMPTS-1)throw Object.assign(new Error(message),{status:503,model});
-      }
-    }
-    const pause=350+Math.floor(Math.random()*250);
-    if(Date.now()+pause+250<deadline)await wait(pause);
+  let payload, output, sdkResult;
+  const remaining=deadline-Date.now();
+  if(remaining<=250)throw Object.assign(new Error('The Gemini generation time budget was reached.'),{status:503,model});
+  try {
+    sdkResult = await generateWithGeminiSdk({
+      apiKey, model,
+      systemInstruction: CSE_PRELIMS_2027_CONTENT_POLICY,
+      contents: [{ role:'user', parts:[{ text: prompt.replace(CSE_PRELIMS_2027_CONTENT_POLICY, '').trim() }] }],
+      config: {
+        temperature: 0.35,
+        responseMimeType: 'application/json',
+        responseSchema: RESPONSE_SCHEMA,
+        maxOutputTokens: 16000,
+        ...(Array.isArray(plan.pibSources)&&plan.pibSources.length ? { tools:[{ googleSearch:{} }] } : {})
+      },
+      timeoutMs: Math.max(1000, Math.min(REQUEST_TIMEOUT_MS, remaining-200)),
+      cache: true
+    });
+    output = sdkResult.output;
+    payload = { candidates: sdkResult.candidates, usageMetadata: sdkResult.response?.usageMetadata };
+  } catch(error) {
+    throw Object.assign(new Error(String(error?.message || 'Gemini SDK generation failed.').slice(0,500)), { status:error?.status || 503, model, code:error?.code });
   }
-  if(!response?.ok)throw Object.assign(new Error(message||'Gemini did not respond.'),{status:response?.status||503,model});
-  const output=payload?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
   if(!output)throw Object.assign(new Error('Gemini returned an empty question set.'),{status:502,model});
   let parsed;try{parsed=JSON.parse(output);}catch{throw Object.assign(new Error('Gemini returned invalid structured output.'),{status:502,model});}
   try {
     const questions=validateGeneratedQuestions(parsed,plan.count,plan.difficultyCounts);
     validateCsePrelimsGsQuestionScope(questions, plan.subject, plan.focus);
-    if (Array.isArray(plan.pibSources)&&plan.pibSources.length) validatePibQuestionGrounding(output,questions,payload?.candidates?.[0]?.groundingMetadata);
+    if (Array.isArray(plan.pibSources)&&plan.pibSources.length) validatePibQuestionGrounding(output,questions,sdkResult?.groundingMetadata);
     return {model,questions};
   }
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error('Gemini returned malformed questions.'), {status:502,model}); }

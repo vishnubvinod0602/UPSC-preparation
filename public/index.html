@@ -7935,7 +7935,7 @@ async function runSystemDiagnostics(){
    const d=await gas('diagnoseGeminiAccounts');
    if(!Array.isArray(d.results))throw new Error('Gemini diagnostic returned an incomplete response.');
    d.results.forEach(item=>{
-    const status=item.ok?'healthy':(item.reason==='quota_or_rate_limit'||item.reason==='provider_unavailable'||item.reason==='timeout'?'warning':'failed');
+    const status=item.ok?'healthy':(['quota_or_rate_limit','provider_unavailable','timeout','network_error','output_truncated'].includes(item.reason)?'warning':'failed');
     add(`Gemini · ${item.label||item.slot}`,status,`${item.reason||'unknown'} · HTTP ${item.status||'—'} · ${Number(item.latencyMs)||0} ms · ${item.detail||''}`,'Gemini',Number(item.latencyMs)||0,{slot:item.slot});
    });
    if(!d.results.length)return {__diagnosticStatus:'failed',detail:'No Gemini API accounts are configured; add GEMINI_API_KEY, GEMINI_API_KEY_BACKUP or GEMINI_API_KEYS in Netlify environment variables.'};
@@ -7988,7 +7988,7 @@ async function runSystemDiagnostics(){
    const d=await gas('storageDiagnostics');
    if(!d?.sheets)throw new Error('Storage diagnostics did not return sheet checks.');
    const entries=Object.entries(d.sheets),bad=entries.filter(([,x])=>!x.exists||x.headersMatch!==true).map(([name,x])=>`${name} (${!x.exists?'missing':'header mismatch'})`);
-   if(bad.length)throw new Error(`Storage schema problem: ${bad.join(', ')}.`);
+   if(bad.length){const evidence=entries.filter(([,x])=>!x.exists||x.headersMatch!==true).map(([name,x])=>{if(!x.exists)return `${name}: sheet missing`;const expected=Array.isArray(x.expectedHeaders)?x.expectedHeaders.join(' | '):'expected schema unavailable';const actual=Array.isArray(x.actualHeaders)?x.actualHeaders.join(' | '):'actual header unavailable';return `${name}: header mismatch; expected [${expected}]; found [${actual}]`;}).join('\n');throw new Error(`Storage schema problem:\n${evidence}\nNo data was changed. Back up the spreadsheet before any manual schema repair.`);}
    return `${entries.length} required sheet(s) exist with matching headers · record-type counts returned without exposing record contents`;
   },'Storage']
  ]);
@@ -8108,6 +8108,11 @@ async function runSystemDiagnostics(){
    if(missing.length)return {__diagnosticStatus:'warning',detail:'Missing response headers: '+missing.join(', ')};
    return 'CSP, MIME-sniffing protection, frame protection and referrer policy headers are present.';
   },'Security'],
+  ['Deployed release version',async()=>{
+   const d=await getHealth(),version=String(d.releaseVersion||'unknown');
+   if(version!=='1.0.328')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.328 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
+   return `Netlify API reports release ${version}.`;
+  },'Deployment'],
   ['API response performance',async()=>{
    const d=await getHealth(),ms=Number(d.__latencyMs)||0;
    if(ms>5000)return {__diagnosticStatus:'warning',detail:`Health endpoint took ${ms} ms; investigate Netlify cold starts or upstream latency.`};
@@ -8117,7 +8122,7 @@ async function runSystemDiagnostics(){
 
  const failed=results.filter(x=>x.status==='failed').length,warning=results.filter(x=>x.status==='warning').length,healthy=results.filter(x=>x.status==='healthy').length;
  const elapsed=Date.now()-startedAt;
- const report={schemaVersion:2,checkedAt:new Date().toISOString(),elapsedMs:elapsed,summary:{total:results.length,healthy,warning,failed},results};
+ const report={schemaVersion:2,releaseVersion:'1.0.328',checkedAt:new Date().toISOString(),elapsedMs:elapsed,summary:{total:results.length,healthy,warning,failed},results};
  lastSystemDiagnosticsReport=report;
  const pdfButton=document.getElementById('exportSystemDiagnosticsPdfButton');if(pdfButton)pdfButton.disabled=false;
  const statusLabel={healthy:'Healthy',warning:'Warning',failed:'Failed'};
@@ -8146,7 +8151,8 @@ function exportSystemDiagnosticsPdf(){
   let action='Inspect the evidence, correct the underlying configuration or service issue, then rerun this check.';
   if(/429|quota_or_rate_limit/i.test(detail))action='Open the corresponding Google AI Studio project, inspect model-specific quota and billing, then wait for quota reset or enable eligible billing. Keep this key in rotation only when its quota is available.';
   else if(/401|403|invalid_key_or_permission/i.test(detail))action='Verify the key belongs to the intended AI Studio project, is active, has Generative Language API access and is stored in the matching Netlify environment variable. Never paste the key into logs or reports.';
-  else if(/empty_response|prompt_blocked|output_truncated/i.test(detail))action='Inspect Gemini candidate finishReason, promptFeedback and safety metadata; verify the configured model supports generateContent. Treat HTTP 200 without usable text as a failed credential/model probe.';
+  else if(/output_truncated/i.test(detail))action='The credential was accepted, but the diagnostic response exhausted its output budget. The probe now requests a larger 128-token budget. Verify the configured model and rerun; do not classify this alone as an invalid API key.';
+  else if(/empty_response|prompt_blocked/i.test(detail))action='Inspect Gemini candidate finishReason, promptFeedback and safety metadata; verify the configured model supports generateContent. HTTP 200 without usable text is not a successful generation test.';
   else if(/timeout|network_error/i.test(detail))action='Check provider latency and Netlify outbound connectivity. Retry with the configured timeout and ensure response-body parsing is included within the timeout budget.';
   else if(/header mismatch/i.test(detail))action='Compare the reported sheet’s actual header row with the expected schema. Back up the spreadsheet and use a non-destructive migration that preserves existing rows; never reset EncryptedRecords or KDF_SALT.';
   else if(/Security response headers/i.test(name)||category==='Security')action='Inspect response headers on the deployed document URL and API routes. Apply required headers in netlify.toml and redeploy; verify with a fresh HEAD/GET request.';
@@ -8160,7 +8166,7 @@ function exportSystemDiagnosticsPdf(){
  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UPSC Study Website · System Diagnostics Report</title><style>
  @page{size:A4 landscape;margin:14mm}*{box-sizing:border-box}body{font:11px/1.45 Arial,sans-serif;color:#172033;margin:0}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px;border-bottom:1px solid #cbd5e1;padding-bottom:5px}.sub{color:#526174}.summary{display:flex;gap:12px;margin:16px 0}.metric{border:1px solid #cbd5e1;border-radius:7px;padding:10px 14px;min-width:110px}.metric b{display:block;font-size:22px}.healthy{color:#167344}.warning{color:#9a6200}.failed{color:#b42318}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #d8dee8;padding:6px;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f7;text-align:left}td:nth-child(1){width:4%}td:nth-child(2){width:10%}td:nth-child(3){width:20%}td:nth-child(4){width:8%;font-weight:bold}td:nth-child(5){width:50%}td:nth-child(6){width:8%;text-align:right}.num{text-align:right}.note{background:#f4f7fb;padding:10px;border-left:3px solid #64748b;margin-top:14px}.footer{margin-top:22px;color:#64748b;font-size:9px}@media print{.no-print{display:none}tr{break-inside:avoid}h2{break-after:avoid}}
  </style></head><body><div class="no-print" style="padding:8px;background:#fff4d6;margin-bottom:12px">Choose <b>Save as PDF</b> in the print destination. This report is generated locally in your browser from the latest diagnostic results. <button onclick="window.print()">Print / Save as PDF</button></div>
- <h1>UPSC Study Website — System Diagnostics Report</h1><div class="sub">Administrator diagnostic report · Checked ${escapeHtml(checked.toLocaleString())} · Duration ${Number(report.elapsedMs)||0} ms · Schema v${escapeHtml(report.schemaVersion||'1')}</div>
+ <h1>UPSC Study Website — System Diagnostics Report</h1><div class="sub">Administrator diagnostic report · Checked ${escapeHtml(checked.toLocaleString())} · Duration ${Number(report.elapsedMs)||0} ms · Release ${escapeHtml(report.releaseVersion||'unknown')} · Schema v${escapeHtml(report.schemaVersion||'1')}</div>
  <div class="summary"><div class="metric"><b>${Number(counts.total)||0}</b>Total checks</div><div class="metric"><b class="healthy">${Number(counts.healthy)||0}</b>Healthy</div><div class="metric"><b class="warning">${Number(counts.warning)||0}</b>Warnings</div><div class="metric"><b class="failed">${Number(counts.failed)||0}</b>Failed</div></div>
  <h2>Detailed diagnostic results</h2><table><thead><tr><th>#</th><th>Category</th><th>Check</th><th>Status</th><th>Finding / evidence</th><th>ms</th></tr></thead><tbody>${rows}</tbody></table>
  <h2>Recommended follow-up actions</h2><table><thead><tr><th style="width:5%">#</th><th>Finding and suggested next step</th></tr></thead><tbody>${actionRows}</tbody></table>

@@ -1,3 +1,4 @@
+import { generateWithGeminiSdk } from "./_gemini-sdk.mjs";
 import { CSE_PRELIMS_2027_CONTENT_POLICY, validateCsePrelimsCsatQuestionScope } from "./_cse-prelims-2027.mjs";
 import { safePibUrl } from "./_pib-current-affairs.mjs";
 const DEFAULT_MODEL = "gemini-3.8-flash";
@@ -96,27 +97,41 @@ export async function generateDailyCsatSet(apiKey, model = DEFAULT_MODEL, contex
     : `Create the COMPLETE daily UPSC Civil Services CSE Prelims 2027 CSAT learning concept and shared 40-question, 30-minute practice bank in ONE response for ${date}. Daily planner subject: ${planSubject||'CSAT MCQ Concept'}. Planner focus: ${planFocus||'Current affairs relevant to UPSC Prelims and CSAT'}. ${conceptInstruction} Generate exactly EIGHT distinct reading-comprehension passages, each 180-260 words, each followed by exactly TWO four-option questions (16 passage questions total). Then return exactly EIGHT Logical Reasoning, EIGHT Quantitative Aptitude/basic numeracy and EIGHT Decision Making questions. Total exactly 40: 16 passage-linked + 8 logical + 8 quantitative + 8 decision-making. Keep questions suitable for four student sets of 10: each consecutive pair of passages plus six non-passage questions must form one balanced set containing 4 passage comprehension, 2 logical reasoning, 2 quantitative aptitude and 2 decision-making questions. Do not repeat a question, scenario, numerical structure or reasoning puzzle elsewhere in this bank. Model the UPSC CSE Prelims 2026 CSAT Paper II examination style without copying or claiming verbatim PYQs. Use realistic comprehension passages that test inference, central idea, assumptions, implications and argument evaluation; logical-reasoning questions with sufficient information and one unambiguous solution; Class X-level numeracy and data interpretation with all required data; and decision-making scenarios with defensible, public-interest-oriented choices. Every question has exactly four distinct plausible options, one best answer and a clear explanation. Avoid coaching gimmicks, artificial trick wording, unsupported facts, and “all/none of the above” options. These are original practice questions, never official PYQs. Quant questions must be solvable without a calculator and include all needed data. Logical questions must have unambiguous answers. Return JSON only matching the schema and include a sources array.`);
   const failures=[];
   for(const candidate of models){
-    let response;
-    try{
-      response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${candidate}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(apiKey).trim()},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt+' Use Google Search grounding for the current-affairs concept note only. Any current-affairs claims in that concept note must use ONLY official Press Information Bureau releases hosted on pib.gov.in; do not use newspapers, coaching sites, other government domains or other sources for those claims. The JSON sources array must include exact official PIB titles and URLs supporting the concept note. The two reading-comprehension passages are independent UPSC-level practice material and are exempt from PIB sourcing and grounding requirements. If no PIB-grounded source is available for the concept note, do not fabricate one.'}]}],tools:[{google_search:{}}],generationConfig:{temperature:0.25,responseMimeType:'application/json',responseSchema:{...SCHEMA,properties:{...SCHEMA.properties,sources:{type:'ARRAY',items:{type:'OBJECT',properties:{title:{type:'STRING'},url:{type:'STRING'}},required:['title','url']}}},required:[...SCHEMA.required,'sources']},maxOutputTokens:30000}}),signal:AbortSignal.timeout(45000)});
-    }catch(error){failures.push(`${candidate}: ${String(error?.message||'network failure').slice(0,160)}`);continue;}
-    if(response.status===429){
-      const header=response.headers.get('retry-after');let retryAfterMs=300000;
-      if(header){const seconds=Number(header);if(Number.isFinite(seconds)&&seconds>0)retryAfterMs=Math.max(60000,seconds*1000);else{const at=Date.parse(header);if(Number.isFinite(at))retryAfterMs=Math.max(60000,at-Date.now());}}
-      const payload=await response.json().catch(()=>({}));
-      const error=new Error(`Gemini rate limit reached (HTTP 429). Background retry required. ${String(payload?.error?.message||'').slice(0,180)}`);
-      error.code='GEMINI_RATE_LIMITED';error.retryAfterMs=Math.min(24*60*60*1000,retryAfterMs);error.model=candidate;
-      throw error; // Do not hammer other models in the same quota pool.
+    let sdkResult, output;
+    try {
+      const requestText = prompt.replace(CSE_PRELIMS_2027_CONTENT_POLICY, '').trim() + ' Use Google Search grounding for the current-affairs concept note only. Any current-affairs claims in that concept note must use ONLY official Press Information Bureau releases hosted on pib.gov.in; do not use newspapers, coaching sites, other government domains or other sources for those claims. The JSON sources array must include exact official PIB titles and URLs supporting the concept note. The two reading-comprehension passages are independent UPSC-level practice material and are exempt from PIB sourcing and grounding requirements. If no PIB-grounded source is available for the concept note, do not fabricate one.';
+      sdkResult = await generateWithGeminiSdk({
+        apiKey, model:candidate,
+        systemInstruction:CSE_PRELIMS_2027_CONTENT_POLICY,
+        contents:[{role:'user',parts:[{text:requestText}]}],
+        config:{
+          tools:[{googleSearch:{}}],
+          temperature:0.25,
+          responseMimeType:'application/json',
+          responseSchema:{...SCHEMA,properties:{...SCHEMA.properties,sources:{type:'ARRAY',items:{type:'OBJECT',properties:{title:{type:'STRING'},url:{type:'STRING'}},required:['title','url']}}},required:[...SCHEMA.required,'sources']},
+          maxOutputTokens:30000
+        },
+        timeoutMs:45000,
+        cache:true
+      });
+      output=sdkResult.output;
+    }catch(error){
+      const status=Number(error?.status||0);
+      if(status===429){
+        const limited=new Error(`Gemini rate limit reached (HTTP 429). Background retry required. ${String(error?.message||'').slice(0,180)}`);
+        limited.code='GEMINI_RATE_LIMITED';limited.retryAfterMs=300000;limited.model=candidate;throw limited;
+      }
+      failures.push(`${candidate}: ${String(error?.message||'SDK request failed').slice(0,160)}`);
+      if([400,403,404,500,502,503,504].includes(status))continue;
+      continue;
     }
-    const payload=await response.json().catch(()=>({}));
-    if(!response.ok){failures.push(`${candidate}: HTTP ${response.status}`);if([400,403,404,500,502,503,504].includes(response.status))continue;throw new Error(payload?.error?.message||`Gemini HTTP ${response.status}`);}
-    const output=payload?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();if(!output){failures.push(`${candidate}: empty response`);continue;}
+    if(!output){failures.push(`${candidate}: empty response`);continue;}
     let parsed;try{parsed=JSON.parse(output);}catch{failures.push(`${candidate}: invalid JSON`);continue;}
-    const grounded=(payload?.candidates?.[0]?.groundingMetadata?.groundingChunks||[]).map(chunk=>chunk?.web).filter(item=>item?.uri&&item?.title).map(item=>({title:String(item.title).slice(0,180),url:String(item.uri)}));
+    const grounded=(sdkResult?.groundingMetadata?.groundingChunks||[]).map(chunk=>chunk?.web).filter(item=>item?.uri&&item?.title).map(item=>({title:String(item.title).slice(0,180),url:String(item.uri)}));
     const sources=[...new Map(grounded.filter(x=>safePibUrl(x.url)).map(x=>[x.url,x])).values()];
     if(!sources.length){failures.push(`${candidate}: no official PIB grounding sources for current-affairs context`);continue;}
     try {
-      validateCsatPibGrounding(output, parsed, payload?.candidates?.[0]?.groundingMetadata);
+      validateCsatPibGrounding(output, parsed, sdkResult?.groundingMetadata);
     } catch (groundingError) {
       failures.push(`${candidate}: ${String(groundingError?.message || 'CSAT PIB grounding validation failed').slice(0,220)}`);
       continue;

@@ -43,3 +43,13 @@ Production-oriented UPSC preparation platform with a student dashboard, admin co
 ## Important production boundary
 
 The automated build validates source syntax, configuration contracts, asset references and regression behaviour. It does not prove that external services, credentials, permissions, scheduled invocations or student data isolation are working in the deployed environment. Complete the live smoke-test checklist in `documentation/README_CONSOLIDATED_DEPLOYMENT.md` after deployment.
+
+## Gemini SDK and smart context cache (v329)
+
+- Gemini generation for the daily GS MCQ bank and CSAT bank now uses Google's official `@google/genai` JavaScript SDK (`2.30.0`).
+- Netlify installs this dependency from `package.json` during deployment. For local development run `npm install` before `npm run dev`.
+- Stable UPSC policy instructions are separated from the changing daily planner prompt. Gemini 3.x models attempt an account-isolated explicit cache only when the stable context reaches 4,096 tokens; cache resources expire after one hour and are reused by warm function instances.
+- Gemini 4 models use a stable leading system-instruction prefix to make implicit caching possible. Implicit cache hits are provider-managed and are not guaranteed.
+- If cache creation is unsupported, too small, unavailable, or expires, generation continues without explicit caching. API keys and cached prompt text are never written to logs.
+- SDK/cache counters are exposed by `getGeminiSdkDiagnostics()` for server-side diagnostics. Cache savings are measured only from provider `cachedContentTokenCount` usage metadata; no estimated savings are presented as actual savings.
+- The current container could not reach `registry.npmjs.org` (DNS `EAI_AGAIN`), so dependency installation and live Gemini calls could not be verified here. Verify the first Netlify deploy and run Admin → System Diagnostics after setting the Gemini keys.

@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const root = new URL("../", import.meta.url);
+const api = await readFile(new URL("netlify/functions/api.mjs", root), "utf8");
+const html = await readFile(new URL("public/index.html", root), "utf8");
+const gas = await readFile(new URL("backend/apps-script/Google_Apps_Script_Backend.gs", root), "utf8");
+const sw = await readFile(new URL("public/sw.js", root), "utf8");
+const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
+assert.equal(pkg.version, "1.0.329");
+assert.match(api, /maxOutputTokens: 128/);
+assert.match(api, /releaseVersion: "1\.0\.328"/);
+assert.match(html, /output_truncated.*'warning'/s);
+assert.match(html, /expected \[\$\{expected\}\]; found \[\$\{actual\}\]/);
+assert.match(html, /Deployed release version/);
+assert.match(gas, /expectedHeaders: expected/);
+assert.match(gas, /actualHeaders: actual\.slice/);
+assert.match(sw, /upsc-studio-shell-v328/);
+console.log("v328 Gemini probe, storage evidence, deployment version and cache tests passed.");
