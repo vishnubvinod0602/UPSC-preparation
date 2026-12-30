@@ -11,7 +11,7 @@ assert.match(html,/workspace-back-dashboard/,'return-to-dashboard control missin
 assert.match(html,/Back to website dashboard/,'dashboard return label missing');
 assert.match(css,/workspace-feature-focus/,'responsive feature focus styling missing');
 assert.match(css,/workspace-back-dashboard/,'dashboard return styling missing');
-assert.match(sw,/upsc-studio-shell-v366/,'service worker cache must be versioned');
+assert.match(sw,/upsc-studio-shell-v367/,'service worker cache must be versioned');
 assert.match(sw,/upsc-v239-feature-navigation\.css/,'navigation stylesheet must be precached');
 for (const id of ['dashboard','syllabus','subjectTracker','plan108','mcq','resources','progress','timer','mri','mocks','csatmock','errors','csat','pyq','revision','questionBank','calendar','analytics','weeklyReport','records','settings','help']) {
   assert.match(html,new RegExp('data-tab="'+id+'"'),`navigation entry missing: ${id}`);

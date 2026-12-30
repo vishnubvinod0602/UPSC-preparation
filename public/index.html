@@ -8153,7 +8153,7 @@ async function runSystemDiagnostics(){
  const startedAt=Date.now(),results=[];
  let healthPromise=null,healthData=null,healthHeaders={};
  const DIAGNOSTIC_FRAMEWORK_VERSION='2.0.0';
- const DIAGNOSTIC_RELEASE='1.0.366';
+ const DIAGNOSTIC_RELEASE='1.0.367';
  const slug=value=>String(value||'check').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,72);
  const diagnosticMeta=(name,status,category,extra={})=>{
   const criticalCategories=['Core','Security','Storage','Authentication'];
@@ -8455,7 +8455,7 @@ async function runSystemDiagnostics(){
   },'Security'],
   ['Deployed release version',async()=>{
    const d=await getHealth(),version=String(d.releaseVersion||'unknown');
-   if(version!=='1.0.365')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.366 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
+   if(version!=='1.0.367')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.367 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
    return `Netlify API reports release ${version}; it matches the diagnostic framework release.`;
   },'Deployment'],
   ['API response performance',async()=>{
