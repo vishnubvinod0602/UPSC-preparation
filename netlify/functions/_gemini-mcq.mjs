@@ -236,7 +236,7 @@ ASSESSMENT PURPOSE:
 Return JSON matching the supplied schema only.`;
   let payload, output, sdkResult;
   const remaining=deadline-Date.now();
-  if(remaining<=250)throw Object.assign(new Error('The Gemini generation time budget was reached.'),{status:503,model});
+  if(remaining < 10200) throw Object.assign(new Error('Insufficient remaining time for a Gemini request: the SDK requires a minimum 10-second request deadline. The account was skipped so the shared generation budget is not wasted.'),{status:504,code:'GEMINI_MINIMUM_DEADLINE_NOT_MET',model});
   try {
     sdkResult = await generateWithGeminiSdk({
       apiKey, model,
@@ -249,7 +249,7 @@ Return JSON matching the supplied schema only.`;
         maxOutputTokens: 16000,
         ...(Array.isArray(plan.pibSources)&&plan.pibSources.length ? { tools:[{ googleSearch:{} }] } : {})
       },
-      timeoutMs: Math.max(1000, Math.min(REQUEST_TIMEOUT_MS, remaining-200)),
+      timeoutMs: Math.min(REQUEST_TIMEOUT_MS, remaining-200),
       cache: true
     });
     output = sdkResult.output;

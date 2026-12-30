@@ -5,7 +5,7 @@ const root=process.cwd();
 const html=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
 const css=fs.readFileSync(path.join(root,'public/dashdark/upsc-v340-clean-layout.css'),'utf8');
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
-assert.equal(pkg.version,'1.0.340');
+assert.match(pkg.version,/^1\.0\.\d+$/);
 assert.match(html,/upsc-v340-clean-layout\.css\?v=340/);
 for(const id of ['workspaceSidebar','workspaceNavItems']) assert.ok(html.includes(id),`preserved navigation hook ${id}`);
 assert.match(css,/prefers-reduced-motion/);

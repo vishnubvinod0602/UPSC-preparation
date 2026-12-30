@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+assert.match(html,/function normaliseDailyCsatCompactJson\(/);
+assert.match(html,/passageGroups\.length!==1&&passageGroups\.length!==3/);
+assert.match(html,/passageGroups\.some\(p=>p\.questionIndexes\.length!\=\=/);
+assert.match(html,/const passages=draft\.passageGroups\.map/);
+assert.match(html,/passageIndex:pi/);
+assert.match(html,/Reading Comprehension: 3 questions · '\+draft\.passageGroups\.length/);
+assert.match(gas,/const validPassageLayout=\(p\.length===1/);
+assert.match(gas,/p\.length===3&&p\.every/);
+assert.match(gas,/one passage with three linked questions or three passages with one linked question each/);
+assert.match(gas,/nested\.some\(n=>!q\.some\(f=>f\.id===n\.id&&f\.stem===n\.stem\)\)/);
+console.log('v345 compact CSAT importer supports shared and separate passage layouts');

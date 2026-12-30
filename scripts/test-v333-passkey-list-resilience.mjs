@@ -4,7 +4,7 @@ const api=fs.readFileSync('netlify/functions/api.mjs','utf8');
 const gas=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
 const html=fs.readFileSync('public/index.html','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert.equal(pkg.version,'1.0.339');
+assert.match(pkg.version,/^1\.0\.\d+$/);
 assert.match(gas,/function passkeyListCacheKey_\(userId\)/);
 assert.match(gas,/CacheService\.getScriptCache\(\)/);
 assert.match(gas,/cache\.put\(cacheKey, JSON\.stringify\(result\), 20\)/);

@@ -60,17 +60,29 @@ export async function withGeminiApiKey(operation, { keys, label = "Gemini", budg
     }
     const entry = entries[index];
     const accountStartedAt = Date.now();
+    // Divide the remaining wall-clock budget fairly across the remaining
+    // credentials. A slow first account must not consume the entire scheduler
+    // window and prevent independent backup accounts from being attempted.
+    const accountsRemaining = entries.length - index;
+    const remainingMs = sharedDeadline ? Math.max(0, sharedDeadline - accountStartedAt) : 0;
+    const perAccountMs = sharedDeadline
+      ? Math.max(10000, Math.floor(remainingMs / Math.max(1, accountsRemaining)))
+      : 0;
+    const accountDeadline = sharedDeadline
+      ? Math.min(sharedDeadline, accountStartedAt + perAccountMs)
+      : 0;
     try {
-      const result = await operation(entry.key, index, sharedDeadline, {
-        keySlot: entry.keySlot, accountLabel: entry.accountLabel, attempt: index + 1, totalAccounts: entries.length
+      const result = await operation(entry.key, index, accountDeadline || sharedDeadline, {
+        keySlot: entry.keySlot, accountLabel: entry.accountLabel, attempt: index + 1,
+        totalAccounts: entries.length, accountDeadline, sharedDeadline
       });
       const accountResult = { keySlot: entry.keySlot, accountLabel: entry.accountLabel, status: 200, ok: true, durationMs: Date.now() - accountStartedAt, result };
-      try { if (typeof onAccountResult === "function") await onAccountResult(accountResult); } catch (logError) { console.warn("[gemini-usage] success usage log failed:", String(logError?.message || logError).slice(0, 160)); }
+      if (typeof onAccountResult === "function") Promise.resolve().then(() => onAccountResult(accountResult)).catch(logError => console.warn("[gemini-usage] success usage log failed:", String(logError?.message || logError).slice(0, 160)));
       return { value: result, keySlot: entry.keySlot, accountLabel: entry.accountLabel, attempts: index + 1, totalAccounts: entries.length,
         failedAccounts: failures.map(item => ({ accountSlot: item.accountSlot, status: item.status || 0 })) };
     } catch (error) {
       failures.push({ accountSlot: entry.keySlot, status: Number(error?.status || 0), message: String(error?.message || error).slice(0, 300) });
-      try { if (typeof onAccountResult === "function") await onAccountResult({ keySlot: entry.keySlot, accountLabel: entry.accountLabel, status: Number(error?.status || 0), durationMs: Date.now() - accountStartedAt, ok: false, error: String(error?.message || error).slice(0, 300), usage: null }); } catch (logError) { console.warn("[gemini-usage] failure usage log failed:", String(logError?.message || logError).slice(0, 160)); }
+      if (typeof onAccountResult === "function") Promise.resolve().then(() => onAccountResult({ keySlot: entry.keySlot, accountLabel: entry.accountLabel, status: Number(error?.status || 0), durationMs: Date.now() - accountStartedAt, ok: false, error: String(error?.message || error).slice(0, 300), usage: null })).catch(logError => console.warn("[gemini-usage] failure usage log failed:", String(logError?.message || logError).slice(0, 160)));
       if (!shouldRotate(error) || index === entries.length - 1) {
         if (failures.length > 1) {
           const finalError = new Error(`${label} failed after trying ${failures.length} independent AI Studio account(s). Last error: ${String(error?.message || error).slice(0, 500)}`);

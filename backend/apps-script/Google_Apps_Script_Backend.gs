@@ -2278,7 +2278,20 @@ function importManualGeminiCsatBank_(user,args){
   requireAdmin_(user);
   const ctx=args&&args[0]||{},challenge=args&&args[1]||{};
   if(!isRealIsoDate_(String(ctx.date||"")))throw new Error("A valid CSAT bank date is required.");
-  if(String(ctx.bankMode||"full")!=="full")throw new Error("Only complete 40-question daily CSAT banks can be published.");
+  if(String(ctx.bankMode||"full")==="compact"){
+    const q=Array.isArray(challenge.questions)?challenge.questions:[],p=Array.isArray(challenge.passages)?challenge.passages:[];
+    const validPassageLayout=(p.length===1&&Array.isArray(p[0].questions)&&p[0].questions.length===3)||(p.length===3&&p.every(x=>Array.isArray(x.questions)&&x.questions.length===1));
+    if(!String(challenge.conceptTitle||"").trim()||q.length!==16||!validPassageLayout||p.some(x=>geminiCsatWordCount_(x.text)<30))throw new Error("Compact daily CSAT bank requires 16 questions and either one passage with three linked questions or three passages with one linked question each.");
+    const counts={"Quantitative Aptitude":0,"Logical Reasoning":0,"Passage Comprehension":0},seen=new Set();
+    q.forEach((item,i)=>{if(!item||!Object.prototype.hasOwnProperty.call(counts,item.section)||!String(item.stem||"").trim()||!Array.isArray(item.options)||item.options.length!==4||new Set(item.options.map(x=>String(x).trim().toLowerCase())).size!==4||!Number.isInteger(item.correctIndex)||item.correctIndex<0||item.correctIndex>3||!String(item.explanation||"").trim())throw new Error("Compact CSAT question "+(i+1)+" failed validation.");counts[item.section]++;const key=geminiCsatNormalizeStem_(item.stem);if(seen.has(key))throw new Error("Duplicate question stem in compact CSAT bank.");seen.add(key);});
+    if(counts["Quantitative Aptitude"]!==10||counts["Logical Reasoning"]!==3||counts["Passage Comprehension"]!==3)throw new Error("Compact CSAT distribution must be 10 numeracy, 3 logical reasoning and 3 passage questions.");
+    const nested=p[0].questions;if(nested.some(n=>!q.some(f=>f.id===n.id&&f.stem===n.stem)))throw new Error("Passage-linked questions do not match the question list.");
+    challenge.sourceMode="manual";challenge.bankMode="compact";challenge.sources=[];
+    const key=geminiCsatPoolKey_({...ctx,bankMode:"full"}),lock=LockService.getScriptLock();lock.waitLock(10000);
+    try{const sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues():[],matching=rows.filter(r=>String(r[0])===key);if(matching.length)throw new Error("A CSAT bank is already published for this date and planner context. Existing bank was not overwritten.");const historical=new Set();rows.forEach(r=>{try{geminiCsatAllQuestionStems_(JSON.parse(String(r[2]||"{}"))).forEach(stem=>historical.add(stem));}catch(_){}});const duplicates=q.map(item=>geminiCsatNormalizeStem_(item.stem)).filter(stem=>historical.has(stem));if(duplicates.length)throw new Error("CSAT bank rejected: "+duplicates.length+" question stem(s) duplicate previously published CSAT questions.");sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();}finally{lock.releaseLock();}
+    return {ok:true,created:true,count:1,mode:"manual-json-compact",date:ctx.date};
+  }
+  if(String(ctx.bankMode||"full")!=="full")throw new Error("Unsupported CSAT bank mode.");
   challenge.sourceMode="manual";challenge.bankMode="full";challenge.sources=Array.isArray(challenge.sources)?challenge.sources:[];
   const result=saveGeminiCsatPool_(user,[ctx,challenge,0,0]);
   return {ok:true,created:result.created!==false,count:result.count||1,mode:"manual-json",date:ctx.date};
@@ -2291,6 +2304,15 @@ function readDailyCsatBatch_(user,args){
   try{
     const pool=geminiCsatPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];
     if(rows.length!==1||Number(rows[0]&&rows[0][1])!==0)return {ok:true,ready:false,bankCount:0,required:40,remaining:40,message:"The shared 40-question CSAT bank is being prepared. Student retrieval does not call Gemini."};
+    const storedChallenge=rows.length?JSON.parse(String(rows[0][2]||"{}")):null;
+    if(storedChallenge&&storedChallenge.bankMode==="compact"){
+      const claims=geminiCsatClaimsSheet_(),claimLast=claims.getLastRow(),all=claimLast>1?claims.getRange(2,1,claimLast-1,5).getValues():[];
+      const own=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key),prior=requestId?own.find(r=>String(r[4])===requestId)||null:null;
+      if(own.length&&!prior)return {ok:true,ready:false,bankCount:1,total:16,remaining:0,message:"You have already claimed today's 16-question CSAT set."};
+      if(!storedChallenge||!Array.isArray(storedChallenge.questions)||storedChallenge.questions.length!==16)throw new Error("The published compact CSAT bank failed integrity validation.");
+      if(!prior){claims.appendRow([String(user.id),key,0,new Date(),requestId||Utilities.getUuid()]);SpreadsheetApp.flush();}
+      return {ok:true,ready:true,challenge:storedChallenge,bankCount:16,total:16,deliveryCount:16,setNumber:1,cycleSetNumber:1,cycleNumber:1,remaining:0,completed:16,bankId:"csat_"+key,miniMode:false,compactMode:true,duplicateClaim:!!prior};
+    }
     const claims=geminiCsatClaimsSheet_(),claimLast=claims.getLastRow(),all=claimLast>1?claims.getRange(2,1,claimLast-1,5).getValues():[];
     const own=all.filter(r=>String(r[0])===String(user.id)&&String(r[1])===key);let prior=requestId?own.find(r=>String(r[4])===requestId)||null:null;
     const cycleSize=requestedCount===15?3:4;let batchIndex;

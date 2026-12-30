@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+const api=fs.readFileSync(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');
+assert.match(html,/function normaliseDailyCsatCompactJson\(/);
+assert.match(html,/counts\['Basic Numeracy'\]!==10/);
+assert.match(html,/counts\['Logical Reasoning'\]!==3/);
+assert.match(html,/counts\['Reading Comprehension'\]!==3/);
+assert.match(html,/16-question daily CSAT set/);
+assert.match(gas,/manual-json-compact/);
+assert.match(gas,/storedChallenge\.bankMode==="compact"/);
+assert.match(gas,/counts\["Quantitative Aptitude"\]!==10/);
+assert.match(gas,/counts\["Logical Reasoning"\]!==3/);
+assert.match(gas,/counts\["Passage Comprehension"\]!==3/);
+assert.match(api,/importManualGeminiCsatBank/);
+console.log('v344 compact daily CSAT JSON importer and student retrieval regression checks passed');

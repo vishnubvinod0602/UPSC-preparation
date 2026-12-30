@@ -11,7 +11,7 @@ assert.match(html,/result\.questions\.length!==\(Number\(result\.deliveryCount\)
 assert.match(html,/id="tab-csat"|id="csatTimedWorkspace"/,'CSAT has its own dedicated workspace');
 assert.match(html,/CSAT practice is handled only in its dedicated workspace/,'Daily Concept MCQ UI points to the separate CSAT workspace');
 assert.match(html,/questions\.length-attempted/,'CSAT attempt unattempted count uses active set size');
-assert.match(html,/\[10,15\]\.includes\(state\.challenge\.questions\.length\)/,'refresh recovery supports 10- and 15-question CSAT sets');
+assert.match(html,/\[10,15,16\]\.includes\(state\.challenge\.questions\.length\)/,'refresh recovery supports 10-, 15- and 16-question CSAT sets');
 assert.match(api,/readDailyCsatBatch/,'CSAT retrieval uses the shared Gemini bank');
 assert.match(api,/deliveryCount/,'dedicated CSAT endpoint returns its own delivery count');
 console.log('Daily CSAT regression checks passed: shared Gemini bank, planner/missing-day routing, 10/15 delivery and refresh recovery.');

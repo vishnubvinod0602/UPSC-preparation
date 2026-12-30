@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const mcq = fs.readFileSync(new URL('../netlify/functions/_gemini-mcq.mjs', import.meta.url), 'utf8');
+const keys = fs.readFileSync(new URL('../netlify/functions/_gemini-api-keys.mjs', import.meta.url), 'utf8');
+assert.match(mcq, /remaining\s*<\s*10200/, 'skip SDK requests that cannot meet the 10-second minimum');
+assert.match(mcq, /timeoutMs:\s*Math\.min\(REQUEST_TIMEOUT_MS,\s*remaining-200\)/, 'SDK timeout must stay within the account deadline');
+assert.doesNotMatch(mcq, /timeoutMs:\s*Math\.max\(1000/, 'never send an SDK deadline below its minimum');
+assert.match(keys, /success usage log failed/, 'usage logging errors remain observable');
+assert.match(keys, /failure usage log failed/, 'failure logging errors remain observable');
+assert.doesNotMatch(keys, /await Promise\.race\(\[Promise\.resolve\(\)\.then\(\(\) => onAccountResult/, 'usage logging must not consume the account rotation budget');
+console.log('v343 reliability deadline and non-blocking usage logging checks passed.');

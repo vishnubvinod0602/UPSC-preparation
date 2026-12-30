@@ -35,14 +35,15 @@ Production-oriented UPSC preparation platform with a student dashboard, admin co
 ## Deployment
 
 1. Deploy the **repository root** to Netlify, not only `public/`.
-2. Keep `netlify.toml`, `package.json`, `ENV.example`, `public/`, and `netlify/functions/` together.
-3. Configure every required environment variable in Netlify from `ENV.example`. Never commit real API keys, Telegram tokens, secrets, or Apps Script credentials.
-4. Deploy `backend/apps-script/` to the existing Google Apps Script project while preserving its existing Script Properties, spreadsheet, encryption salt and deployment identity.
-5. After deployment, run Admin → System Diagnostics and verify Gemini account rotation, Apps Script, Sheets, Calendar and Telegram against the live deployment.
+2. Keep `netlify.toml`, `.nvmrc`, `package.json`, `ENV.example`, `public/`, and `netlify/functions/` together. Netlify is pinned to Node 22; local development should use the same major version.
+3. Configure every required environment variable in Netlify from `ENV.example` before the first deploy. Never commit real API keys, Telegram tokens, secrets, or Apps Script credentials.
+4. Set `TELEGRAM_REDIRECT_URI` and `WEBAUTHN_ORIGIN` to the final HTTPS site URL, and set `WEBAUTHN_RP_ID` to its hostname without `https://`.
+5. Deploy `backend/apps-script/` to the existing Google Apps Script project while preserving its existing Script Properties, spreadsheet, encryption salt and deployment identity. Confirm the Web App is deployed for the intended access policy and update `APPS_SCRIPT_URL` if the deployment URL changed.
+6. After deployment, run Admin → System Diagnostics and verify Gemini account rotation, Apps Script, Sheets, Calendar and Telegram against the live deployment. Test login, a student CSAT retrieval, an admin JSON import, and scheduled function invocation.
 
 ## Important production boundary
 
-The automated build validates source syntax, configuration contracts, asset references and regression behaviour. It does not prove that external services, credentials, permissions, scheduled invocations or student data isolation are working in the deployed environment. Complete the live smoke-test checklist in `documentation/README_CONSOLIDATED_DEPLOYMENT.md` after deployment.
+The automated build validates source syntax, configuration contracts, asset references and regression behaviour. A successful local build cannot guarantee a failure-free deployment: Netlify environment variables, dependency registry availability, external credentials, Google Apps Script permissions, Telegram settings, scheduled invocations and student data isolation require live verification. Complete the live smoke-test checklist in `documentation/README_CONSOLIDATED_DEPLOYMENT.md` after deployment.
 
 ## Gemini SDK and smart context cache (v329)
 
