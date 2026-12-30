@@ -7,6 +7,6 @@ assert.match(validator, /try\s*\{\s*localEnvExample\s*=\s*await readFile\(join\(
 assert.match(validator, /error\?\.code !== "ENOENT"/);
 assert.match(validator, /localEnvExample !== null && localEnvExample !== envExample/);
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-assert.equal(pkg.version, '1.0.330');
+assert.equal(pkg.version, '1.0.332');
 assert.match(fs.readFileSync('public/sw.js', 'utf8'), /upsc-studio-shell-v328/);
 console.log('v322 Netlify build no longer requires the optional root .env.example; ENV.example remains canonical.');

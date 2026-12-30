@@ -19,6 +19,6 @@ const block = api.slice(start, end);
 assert.match(block, /ok:\s*true/, 'diagnostic endpoint must report successful execution even if all credentials fail');
 assert.match(block, /diagnosticPassed:\s*accounts\.length\s*>\s*0\s*&&\s*results\.some\(item\s*=>\s*item\.ok\)/, 'credential health must be reported separately from endpoint success');
 assert.match(block, /\bresults\s*\n?\s*}/, 'per-account results must always be returned');
-assert.equal(pkg.version, '1.0.330');
+assert.equal(pkg.version, '1.0.332');
 assert.match(sw, /upsc-studio-shell-v328/);
 console.log('v325 diagnostics runtime regression tests passed.');
