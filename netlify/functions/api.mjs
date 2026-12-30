@@ -932,6 +932,12 @@ async function handler(event) {
       if (!user.isAdmin) throw new Error("Administrator access only.");
       return json(200, await appsScript("syncPyqDriveRepository", [args[0] || {}], user));
     }
+    if (action === "diagnoseDailyGsBank") {
+      const admin = await requireAdmin(event);
+      const payload=args[0]||{};
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(payload.date||""))||!Number.isInteger(Number(payload.day))||Number(payload.day)<1||Number(payload.day)>108)throw new Error("A valid planner date and day (1–108) are required.");
+      return json(200,await appsScript("diagnoseDailyGsBank",[payload],admin));
+    }
     if (action === "importManualGeminiGsBank") {
       const admin = await requireAdmin(event);
       const payload = args[0] || {};

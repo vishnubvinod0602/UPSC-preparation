@@ -162,26 +162,63 @@ This fix is in `backend/apps-script/Google_Apps_Script_Backend.gs`. It will not 
 A full production release gate still requires a clean `npm ci`, full build in the deployment environment, and live staging tests. These were not performed as part of this targeted fix.
 
 
-# v1.0.357 — Manual GS import retry/resume fix
+# v1.0.357 — Daily GS student set distribution fix
 
-## Reported failure
-The first manual import had failed during registry activation after saving the 40-question bank. A retry then hit the duplicate-bank guard and could not finish publishing.
+## Reported issue
+Student retrieval failed with: `The selected student set failed the exact five-category distribution check. No claim was saved.`
+
+## Root cause addressed
+The student-set selector correctly selects two questions from each of the five `upscCategory` values. However, its final difficulty-count assertion was calculated from the separate `difficulty` field. Imported/model workbooks may use different difficulty labels, so a valid five-category set could fail the unrelated difficulty assertion.
 
 ## Change
-- Manual import now checks whether the existing 40 rows for the exact planner date/revision are complete and match all ten fields of the newly uploaded 40 questions.
-- If and only if the existing bank is complete and an exact match, it resumes activation without writing duplicate rows.
-- If the existing bank is incomplete or differs from the upload, it refuses to overwrite it and preserves existing questions and claims.
-- Keeps the v356 registry date normalization fix.
-- Adds a regression test and includes it in `npm run build`.
+- Derive the three aggregate difficulty buckets from the canonical five-category field:
+  - `EASY` -> `Easy`
+  - `HARD` -> `Hard`
+  - `UPSC PYQ EASY`, `UPSC PYQ HARD`, `UPSC 2027 EXPECTED LEVEL` -> `UPSC-level`
+- Apply the same normalization to newly selected sets and idempotent retry validation.
+- Preserve the exact five-category requirement: two questions per category.
+- Claims are still written only after all validation passes. Existing claims and bank rows are not reset or rewritten.
+- The v356 registry date-normalization fix is retained.
 
-## Tests
-- Static validator: passed (520 project files).
-- Deployment preflight: passed.
-- v356 date normalization regression: passed.
-- v357 idempotent resume regression: passed.
-- v351 QBank/claim/issue logging preservation: passed.
-- v352 Error Lab preservation: passed.
-- ZIP integrity: passed.
+## Tests run
+- Static validation — passed (520 project files).
+- Deployment preflight — passed.
+- v356 registry date normalization regression — passed.
+- v357 category-derived student set regression — passed.
+- v351 QBank/activation/student-claim/central-logging preservation — passed.
+- v352 Error Lab preservation — passed.
+- ZIP integrity — passed.
 
 ## Deployment
-Deploy the updated Apps Script backend from `backend/apps-script/Google_Apps_Script_Backend.gs` as a new Apps Script version, and ensure the website uses that deployment. Then retry the same Excel file. No registry, pool, or claim data should be manually deleted.
+Deploy the updated `backend/apps-script/Google_Apps_Script_Backend.gs` as a new Apps Script Web App version. Ensure the website's Apps Script endpoint points to that new deployment. Then retry student retrieval. No question-bank or student-claim deletion is required.
+
+Live Apps Script verification is still required. Do not reset production data or change encryption configuration.
+
+
+# v1.0.358 — Daily GS category normalization and diagnostic fix
+
+## Reported failure
+Student retrieval continued to fail at the final five-category distribution assertion after v357.
+
+## Changes
+- Added canonical category normalization (Unicode NFKC, trim, uppercase, collapse internal whitespace).
+- Applied it consistently to bank completeness statistics, student-set candidate selection, new-set distribution checks, and idempotent claim validation.
+- Preserved the canonical five-category allocation: exactly two questions from each category.
+- Replaced the opaque distribution error with aggregate category counts, so a future failure identifies the observed mix without exposing question text or student data.
+- Preserved the v356 registry date normalization and v357 category-derived mix fix.
+- Added the v358 regression test to the build chain.
+
+## Tests run
+- Static validator — passed (522 project files).
+- Deployment preflight — passed.
+- v356 registry date normalization — passed.
+- v357 category-derived difficulty mix — passed.
+- v358 category normalization — passed.
+- v351 QBank and claim preservation — passed.
+- v352 Error Lab preservation — passed.
+- ZIP integrity — passed.
+
+## Deployment note
+The change is in the Apps Script backend. Deploy the v358 backend source as a new Apps Script Web App version and ensure the website is configured to call that exact deployment. The prior v357 source may still emit the same generic error because its check did not normalize category strings. Live student retrieval has not been verified from this environment.
+
+Do not delete the bank, registry or claims sheets. The enhanced error will include only aggregate category counts if the problem persists.

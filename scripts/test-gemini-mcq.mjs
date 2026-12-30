@@ -226,9 +226,10 @@ console.log("Gemini shared question bank, anytime student batches, admin logs, m
 
 // A new bank identity is created each IST date, even if the planner date is unchanged.
 assert.match(appsScriptSource, /difficulty-bank-v6.*revisionDate/);
-assert.match(appsScriptSource, /const categoryActual=\{HARD:0,EASY:0,"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0\}/);
-assert.match(appsScriptSource, /categoryActual\[k\]!==8/);
-assert.match(appsScriptSource, /categories\[q\.upscCategory\]\+\+/);
+assert.match(appsScriptSource, /function geminiMcqValidateBank_\(questions\)/);
+assert.match(appsScriptSource, /const categories=\{HARD:0,EASY:0,"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0\}/);
+assert.match(appsScriptSource, /categories\[category\]\+\+/);
+assert.match(appsScriptSource, /geminiMcqValidateBank_\(questions\)/);
 
 assert.match(apiSource, /revisionDate:currentIndiaIsoDate\(\)/);
 

@@ -3349,7 +3349,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
       <div><label for="adminDailyGsDate">Planner date</label><input class="form-control" type="date" id="adminDailyGsDate"/></div>
       <div><label for="adminDailyGsJsonFile">Daily GS Excel workbook</label><input class="form-control" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" id="adminDailyGsJsonFile" onchange="previewAdminDailyGsJson()"/></div>
     </div>
-    <div class="actions" style="margin-top:12px"><button class="secondary btn btn-subtle-neutral" type="button" id="adminDailyGsPreview" onclick="previewAdminDailyGsJson()">Validate &amp; preview</button><button class="btn btn-primary" type="button" id="adminDailyGsPublish" onclick="publishAdminDailyGsJson()" disabled>Publish daily GS bank</button><button class="secondary btn btn-subtle-neutral" type="button" onclick="clearAdminDailyGsJson()">Clear</button></div>
+    <div class="actions" style="margin-top:12px"><button class="secondary btn btn-subtle-neutral" type="button" id="adminDailyGsPreview" onclick="previewAdminDailyGsJson()">Validate &amp; preview</button><button class="btn btn-primary" type="button" id="adminDailyGsPublish" onclick="publishAdminDailyGsJson()" disabled>Publish daily GS bank</button><button class="secondary btn btn-subtle-neutral" type="button" onclick="diagnoseAdminDailyGsBank()">Check published bank</button><button class="secondary btn btn-subtle-neutral" type="button" onclick="clearAdminDailyGsJson()">Clear</button></div>
     <pre class="notice" id="adminDailyGsStatus" role="status" aria-live="polite">Admin-only Excel publisher. Expected: GS Question Bank worksheet with PoolKey, QuestionIndex, QuestionJson and CreatedAt.</pre>
   </section>
   <div class="divider" style="margin:22px 0;border-top:1px solid #e5ebf1"></div>
@@ -6292,6 +6292,19 @@ async function previewAdminDailyGsJson(){
     adminDailyGsDraft={date,title:result.title||'Daily GS Practice',questions:result.questions,sourceFile:file.name,categories:result.categoryCounts};if(dateInput&&!dateInput.value)dateInput.value=date;
     say(['Excel validation successful','Worksheet: GS Question Bank','Rows: 40 · QuestionIndex 0–39','HARD: 8 · EASY: 8','UPSC PYQ EASY: 8 · UPSC PYQ HARD: 8','UPSC 2027 EXPECTED LEVEL: 8','All 10 JSON properties, four options and four misconception entries verified','No data has been published yet.'].join('\n'),'notice ok');if(button)button.disabled=false;return true;
   }catch(e){adminDailyGsDraft=null;if(button)button.disabled=true;say('Not published: '+String(e?.message||e),'notice warn');return false;}
+}
+async function diagnoseAdminDailyGsBank(){
+  const status=document.getElementById('adminDailyGsStatus'),date=String(document.getElementById('adminDailyGsDate')?.value||'');
+  const say=(m,k='notice')=>{if(status){status.textContent=m;status.className=k;}};
+  try{
+    if(!window.isAdmin)throw new Error('Administrator access is required.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Choose the planner date first.');
+    const plan=await gas('getTelegramDailyPlan',date),item=plan?.item||null,day=Number(item?.day);
+    if(!Number.isInteger(day)||day<1||day>108||String(item.date||'')!==date)throw new Error('No valid planner day exists for this date.');
+    const r=await gas('diagnoseDailyGsBank',{date,day});if(!r?.ok)throw new Error('The GS diagnostic did not return a valid result.');
+    const c=r.categoryCounts||{};
+    say([`Read-only GS bank diagnostic · ${r.status}`,`Planner date/day: ${r.date} / ${r.day}`,`Pool rows: ${r.poolRows} · unique indexes: ${r.uniqueIndexes}`,`Categories: HARD ${c.HARD||0}/8 · EASY ${c.EASY||0}/8 · PYQ EASY ${c['UPSC PYQ EASY']||0}/8 · PYQ HARD ${c['UPSC PYQ HARD']||0}/8 · 2027 EXPECTED ${c['UPSC 2027 EXPECTED LEVEL']||0}/8`,`Malformed rows: ${r.malformedRows} · duplicate indexes: ${r.duplicateIndexes} · duplicate stems: ${r.duplicateStems}`,`Registry: ${r.activeRegistryRows}/${r.registryRows} active/total · claims: ${r.claimRows}`,r.message,'No bank, claim, score or student data was modified.'].join('\n'),r.complete?'notice ok':'notice warn');
+  }catch(e){say('Diagnostic failed: '+String(e?.message||e),'notice warn');}
 }
 async function publishAdminDailyGsJson(){
   if(!window.isAdmin){alert('Administrator access is required.');return;}
