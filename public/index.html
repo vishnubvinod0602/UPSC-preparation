@@ -1397,6 +1397,19 @@ body.is-authenticated #signedIn > .topline button { flex:0 0 auto!important; min
       #signedIn #tab-subjectTracker .tracker-table td {padding:9px 8px!important;}
     }
     #loginWelcomeName:not(:empty) {display:inline-block;margin-left:7px;color:#176b52;overflow-wrap:anywhere;}
+
+/* Daily CSAT: isolate the practice layout from global dashboard grid and label rules. */
+#csatTimedWorkspace .daily-csat-summary,#dailyMcqQuiz .daily-csat-summary,#dailyCsatInline .daily-csat-summary{display:block!important;width:100%!important;max-width:100%!important;margin:0 0 16px!important;padding:16px!important;border:1px solid #d9e2ec!important;border-radius:12px!important;background:#fff!important;color:#17243a!important}
+#csatTimedWorkspace .daily-csat-passage,#dailyMcqQuiz .daily-csat-passage,#dailyCsatInline .daily-csat-passage,#csatTimedWorkspace .daily-csat-section,#dailyMcqQuiz .daily-csat-section,#dailyCsatInline .daily-csat-section{display:block!important;position:relative!important;float:none!important;clear:both!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0 0 16px!important;padding:18px!important;border:1px solid #d9e2ec!important;border-radius:12px!important;background:#fff!important;color:#17243a!important;box-sizing:border-box!important;grid-template-columns:minmax(0,1fr)!important}
+#csatTimedWorkspace .daily-csat-passage h3,#dailyMcqQuiz .daily-csat-passage h3,#dailyCsatInline .daily-csat-passage h3,#csatTimedWorkspace .daily-csat-section h3,#dailyMcqQuiz .daily-csat-section h3,#dailyCsatInline .daily-csat-section h3{display:block!important;color:#17324d!important;font-size:17px!important;margin:0 0 12px!important}
+#csatTimedWorkspace .daily-csat-passage-text,#dailyMcqQuiz .daily-csat-passage-text,#dailyCsatInline .daily-csat-passage-text{display:block!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;color:#25364a!important;font-size:15px!important;line-height:1.7!important;margin:0 0 18px!important}
+#csatTimedWorkspace .daily-csat-question,#dailyMcqQuiz .daily-csat-question,#dailyCsatInline .daily-csat-question{display:block!important;width:100%!important;max-width:100%!important;margin:14px 0 0!important;padding:14px!important;border-top:1px solid #e5eaf0!important;background:#fff!important;color:#17243a!important;box-sizing:border-box!important}
+#csatTimedWorkspace .daily-csat-stem,#dailyMcqQuiz .daily-csat-stem,#dailyCsatInline .daily-csat-stem{display:block!important;color:#17243a!important;font-size:15px!important;line-height:1.6!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;margin:0 0 12px!important}
+#csatTimedWorkspace .daily-csat-options,#dailyMcqQuiz .daily-csat-options,#dailyCsatInline .daily-csat-options{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;width:100%!important;max-width:100%!important}
+#csatTimedWorkspace .daily-csat-option,#dailyMcqQuiz .daily-csat-option,#dailyCsatInline .daily-csat-option{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;max-width:100%!important;margin:0!important;padding:10px 12px!important;border:1px solid #dce4ed!important;border-radius:9px!important;background:#f8fafc!important;color:#24364b!important;font-size:14px!important;font-weight:500!important;line-height:1.5!important;text-align:left!important;white-space:normal!important;box-sizing:border-box!important;cursor:pointer}
+#csatTimedWorkspace .daily-csat-option input,#dailyMcqQuiz .daily-csat-option input,#dailyCsatInline .daily-csat-option input{display:inline-block!important;flex:0 0 17px!important;width:17px!important;height:17px!important;margin:2px 0 0!important;accent-color:#2459c5!important}
+#csatTimedWorkspace .daily-csat-option span,#dailyMcqQuiz .daily-csat-option span,#dailyCsatInline .daily-csat-option span{display:block!important;flex:1 1 auto!important;min-width:0!important;color:#24364b!important;overflow-wrap:anywhere!important}
+@media(max-width:700px){#csatTimedWorkspace .daily-csat-passage,#dailyMcqQuiz .daily-csat-passage,#dailyCsatInline .daily-csat-passage,#csatTimedWorkspace .daily-csat-section,#dailyMcqQuiz .daily-csat-section,#dailyCsatInline .daily-csat-section{padding:12px!important}#csatTimedWorkspace .daily-csat-option,#dailyMcqQuiz .daily-csat-option,#dailyCsatInline .daily-csat-option{font-size:13px!important;padding:9px!important}}
 </style>
 <link href="/dashdark/upsc-design-tokens.css?v=193" rel="stylesheet"/>
 <link as="style" fetchpriority="high" href="/dashdark/upsc-foundation.bundle.css?v=193" rel="preload"/>
@@ -3328,6 +3341,18 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
     <pre class="notice" id="adminDailyCsatStatus" role="status" aria-live="polite">Admin-only import. Expected: date, title, questions (10 Basic Numeracy + 3 Logical Reasoning + 3 Reading Comprehension).</pre>
   </section>
   <div class="divider" style="margin:22px 0;border-top:1px solid #e5ebf1"></div>
+  <section class="admin-questionbank-import" id="adminDailyGsJsonImport" aria-labelledby="adminDailyGsJsonTitle">
+    <span class="admin-section-tag">DAILY GS · MANUAL PUBLISHING</span>
+    <h3 id="adminDailyGsJsonTitle" style="margin:8px 0 5px">Create and publish a daily GS question bank from Excel</h3>
+    <p class="muted">Upload the model Excel workbook (.xlsx). The first worksheet must be “GS Question Bank” with exactly these columns: PoolKey, QuestionIndex, QuestionJson, CreatedAt. One complete question JSON object per row; 40 rows indexed 0–39. The website reads QuestionJson and creates the production PoolKey and CreatedAt. The second Instructions sheet is ignored. Students continue receiving 10 questions per set in the existing question display format. Manual publishing does not call Gemini.</p>
+    <div class="grid" style="grid-template-columns:minmax(150px,220px) minmax(0,1fr);align-items:end;gap:12px">
+      <div><label for="adminDailyGsDate">Planner date</label><input class="form-control" type="date" id="adminDailyGsDate"/></div>
+      <div><label for="adminDailyGsJsonFile">Daily GS Excel workbook</label><input class="form-control" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" id="adminDailyGsJsonFile" onchange="previewAdminDailyGsJson()"/></div>
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="secondary btn btn-subtle-neutral" type="button" id="adminDailyGsPreview" onclick="previewAdminDailyGsJson()">Validate &amp; preview</button><button class="btn btn-primary" type="button" id="adminDailyGsPublish" onclick="publishAdminDailyGsJson()" disabled>Publish daily GS bank</button><button class="secondary btn btn-subtle-neutral" type="button" onclick="clearAdminDailyGsJson()">Clear</button></div>
+    <pre class="notice" id="adminDailyGsStatus" role="status" aria-live="polite">Admin-only Excel publisher. Expected: GS Question Bank worksheet with PoolKey, QuestionIndex, QuestionJson and CreatedAt.</pre>
+  </section>
+  <div class="divider" style="margin:22px 0;border-top:1px solid #e5ebf1"></div>
   <section aria-labelledby="adminPyqJsonTitle" class="admin-questionbank-import" id="adminPyqJsonImport">
     <span class="admin-section-tag">AUTHENTIC PYQ REPOSITORY</span>
     <h3 id="adminPyqJsonTitle" style="margin:8px 0 5px">Add authentic PYQs from structured JSON</h3>
@@ -4770,14 +4795,17 @@ async function startDailyCsatChallenge(context={}){
     // record is authoritative and supplies miniMode on both ready/pending paths.
     miniMode=result.miniMode===true;
     if(description)description.textContent=result.compactMode?`Today's published daily CSAT set contains 16 validated questions: 10 Basic Numeracy, 3 Logical Reasoning and 3 Reading Comprehension.`:`Today's shared Gemini CSAT bank contains 40 validated questions. Your daily set contains ${Number(result.deliveryCount)||10} questions with a 30-minute timer.`;
-    if(button&&dailyCsatTarget==='csatTimedWorkspace')button.textContent=`Start 30-minute CSAT practice · ${Number(result.deliveryCount)||10} questions`;
+    if(button&&dailyCsatTarget==='csatTimedWorkspace')button.textContent=`Start 30-minute CSAT practice · ${result.compactMode?16:(Number(result.deliveryCount)||10)} questions`;
     if(result.ready!==true){if(status)status.textContent=miniMode?'Today’s four-question CSAT follow-up bank is not ready yet. The background scheduler retries automatically every five minutes. Tap Start again to check; no attempt was consumed.':'Today’s 40-question CSAT bank is not ready yet. The background scheduler retries automatically every five minutes. Tap Start again to check; no attempt was consumed.';return;}
-    if(!Array.isArray(result.questions)||result.questions.length!==(Number(result.deliveryCount)||10)||!Array.isArray(result.passages)||result.passages.length<1||!Array.isArray(result.sources))throw new Error(miniMode?'The published CSAT mini bank failed its four-question integrity check.':'The published CSAT batch failed its 10-question integrity check.');
-    let passages=result.passages, questions=result.questions;
+    const challengeData=result.challenge&&typeof result.challenge==='object'?result.challenge:result;
+    const expectedDelivery= result.compactMode===true ? 16 : (Number(result.deliveryCount)||10);
+    if(!Array.isArray(challengeData.questions)||challengeData.questions.length!==expectedDelivery||!Array.isArray(challengeData.passages)||challengeData.passages.length<1||!Array.isArray(challengeData.sources||result.sources||[]))throw new Error(result.compactMode?'The published daily CSAT set failed its 16-question integrity check.':miniMode?'The published CSAT mini bank failed its four-question integrity check.':'The published CSAT batch failed its '+expectedDelivery+'-question integrity check.');
+    let passages=challengeData.passages, questions=challengeData.questions;
+    const sources=challengeData.sources||result.sources||[];
     if(miniMode){
       if(questions.filter(q=>q.section==='Passage Comprehension').length!==2||questions.filter(q=>q.section==='Logical Reasoning').length!==1||questions.filter(q=>q.section==='Quantitative Aptitude').length!==1||passages.some(p=>(p.questions||[]).length!==1))throw new Error('The dedicated shared mini bank does not contain exactly 2 passage, 1 logical and 1 quantitative question.');
     }
-    dailyCsatChallenge={date:requestContext.date,conceptTitle:result.conceptTitle,currentAffairsConcept:result.currentAffairsConcept,passages,questions,sources:result.sources,sourceLabel:result.sourceLabel||'UPSC CSAT PYQ-style practice',plannerDay:Number(result.day)||requestContext.day,subject:result.subject||requestContext.subject,focus:result.focus||requestContext.focus,bankId:result.bankId||'',setNumber:Number(result.setNumber)||1,cycleNumber:Number(result.cycleNumber)||1,deliveryCount:Number(result.deliveryCount)||result.questions.length,completed:Number(result.completed)||0,remaining:Number(result.remaining)||0,miniMode};
+    dailyCsatChallenge={date:requestContext.date,conceptTitle:challengeData.conceptTitle||result.conceptTitle||'Daily CSAT Practice',currentAffairsConcept:challengeData.currentAffairsConcept||result.currentAffairsConcept||'',passages,questions,sources,sourceLabel:challengeData.sourceLabel||result.sourceLabel||'UPSC CSAT practice',plannerDay:Number(result.day)||requestContext.day,subject:result.subject||requestContext.subject,focus:result.focus||requestContext.focus,bankId:result.bankId||'',setNumber:Number(result.setNumber)||1,cycleNumber:Number(result.cycleNumber)||1,deliveryCount:expectedDelivery,completed:Number(result.completed)||0,remaining:Number(result.remaining)||0,miniMode,compactMode:result.compactMode===true};
     dailyCsatDeadline=Date.now()+(miniMode?10:30)*60*1000;renderDailyCsatChallenge();
     if(!persistDailyCsatState()){dailyCsatChallenge=null;if(workspace)workspace.innerHTML='';throw new Error('The CSAT set was claimed but this browser could not persist it. Retry loading; the same claim ID will recover the same set.');}
     clearDailyCsatClaimRequestId(requestContext);
@@ -4797,12 +4825,19 @@ function showDailyCsatNextBatchButton(){const legacyTenQuestionLabel='Load next 
 
 function renderDailyCsatChallenge(){
   const host=document.getElementById(dailyCsatTarget);if(!host||!dailyCsatChallenge)return;
-  const passageCards=dailyCsatChallenge.passages.map((p,pi)=>`<article class="entry"><b>Reading passage ${pi+1}</b><p style="white-space:pre-wrap">${esc(p.text)}</p>${(p.questions||[]).map(q=>{const index=dailyCsatChallenge.questions.findIndex(x=>x.id===q.id);return `<div data-csat-question="${index}"><p><b>Question ${index+1}.</b> ${esc(q.stem)}</p><div>${q.options.map((option,oi)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}" style="margin-top:4px"><span>${String.fromCharCode(65+oi)}. ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></div>`;}).join('')}</article>`).join('');
-  const groups=[['Logical Reasoning','Logical reasoning'],['Quantitative Aptitude',dailyCsatChallenge.questions.some(q=>q.section==='Quantitative Aptitude')?'Quantitative aptitude':'Basic Numeracy'],['Decision Making','Decision making']];
-  const remaining=groups.map(([key,label])=>`<h3 style="margin:16px 0 8px">${label}</h3>`+dailyCsatChallenge.questions.map((q,index)=>q.section!==key?'':`<article class="entry" data-csat-question="${index}"><div class="topline"><b>Question ${index+1}</b><span class="muted">${label}</span></div><p>${esc(q.stem)}</p><div>${q.options.map((option,oi)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}" style="margin-top:4px"><span>${String.fromCharCode(65+oi)}. ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></article>`).join('')).join('');
+  const optionMarkup=(q,index)=>`<div class="daily-csat-question" data-csat-question="${index}"><p class="daily-csat-stem"><b>Question ${index+1}.</b> ${esc(q.stem)}</p><div class="daily-csat-options">${q.options.map((option,oi)=>`<label class="daily-csat-option"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}"><span><b>${String.fromCharCode(65+oi)}.</b> ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></div>`;
+  const renderedPassageQuestions=new Set();
+  const passageCards=dailyCsatChallenge.passages.map((p,pi)=>{const linked=(p.questions||[]).map(pq=>{let index=dailyCsatChallenge.questions.findIndex(q=>q.id&&pq.id&&q.id===pq.id);if(index<0)index=dailyCsatChallenge.questions.findIndex(q=>q.stem===pq.stem);if(index<0||renderedPassageQuestions.has(index))return '';renderedPassageQuestions.add(index);return optionMarkup(dailyCsatChallenge.questions[index],index);}).join('');return `<article class="daily-csat-passage"><h3>Reading passage ${pi+1}</h3><p class="daily-csat-passage-text">${esc(p.text||p.passage||'Passage text unavailable in the published record.')}</p>${linked}</article>`;}).join('');
+  const passageIndexes=new Set(renderedPassageQuestions);
+  const sectionGroups=[['Logical Reasoning','Logical Reasoning'],['Quantitative Aptitude','Basic Numeracy'],['Decision Making','Decision Making']];
+  const sectionMarkup=sectionGroups.map(([key,label])=>{const items=dailyCsatChallenge.questions.map((q,index)=>({q,index})).filter(({q,index})=>!passageIndexes.has(index)&&q.section===key);return items.length?`<section class="daily-csat-section"><h3>${label}</h3>${items.map(({q,index})=>optionMarkup(q,index)).join('')}</section>`:'';}).join('');
+  // Compact daily JSON has exactly 10 numeracy, 3 reasoning and 3 RC questions.
+  // Render any unlinked RC question as a visible fallback instead of silently dropping it.
+  const unrendered=dailyCsatChallenge.questions.map((q,index)=>({q,index})).filter(({q,index})=>!passageIndexes.has(index)&&!sectionGroups.some(([key])=>q.section===key));
+  const fallback=unrendered.length?`<section class="daily-csat-section"><h3>Additional questions</h3>${unrendered.map(({q,index})=>optionMarkup(q,index)).join('')}</section>`:'';
   const controls=dailyCsatTarget==='csatTimedWorkspace'?'':`<span class="pill badge" id="dailyCsatInlineTimer">${dailyCsatChallenge.miniMode?'10:00':'30:00'}</span><button class="btn btn-subtle-neutral" type="button" onclick="submitDailyCsatChallenge(false)">Submit answers</button>`;
-  const mixLabel=dailyCsatChallenge.questions.length===16?'16 questions · 10 Basic Numeracy · 3 Logical Reasoning · 3 Reading Comprehension · 30 minutes':dailyCsatChallenge.questions.length===15?'15 questions · 6 passage comprehension · 3 logical reasoning · 3 quantitative aptitude · 3 decision making · 30 minutes':'10 questions · 4 passage comprehension · 2 logical reasoning · 2 quantitative aptitude · 2 decision making · 30 minutes';
-  host.innerHTML=`<div class="entry"><div class="topline"><div><span class="section-kicker">CURRENT AFFAIRS CONCEPT</span><h3>${esc(dailyCsatChallenge.conceptTitle)}</h3></div>${controls}</div><p style="white-space:pre-wrap">${esc(dailyCsatChallenge.currentAffairsConcept)}</p><p class="muted">${mixLabel}</p></div>${addDailyCsatSources(dailyCsatChallenge.sources)}${passageCards}${remaining}<div class="notice warn" id="dailyCsatSaveStatus" hidden></div>`;
+  const mixLabel=dailyCsatChallenge.compactMode?'16 questions · 10 Basic Numeracy · 3 Logical Reasoning · 3 Reading Comprehension · 30 minutes':dailyCsatChallenge.questions.length===16?'16 questions · 10 Basic Numeracy · 3 Logical Reasoning · 3 Reading Comprehension · 30 minutes':dailyCsatChallenge.questions.length===15?'15 questions · 6 passage comprehension · 3 logical reasoning · 3 quantitative aptitude · 3 decision making · 30 minutes':`${dailyCsatChallenge.questions.length} questions · 30 minutes`;
+  host.innerHTML=`<div class="daily-csat-summary"><div class="topline"><div><span class="section-kicker">DAILY CSAT PRACTICE</span><h3>${esc(dailyCsatChallenge.conceptTitle)}</h3></div>${controls}</div>${dailyCsatChallenge.currentAffairsConcept?`<p class="daily-csat-concept">${esc(dailyCsatChallenge.currentAffairsConcept)}</p>`:''}<p class="daily-csat-mix">${mixLabel}</p></div>${passageCards}${sectionMarkup}${fallback}<div class="notice warn" id="dailyCsatSaveStatus" hidden></div>`;
   applyDailyCsatAnswers();
   host.querySelectorAll('input[name^="dailyCsatAnswer"]').forEach(input=>input.addEventListener('change',()=>{dailyCsatAnswers=readDailyCsatAnswers();persistDailyCsatState();}));
   if(dailyCsatSubmitted)showDailyCsatFeedback();
@@ -6222,6 +6257,56 @@ async function publishAdminDailyCsatJson(){
   }catch(error){say('Not published: '+String(error?.message||error),'notice warn');}
   finally{if(button){button.disabled=!adminDailyCsatDraft;button.textContent='Publish daily CSAT';}}
 }
+let adminDailyGsDraft=null;
+function normaliseDailyGsExcelRows(rows,date,title){
+  if(!Array.isArray(rows)||rows.length!==40)throw new Error('The GS Question Bank worksheet must contain exactly 40 question rows.');
+  const required=['stem','options','correctIndex','concept','conceptTag','syllabusArea','difficulty','upscCategory','explanation','distractorMisconceptions'];
+  const categories={'HARD':0,'EASY':0,'UPSC PYQ EASY':0,'UPSC PYQ HARD':0,'UPSC 2027 EXPECTED LEVEL':0},seen=new Set();
+  const questions=rows.map((row,i)=>{
+    const index=Number(row.QuestionIndex);if(!Number.isInteger(index)||index!==i)throw new Error('QuestionIndex must run consecutively from 0 to 39; row '+(i+2)+' is invalid.');
+    let q;try{q=typeof row.QuestionJson==='string'?JSON.parse(row.QuestionJson):row.QuestionJson;}catch(_){throw new Error('QuestionJson in Excel row '+(i+2)+' is not valid JSON.');}
+    if(!q||typeof q!=='object'||Array.isArray(q))throw new Error('QuestionJson row '+(i+2)+' must contain one JSON object.');
+    const keys=Object.keys(q);if(keys.length!==10||required.some(k=>!Object.prototype.hasOwnProperty.call(q,k))||keys.some(k=>!required.includes(k)))throw new Error('Question '+(i+1)+' must contain exactly the 10 required properties.');
+    if(typeof q.stem!=='string'||!q.stem.trim())throw new Error('Question '+(i+1)+' has an empty stem.');
+    if(!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>typeof x!=='string'||!x.trim())||new Set(q.options.map(x=>x.trim().toLowerCase())).size!==4)throw new Error('Question '+(i+1)+' must have four distinct non-empty options.');
+    if(!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3)throw new Error('Question '+(i+1)+' has an invalid correctIndex.');
+    if(!Array.isArray(q.distractorMisconceptions)||q.distractorMisconceptions.length!==4||q.distractorMisconceptions.some(x=>typeof x!=='string'||!x.trim()))throw new Error('Question '+(i+1)+' must have four non-empty distractorMisconceptions.');
+    for(const k of ['concept','conceptTag','syllabusArea','difficulty','explanation'])if(typeof q[k]!=='string'||!q[k].trim())throw new Error('Question '+(i+1)+' has an empty '+k+'.');
+    if(!Object.prototype.hasOwnProperty.call(categories,q.upscCategory))throw new Error('Question '+(i+1)+' has an unsupported upscCategory.');categories[q.upscCategory]++;
+    const fp=q.stem.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');if(seen.has(fp))throw new Error('Duplicate question stem at question '+(i+1)+'.');seen.add(fp);
+    return q;
+  });
+  Object.entries(categories).forEach(([k,n])=>{if(n!==8)throw new Error('Category '+k+' must contain exactly 8 questions; found '+n+'.');});
+  return {date,title,questions,categories};
+}
+async function readDailyGsExcel(file){
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(binary);
+}
+async function previewAdminDailyGsJson(){
+  const file=document.getElementById('adminDailyGsJsonFile')?.files?.[0],status=document.getElementById('adminDailyGsStatus'),button=document.getElementById('adminDailyGsPublish'),dateInput=document.getElementById('adminDailyGsDate');
+  const say=(m,k='notice')=>{if(status){status.textContent=m;status.className=k;}};
+  try{if(!file)throw new Error('Choose the prepared daily GS Excel workbook (.xlsx).');if(!file.name.toLowerCase().endsWith('.xlsx'))throw new Error('Only .xlsx workbooks are accepted.');if(file.size>8*1024*1024)throw new Error('Daily GS workbook exceeds the 8 MB limit.');
+    const workbookBase64=await readDailyGsExcel(file);const result=await gas('previewManualGeminiGsExcelBank',{workbookBase64,sourceFile:file.name});if(!result?.ok||!Array.isArray(result.questions))throw new Error(result?.message||'Excel workbook could not be validated.');
+    const fileDate=file.name.match(/daily-gs-practice-(\d{4}-\d{2}-\d{2})\.xlsx$/i)?.[1]||'';const date=String(dateInput?.value||result.date||fileDate||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Select the planner date for this workbook.');
+    adminDailyGsDraft={date,title:result.title||'Daily GS Practice',questions:result.questions,sourceFile:file.name,categories:result.categoryCounts};if(dateInput&&!dateInput.value)dateInput.value=date;
+    say(['Excel validation successful','Worksheet: GS Question Bank','Rows: 40 · QuestionIndex 0–39','HARD: 8 · EASY: 8','UPSC PYQ EASY: 8 · UPSC PYQ HARD: 8','UPSC 2027 EXPECTED LEVEL: 8','All 10 JSON properties, four options and four misconception entries verified','No data has been published yet.'].join('\n'),'notice ok');if(button)button.disabled=false;return true;
+  }catch(e){adminDailyGsDraft=null;if(button)button.disabled=true;say('Not published: '+String(e?.message||e),'notice warn');return false;}
+}
+async function publishAdminDailyGsJson(){
+  if(!window.isAdmin){alert('Administrator access is required.');return;}
+  const status=document.getElementById('adminDailyGsStatus'),button=document.getElementById('adminDailyGsPublish'),date=String(document.getElementById('adminDailyGsDate')?.value||'');
+  const say=(m,k='notice')=>{if(status){status.textContent=m;status.className=k;}};
+  try{if(!adminDailyGsDraft&&!await previewAdminDailyGsJson())return;const draft=adminDailyGsDraft;if(date!==draft.date)throw new Error('Planner date must match the JSON date.');
+    if(!await window.siteConfirmPopup('Publish '+draft.questions.length+' GS questions for '+draft.date+'? This activates the shared daily bank for the matching planner day.','Publish daily GS bank','Publish','Cancel'))return;
+    button.disabled=true;button.textContent='Publishing…';const planner=await gas('getTelegramDailyPlan',draft.date),plan=planner?.item||null,day=Number(plan?.day);if(!Number.isInteger(day)||day<1||day>108||String(plan.date||'')!==draft.date)throw new Error('No valid planner day exists for this date. Import was not published.');
+    const context={date:draft.date,revisionDate:today(),day,subject:String(plan.subject||draft.title),focus:String(plan.focus||'Daily GS practice'),sourceMode:'manual'};
+    const result=await gas('importManualGeminiGsBank',{context,questions:draft.questions,title:draft.title,sourceFile:draft.sourceFile});
+    say('Published successfully for '+draft.date+'. The complete 40-question GS bank is active; students receive 10 questions per set.','notice ok');adminDailyGsDraft=null;
+  }catch(error){say('Not published: '+String(error?.message||error),'notice warn');}
+  finally{if(button){button.disabled=!adminDailyGsDraft;button.textContent='Publish daily GS bank';}}
+}
+function clearAdminDailyGsJson(){adminDailyGsDraft=null;const f=document.getElementById('adminDailyGsJsonFile'),d=document.getElementById('adminDailyGsDate'),s=document.getElementById('adminDailyGsStatus'),b=document.getElementById('adminDailyGsPublish');if(f)f.value='';if(d)d.value='';if(b)b.disabled=true;if(s){s.className='notice';s.textContent='Admin-only Excel publisher. Expected: GS Question Bank worksheet with PoolKey, QuestionIndex, QuestionJson and CreatedAt.';}}
 function importedQuestionBankRows(){return allRecords.filter(r=>r.recordType==='questionbank'&&r.data&&!r.decryptError&&Array.isArray(r.data.questions)).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));}
 function renderAdminPublishedQuestionBanks(){
   const host=document.getElementById('adminQuestionBankPublishedList');if(!host)return;

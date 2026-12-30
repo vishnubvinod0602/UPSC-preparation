@@ -6,7 +6,7 @@ const start=html.slice(html.indexOf('async function startDailyCsatChallenge'),ht
 assert.match(start,/if\(!plan\.date\)\{const selected=getDailyMcqPlanDay\(\);if\(selected\)plan=/,'CSAT workspace resolves a selected planner row when available');
 assert.match(start,/const requestContext=\{date:plan\.date,day:Number\(plan\.day\)\|\|0/,'CSAT supports date-only lookup without a planner day');
 assert.match(start,/miniMode=result\.miniMode===true/,'client consumes server-authoritative bank mode');
-assert.match(start,/result\.questions\.length!==\(Number\(result\.deliveryCount\)\|\|10\)/,'client validates server-selected 10 or 15 question batch size');
+assert.match(start,/challengeData\.questions\.length!==expectedDelivery/,'client validates unwrapped compact 16-question or server-selected 10/15-question batch size');
 assert.match(api,/const requestedDay=Number\(request\.day\)\|\|0/,'API allows optional client planner day');
 assert.match(api,/deliveryCount,bankCount:Number\(batch\.bankCount\)\|\|0,total:40/,'pending API response includes required delivery count');
 assert.match(api,/deliveryCount:challenge\.questions\.length/,'ready API response reports delivered count');

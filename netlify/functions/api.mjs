@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { getGeminiApiKeyEntries } from "./_gemini-api-keys.mjs";
 
 import { adapt } from "./_compat.mjs";
@@ -930,6 +931,30 @@ async function handler(event) {
     if (action === "syncPyqDriveRepository") {
       if (!user.isAdmin) throw new Error("Administrator access only.");
       return json(200, await appsScript("syncPyqDriveRepository", [args[0] || {}], user));
+    }
+    if (action === "importManualGeminiGsBank") {
+      const admin = await requireAdmin(event);
+      const payload = args[0] || {};
+      if (!payload.context || !Array.isArray(payload.questions) || payload.questions.length !== 40) {
+        throw new Error("Daily GS import requires a planner context and exactly 40 questions.");
+      }
+      return json(200, await appsScript("importManualGeminiGsBank", [payload.context, payload.questions, payload.title || "Daily GS Practice", payload.sourceFile || "JSON import"], admin));
+    }
+    if (action === "previewManualGeminiGsExcelBank") {
+      await requireAdmin(event);
+      const payload=args[0]||{};const encoded=String(payload.workbookBase64||"");
+      if(!encoded||encoded.length>12*1024*1024)throw new Error("A valid Excel workbook under 8 MB is required.");
+      const bytes=Buffer.from(encoded,"base64");const book=XLSX.read(bytes,{type:"buffer",cellDates:true});
+      const sheet=book.Sheets["GS Question Bank"];if(!sheet)throw new Error('Workbook must contain a worksheet named "GS Question Bank".');
+      const rows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
+      const headers=Object.keys(rows[0]||{});const expected=["PoolKey","QuestionIndex","QuestionJson","CreatedAt"];
+      if(expected.some((h,i)=>headers[i]!==h)||headers.length!==4)throw new Error("GS Question Bank must contain exactly these columns in order: PoolKey, QuestionIndex, QuestionJson, CreatedAt.");
+      if(rows.length!==40)throw new Error("GS Question Bank must contain exactly 40 data rows.");
+      const questions=rows.map((r,i)=>{if(String(r.PoolKey||"").trim()&&rows.some(x=>String(x.PoolKey||"").trim()!==String(r.PoolKey).trim()))throw new Error("PoolKey must be consistent across rows, or blank for backend population.");if(String(r.CreatedAt||"").trim()&&rows.some(x=>String(x.CreatedAt||"").trim()!==String(r.CreatedAt).trim()))throw new Error("CreatedAt must be consistent across rows, or blank for backend population.");if(String(r.PoolKey||"").trim()||String(r.CreatedAt||"").trim()){};let q;try{q=JSON.parse(String(r.QuestionJson||""));}catch(_){throw new Error("QuestionJson row "+(i+2)+" is not valid JSON.");}return q;});
+      const required=["stem","options","correctIndex","concept","conceptTag","syllabusArea","difficulty","upscCategory","explanation","distractorMisconceptions"],counts={"HARD":0,"EASY":0,"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0},seen=new Set();
+      questions.forEach((q,i)=>{if(!q||typeof q!=="object"||Array.isArray(q))throw new Error("QuestionJson row "+(i+2)+" must be an object.");const keys=Object.keys(q);if(keys.length!==10||required.some(k=>!Object.hasOwn(q,k))||keys.some(k=>!required.includes(k)))throw new Error("Question "+(i+1)+" must contain exactly the ten required properties.");if(typeof q.stem!=="string"||!q.stem.trim()||!Array.isArray(q.options)||q.options.length!==4||q.options.some(x=>typeof x!=="string"||!x.trim())||new Set(q.options.map(x=>x.trim().toLowerCase())).size!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3||!Array.isArray(q.distractorMisconceptions)||q.distractorMisconceptions.length!==4||q.distractorMisconceptions.some(x=>typeof x!=="string"||!x.trim()))throw new Error("Question "+(i+1)+" has invalid stem, options, answer index or misconception entries.");for(const k of ["concept","conceptTag","syllabusArea","difficulty","explanation"])if(typeof q[k]!=="string"||!q[k].trim())throw new Error("Question "+(i+1)+" has an empty "+k+" field.");if(!Object.hasOwn(counts,q.upscCategory))throw new Error("Question "+(i+1)+" has an unsupported upscCategory.");counts[q.upscCategory]++;const fp=q.stem.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");if(seen.has(fp))throw new Error("Duplicate question stem at question "+(i+1)+".");seen.add(fp);});
+      Object.entries(counts).forEach(([k,n])=>{if(n!==8)throw new Error(k+" must contain exactly 8 questions; found "+n+".");});
+      return json(200,{ok:true,questions,title:"Daily GS Practice",categoryCounts:counts,date:""});
     }
     if (action === "importManualGeminiCsatBank") {
       const admin = await requireAdmin(event);

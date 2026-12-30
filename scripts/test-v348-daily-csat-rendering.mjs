@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+assert.match(html,/const challengeData=result\.challenge&&typeof result\.challenge==='object'\?result\.challenge:result/,'unwrap Apps Script challenge envelope');
+assert.match(html,/const expectedDelivery= result\.compactMode===true \? 16/,'compact daily bank must validate 16 questions');
+assert.match(html,/challengeData\.questions\.length!==expectedDelivery/);
+assert.match(html,/dailyCsatChallenge=\{date:requestContext\.date,conceptTitle:challengeData\.conceptTitle/);
+assert.match(html,/function renderDailyCsatChallenge\(\)/);
+assert.match(html,/daily-csat-passage-text/);
+assert.match(html,/daily-csat-option/);
+assert.match(html,/const unrendered=/,'unlinked questions must remain visible');
+assert.match(html,/daily-csat-options/);
+assert.match(html,/16 questions · 10 Basic Numeracy · 3 Logical Reasoning · 3 Reading Comprehension/);
+assert.match(html,/restoreDailyCsatChallenge\(\)/);
+console.log('v348 daily CSAT rendering passed: unwraps challenge envelope, validates all 16, renders passages/stems/options in responsive single-column layout and retains unlinked questions.');

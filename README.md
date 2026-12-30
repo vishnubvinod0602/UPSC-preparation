@@ -70,3 +70,65 @@ The automated build validates source syntax, configuration contracts, asset refe
 - Added `test-v333-passkey-list-resilience.mjs` to the production build.
 
 **Apps Script deployment note:** Because the cache and sheet-read optimization are in `backend/apps-script/Google_Apps_Script_Backend.gs`, copy the updated backend into the Apps Script project and deploy a new Web App version. Deploying only the Netlify ZIP will not update the Apps Script backend.
+
+## v1.0.351 — Daily GS QBank and issue-logging preservation
+
+The manual Daily GS Excel publisher intentionally uses the existing `GEMINI_MCQ_POOL` storage, `saveGeminiMcqPool_` validation/write path and `activateGeminiMcqPool_` registry activation. Student retrieval continues through `readDailyMcqBatch_`, the date/day registry resolver and existing claim sheet, delivering the established 10-question sets from the same 40-question bank. The Netlify API catch path and Apps Script central `SYSTEM_ISSUE_LOG` remain in place. A regression test guards these integration contracts.
+
+
+# v1.0.354 — Complete integrated source bundle
+
+This bundle consolidates the latest available project source through v352 and retains the accumulated website modules, Netlify functions, backend/Apps Script source, templates, documentation, and regression tests. The v1.0.354 package version is a release-bundle identifier; it does not represent a new feature implementation beyond the included source.
+
+## Included feature areas
+
+- UPSC Prelims study dashboard, student/admin workflows, authentication and passkey resilience.
+- GS and CSAT practice flows, shared question-bank handling, daily question generation and publishing.
+- Daily GS Excel import/publishing through the existing shared QBank path; 40-question pool and four 10-question student batches.
+- Daily CSAT JSON import and 16-question rendering, including multiple reading-comprehension passages.
+- Gemini API-key rotation/fallback, usage tracking, scheduling, deadlines and generation reliability safeguards.
+- PYQ/question-bank imports, mock tests, current-affairs and study-planning workflows.
+- Prelims readiness calculations, checklist/timetable tools, diagnostics and reporting.
+- Central issue logging, private Error Lab record workflows, retry/edit/read paths and preservation safeguards.
+
+## Validation status
+
+The static validator and deployment preflight passed. Regression tests through v328 passed before the aggregate command exceeded the execution time limit; the remaining v329–v352 regression tests were run individually and passed. ZIP integrity is checked after packaging.
+
+A clean dependency installation with a generated `package-lock.json`, a complete uninterrupted `npm run build`, and live Netlify/Apps Script staging tests have not been verified in this environment. Do not treat this bundle as deployment-certified until those checks pass on Node 22 in a network-enabled environment. No production data reset or encryption-salt replacement is included.
+
+
+# Production validation report — v1.0.355
+
+Validation date: 2026-12-30
+Runtime used: Node.js v22.16.0, npm 10.9.2
+
+## Passed locally
+
+- `node scripts/validate-build.mjs` — passed; checked 516 project files, JavaScript/Apps Script syntax, environment template and frontend API mappings.
+- `node scripts/test-v346-deployment-preflight.mjs` — passed; Node 22 pin, Netlify paths, environment template and critical function entrypoints.
+- `npm run build` — completed with exit code 0. The full chained regression suite passed, including all legacy checks and v329–v352 tests.
+- ZIP integrity check — passed after packaging.
+
+## Not yet production-certified
+
+- `npm install --package-lock-only --ignore-scripts --no-audit --no-fund` did not complete within the available 300-second window. No `package-lock.json` was produced.
+- No `node_modules` directory was present; therefore this run validates the repository's static/regression suite but does not prove a clean third-party dependency install or Netlify's dependency-backed build.
+- No live Netlify deploy, Apps Script deployment, Google Sheets authorization, Gemini API call, Telegram delivery, passkey/browser authentication, or two-student end-to-end staging test was performed.
+- The environment did not provide the project's production secrets or access to the user's live services. Do not put secrets into this source bundle.
+
+## Required release gate
+
+In a network-enabled Node 22 environment, from this directory:
+
+```bash
+npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+npm ci
+npm run build
+```
+
+Commit and deploy the generated `package-lock.json` with the source. Then deploy to a separate staging site and Apps Script version, configure all required environment variables from `ENV.example`, and run the live integration checks before promoting to production. Preserve the existing production spreadsheet and encryption configuration; do not reset data or rotate encryption salts during deployment.
+
+## Scope
+
+This is the consolidated source bundle through v352, with the full local regression suite passing. The v1.0.355 number identifies this validation package; it does not claim new application feature code or live deployment certification.
