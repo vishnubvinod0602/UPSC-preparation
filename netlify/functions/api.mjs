@@ -647,7 +647,7 @@ function indiaDateApi_() {
 const MCQ_DIAGNOSTIC_ACTIONS = new Set([
   "getDailyConceptMcqBatch", "generateDailyConceptMcqBatch", "getDailyConceptMcqQuota",
   "getDailyCsatConceptBatch", "generateDailyCsatSet",
-  "publishCurrentAffairsQuestionBank", "getGeminiMcqLogs"
+  "publishCurrentAffairsQuestionBank", "getGeminiMcqLogs", "getGeminiApiDailyUsage", "getSystemIssueLogs"
 ]);
 function safeMcqDiagnostic(value, max = 500) {
   return String(value ?? "").replace(/(?:AIza[0-9A-Za-z_-]{20,}|Bearer\s+\S+|bot\d+:[A-Za-z0-9_-]+)/gi, "[REDACTED]")
@@ -691,7 +691,7 @@ async function handler(event) {
       return json(200, {
         ok: missingVariables.length === 0 && upstream.reachable,
         service: "UPSC Prelims Studio API",
-        releaseVersion: "1.0.328",
+        releaseVersion: "1.0.339",
         appsScriptConfigured: true,
         appsScriptReachable: upstream.reachable,
         appsScriptAuthenticated: upstream.authenticated,
@@ -816,7 +816,7 @@ async function handler(event) {
         const started = Date.now();
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 15000);
+          const timer = setTimeout(() => controller.abort(), 25000);
           let response, payload;
           try {
             response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -859,7 +859,7 @@ async function handler(event) {
           return { slot: account.keySlot, label: account.accountLabel, ok: true, status: response.status, reason: "ready", detail: "Gemini accepted the credential and generated a test response.", latencyMs: elapsedMs };
         } catch (error) {
           const timedOut = error?.name === "AbortError" || error?.name === "TimeoutError";
-          return { slot: account.keySlot, label: account.accountLabel, ok: false, status: 0, reason: timedOut ? "timeout" : "network_error", detail: timedOut ? "Gemini did not respond within 15 seconds." : String(error?.message || error).slice(0, 220), latencyMs: Date.now() - started };
+          return { slot: account.keySlot, label: account.accountLabel, ok: false, status: 0, reason: timedOut ? "timeout" : "network_error", detail: timedOut ? "Gemini did not respond within 25 seconds." : String(error?.message || error).slice(0, 220), latencyMs: Date.now() - started };
         }
       }));
       // The diagnostic operation itself succeeded even when every credential is
@@ -965,6 +965,14 @@ async function handler(event) {
 
     if (action === "getGeminiMcqLogs") {
       return json(200, await appsScript("getGeminiMcqLogs", [Math.min(200, Math.max(1, Number(args[0]) || 100))], user));
+    }
+    if (action === "getGeminiApiDailyUsage") {
+      const requestedDate = String(args[0] || indiaDateApi_());
+      return json(200, await appsScript("getGeminiApiDailyUsage", [requestedDate], user));
+    }
+    if (action === "getSystemIssueLogs") {
+      const admin = await requireAdmin(event);
+      return json(200, await appsScript("getSystemIssueLogs", [Math.min(300, Math.max(1, Number(args[0]) || 100))], admin));
     }
 
     if (action === "getDailyConceptMcqQuota") {
@@ -1174,6 +1182,12 @@ Ended: ${nowIST} IST`;
       return json(200, result);
     }
 
+    if (action === "repairSentNotificationsHeader") {
+      const admin = await requireAdmin(event);
+      const result = await appsScript("repairSentNotificationsHeader", [], admin);
+      return json(result?.ok ? 200 : 400, result);
+    }
+
     if (action === "authenticate") {
       const result = await appsScript("authenticate", [], user);
 
@@ -1350,6 +1364,9 @@ Ended: ${nowIST} IST`;
       await persistMcqDiagnostic({ action: requestedAction, status: "api_failure", detail: `Request ${requestId}: ${safeMcqDiagnostic(error?.message || error, 360)}`, httpStatus: error?.status || "", durationMs: Date.now() - requestStartedAt });
     }
     console.error(`[api] request ${requestId} failed:`, String(error?.message || error));
+    try {
+      await appsScript("appendSystemIssueLog", [{severity:/5\d\d|timeout|aborted|network/i.test(String(error?.message||""))?"ERROR":"WARNING",source:"Netlify API",stage:"Server/API request",action:requestedAction||"unknown",status:"failed",httpStatus:error?.status||"",requestId,message:String(error?.message||"Request failed.").slice(0,700)}], {id:"SYSTEM",name:"System logger",isAdmin:false});
+    } catch (issueLogError) { console.warn("[api] central issue logging unavailable:", String(issueLogError?.message||"").slice(0,160)); }
     if (requestedAction === "passkeyLoginOptions" || requestedAction === "passkeyLoginVerify") {
       try { await telegramLoginBotSend(`🚨 UPSC STUDY WEBSITE · Passkey login failed\nStage: ${requestedAction}\n${cleanAlertText(error?.message || "Login request failed.", 900)}\nRequest: ${requestId}`); }
       catch (alertError) { console.error("Login Bot passkey-failure alert failed:", alertError?.message || "Unknown error"); }

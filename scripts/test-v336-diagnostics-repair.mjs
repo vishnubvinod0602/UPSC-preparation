@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const gas = await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs', import.meta.url), 'utf8');
+const api = await readFile(new URL('../netlify/functions/api.mjs', import.meta.url), 'utf8');
+const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+assert.match(gas, /function repairSentNotificationsHeader_\(user\)/);
+assert.match(gas, /actual\[0\] !== "Date" \|\| actual\[1\] !== "Type" \|\| actual\[2\] !== "Recipient" \|\| actual\[3\] !== "Status"/);
+assert.match(gas, /sh\.getRange\(1, 1\)\.setValue\("CreatedAt"\)/);
+assert.doesNotMatch(gas.slice(gas.indexOf('function repairSentNotificationsHeader_'), gas.indexOf('function storageDiagnostics')), /deleteRow|clearContent|setValues/);
+assert.match(gas, /if\(action==="repairSentNotificationsHeader"\)return repairSentNotificationsHeader_\(user\)/);
+assert.match(api, /action === "repairSentNotificationsHeader"/);
+assert.match(api, /setTimeout\(\(\) => controller\.abort\(\), 25000\)/);
+assert.match(html, /repairAdminSentNotificationsHeader/);
+assert.match(html, /Existing rows will not be changed/);
+console.log('v336 storage header repair and Gemini diagnostic timeout regression passed.');

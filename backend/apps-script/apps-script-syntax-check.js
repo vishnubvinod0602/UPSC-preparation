@@ -351,6 +351,32 @@ function updatePasskeyCounter(user,args) {
  * Reports structural metadata only. Never returns record contents,
  * owner IDs, spreadsheet ID, KDF salt value, passkey IDs, or secrets.
  */
+
+/**
+ * Non-destructive, narrowly scoped repair for the legacy SentNotifications
+ * header. It changes only A1 from "Date" to "CreatedAt" when the remaining
+ * columns exactly match the known schema. No rows are moved, deleted or rewritten.
+ */
+function repairSentNotificationsHeader_(user) {
+  requireAdmin_(user);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error("Storage repair is busy. Please retry.");
+  try {
+    const sh = getSheet(SENT_SHEET);
+    if (sh.getLastRow() < 1 || sh.getLastColumn() < 4) throw new Error("SentNotifications does not contain the expected four-column header.");
+    const actual = sh.getRange(1, 1, 1, 4).getDisplayValues()[0].map(v => String(v || "").trim());
+    const expected = ["CreatedAt", "Type", "Recipient", "Status"];
+    if (expected.every((v, i) => actual[i] === v)) return { ok: true, repaired: false, message: "SentNotifications header already matches the required schema.", dataRows: Math.max(0, sh.getLastRow() - 1) };
+    if (actual[0] !== "Date" || actual[1] !== "Type" || actual[2] !== "Recipient" || actual[3] !== "Status") {
+      throw new Error("Safe repair refused: actual header does not match the known legacy Date/Type/Recipient/Status schema.");
+    }
+    sh.getRange(1, 1).setValue("CreatedAt");
+    SpreadsheetApp.flush();
+    return { ok: true, repaired: true, message: "Renamed only the A1 header from Date to CreatedAt. Existing notification rows were preserved.", dataRows: Math.max(0, sh.getLastRow() - 1) };
+  } finally { lock.releaseLock(); }
+}
+
+
 function storageDiagnostics(user) {
   requireAdmin_(user);
   const ss = getDatabase();
@@ -923,6 +949,7 @@ function handleAction(data) {
   if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
+  if(action==="repairSentNotificationsHeader")return repairSentNotificationsHeader_(user);
   if(action==="studyTimer")return studyTimer(user,args);
   if(action==="prepareAdminReset")return prepareAdminReset_(user,args);
   if(action==="cancelAdminReset")return cancelAdminReset_(user,args);

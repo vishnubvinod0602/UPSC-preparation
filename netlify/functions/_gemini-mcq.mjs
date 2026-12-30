@@ -263,7 +263,7 @@ Return JSON matching the supplied schema only.`;
     const questions=validateGeneratedQuestions(parsed,plan.count,plan.difficultyCounts);
     validateCsePrelimsGsQuestionScope(questions, plan.subject, plan.focus);
     if (Array.isArray(plan.pibSources)&&plan.pibSources.length) validatePibQuestionGrounding(output,questions,sdkResult?.groundingMetadata);
-    return {model,questions};
+    return {model,questions,usage:sdkResult?.usage||null,cacheMode:sdkResult?.cacheMode||"unknown"};
   }
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error('Gemini returned malformed questions.'), {status:502,model}); }
 }

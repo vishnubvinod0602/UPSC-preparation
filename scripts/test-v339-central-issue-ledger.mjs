@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const gs=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+const api=fs.readFileSync('netlify/functions/api.mjs','utf8');
+const html=fs.readFileSync('public/index.html','utf8');
+assert.match(gs,/SYSTEM_ISSUE_LOG/);
+assert.match(gs,/function appendSystemIssueLog_\(args\)/);
+assert.match(gs,/function getSystemIssueLogs_\(user,args\)/);
+assert.match(gs,/requireAdmin_\(user\)/);
+assert.match(gs,/REDACTED/);
+assert.match(gs,/action==="appendSystemIssueLog"/);
+assert.match(gs,/action==="getSystemIssueLogs"/);
+assert.match(api,/appendSystemIssueLog/);
+assert.match(html,/Central website issue ledger/);
+assert.match(html,/loadSystemIssueLogs/);
+assert.doesNotMatch(gs,/SYSTEM_ISSUE_LOG[\s\S]{0,1000}apiKey\s*[:,]/i);
+console.log('v339 central issue ledger tests passed.');

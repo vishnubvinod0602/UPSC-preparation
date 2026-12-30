@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const api = await readFile(new URL('../netlify/functions/api.mjs', import.meta.url), 'utf8');
+const gas = await readFile(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs', import.meta.url), 'utf8');
+const keys = await readFile(new URL('../netlify/functions/_gemini-api-keys.mjs', import.meta.url), 'utf8');
+const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+assert.equal(pkg.version, '1.0.339');
+assert.match(api, /setTimeout\(\(\) => controller\.abort\(\), 25000\)/, 'Gemini diagnostic must allow 25 seconds per parallel account probe');
+assert.match(api, /reason: timedOut \? "timeout" : "network_error"/);
+assert.match(keys, /env\.GEMINI_CSAT_API_KEY/, 'CSAT credential must remain in the shared GS fallback pool');
+assert.match(gas, /actual\[0\] !== "Date" \|\| actual\[1\] !== "Type" \|\| actual\[2\] !== "Recipient" \|\| actual\[3\] !== "Status"/);
+assert.match(gas, /sh\.getRange\(1, 1\)\.setValue\("CreatedAt"\)/, 'repair changes only the legacy A1 header');
+const repair = gas.slice(gas.indexOf('function repairSentNotificationsHeader_'), gas.indexOf('function storageDiagnostics'));
+assert.doesNotMatch(repair, /deleteRow|clearContent|setValues/, 'repair must not delete or rewrite existing notification rows');
+assert.match(html, /repairAdminSentNotificationsHeader/);
+assert.match(html, /Existing rows will not be changed/);
+console.log('v337 report remediation checks passed: safe storage migration, 25s Gemini diagnostics and shared credential pool.');

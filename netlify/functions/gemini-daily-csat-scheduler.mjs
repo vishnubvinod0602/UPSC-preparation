@@ -71,7 +71,7 @@ export async function runGeminiDailyCsatScheduler(){
     const started=Date.now();
     try{
       const csatModel=String(process.env.GEMINI_CSAT_MODEL||process.env.GEMINI_MODEL||"gemini-3.8-flash").trim();
-      const generationResult=await withGeminiApiKey(apiKey=>generateDailyCsatSet(apiKey,csatModel,{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count}),{keys:getGeminiApiKeyEntries(),label:"Gemini CSAT generation"});
+      const generationResult=await withGeminiApiKey(apiKey=>generateDailyCsatSet(apiKey,csatModel,{...context,sharedConcept:pool.sharedConcept||null,batchIndex:count}),{keys:getGeminiApiKeyEntries(),label:"Gemini CSAT generation",onAccountResult:async attempt=>{const usage=attempt.result?.usage||{};await appsScript("appendGeminiApiUsage",[{date:revisionDate,event:"csat_generation",accountSlot:attempt.keySlot,accountLabel:attempt.accountLabel,model:attempt.result?.model||csatModel,status:attempt.ok?"success":"failed",httpStatus:attempt.status||"",durationMs:attempt.durationMs||0,inputTokens:usage.promptTokens||0,outputTokens:usage.outputTokens||0,totalTokens:usage.totalTokens||0,cacheMode:attempt.result?.cacheMode||"unknown",detail:attempt.ok?"CSAT generation request completed.":attempt.error||"Provider request failed."}]);}});
       const generated=generationResult.value;
       validateCsatBankStorageContract(generated,bankMode);
       const saved=await appsScript("saveGeminiCsatPool",[context,generated,count,count]);

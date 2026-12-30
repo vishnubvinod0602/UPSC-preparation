@@ -57,9 +57,11 @@ function rememberUsage(response) {
   const usage = response?.usageMetadata || {};
   const prompt = Number(usage.promptTokenCount || 0);
   const cached = Number(usage.cachedContentTokenCount || 0);
+  const output = Number(usage.candidatesTokenCount || usage.outputTokenCount || 0);
+  const total = Number(usage.totalTokenCount || (prompt + output));
   stats.promptTokens += prompt;
   stats.cachedInputTokens += cached;
-  return { promptTokens: prompt, cachedInputTokens: cached, cacheHit: cached > 0 };
+  return { promptTokens: prompt, outputTokens: output, totalTokens: total, cachedInputTokens: cached, cacheHit: cached > 0 };
 }
 async function getExplicitCache(ai, model, accountId, systemInstruction) {
   if (!systemInstruction || !isExplicitCacheCandidate(model)) return null;

@@ -590,6 +590,31 @@ function inspectPasskeyRecoveryRequest(user,args){if(!user.isAdmin)throw new Err
 function approvePasskeyRecoveryRequest(user,args){if(!user.isAdmin)throw new Error("Administrator access only.");const token=String((args[0]||{}).token||"");if(!/^[A-Za-z0-9_-]{32,128}$/.test(token))throw new Error("Invalid QR recovery token.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{const sh=recoverySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Recovery request not found.");const rows=sh.getRange(2,1,last-1,9).getValues(),hash=recoveryHash_(token),i=rows.findIndex(r=>String(r[1])===hash);if(i<0)throw new Error("Recovery request not found or token already used.");const r=rows[i];if(String(r[3])!=="PENDING"||Number(r[5])<Date.now())throw new Error("Recovery request expired or already processed.");sh.getRange(i+2,4,1,5).setValues([["APPROVED",r[4],r[5],user.id,new Date().toISOString()]]);return {ok:true,approved:true,studentId:String(r[2])};}finally{lock.releaseLock();}}
 function revokePasskey(user,args){const credentialId=String((args[0]||{}).credentialId||"");if(!/^[A-Za-z0-9_-]{20,1024}$/.test(credentialId))throw new Error("Invalid credential ID.");const sh=getPasskeySheet_(),last=sh.getLastRow();if(last<2)throw new Error("Passkey not found.");const rows=sh.getRange(2,1,last-1,PASSKEY_HEADERS.length).getValues(),i=rows.findIndex(r=>String(r[0])===user.id&&String(r[1])===credentialId);if(i<0)throw new Error("Passkey not found for this account.");const lock=LockService.getScriptLock();lock.waitLock(10000);try{sh.deleteRow(i+2);const ws=getPasskeyWrapSheet_(),wl=ws.getLastRow();if(wl>=2){const wr=ws.getRange(2,1,wl-1,7).getValues();for(let n=wr.length-1;n>=0;n--)if(String(wr[n][0])===user.id&&String(wr[n][1])===credentialId)ws.deleteRow(n+2);}}finally{lock.releaseLock();}invalidatePasskeyListCache_(user.id);return {ok:true,revoked:true};}
 
+
+/**
+ * Non-destructive, narrowly scoped repair for the legacy SentNotifications
+ * header. It changes only A1 from "Date" to "CreatedAt" when the remaining
+ * columns exactly match the known schema. No rows are moved, deleted or rewritten.
+ */
+function repairSentNotificationsHeader_(user) {
+  requireAdmin_(user);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error("Storage repair is busy. Please retry.");
+  try {
+    const sh = getSheet(SENT_SHEET);
+    if (sh.getLastRow() < 1 || sh.getLastColumn() < 4) throw new Error("SentNotifications does not contain the expected four-column header.");
+    const actual = sh.getRange(1, 1, 1, 4).getDisplayValues()[0].map(v => String(v || "").trim());
+    const expected = ["CreatedAt", "Type", "Recipient", "Status"];
+    if (expected.every((v, i) => actual[i] === v)) return { ok: true, repaired: false, message: "SentNotifications header already matches the required schema.", dataRows: Math.max(0, sh.getLastRow() - 1) };
+    if (actual[0] !== "Date" || actual[1] !== "Type" || actual[2] !== "Recipient" || actual[3] !== "Status") {
+      throw new Error("Safe repair refused: actual header does not match the known legacy Date/Type/Recipient/Status schema.");
+    }
+    sh.getRange(1, 1).setValue("CreatedAt");
+    SpreadsheetApp.flush();
+    return { ok: true, repaired: true, message: "Renamed only the A1 header from Date to CreatedAt. Existing notification rows were preserved.", dataRows: Math.max(0, sh.getLastRow() - 1) };
+  } finally { lock.releaseLock(); }
+}
+
 /**
  * READ-ONLY ADMIN STORAGE DIAGNOSTIC
  * Reports structural metadata only. Never returns record contents,
@@ -2643,6 +2668,65 @@ function getGeminiMcqLogs_(user,args){
   return {ok:true,logs:values.reverse().map(r=>({timestamp:r[0] instanceof Date?r[0].toISOString():String(r[0]),date:String(r[1]||""),event:String(r[2]||""),status:String(r[3]||""),questionsSaved:Number(r[4])||0,httpStatus:String(r[5]||""),durationMs:Number(r[6])||0,detail:String(r[7]||""),geminiModel:String(r[8]||"")}))};
 }
 
+
+// Central issue ledger for cross-feature failures. Never store credentials, request bodies,
+// student answers, encrypted records or stack traces. Keep bounded diagnostic metadata only.
+const SYSTEM_ISSUE_SHEET_ = "SYSTEM_ISSUE_LOG";
+function systemIssueSheet_(){
+  const ss=getDatabase();let sh=ss.getSheetByName(SYSTEM_ISSUE_SHEET_);
+  const headers=["Timestamp","DateIST","Severity","Source","Stage","Action","Status","HttpStatus","RequestId","UserRef","Message","Resolved","ResolutionNote"];
+  if(!sh){sh=ss.insertSheet(SYSTEM_ISSUE_SHEET_);sh.appendRow(headers);sh.setFrozenRows(1);}
+  return sh;
+}
+function safeIssueText_(v,n){
+  return String(v==null?"":v).replace(/(?:AIza[0-9A-Za-z_-]{20,}|Bearer\s+\S+|bot\d+:[A-Za-z0-9_-]+)/gi,"[REDACTED]")
+    .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi,"$1=[REDACTED]")
+    .replace(/[\r\n\t]+/g," ").slice(0,n);
+}
+function appendSystemIssueLog_(args){
+  const x=args&&args[0]||{},sh=systemIssueSheet_();
+  const severity=["INFO","WARNING","ERROR","CRITICAL"].includes(String(x.severity||"").toUpperCase())?String(x.severity).toUpperCase():"ERROR";
+  const date=Utilities.formatDate(new Date(),"Asia/Kolkata","yyyy-MM-dd");
+  sh.appendRow([new Date(),date,severity,safeIssueText_(x.source,40),safeIssueText_(x.stage,80),safeIssueText_(x.action,100),safeIssueText_(x.status,30),safeIssueText_(x.httpStatus,12),safeIssueText_(x.requestId,80),safeIssueText_(x.userRef,80),safeIssueText_(x.message,700),false,""]);
+  const last=sh.getLastRow();if(last>10001)sh.deleteRows(2,last-10000);
+  return {ok:true};
+}
+function getSystemIssueLogs_(user,args){
+  requireAdmin_(user);const sh=systemIssueSheet_(),last=sh.getLastRow(),limit=Math.min(300,Math.max(1,Number(args&&args[0])||100));
+  if(last<2)return {ok:true,issues:[]};const start=Math.max(2,last-limit+1),rows=sh.getRange(start,1,last-start+1,13).getValues();
+  return {ok:true,issues:rows.reverse().map((r,i)=>({row:last-i,timestamp:r[0] instanceof Date?r[0].toISOString():String(r[0]||""),date:String(r[1]||""),severity:String(r[2]||"ERROR"),source:String(r[3]||""),stage:String(r[4]||""),action:String(r[5]||""),status:String(r[6]||""),httpStatus:String(r[7]||""),requestId:String(r[8]||""),userRef:String(r[9]||""),message:String(r[10]||""),resolved:r[11]===true,resolutionNote:String(r[12]||"")}))};
+}
+function resolveSystemIssue_(user,args){
+  requireAdmin_(user);const row=Math.floor(Number(args&&args[0]));if(row<2)throw new Error("Invalid issue row.");
+  const sh=systemIssueSheet_();if(row>sh.getLastRow())throw new Error("Issue row not found.");
+  sh.getRange(row,12,1,2).setValues([[true,safeIssueText_(args&&args[1],300)]]);return {ok:true};
+}
+
+// Per-key Gemini daily usage ledger. API keys are never stored; account slots/labels only.
+const GEMINI_API_USAGE_SHEET_ = "GEMINI_API_USAGE_DAILY";
+function geminiApiUsageSheet_(){
+  const ss=getDatabase();let sh=ss.getSheetByName(GEMINI_API_USAGE_SHEET_);
+  const headers=["Timestamp","DateIST","Event","AccountSlot","AccountLabel","Model","Status","HttpStatus","DurationMs","InputTokens","OutputTokens","TotalTokens","CacheMode","Detail"];
+  if(!sh){sh=ss.insertSheet(GEMINI_API_USAGE_SHEET_);sh.appendRow(headers);sh.setFrozenRows(1);}
+  return sh;
+}
+function appendGeminiApiUsage_(args){
+  const x=args&&args[0]||{},sh=geminiApiUsageSheet_();
+  const date=String(x.date||Utilities.formatDate(new Date(),"Asia/Kolkata","yyyy-MM-dd"));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Invalid Gemini usage date.");
+  const clean=(v,n)=>String(v==null?"":v).replace(/[\r\n\t]/g," ").slice(0,n);
+  sh.appendRow([new Date(),date,clean(x.event,40),clean(x.accountSlot,40),clean(x.accountLabel,80),clean(x.model,100),clean(x.status,20),clean(x.httpStatus,12),Math.max(0,Number(x.durationMs)||0),Math.max(0,Number(x.inputTokens)||0),Math.max(0,Number(x.outputTokens)||0),Math.max(0,Number(x.totalTokens)||0),clean(x.cacheMode,40),clean(x.detail,300)]);
+  const last=sh.getLastRow();if(last>10001)sh.deleteRows(2,last-10000);
+  return {ok:true};
+}
+function getGeminiApiDailyUsage_(user,args){
+  requireAdmin_(user);const date=String(args&&args[0]||Utilities.formatDate(new Date(),"Asia/Kolkata","yyyy-MM-dd"));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Invalid Gemini usage date.");
+  const sh=geminiApiUsageSheet_(),last=sh.getLastRow(),map={};
+  if(last>1){const values=sh.getRange(2,1,last-1,14).getValues();for(const r of values){if(String(r[1]||"")!==date)continue;const slot=String(r[3]||"unknown"),key=slot;const a=map[key]||(map[key]={date,accountSlot:slot,accountLabel:String(r[4]||""),models:{},requests:0,successes:0,failures:0,inputTokens:0,outputTokens:0,totalTokens:0,quotaErrors:0,lastStatus:"",lastSeen:""});a.requests++;if(String(r[6])==="success")a.successes++;else a.failures++;a.inputTokens+=Number(r[9])||0;a.outputTokens+=Number(r[10])||0;a.totalTokens+=Number(r[11])||0;if(["429","RESOURCE_EXHAUSTED"].includes(String(r[7]))||/quota|rate.?limit/i.test(String(r[13]||"")))a.quotaErrors++;a.lastStatus=String(r[6]||"")+(r[7]?" / HTTP "+r[7]:"");a.lastSeen=r[0] instanceof Date?r[0].toISOString():String(r[0]||"");const model=String(r[5]||"unknown");a.models[model]=(a.models[model]||0)+1;}}
+  return {ok:true,date,accounts:Object.values(map),quotaRemainingAvailable:false,note:"Gemini AI Studio does not expose a reliable per-API-key remaining-quota counter through generateContent. This report records observed requests, token usage and quota/rate-limit errors; check Google AI Studio for configured limits and remaining quota."};
+}
+
 function geminiMcqSchedulerState_(args){
   const date=String(args&&args[0]||"");
   if(!isRealIsoDate_(date))throw new Error("Invalid Gemini MCQ scheduler date.");
@@ -3200,6 +3284,8 @@ function handleAction(data) {
   if(action==="getGeminiMcqSchedulerState")return getGeminiMcqSchedulerState_(args);
   if(action==="saveGeminiMcqSchedulerState")return saveGeminiMcqSchedulerState_(args);
   if(action==="appendGeminiMcqLog")return appendGeminiMcqLog_(args);
+  if(action==="appendGeminiApiUsage")return appendGeminiApiUsage_(args);
+  if(action==="appendSystemIssueLog")return appendSystemIssueLog_(args);
   if(action==="getWeeklyReportsForDelivery")return {ok:true,reports:getWeeklyReports_(),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="markWeeklyReportSent")return markWeeklyReportSent_(args[0]&&args[0].weekStart);
   // These narrowly scoped actions are authenticated by the Netlify-to-Apps-Script secret.
@@ -3230,8 +3316,12 @@ function handleAction(data) {
   if(action==="getWeeklyReports")return {ok:true,reports:getWeeklyReportsForStudent_(user),sent:args[0]&&args[0].weekStart?weeklyReportSent_(args[0].weekStart):false};
   if(action==="authenticate")return {ok:true,id:user.id,name:user.name,username:user.username,isAdmin:user.isAdmin,kdfSalt:getKdfSalt_()};
   if(action==="storageDiagnostics")return storageDiagnostics(user);
+  if(action==="repairSentNotificationsHeader")return repairSentNotificationsHeader_(user);
   if(action==="resetDailyMcqProgress")return resetDailyMcqProgress_(user,args);
   if(action==="getGeminiMcqLogs")return getGeminiMcqLogs_(user,args);
+  if(action==="getGeminiApiDailyUsage")return getGeminiApiDailyUsage_(user,args);
+  if(action==="getSystemIssueLogs")return getSystemIssueLogs_(user,args);
+  if(action==="resolveSystemIssue")return resolveSystemIssue_(user,args);
   if(action==="getGeminiCsatRetryState")return getGeminiCsatRetryState_(user,args);
   if(action==="saveGeminiCsatRetryState")return saveGeminiCsatRetryState_(user,args);
   if(action==="getGeminiCsatPool")return getGeminiCsatPool_(user,args);
@@ -3382,6 +3472,7 @@ function doPost(e) {
       " | Error: " + message +
       " | Stack: " + stack
     );
+    try { if(action!=="appendSystemIssueLog") appendSystemIssueLog_([{severity:"ERROR",source:"Apps Script",stage:"Action execution",action,status:"failed",requestId,message}]); } catch(logError) { console.warn("System issue ledger write failed."); }
 
     return jsonResponse({
       ok: false,

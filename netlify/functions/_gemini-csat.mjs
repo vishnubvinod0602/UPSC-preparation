@@ -136,7 +136,7 @@ export async function generateDailyCsatSet(apiKey, model = DEFAULT_MODEL, contex
       failures.push(`${candidate}: ${String(groundingError?.message || 'CSAT PIB grounding validation failed').slice(0,220)}`);
       continue;
     }
-    return {...(miniMode?validateCsatMiniSet(parsed):validateCsatSet(parsed)),sources,model:candidate};
+    return {...(miniMode?validateCsatMiniSet(parsed):validateCsatSet(parsed)),sources,model:candidate,usage:sdkResult?.usage||null,cacheMode:sdkResult?.cacheMode||"unknown"};
   }
   throw new Error(`Could not generate a validated CSAT set. ${failures.slice(-4).join(' | ')}`);
 }

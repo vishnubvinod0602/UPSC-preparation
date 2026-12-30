@@ -2432,6 +2432,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 @media(max-width:420px){.ref-prep-body{flex-direction:column!important}.ref-ring{flex-basis:132px!important;width:132px!important;height:132px!important}.ref-bars{width:100%!important}.ref-feature-grid,.ref-links{grid-template-columns:1fr!important}.ref-welcome-actions{width:100%!important}.ref-welcome-actions button{flex:1 1 auto!important}}
 </style>
 
+<link rel="stylesheet" href="/dashdark/upsc-v340-clean-layout.css?v=340"/>
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -3280,6 +3281,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
   </div>
   <div class="actions admin-ops-actions">
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminStorageDiagnostic()">Check spreadsheet structure</button>
+    <button class="secondary btn btn-subtle-neutral" type="button" onclick="repairAdminSentNotificationsHeader()">Repair known notification header</button>
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="adminGoTo('geminiAdminLogsCard')">Open Gemini logs</button>
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="loadAdminMockSummary()">Refresh mock summary</button>
   </div>
@@ -3350,6 +3352,15 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 <div class="topline"><div><h3 style="margin:0">Gemini generation &amp; delivery history</h3><p class="muted" style="margin:5px 0 0">Logs are stored in the website database and visible only to administrators.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="loadGeminiAdminLogs()">Refresh logs</button></div>
 <div class="notice" id="geminiAdminLogsStatus" role="status" aria-live="polite" style="margin-top:12px">Open this section or refresh to load recent logs.</div>
 <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Plan date</th><th>Event</th><th>Status</th><th>Questions</th><th>HTTP</th><th>Duration</th><th>Details</th><th>Gemini model used</th></tr></thead><tbody id="geminiAdminLogsRows"><tr><td colspan="9">No logs loaded.</td></tr></tbody></table></div>
+<hr style="margin:18px 0;border:0;border-top:1px solid var(--border)">
+<div class="topline"><div><h3 style="margin:0">Daily Gemini API usage by key</h3><p class="muted" style="margin:5px 0 0">Tracks requests, input/output tokens, failures and observed quota errors. API keys are never displayed or stored.</p></div><div class="actions"><input id="geminiUsageDate" type="date" class="form-control" style="max-width:170px"><button class="secondary btn btn-subtle-neutral" type="button" onclick="loadGeminiApiDailyUsage()">Load daily usage</button></div></div>
+<div class="notice" id="geminiApiUsageStatus" role="status" aria-live="polite" style="margin-top:10px">Usage is recorded as generation requests run.</div>
+<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Account</th><th>Requests</th><th>Success</th><th>Failed</th><th>Quota errors</th><th>Input tokens</th><th>Output tokens</th><th>Total tokens</th><th>Last status</th></tr></thead><tbody id="geminiApiUsageRows"><tr><td colspan="9">No usage loaded.</td></tr></tbody></table></div>
+<p class="muted" id="geminiApiQuotaNote" style="font-size:12px;margin-top:8px">Remaining daily quota is not exposed by the standard Gemini generateContent API; observed usage and quota errors are logged instead.</p>
+<hr style="margin:20px 0;border:0;border-top:1px solid var(--border)">
+<div class="topline"><div><h3 style="margin:0">Central website issue ledger</h3><p class="muted" style="margin:5px 0 0">Cross-feature server and Apps Script failures, with request IDs and redacted messages. Admin-only.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="loadSystemIssueLogs()">Refresh issue log</button></div>
+<div class="notice" id="systemIssueLogStatus" role="status" aria-live="polite" style="margin-top:10px">Issue logging is active for captured API and Apps Script failures.</div>
+<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Time</th><th>Severity</th><th>Source</th><th>Stage / action</th><th>Status</th><th>HTTP</th><th>Request ID</th><th>Issue</th></tr></thead><tbody id="systemIssueLogRows"><tr><td colspan="8">No issues loaded.</td></tr></tbody></table></div>
 </section>
 
 </div>
@@ -7632,6 +7643,19 @@ async function runAdminStorageDiagnostic(){
   try{const r=await gas('storageDiagnostics');if(!r?.ok)throw new Error('Diagnostic failed.');if(report)report.textContent=JSON.stringify(r,null,2);status.textContent='Read-only spreadsheet diagnostic completed.';}
   catch(e){status.textContent='Diagnostic failed: '+(e.message||'Unknown error');}
 }
+async function repairAdminSentNotificationsHeader(){
+  if(window.isAdmin!==true){alert('Administrator access is required.');return;}
+  const status=document.getElementById('adminOperationsStatus');
+  const confirmed=window.confirm('Repair only the SentNotifications A1 header from Date to CreatedAt if and only if the remaining headers match Type, Recipient, Status? Existing rows will not be changed.');
+  if(!confirmed)return;
+  status.textContent='Checking and repairing the known SentNotifications header…';
+  try{
+    const r=await gas('repairSentNotificationsHeader');
+    if(!r?.ok)throw new Error(r?.error||'Safe header repair was refused.');
+    status.textContent=r.message||'SentNotifications header check completed.';
+    await runAdminStorageDiagnostic();
+  }catch(e){status.textContent='Notification header repair failed: '+(e.message||'Unknown error');}
+}
 async function loadAdminMockSummary(){
   if(window.isAdmin!==true)return;
   const status=document.getElementById('adminOperationsStatus');
@@ -7725,6 +7749,33 @@ async function loadGeminiAdminLogs(){
     status.textContent=`Showing ${result.logs.length} most recent Gemini activity entries.`;
   }catch(error){status.textContent='Could not load Gemini logs: '+(error.message||'Unknown error');}
 }
+
+async function loadGeminiApiDailyUsage(){
+  if(window.isAdmin!==true)return;
+  const status=document.getElementById('geminiApiUsageStatus'),body=document.getElementById('geminiApiUsageRows'),dateInput=document.getElementById('geminiUsageDate');
+  if(!status||!body)return;
+  const date=dateInput?.value||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date());
+  status.textContent='Loading daily Gemini account usage…';
+  try{
+    const result=await gas('getGeminiApiDailyUsage',date);
+    if(!result?.ok||!Array.isArray(result.accounts))throw new Error(result?.error||'Daily usage is unavailable.');
+    body.innerHTML=result.accounts.length?result.accounts.map(a=>`<tr><td>${esc(a.accountLabel||a.accountSlot)}<br><small>${esc(a.accountSlot)}</small></td><td>${Number(a.requests)||0}</td><td>${Number(a.successes)||0}</td><td>${Number(a.failures)||0}</td><td>${Number(a.quotaErrors)||0}</td><td>${Number(a.inputTokens)||0}</td><td>${Number(a.outputTokens)||0}</td><td>${Number(a.totalTokens)||0}</td><td>${esc(a.lastStatus||'—')}</td></tr>`).join(''):'<tr><td colspan="9">No Gemini requests recorded for this date.</td></tr>';
+    const note=document.getElementById('geminiApiQuotaNote');if(note)note.textContent=result.note||'Remaining quota is not exposed by the standard Gemini API; this report records observed usage.';
+    status.textContent=`Daily usage for ${date} · ${result.accounts.length} account(s) recorded.`;
+  }catch(error){status.textContent='Could not load daily Gemini usage: '+(error.message||'Unknown error');}
+}
+
+
+async function loadSystemIssueLogs(){
+  if(window.isAdmin!==true)return;
+  const status=document.getElementById('systemIssueLogStatus'),body=document.getElementById('systemIssueLogRows');if(!status||!body)return;
+  status.textContent='Loading central issue ledger…';
+  try{const result=await gas('getSystemIssueLogs',150);if(!result?.ok||!Array.isArray(result.issues))throw new Error(result?.error||'Issue log unavailable.');
+    body.innerHTML=result.issues.length?result.issues.map(x=>`<tr><td>${esc(x.timestamp||'')}</td><td>${esc(x.severity||'ERROR')}</td><td>${esc(x.source||'')}</td><td>${esc(x.stage||'')}<br><small>${esc(x.action||'')}</small></td><td>${esc(x.status||'')}</td><td>${esc(x.httpStatus||'—')}</td><td>${esc(x.requestId||'—')}</td><td style="white-space:normal;min-width:240px">${esc(x.message||'')}</td></tr>`).join(''):'<tr><td colspan="8">No issues recorded yet.</td></tr>';
+    status.textContent=`Showing ${result.issues.length} recent issue(s). Events are recorded when server/API or Apps Script actions fail; browser-only errors and provider-side events that never reach the website cannot be guaranteed.`;
+  }catch(error){status.textContent='Could not load issue ledger: '+(error.message||'Unknown error');}
+}
+
 function showTab(name) {
   if(name==='admin' && window.isAdmin!==true) { alert('Administrator access only.'); return; }
   const target=document.getElementById('tab-'+name);
@@ -7736,7 +7787,7 @@ function showTab(name) {
   if(name==='admin' && window.isAdmin===true) refreshAdminOperations();
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
-  if (name === 'admin') loadGeminiAdminLogs();
+  if (name === 'admin') { loadGeminiAdminLogs(); loadGeminiApiDailyUsage(); loadSystemIssueLogs(); }
   if (name === 'calendar') refreshGoogleCalendarStatus();
   if (name === 'timer') loadTimerState();
   if (name === 'mcq') { if(!document.getElementById('dailyMcqDate')?.value) initialiseDailyMcqDate(); refreshDailyMcqQuota(); }

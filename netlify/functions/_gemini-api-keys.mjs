@@ -42,7 +42,7 @@ function shouldRotate(error) {
   return [400, 401, 403, 408, 429, 500, 502, 503, 504].includes(status) ||
     /API_KEY_INVALID|API key not valid|invalid api key|unauthorized|permission.?denied|quota|rate.?limit|temporar|timeout|unavailable/i.test(message);
 }
-export async function withGeminiApiKey(operation, { keys, label = "Gemini", budgetMs = 0, deadline = 0 } = {}) {
+export async function withGeminiApiKey(operation, { keys, label = "Gemini", budgetMs = 0, deadline = 0, onAccountResult = null } = {}) {
   const entries = (keys === undefined ? getGeminiApiKeyEntries() : keys.map((item, index) =>
     typeof item === "string"
       ? { key: cleanKey(item), keySlot: index === 0 ? "primary" : index === 1 ? "backup-1" : `backup-${index}`, accountLabel: `AI Studio account ${index + 1}` }
@@ -59,14 +59,18 @@ export async function withGeminiApiKey(operation, { keys, label = "Gemini", budg
       throw timeout;
     }
     const entry = entries[index];
+    const accountStartedAt = Date.now();
     try {
       const result = await operation(entry.key, index, sharedDeadline, {
         keySlot: entry.keySlot, accountLabel: entry.accountLabel, attempt: index + 1, totalAccounts: entries.length
       });
+      const accountResult = { keySlot: entry.keySlot, accountLabel: entry.accountLabel, status: 200, ok: true, durationMs: Date.now() - accountStartedAt, result };
+      try { if (typeof onAccountResult === "function") await onAccountResult(accountResult); } catch (logError) { console.warn("[gemini-usage] success usage log failed:", String(logError?.message || logError).slice(0, 160)); }
       return { value: result, keySlot: entry.keySlot, accountLabel: entry.accountLabel, attempts: index + 1, totalAccounts: entries.length,
         failedAccounts: failures.map(item => ({ accountSlot: item.accountSlot, status: item.status || 0 })) };
     } catch (error) {
       failures.push({ accountSlot: entry.keySlot, status: Number(error?.status || 0), message: String(error?.message || error).slice(0, 300) });
+      try { if (typeof onAccountResult === "function") await onAccountResult({ keySlot: entry.keySlot, accountLabel: entry.accountLabel, status: Number(error?.status || 0), durationMs: Date.now() - accountStartedAt, ok: false, error: String(error?.message || error).slice(0, 300), usage: null }); } catch (logError) { console.warn("[gemini-usage] failure usage log failed:", String(logError?.message || logError).slice(0, 160)); }
       if (!shouldRotate(error) || index === entries.length - 1) {
         if (failures.length > 1) {
           const finalError = new Error(`${label} failed after trying ${failures.length} independent AI Studio account(s). Last error: ${String(error?.message || error).slice(0, 500)}`);
