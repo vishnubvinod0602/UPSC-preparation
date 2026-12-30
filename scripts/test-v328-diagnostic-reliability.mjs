@@ -6,7 +6,7 @@ const html = await readFile(new URL("public/index.html", root), "utf8");
 const gas = await readFile(new URL("backend/apps-script/Google_Apps_Script_Backend.gs", root), "utf8");
 const sw = await readFile(new URL("public/sw.js", root), "utf8");
 const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
-assert.equal(pkg.version, "1.0.329");
+assert.equal(pkg.version, "1.0.330");
 assert.match(api, /maxOutputTokens: 128/);
 assert.match(api, /releaseVersion: "1\.0\.328"/);
 assert.match(html, /output_truncated.*'warning'/s);

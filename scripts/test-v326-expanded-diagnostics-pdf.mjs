@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const sw = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
-assert.equal(pkg.version, '1.0.329');
+assert.equal(pkg.version, '1.0.330');
 assert.match(html, /id="exportSystemDiagnosticsPdfButton"[^>]*onclick="exportSystemDiagnosticsPdf\(\)"/);
 assert.match(html, /function exportSystemDiagnosticsPdf\(\)/);
 assert.match(html, /System Diagnostics Report/);

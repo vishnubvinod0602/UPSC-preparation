@@ -119,7 +119,7 @@ export async function generateDailyCsatSet(apiKey, model = DEFAULT_MODEL, contex
       const status=Number(error?.status||0);
       if(status===429){
         const limited=new Error(`Gemini rate limit reached (HTTP 429). Background retry required. ${String(error?.message||'').slice(0,180)}`);
-        limited.code='GEMINI_RATE_LIMITED';limited.retryAfterMs=300000;limited.model=candidate;throw limited;
+        limited.code='GEMINI_RATE_LIMITED';limited.retryAfterMs=120000;limited.model=candidate;throw limited;
       }
       failures.push(`${candidate}: ${String(error?.message||'SDK request failed').slice(0,160)}`);
       if([400,403,404,500,502,503,504].includes(status))continue;

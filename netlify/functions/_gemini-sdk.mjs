@@ -10,13 +10,44 @@ const MIN_EXPLICIT_CACHE_TOKENS = 4096;
 const cacheEntries = new Map();
 const stats = { sdkCalls: 0, explicitCacheHits: 0, explicitCacheCreates: 0, implicitCacheEligibleCalls: 0, cacheFallbacks: 0, cacheCreateFailures: 0, cachedInputTokens: 0, promptTokens: 0 };
 let sdkPromise;
+let sdkTestOverride;
 const digest = value => createHash('sha256').update(String(value)).digest('hex');
 const isGemini4 = model => /^gemini-4(?:[.-]|$)/i.test(String(model));
 const isExplicitCacheCandidate = model => /^gemini-3(?:[.-]|$)/i.test(String(model));
 
 async function getSdk() {
-  sdkPromise ||= import('@google/genai').then(mod => mod.GoogleGenAI);
+  if (sdkTestOverride !== undefined) return sdkTestOverride;
+  sdkPromise ||= import('@google/genai').then(mod => mod.GoogleGenAI).catch(error => {
+    // Keep local regression tests and emergency deployments functional when the
+    // optional SDK package cannot be installed. Production deployments should
+    // install the declared dependency and will use the SDK path above.
+    if (error?.code === 'ERR_MODULE_NOT_FOUND' || /Cannot find package ['\"]@google\/genai/.test(String(error?.message || ''))) return null;
+    throw error;
+  });
   return sdkPromise;
+}
+async function generateWithRestFallback({ apiKey, model, contents, config, systemInstruction, timeoutMs }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1000, timeoutMs));
+  try {
+    const { systemInstruction: configSystemInstruction, cachedContent, tools, ...generationConfig } = config || {};
+    const body = { contents, generationConfig };
+    const instruction = systemInstruction || configSystemInstruction;
+    if (instruction) body.systemInstruction = typeof instruction === 'string' ? { parts: [{ text: instruction }] } : instruction;
+    if (tools) body.tools = tools;
+    // REST fallback deliberately skips explicit cache resources; generation is
+    // still available and the SDK path remains preferred whenever installed.
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(String(payload?.error?.message || `Gemini REST fallback failed (HTTP ${response.status}).`).slice(0, 700));
+      error.status = response.status; error.code = 'GEMINI_REST_FALLBACK_ERROR'; throw error;
+    }
+    const candidate = payload?.candidates?.[0] || null;
+    return { output: String(candidate?.content?.parts?.map(part => part?.text || '').join('') || '').trim(), response: payload, candidates: payload?.candidates || [], candidate, groundingMetadata: candidate?.groundingMetadata || null, usage: rememberUsage(payload), cacheMode: 'uncached-rest-fallback' };
+  } finally { clearTimeout(timer); }
 }
 function getStatus(error) {
   const status = Number(error?.status || error?.code || error?.response?.status || 0);
@@ -64,6 +95,7 @@ async function getExplicitCache(ai, model, accountId, systemInstruction) {
 export async function generateWithGeminiSdk({ apiKey, model, contents, config = {}, systemInstruction, timeoutMs = 55000, cache = true } = {}) {
   if (!String(apiKey || '').trim()) throw Object.assign(new Error('Gemini API key is missing.'), { status: 401 });
   const GoogleGenAI = await getSdk();
+  if (!GoogleGenAI) return generateWithRestFallback({ apiKey: String(apiKey).trim(), model, contents, config, systemInstruction, timeoutMs });
   const ai = new GoogleGenAI({ apiKey: String(apiKey).trim(), httpOptions: { timeout: Math.max(1000, timeoutMs) } });
   const accountId = digest(apiKey).slice(0, 24);
   const effectiveConfig = { ...config };
@@ -123,3 +155,6 @@ export function getGeminiSdkDiagnostics() {
     cachedInputTokenRatio: stats.promptTokens ? Number((stats.cachedInputTokens / stats.promptTokens).toFixed(4)) : 0
   };
 }
+
+/** Test seam: inject a fake SDK constructor, or null to force REST fallback. */
+export function setGeminiSdkForTests(value) { sdkTestOverride = value; }

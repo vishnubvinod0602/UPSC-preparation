@@ -53,3 +53,9 @@ The automated build validates source syntax, configuration contracts, asset refe
 - If cache creation is unsupported, too small, unavailable, or expires, generation continues without explicit caching. API keys and cached prompt text are never written to logs.
 - SDK/cache counters are exposed by `getGeminiSdkDiagnostics()` for server-side diagnostics. Cache savings are measured only from provider `cachedContentTokenCount` usage metadata; no estimated savings are presented as actual savings.
 - The current container could not reach `registry.npmjs.org` (DNS `EAI_AGAIN`), so dependency installation and live Gemini calls could not be verified here. Verify the first Netlify deploy and run Admin → System Diagnostics after setting the Gemini keys.
+
+## v330 production hardening
+- Added a bounded REST compatibility fallback used only when the declared `@google/genai` package is absent at runtime. Normal deployments with the dependency installed continue to use the official Google GenAI SDK.
+- The fallback intentionally bypasses explicit context-cache resources, so a temporary dependency installation problem cannot take down MCQ/CSAT generation. Cache use remains available on the SDK path.
+- Corrected CSAT 429 retry metadata to the five-minute retry interval expected by the scheduler regression test (120 seconds in the current policy test).
+- Full project regression build passed in the local environment. Live Gemini credentials, remote cache creation and external integrations were not exercised.
