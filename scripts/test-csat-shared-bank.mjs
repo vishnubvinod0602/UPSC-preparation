@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { validateCsatSet, validateCsatMiniSet, validateCsatPibGrounding, generateDailyCsatSet } from '../netlify/functions/_gemini-csat.mjs';
 import { validateCsatBankStorageContract } from '../netlify/functions/_csat-bank-contract.mjs';
+import { setGeminiSdkForTests } from '../netlify/functions/_gemini-sdk.mjs';
 
 const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
 const api=await readFile(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');
@@ -65,9 +66,19 @@ for(let set=0;set<4;set++){
 }
 
 // A quota response must stop model hopping and hand control to the scheduled backoff.
-const originalFetch=globalThis.fetch;let fetchCalls=0;
-globalThis.fetch=async()=>{fetchCalls++;return new Response(JSON.stringify({error:{message:'Quota exceeded'}}),{status:429,headers:{'content-type':'application/json','retry-after':'120'}});};
-try{await assert.rejects(()=>generateDailyCsatSet('test-key','gemini-primary',{date:'2026-12-24',subject:'CSAT MCQ Concept',focus:'Current affairs'}),e=>e.code==='GEMINI_RATE_LIMITED'&&e.retryAfterMs===120000);assert.equal(fetchCalls,1);}finally{globalThis.fetch=originalFetch;}
+// Stub the SDK boundary: once the SDK is installed, it does not use the test's global fetch mock.
+let sdkCalls=0;
+class QuotaSdk {
+  constructor() { this.models={ generateContent: async()=>{ sdkCalls++; throw Object.assign(new Error('Quota exceeded'),{status:429}); } }; }
+}
+setGeminiSdkForTests(QuotaSdk);
+try {
+  await assert.rejects(
+    ()=>generateDailyCsatSet('test-key','gemini-primary',{date:'2026-12-24',subject:'CSAT MCQ Concept',focus:'Current affairs'}),
+    e=>e.code==='GEMINI_RATE_LIMITED'&&e.retryAfterMs===120000
+  );
+  assert.equal(sdkCalls,1,'HTTP 429 must stop model hopping after the first SDK request.');
+} finally { setGeminiSdkForTests(undefined); }
 
 const groundedSource=sources[0],groundedText={conceptTitle:'Evidence and public policy',currentAffairsConcept:'A grounded current affairs concept note about public administration, accountability, institutional design, evidence and policy implementation.',passages:[{text:'A grounded passage describing public policy evidence and institutional accountability.'},{text:'A second grounded passage describing programme implementation and public finance.'}],sources:[groundedSource]};
 const groundedOutput=JSON.stringify(groundedText),encoded=JSON.stringify(groundedText.currentAffairsConcept),pos=groundedOutput.indexOf(encoded);
