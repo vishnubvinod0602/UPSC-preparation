@@ -2970,7 +2970,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
   <div class="topline" style="align-items:center;gap:12px;flex-wrap:wrap"><div><span class="section-kicker">30-MINUTE DAILY CHALLENGE</span><h3 style="margin:4px 0">UPSC CSAT timed practice</h3></div><span class="pill badge" id="csatTimedTimer" aria-live="off">30:00</span></div>
   <p class="muted" id="csatTimedDescription">Question count and category mix follow the published Daily Planner: CSAT concept days provide 10-question sets; other planner days provide a 4-question CSAT follow-up.</p>
   <p class="muted">Questions are AI-generated in the style of UPSC CSAT previous-year questions; they are not presented as verbatim official PYQs. The complete shared bank is prepared in the background; this button retrieves your next set.</p>
-  <div class="actions"><button class="btn btn-primary" id="csatTimedStart" onclick="startDailyCsatChallenge()" type="button">Start today's CSAT practice</button><button class="btn btn-subtle-neutral" id="csatTimedSubmit" onclick="submitDailyCsatChallenge(false)" type="button" disabled>Submit answers</button></div>
+  <div class="actions"><button class="btn btn-primary" id="csatTimedStart" onclick="startDailyCsatChallenge()" type="button">Start today's CSAT practice</button><button class="btn btn-subtle-neutral" id="csatTimedSubmit" onclick="submitDailyCsatChallenge(false)" type="button" disabled>Submit answers</button><button class="btn btn-danger hidden" id="adminResetDailyCsat" onclick="adminResetDailyCsatTest()" type="button">Admin: Reset current CSAT test</button></div>
   <div id="csatTimedStatus" class="muted" role="status" aria-live="polite"></div>
   <div id="csatTimedWorkspace"></div>
 </div>
@@ -3906,6 +3906,7 @@ function setAuthenticationView(isAuthenticated) {
 
 function applyRoleVisibility(isAdmin) {
   window.isAdmin = isAdmin === true;
+  const csatReset=document.getElementById('adminResetDailyCsat');if(csatReset)csatReset.classList.toggle('hidden',!window.isAdmin);
   const adminButton=document.getElementById('adminTabButton');
   const adminPanel=document.getElementById('adminPasskeyRecovery');
   const timerSetupButton=document.getElementById('telegramTimerSetup');
@@ -4767,6 +4768,20 @@ function formatCsatTime(seconds){const n=Math.max(0,Math.floor(seconds));return 
 function newCsatIdempotencyKey(){return (globalThis.crypto&&typeof globalThis.crypto.randomUUID==='function')?globalThis.crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});}
 function persistDailyCsatState(){try{if(!dailyCsatChallenge)return false;sessionStorage.setItem(DAILY_CSAT_STATE_KEY,JSON.stringify({challenge:dailyCsatChallenge,deadline:dailyCsatDeadline,target:dailyCsatTarget,submitted:dailyCsatSubmitted,answers:dailyCsatAnswers,idempotencyKey:dailyCsatIdempotencyKey,payload:dailyCsatAttemptPayload}));return true;}catch(e){console.warn('Could not persist CSAT attempt state:',e);return false;}}
 function clearDailyCsatState(){try{sessionStorage.removeItem(DAILY_CSAT_STATE_KEY);}catch(_){}}
+async function adminResetDailyCsatTest(){
+  if(window.isAdmin!==true)throw new Error('Administrator access only.');
+  if(!dailyCsatChallenge){const status=document.getElementById('csatTimedStatus');if(status)status.textContent='No active CSAT test session to reset.';return;}
+  if(!confirm('Reset the current Daily CSAT test session? The published question bank and saved historical attempts will NOT be deleted.'))return;
+  if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;
+  dailyCsatChallenge=null;dailyCsatAnswers={};dailyCsatSubmitted=false;dailyCsatSaved=false;dailyCsatAttemptPayload=null;dailyCsatDeadline=0;
+  clearDailyCsatState();
+  const host=document.getElementById('csatTimedWorkspace');if(host)host.innerHTML='';
+  const submit=document.getElementById('csatTimedSubmit');if(submit)submit.disabled=true;
+  const start=document.getElementById('csatTimedStart');if(start){start.disabled=false;start.textContent="Start today's CSAT practice";}
+  const timer=document.getElementById('csatTimedTimer');if(timer)timer.textContent='30:00';
+  const status=document.getElementById('csatTimedStatus');if(status)status.textContent='Current test session reset. Published questions and historical attempts were preserved.';
+}
+
 function updateDailyCsatTimer(){const left=Math.max(0,Math.ceil((dailyCsatDeadline-Date.now())/1000));const node=document.getElementById('csatTimedTimer');if(node&&dailyCsatTarget==='csatTimedWorkspace')node.textContent=formatCsatTime(left);const inlineTimer=document.getElementById('dailyCsatInlineTimer');if(inlineTimer&&(dailyCsatTarget==='dailyMcqQuiz'||dailyCsatTarget==='dailyCsatInline'))inlineTimer.textContent=formatCsatTime(left);if(left<=0&&dailyCsatChallenge&&!dailyCsatSubmitted){clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;submitDailyCsatChallenge(true);}}
 function readDailyCsatAnswers(){return dailyCsatChallenge.questions.map((q,index)=>{const selected=document.querySelector(`input[name="dailyCsatAnswer${index}"]:checked`);return selected?Number(selected.value):(dailyCsatAnswers[index]??null);});}
 function applyDailyCsatAnswers(){dailyCsatAnswers.forEach((answer,index)=>{if(answer===null||answer===undefined)return;const input=document.querySelector(`input[name="dailyCsatAnswer${index}"][value="${Number(answer)}"]`);if(input)input.checked=true;});}
@@ -4844,15 +4859,17 @@ function renderDailyCsatChallenge(){
   const renderedPassageQuestions=new Set();
   const passageCards=passageModel.map((p,pi)=>{const linked=(p.questions||[]).map(pq=>{let index=dailyCsatChallenge.questions.findIndex(q=>q.id&&pq.id&&q.id===pq.id);if(index<0)index=dailyCsatChallenge.questions.findIndex(q=>q.stem===pq.stem);if(index<0&&pq.stem)index=dailyCsatChallenge.questions.findIndex(q=>{const embedded=extractEmbeddedPassage(q.stem);return embedded&&embedded.question===pq.stem&&embedded.text.replace(/\s+/g,' ').toLowerCase()===String(p.text||'').replace(/\s+/g,' ').toLowerCase();});if(index<0||renderedPassageQuestions.has(index))return '';renderedPassageQuestions.add(index);const original=dailyCsatChallenge.questions[index],embedded=extractEmbeddedPassage(original.stem);const displayQuestion=embedded?{...original,stem:embedded.question}:original;return optionMarkup(displayQuestion,index);}).join('');const passageText=String(p.text||'').trim();return `<article class="daily-csat-passage"><h3>Reading passage ${pi+1}</h3><p class="daily-csat-passage-text">${passageText?esc(passageText):'Passage text is missing from the published CSAT record. Please contact the administrator to repair this bank.'}</p>${linked}</article>`;}).join('');
   const passageIndexes=new Set(renderedPassageQuestions);
-  const sectionGroups=[['Logical Reasoning','Logical Reasoning'],['Quantitative Aptitude','Basic Numeracy'],['Decision Making','Decision Making']];
-  const sectionMarkup=sectionGroups.map(([key,label])=>{const items=dailyCsatChallenge.questions.map((q,index)=>({q,index})).filter(({q,index})=>!passageIndexes.has(index)&&q.section===key);return items.length?`<section class="daily-csat-section"><h3>${label}</h3>${items.map(({q,index})=>optionMarkup(q,index)).join('')}</section>`:'';}).join('');
+  const sectionGroups=[{keys:['Logical Reasoning','Reasoning'],label:'Logical Reasoning'},{keys:['Quantitative Aptitude','Basic Numeracy','Numeracy'],label:'Basic Numeracy'},{keys:['Decision Making'],label:'Decision Making'}];
+  const sectionMarkup=sectionGroups.map(({keys,label})=>{const items=dailyCsatChallenge.questions.map((q,index)=>({q,index})).filter(({q,index})=>!passageIndexes.has(index)&&keys.includes(String(q.section||''))); return items.length?`<section class="daily-csat-section"><h3>${label}</h3>${items.map(({q,index})=>optionMarkup(q,index)).join('')}</section>`:'';}).join('');
   // Compact daily JSON has exactly 10 numeracy, 3 reasoning and 3 RC questions.
   // Render any unlinked RC question as a visible fallback instead of silently dropping it.
-  const unrendered=dailyCsatChallenge.questions.map((q,index)=>({q,index})).filter(({q,index})=>!passageIndexes.has(index)&&!sectionGroups.some(([key])=>q.section===key));
+  const unrendered=dailyCsatChallenge.questions.map((q,index)=>({q,index})).filter(({q,index})=>!passageIndexes.has(index)&&!sectionGroups.some(group=>group.keys.includes(String(q.section||''))));
   const fallback=unrendered.length?`<section class="daily-csat-section"><h3>Additional questions</h3>${unrendered.map(({q,index})=>optionMarkup(q,index)).join('')}</section>`:'';
   const controls=dailyCsatTarget==='csatTimedWorkspace'?'':`<span class="pill badge" id="dailyCsatInlineTimer">${dailyCsatChallenge.miniMode?'10:00':'30:00'}</span><button class="btn btn-subtle-neutral" type="button" onclick="submitDailyCsatChallenge(false)">Submit answers</button>`;
   const mixLabel=dailyCsatChallenge.compactMode?'16 questions · 10 Basic Numeracy · 3 Logical Reasoning · 3 Reading Comprehension · 30 minutes':dailyCsatChallenge.questions.length===16?'16 questions · 10 Basic Numeracy · 3 Logical Reasoning · 3 Reading Comprehension · 30 minutes':dailyCsatChallenge.questions.length===15?'15 questions · 6 passage comprehension · 3 logical reasoning · 3 quantitative aptitude · 3 decision making · 30 minutes':`${dailyCsatChallenge.questions.length} questions · 30 minutes`;
   host.innerHTML=`<div class="daily-csat-summary"><div class="topline"><div><span class="section-kicker">DAILY CSAT PRACTICE</span><h3>${esc(dailyCsatChallenge.conceptTitle)}</h3></div>${controls}</div>${dailyCsatChallenge.currentAffairsConcept?`<p class="daily-csat-concept">${esc(dailyCsatChallenge.currentAffairsConcept)}</p>`:''}<p class="daily-csat-mix">${mixLabel}</p></div>${passageCards}${sectionMarkup}${fallback}<div class="notice warn" id="dailyCsatSaveStatus" hidden></div>`;
+  const renderedCount=host.querySelectorAll('[data-csat-question]').length;
+  if(renderedCount!==dailyCsatChallenge.questions.length){host.insertAdjacentHTML('afterbegin',`<div class="notice warn" role="alert">Display check: ${renderedCount} of ${dailyCsatChallenge.questions.length} questions rendered. Please contact the administrator; the test cannot be considered complete.</div>`);}
   applyDailyCsatAnswers();
   host.querySelectorAll('input[name^="dailyCsatAnswer"]').forEach(input=>input.addEventListener('change',()=>{dailyCsatAnswers=readDailyCsatAnswers();persistDailyCsatState();}));
   if(dailyCsatSubmitted)showDailyCsatFeedback();
@@ -8163,7 +8180,7 @@ async function runSystemDiagnostics(){
  const startedAt=Date.now(),results=[];
  let healthPromise=null,healthData=null,healthHeaders={};
  const DIAGNOSTIC_FRAMEWORK_VERSION='2.0.0';
- const DIAGNOSTIC_RELEASE='1.0.369';
+ const DIAGNOSTIC_RELEASE='1.0.370';
  const slug=value=>String(value||'check').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,72);
  const diagnosticMeta=(name,status,category,extra={})=>{
   const criticalCategories=['Core','Security','Storage','Authentication'];
@@ -8465,7 +8482,7 @@ async function runSystemDiagnostics(){
   },'Security'],
   ['Deployed release version',async()=>{
    const d=await getHealth(),version=String(d.releaseVersion||'unknown');
-   if(version!=='1.0.369')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.369 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
+   if(version!=='1.0.370')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.370 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
    return `Netlify API reports release ${version}; it matches the diagnostic framework release.`;
   },'Deployment'],
   ['API response performance',async()=>{
