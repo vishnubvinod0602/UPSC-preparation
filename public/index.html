@@ -4831,9 +4831,18 @@ function showDailyCsatNextBatchButton(){const legacyTenQuestionLabel='Load next 
 
 function renderDailyCsatChallenge(){
   const host=document.getElementById(dailyCsatTarget);if(!host||!dailyCsatChallenge)return;
-  const optionMarkup=(q,index)=>`<div class="daily-csat-question" data-csat-question="${index}"><p class="daily-csat-stem"><b>Question ${index+1}.</b> ${esc(q.stem)}</p><div class="daily-csat-options">${q.options.map((option,oi)=>`<label class="daily-csat-option"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}"><span><b>${String.fromCharCode(65+oi)}.</b> ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></div>`;
+  const optionMarkup=(q,index)=>`<div class="daily-csat-question" data-csat-question="${index}"><p class="daily-csat-stem"><b>Question ${index+1}.</b> ${esc(q.stem)}</p><div class="daily-csat-options">${(Array.isArray(q.options)?q.options:[]).map((option,oi)=>`<label class="daily-csat-option"><input type="radio" name="dailyCsatAnswer${index}" value="${oi}"><span><b>${String.fromCharCode(65+oi)}.</b> ${esc(option)}</span></label>`).join('')}</div><div class="muted" id="dailyCsatFeedback${index}"></div></div>`;
+  // Older/manual compact banks sometimes retain the passage inside the question
+  // stem and omit or partially persist the separate passages array. Rebuild the
+  // display model from either representation so passage text can never vanish.
+  const extractEmbeddedPassage=stem=>{const value=String(stem||'');const match=value.match(/^Read the following passage(?: and answer the question)?:?\s*\n\s*([\s\S]*?)\n\s*\n(.+)$/i);return match?{text:match[1].trim(),question:match[2].trim()}:null;};
+  const sourcePassages=Array.isArray(dailyCsatChallenge.passages)?dailyCsatChallenge.passages:[];
+  const passageModel=sourcePassages.map(p=>({text:String(p?.text||p?.passage||p?.passageText||p?.content||p?.body||'').trim(),questions:Array.isArray(p?.questions)?p.questions:[]}));
+  if(!passageModel.length||passageModel.some(p=>!p.text)){ 
+    dailyCsatChallenge.questions.forEach((q,index)=>{if(!['Passage Comprehension','Reading Comprehension'].includes(String(q.section||'')))return;const embedded=extractEmbeddedPassage(q.stem);if(!embedded)return;let passage=passageModel.find(p=>p.text&&p.text.replace(/\s+/g,' ').toLowerCase()===embedded.text.replace(/\s+/g,' ').toLowerCase());if(!passage)passage=passageModel.find(p=>!p.text&&!p.questions.length);if(!passage){passage={text:embedded.text,questions:[]};passageModel.push(passage);}else if(!passage.text)passage.text=embedded.text;if(!passage.questions.some(existing=>existing.id&&q.id&&existing.id===q.id))passage.questions.push({...q,stem:embedded.question});});
+  }
   const renderedPassageQuestions=new Set();
-  const passageCards=dailyCsatChallenge.passages.map((p,pi)=>{const linked=(p.questions||[]).map(pq=>{let index=dailyCsatChallenge.questions.findIndex(q=>q.id&&pq.id&&q.id===pq.id);if(index<0)index=dailyCsatChallenge.questions.findIndex(q=>q.stem===pq.stem);if(index<0||renderedPassageQuestions.has(index))return '';renderedPassageQuestions.add(index);return optionMarkup(dailyCsatChallenge.questions[index],index);}).join('');return `<article class="daily-csat-passage"><h3>Reading passage ${pi+1}</h3><p class="daily-csat-passage-text">${esc(p.text||p.passage||'Passage text unavailable in the published record.')}</p>${linked}</article>`;}).join('');
+  const passageCards=passageModel.map((p,pi)=>{const linked=(p.questions||[]).map(pq=>{let index=dailyCsatChallenge.questions.findIndex(q=>q.id&&pq.id&&q.id===pq.id);if(index<0)index=dailyCsatChallenge.questions.findIndex(q=>q.stem===pq.stem);if(index<0&&pq.stem)index=dailyCsatChallenge.questions.findIndex(q=>{const embedded=extractEmbeddedPassage(q.stem);return embedded&&embedded.question===pq.stem&&embedded.text.replace(/\s+/g,' ').toLowerCase()===String(p.text||'').replace(/\s+/g,' ').toLowerCase();});if(index<0||renderedPassageQuestions.has(index))return '';renderedPassageQuestions.add(index);const original=dailyCsatChallenge.questions[index],embedded=extractEmbeddedPassage(original.stem);const displayQuestion=embedded?{...original,stem:embedded.question}:original;return optionMarkup(displayQuestion,index);}).join('');const passageText=String(p.text||'').trim();return `<article class="daily-csat-passage"><h3>Reading passage ${pi+1}</h3><p class="daily-csat-passage-text">${passageText?esc(passageText):'Passage text is missing from the published CSAT record. Please contact the administrator to repair this bank.'}</p>${linked}</article>`;}).join('');
   const passageIndexes=new Set(renderedPassageQuestions);
   const sectionGroups=[['Logical Reasoning','Logical Reasoning'],['Quantitative Aptitude','Basic Numeracy'],['Decision Making','Decision Making']];
   const sectionMarkup=sectionGroups.map(([key,label])=>{const items=dailyCsatChallenge.questions.map((q,index)=>({q,index})).filter(({q,index})=>!passageIndexes.has(index)&&q.section===key);return items.length?`<section class="daily-csat-section"><h3>${label}</h3>${items.map(({q,index})=>optionMarkup(q,index)).join('')}</section>`:'';}).join('');
@@ -7921,6 +7930,7 @@ function showTab(name) {
   document.querySelectorAll('#workspaceSidebar .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
   setWorkspaceMenuOpen(false);
   if(name==='admin' && window.isAdmin===true) refreshAdminOperations();
+  if(name==='dashboard') safeRenderPanel('preparation overview on dashboard open',renderReferenceDashboard);
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'admin') { loadGeminiAdminLogs(); loadGeminiApiDailyUsage(); loadSystemIssueLogs(); }
@@ -8153,7 +8163,7 @@ async function runSystemDiagnostics(){
  const startedAt=Date.now(),results=[];
  let healthPromise=null,healthData=null,healthHeaders={};
  const DIAGNOSTIC_FRAMEWORK_VERSION='2.0.0';
- const DIAGNOSTIC_RELEASE='1.0.367';
+ const DIAGNOSTIC_RELEASE='1.0.369';
  const slug=value=>String(value||'check').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,72);
  const diagnosticMeta=(name,status,category,extra={})=>{
   const criticalCategories=['Core','Security','Storage','Authentication'];
@@ -8455,7 +8465,7 @@ async function runSystemDiagnostics(){
   },'Security'],
   ['Deployed release version',async()=>{
    const d=await getHealth(),version=String(d.releaseVersion||'unknown');
-   if(version!=='1.0.367')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.367 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
+   if(version!=='1.0.369')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.369 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
    return `Netlify API reports release ${version}; it matches the diagnostic framework release.`;
   },'Deployment'],
   ['API response performance',async()=>{

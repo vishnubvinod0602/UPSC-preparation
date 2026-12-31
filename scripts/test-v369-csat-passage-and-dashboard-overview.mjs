@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+assert.match(html,/const extractEmbeddedPassage=stem=>/,'renderer must recover passages embedded in compact JSON stems');
+assert.match(html,/const passageModel=sourcePassages\.map/,'renderer must normalize separate passage records');
+assert.match(html,/Passage text is missing from the published CSAT record/,'missing passages must be reported visibly');
+assert.match(html,/if\(name==='dashboard'\) safeRenderPanel\('preparation overview on dashboard open',renderReferenceDashboard\)/,'preparation overview must refresh when dashboard opens');
+assert.match(gas,/const nested=p\.flatMap\(x=>x\.questions\|\|\[\]\);if\(nested\.length!==3/,'compact import must validate passage links across all passages');
+console.log('v369 CSAT passage recovery and preparation overview refresh tests passed.');
