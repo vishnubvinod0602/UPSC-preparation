@@ -8,7 +8,7 @@ const sw = await readFile(new URL("public/sw.js", root), "utf8");
 const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
 assert.match(pkg.version,/^1\.0\.\d+$/);
 assert.match(api, /maxOutputTokens: 128/);
-assert.match(api, /releaseVersion: "1\.0\.367"/);
+assert.match(api, /releaseVersion: "1\.0\.370"/);
 assert.match(html, /output_truncated.*'warning'/s);
 assert.match(html, /expected \[\$\{expected\}\]; found \[\$\{actual\}\]/);
 assert.match(html, /Deployed release version/);

@@ -7,9 +7,9 @@ const gs = await readFile(new URL('backend/apps-script/Google_Apps_Script_Backen
 const sw = await readFile(new URL('public/sw.js', root), 'utf8');
 const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
 assert.equal(pkg.version, '1.0.370');
-assert.match(api, /releaseVersion: "1\.0\.367"/);
-assert.match(html, /const DIAGNOSTIC_RELEASE='1\.0\.367'/);
-assert.match(html, /if\(version!=='1\.0\.367'\)/);
+assert.match(api, /releaseVersion: "1\.0\.370"/);
+assert.match(html, /const DIAGNOSTIC_RELEASE='1\.0\.370'/);
+assert.match(html, /if\(version!=='1\.0\.370'\)/);
 assert.match(sw, /upsc-studio-shell-v367/);
 assert.match(html, /repairAdminSentNotificationsHeader/);
 assert.match(html, /Repair known notification header/);
