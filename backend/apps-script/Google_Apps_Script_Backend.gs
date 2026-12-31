@@ -2226,6 +2226,22 @@ function geminiCsatClaimsSheet_(){const ss=getDatabase();let sh=ss.getSheetByNam
 function geminiCsatWordCount_(value){return (String(value||"").match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*/g)||[]).length;}
 function geminiCsatNormalizeStem_(value){return String(value||"").normalize?String(value||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g," ").trim():String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();}
 function geminiCsatAllQuestionStems_(challenge){if(!challenge||typeof challenge!=="object")return [];const out=[];if(Array.isArray(challenge.questions))challenge.questions.forEach(q=>{if(q&&q.stem)out.push(geminiCsatNormalizeStem_(q.stem));});if(Array.isArray(challenge.passages))challenge.passages.forEach(p=>{if(Array.isArray(p&&p.questions))p.questions.forEach(q=>{if(q&&q.stem)out.push(geminiCsatNormalizeStem_(q.stem));});});return Array.from(new Set(out.filter(Boolean)));}
+function geminiCsatHistoricalDuplicateDetails_(candidate,rows,excludeKey){
+  const byStem=new Map();
+  (rows||[]).forEach(r=>{
+    const poolKey=String(r&&r[0]||"");if(excludeKey&&poolKey===String(excludeKey))return;
+    let bank;try{bank=JSON.parse(String(r&&r[2]||"{}"));}catch(_){return;}
+    const created=r&&r[3] instanceof Date?Utilities.formatDate(r[3],Session.getScriptTimeZone(),"yyyy-MM-dd"):"unknown date";
+    geminiCsatAllQuestionStems_(bank).forEach(stem=>{if(!byStem.has(stem))byStem.set(stem,created);});
+  });
+  const seen=new Set(),details=[];
+  (candidate||[]).forEach((stem,index)=>{if(stem&&byStem.has(stem)&&!seen.has(stem)){seen.add(stem);details.push({questionNumber:index+1,stem:stem,previouslyPublishedDate:byStem.get(stem)});}});
+  return details;
+}
+function geminiCsatDuplicateError_(details){
+  const preview=(details||[]).slice(0,5).map(x=>"Q"+x.questionNumber+" (previously published "+x.previouslyPublishedDate+'): "'+x.stem+'"').join("; ");
+  return "CSAT bank rejected: "+details.length+" question stem(s) duplicate previously published CSAT questions. "+preview+(details.length>5?"; and "+(details.length-5)+" more.":"")+" Review the listed questions and replace them with genuinely new questions before publishing.";
+}
 function geminiCsatChallengeIsValid_(c,miniMode){
   const mini=miniMode===true,passageCount=mini?2:8,passageQuestionsExpected=mini?1:2,total=mini?4:40,nonPassageExpected=mini?2:24;
   if(!c||typeof c!=="object"||!String(c.conceptTitle||"").trim()||geminiCsatWordCount_(c.currentAffairsConcept)<180||!Array.isArray(c.passages)||c.passages.length!==passageCount||!Array.isArray(c.questions)||c.questions.length!==total||!Array.isArray(c.sources)||(c.sourceMode!=="manual"&&(!c.sources.length||c.sources.some(x=>!x||!String(x.title||"").trim()||!/^https:\/\/(?:www\.)?pib\.gov\.in\//i.test(String(x.url||""))))))return false;
@@ -2271,7 +2287,7 @@ function saveGeminiCsatPool_(user,args){if(!user||!/^[0-9]+$/.test(String(user.i
   // Reject duplicate normalized stems against every earlier CSAT bank, including legacy 4×10 banks.
   const candidate=geminiCsatAllQuestionStems_(challenge),candidateSet=new Set(candidate),historical=new Set();
   rows.forEach(r=>{if(String(r[0])===key)return;try{geminiCsatAllQuestionStems_(JSON.parse(String(r[2]||"{}"))).forEach(stem=>historical.add(stem));}catch(_){}});
-  const duplicates=candidate.filter(stem=>historical.has(stem));if(duplicates.length)throw new Error("CSAT bank rejected: "+duplicates.length+" question stem(s) duplicate previously published CSAT questions. Generate a fresh bank before publishing.");
+  const duplicates=geminiCsatHistoricalDuplicateDetails_(candidate,rows,key);if(duplicates.length)throw new Error(geminiCsatDuplicateError_(duplicates));
   const own=new Set();for(const stem of candidate){if(own.has(stem))throw new Error("CSAT bank rejected: duplicate question stems inside the 40-question bank.");own.add(stem);}
   sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();return {ok:true,created:true,count:1};}finally{lock.releaseLock();}}
 function importManualGeminiCsatBank_(user,args){
@@ -2288,7 +2304,7 @@ function importManualGeminiCsatBank_(user,args){
     const nested=p[0].questions;if(nested.some(n=>!q.some(f=>f.id===n.id&&f.stem===n.stem)))throw new Error("Passage-linked questions do not match the question list.");
     challenge.sourceMode="manual";challenge.bankMode="compact";challenge.sources=[];
     const key=geminiCsatPoolKey_({...ctx,bankMode:"full"}),lock=LockService.getScriptLock();lock.waitLock(10000);
-    try{const sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues():[],matching=rows.filter(r=>String(r[0])===key);if(matching.length)throw new Error("A CSAT bank is already published for this date and planner context. Existing bank was not overwritten.");const historical=new Set();rows.forEach(r=>{try{geminiCsatAllQuestionStems_(JSON.parse(String(r[2]||"{}"))).forEach(stem=>historical.add(stem));}catch(_){}});const duplicates=q.map(item=>geminiCsatNormalizeStem_(item.stem)).filter(stem=>historical.has(stem));if(duplicates.length)throw new Error("CSAT bank rejected: "+duplicates.length+" question stem(s) duplicate previously published CSAT questions.");sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();}finally{lock.releaseLock();}
+    try{const sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues():[],matching=rows.filter(r=>String(r[0])===key);if(matching.length)throw new Error("A CSAT bank is already published for this date and planner context. Existing bank was not overwritten.");const candidate=q.map(item=>geminiCsatNormalizeStem_(item.stem));const duplicates=geminiCsatHistoricalDuplicateDetails_(candidate,rows,key);if(duplicates.length)throw new Error(geminiCsatDuplicateError_(duplicates));sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();}finally{lock.releaseLock();}
     return {ok:true,created:true,count:1,mode:"manual-json-compact",date:ctx.date};
   }
   if(String(ctx.bankMode||"full")!=="full")throw new Error("Unsupported CSAT bank mode.");
@@ -2399,7 +2415,7 @@ function getGeminiMcqPool_(user,args){
   const rows=allRows.filter(r=>String(r[0])===key&&geminiMcqRowIsCurrentRevision_(r,ctx));
   const difficultyCounts={Hard:0,Easy:0,"UPSC-level":0};
   const categoryCounts={"UPSC PYQ EASY":0,"UPSC PYQ HARD":0,"UPSC 2027 EXPECTED LEVEL":0};
-  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));if(Object.prototype.hasOwnProperty.call(difficultyCounts,q.difficulty))difficultyCounts[q.difficulty]++;if(Object.prototype.hasOwnProperty.call(categoryCounts,q.upscCategory))categoryCounts[q.upscCategory]++;}catch(_){}});
+  rows.forEach(r=>{try{const q=JSON.parse(String(r[2]||"{}"));const category=geminiMcqCanonicalCategory_(q.upscCategory);const bucket=geminiMcqDifficultyBucketForCategory_(category);if(bucket)difficultyCounts[bucket]++;if(Object.prototype.hasOwnProperty.call(categoryCounts,category))categoryCounts[category]++;}catch(_){}});
   return {ok:true,exists:rows.length===40,count:rows.length,difficultyCounts,categoryCounts};
 }
 function geminiMcqQuestionFingerprint_(question){

@@ -9,6 +9,9 @@ assert.match(keys,/env\.GEMINI_CSAT_API_KEY/,'CSAT credential must join GS accou
 assert.match(scheduler,/Automatic CSAT generation is disabled/,'scheduled CSAT generation must not consume quota');
 assert.match(api,/action === "importManualGeminiCsatBank"/,'manual CSAT import API must exist');
 assert.match(gas,/function importManualGeminiCsatBank_/,'Apps Script admin importer must exist');
+assert.match(gas,/function geminiCsatHistoricalDuplicateDetails_\(/,'CSAT duplicate rejection must identify matching historical records');
+assert.match(gas,/function geminiCsatDuplicateError_\(/,'CSAT duplicate errors must show question number, normalized stem and prior publication date');
+assert.match(gas,/Review the listed questions and replace them with genuinely new questions before publishing/,'CSAT duplicate error must give an actionable remediation');
 assert.match(gas,/c\.sourceMode!=="manual"/,'manual imports may use external sources without fabricated PIB citations');
 assert.match(html,/id="adminDailyCsatJsonImport"/,'admin UI must expose manual CSAT import');
 assert.match(html,/publishAdminDailyCsatJson/,'admin UI must publish manual CSAT bank');
