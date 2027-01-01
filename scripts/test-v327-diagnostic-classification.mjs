@@ -16,5 +16,5 @@ assert.match(api, /setTimeout\(\(\) => controller\.abort\(\), 25000\)/);
 assert.match(api, /reason = blockReason \|\| safetyRatings \? "prompt_blocked"/);
 assert.match(gas, /expectedHeaders: expected/);
 assert.match(gas, /actualHeaders: actual\.slice/);
-assert.match(sw, /upsc-studio-shell-v367/);
+assert.match(sw, /upsc-studio-shell-v377/);
 console.log('v327 diagnostic classification, storage evidence and security-header tests passed.');

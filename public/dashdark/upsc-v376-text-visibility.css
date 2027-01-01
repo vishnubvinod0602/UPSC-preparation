@@ -1,0 +1,149 @@
+/* UPSC Studio v376 — text visibility and contrast safeguards.
+   Loaded last. Improves text contrast without changing component geometry or interaction. */
+:root {
+  --v376-text: #29212d;
+  --v376-muted: #594d5d;
+  --v376-subtle: #66596a;
+  --v376-link: #4b3674;
+  --v376-border: #cbbab0;
+  --v376-focus: #245fbd;
+}
+
+/* Authenticated workspace: readable defaults, including dynamically rendered content. */
+body.is-authenticated #workspace {
+  color: var(--v376-text);
+  -webkit-text-size-adjust: 100%;
+}
+body.is-authenticated #workspace :where(p, li, label, small, .small, .form-text,
+  .text-muted, .muted, .description, .subtitle, .helper-text, .hint,
+  .help-text, .field-help, .empty-state, .no-data, .meta, .timestamp,
+  .stat-label, .metric-label, .dash-label, .card-subtitle, figcaption) {
+  color: var(--v376-muted);
+  opacity: 1;
+}
+body.is-authenticated #workspace :where(h1,h2,h3,h4,h5,h6,legend,
+  .card-title,.section-title,.metric-value,.stat-value,.dash-value) {
+  color: var(--v376-text);
+  opacity: 1;
+}
+body.is-authenticated #workspace a:not(.btn):not(.tab):not([class*="button"]) {
+  color: var(--v376-link);
+  text-decoration-color: currentColor;
+}
+body.is-authenticated #workspace :where(.badge,.pill,.status-badge,[class*="badge-"]) {
+  opacity: 1;
+  text-shadow: none;
+}
+
+/* Controls: ensure entered text, selected values and placeholders remain visible. */
+body.is-authenticated #workspace :where(input,select,textarea) {
+  color: #29212d;
+  -webkit-text-fill-color: #29212d;
+  caret-color: #29212d;
+}
+body.is-authenticated #workspace :where(input,textarea)::placeholder {
+  color: #66596a;
+  -webkit-text-fill-color: #66596a;
+  opacity: 1;
+}
+body.is-authenticated #workspace select option {
+  color: #29212d;
+  background: #fff5eb;
+}
+body.is-authenticated #workspace :where(input,select,textarea):disabled {
+  color: #594d5d;
+  -webkit-text-fill-color: #594d5d;
+  opacity: .82;
+}
+body.is-authenticated #workspace :where(button,.btn) {
+  opacity: 1;
+  text-shadow: none;
+}
+body.is-authenticated #workspace :where(.btn-primary,.btn-success,.btn-danger,
+  .btn-warning,.btn-info,.btn-dark,.primary,.danger,.success) {
+  color: #fff;
+}
+
+/* Tables and data grids. */
+body.is-authenticated #workspace :where(table,thead,tbody,tfoot,tr,th,td) {
+  opacity: 1;
+}
+body.is-authenticated #workspace :where(th) {
+  color: #302638;
+  font-weight: 750;
+}
+body.is-authenticated #workspace :where(td) {
+  color: #403647;
+}
+body.is-authenticated #workspace :where(tr:nth-child(even) td) {
+  background-color: rgba(112,80,143,.035);
+}
+
+/* Sidebar, tabs and navigation. Active navigation keeps its intentional inverse text. */
+body.is-authenticated #workspaceSidebar :where(.tab,.nav-group-label,.sidebar-heading-label) {
+  opacity: 1;
+}
+body.is-authenticated #workspaceSidebar .tab:not(.active) {
+  color: #403647;
+}
+body.is-authenticated #workspaceSidebar .tab.active,
+body.is-authenticated #workspaceSidebar .tab.active :where(span,strong,small,i,svg) {
+  color: #fff;
+  fill: currentColor;
+}
+
+/* Common overlays, dialogs, popovers and dynamically injected notices. */
+body.is-authenticated :where(.modal,.modal-content,.popover,.dropdown-menu,
+  .tooltip-inner,.toast,.alert,.offcanvas,.dialog,.site-message-dialog) {
+  color: #29212d;
+}
+body.is-authenticated :where(.modal,.modal-content,.popover,.dropdown-menu,
+  .offcanvas,.dialog) :where(p,li,label,small,.muted,.text-muted) {
+  color: #594d5d;
+  opacity: 1;
+}
+
+/* Preserve intentional dark/coloured surfaces: their descendants retain explicit light text. */
+body.is-authenticated #workspace :where(.dashdark-card,.dark-card,.dark-panel,
+  .bg-dark,.reference-topbar,.dash-quick-actions,.dash-quick-link,
+  .dash-countdown-card,.login-countdown-panel,[data-contrast="dark"]) {
+  color: #fff;
+}
+body.is-authenticated #workspace :where(.dashdark-card,.dark-card,.dark-panel,
+  .bg-dark,.reference-topbar,.dash-quick-actions,.dash-quick-link,
+  .dash-countdown-card,.login-countdown-panel,[data-contrast="dark"]) :where(p,span,small,label,li,h1,h2,h3,h4,strong,b) {
+  color: inherit;
+}
+
+/* Login screen and public content. */
+body.login-screen :where(p,label,small,.muted,.text-muted,.form-text) {
+  color: #405064;
+  opacity: 1;
+}
+body.login-screen :where(h1,h2,h3,h4,strong,label) { opacity: 1; }
+body.login-screen :where(input,select,textarea) {
+  color: #17263b;
+  -webkit-text-fill-color: #17263b;
+}
+body.login-screen :where(input,textarea)::placeholder {
+  color: #596b80;
+  -webkit-text-fill-color: #596b80;
+  opacity: 1;
+}
+
+/* Chart labels and SVG text often use low-contrast legacy fills. */
+body.is-authenticated #workspace svg text { paint-order: stroke fill; }
+body.is-authenticated #workspace :where(.chart-axis,.chart-label,.chart-value,
+  .chart-legend,.recharts-text,.recharts-cartesian-axis-tick-value) {
+  opacity: 1;
+}
+
+/* Keyboard focus remains visible against both light and dark surfaces. */
+body.is-authenticated :where(a,button,input,select,textarea,[tabindex]):focus-visible {
+  outline: 3px solid var(--v376-focus);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  body.is-authenticated #workspace :where(p,li,label,small,span,td,th) { color: CanvasText; }
+  body.is-authenticated #workspace :where(a,button,input,select,textarea) { forced-color-adjust: auto; }
+}

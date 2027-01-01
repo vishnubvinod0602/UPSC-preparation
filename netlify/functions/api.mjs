@@ -692,7 +692,7 @@ async function handler(event) {
       return json(200, {
         ok: missingVariables.length === 0 && upstream.reachable,
         service: "UPSC Prelims Studio API",
-        releaseVersion: "1.0.370",
+        releaseVersion: "1.0.377",
         appsScriptConfigured: true,
         appsScriptReachable: upstream.reachable,
         appsScriptAuthenticated: upstream.authenticated,
@@ -1256,6 +1256,11 @@ Ended: ${nowIST} IST`;
 
     if (action === "getWeeklyTimerSummary") {
       const result = await appsScript("getWeeklyTimerSummary", args, user);
+      return json(200, result);
+    }
+
+    if (action === "getTimerHistory") {
+      const result = await appsScript("getTimerHistory", args, user);
       return json(200, result);
     }
 

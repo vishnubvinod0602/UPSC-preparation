@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const root=new URL('../',import.meta.url);
+const html=fs.readFileSync(new URL('public/index.html',root),'utf8');
+const css=fs.readFileSync(new URL('public/dashdark/upsc-v376-text-visibility.css',root),'utf8');
+const sw=fs.readFileSync(new URL('public/sw.js',root),'utf8');
+assert.match(html,/upsc-v376-text-visibility\.css\?v=376/,'readability stylesheet must load');
+assert.ok(html.indexOf('upsc-v376-text-visibility.css')>html.indexOf('upsc-v374-css-conflict-resolution.css'),'readability layer must load after layout styles');
+for(const selector of ['#workspace','::placeholder','select option','table','#workspaceSidebar','.modal','focus-visible','forced-colors']) assert.ok(css.includes(selector),`missing visibility rule: ${selector}`);
+assert.match(css,/\.dash-countdown-card/,'dark countdown surface needs preserved contrast');
+assert.match(sw,/upsc-studio-shell-v377/,'service-worker cache must rotate');
+assert.match(sw,/upsc-v376-text-visibility\.css\?v=376/,'service worker must cache the readability layer');
+console.log('v376 text visibility checks passed.');

@@ -1,0 +1,149 @@
+/* UPSC Studio v374 — final, scoped CSS ownership and responsive conflict fixes. */
+:root {
+  --upsc-ui-ink: #20313a;
+  --upsc-ui-muted: #687981;
+  --upsc-ui-line: #e3e9ed;
+  --upsc-ui-surface: #ffffff;
+  --upsc-ui-canvas: #f5f7f8;
+  --upsc-ui-radius: 14px;
+  --upsc-ui-gap: 14px;
+}
+
+/* Keep the authenticated shell's existing topbar/sidebar grid intact. */
+body.is-authenticated #workspace:not(.hidden) {
+  min-width: 0;
+  width: 100%;
+}
+body.is-authenticated #workspace > .tabpane {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+body.is-authenticated #workspace > .tabpane > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Standardise only top-level workspace panels; do not restyle nested cards. */
+body.is-authenticated #workspace > .tabpane > .card,
+body.is-authenticated #workspace > .tabpane > section.card {
+  box-sizing: border-box;
+  margin-bottom: 16px;
+  border: 1px solid var(--upsc-ui-line);
+  border-radius: var(--upsc-ui-radius);
+  background: var(--upsc-ui-surface);
+  box-shadow: 0 2px 10px rgba(24, 47, 60, .045);
+}
+body.is-authenticated #workspace > .tabpane > .card:last-child,
+body.is-authenticated #workspace > .tabpane > section.card:last-child {
+  margin-bottom: 0;
+}
+
+/* Prevent flex/grid children from forcing horizontal page overflow. */
+body.is-authenticated #workspace .topline,
+body.is-authenticated #workspace .actions,
+body.is-authenticated #workspace .two,
+body.is-authenticated #workspace .grid {
+  min-width: 0;
+}
+body.is-authenticated #workspace .topline > *,
+body.is-authenticated #workspace .actions > *,
+body.is-authenticated #workspace .two > *,
+body.is-authenticated #workspace .grid > * {
+  min-width: 0;
+}
+body.is-authenticated #workspace img,
+body.is-authenticated #workspace video,
+body.is-authenticated #workspace canvas,
+body.is-authenticated #workspace svg {
+  max-width: 100%;
+}
+body.is-authenticated #workspace pre,
+body.is-authenticated #workspace code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Inputs stay within their own panels without changing checkbox/radio geometry. */
+body.is-authenticated #workspace input:not([type="checkbox"]):not([type="radio"]),
+body.is-authenticated #workspace select,
+body.is-authenticated #workspace textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+body.is-authenticated #workspace input[type="checkbox"],
+body.is-authenticated #workspace input[type="radio"] {
+  width: auto;
+  max-width: none;
+}
+body.is-authenticated #workspace button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Tables remain semantic tables; scrolling belongs to their wrappers. */
+body.is-authenticated #workspace .tablewrap,
+body.is-authenticated #workspace .table-wrap,
+body.is-authenticated #workspace .tracker-table-wrap,
+body.is-authenticated #workspace .admin-table-wrap {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+body.is-authenticated #workspace table {
+  max-width: 100%;
+}
+
+/* Responsive breakpoints are additive and avoid forcing custom dashboard grids. */
+@media (max-width: 1024px) {
+  body.is-authenticated #workspace > .tabpane {
+    padding-left: clamp(12px, 2vw, 20px);
+    padding-right: clamp(12px, 2vw, 20px);
+  }
+}
+@media (max-width: 700px) {
+  body.is-authenticated #workspace > .tabpane {
+    padding: 12px;
+  }
+  body.is-authenticated #workspace > .tabpane > .card,
+  body.is-authenticated #workspace > .tabpane > section.card {
+    padding: 15px;
+    border-radius: 12px;
+  }
+  body.is-authenticated #workspace .topline {
+    align-items: flex-start;
+  }
+  body.is-authenticated #workspace .actions > button {
+    flex: 0 1 auto;
+  }
+}
+@media (max-width: 420px) {
+  body.is-authenticated #workspace > .tabpane {
+    padding: 9px;
+  }
+  body.is-authenticated #workspace > .tabpane > .card,
+  body.is-authenticated #workspace > .tabpane > section.card {
+    padding: 12px;
+  }
+}
+
+/* Theme-safe text and focus treatment. */
+body.is-authenticated #workspace :where(h1,h2,h3,h4) {
+  overflow-wrap: anywhere;
+}
+body.is-authenticated #workspace :where(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline: 3px solid rgba(42, 111, 151, .28);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.is-authenticated #workspace *,
+  body.is-authenticated #workspace *::before,
+  body.is-authenticated #workspace *::after {
+    scroll-behavior: auto;
+    animation-duration: .01ms;
+    animation-iteration-count: 1;
+    transition-duration: .01ms;
+  }
+}

@@ -1202,6 +1202,44 @@ function getWeeklyReportsForStudent_(user) {
     return String(item.studentId) === String(user.id);
   }).slice(0, 8);
 }
+function getTimerHistory(user, args) {
+  const request = args[0] || {};
+  const limit = Math.max(1, Math.min(100, Number(request.limit) || 30));
+  const sheet = getDatabase().getSheetByName(TIMER_LOG_SHEET);
+  const sessions = [];
+  if (sheet && sheet.getLastRow() >= 2) {
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, TIMER_LOG_HEADERS.length).getValues();
+    rows.forEach(function(row) {
+      const mode = String(row[1] || ""), owner = String(row[2] || "");
+      // Individual records are private; shared sessions are visible to both approved students.
+      if (mode === "individual" && owner !== String(user.id)) return;
+      if (mode !== "individual" && mode !== "shared") return;
+      const startedAt = row[3] instanceof Date ? row[3].toISOString() : String(row[3] || "");
+      const endedAt = row[4] instanceof Date ? row[4].toISOString() : String(row[4] || "");
+      const durationMs = Math.max(0, Number(row[5]) || 0);
+      if (!startedAt || !Number.isFinite(new Date(startedAt).getTime())) return;
+      sessions.push({ sessionId: String(row[0] || ""), mode: mode, startedAt: startedAt,
+        endedAt: endedAt, durationMs: durationMs, durationMinutes: Math.round(durationMs / 60000) });
+    });
+  }
+  sessions.sort(function(a,b) { return String(b.startedAt).localeCompare(String(a.startedAt)); });
+  const recent = sessions.slice(0, limit);
+  const now = Date.now();
+  const dayStart = new Date(Utilities.formatDate(new Date(now), "Asia/Kolkata", "yyyy-MM-dd") + "T00:00:00+05:30").getTime();
+  const weekStart = dayStart - 6 * 86400000;
+  const monthStart = dayStart - 29 * 86400000;
+  const totals = { todayMs: 0, last7DaysMs: 0, last30DaysMs: 0, individualMs: 0, sharedMs: 0 };
+  sessions.forEach(function(item) {
+    const started = new Date(item.startedAt).getTime();
+    if (started >= dayStart && started <= now) totals.todayMs += item.durationMs;
+    if (started >= weekStart && started <= now) totals.last7DaysMs += item.durationMs;
+    if (started >= monthStart && started <= now) totals.last30DaysMs += item.durationMs;
+    if (item.mode === "individual") totals.individualMs += item.durationMs;
+    else totals.sharedMs += item.durationMs;
+  });
+  return { ok: true, sessions: recent, totals: totals, totalSessions: sessions.length, timezone: "Asia/Kolkata" };
+}
+
 function getWeeklyTimerSummary(user, args) {
   const request = args[0] || {};
   const start = String(request.weekStart || "");
@@ -2214,10 +2252,16 @@ function toggleTelegramChecklist_(user,args) {
 // Each student claims from the same immutable bank; retrieval never invokes Gemini.
 const GEMINI_CSAT_POOL_SHEET_="GEMINI_CSAT_POOL";
 const GEMINI_CSAT_CLAIMS_SHEET_="GEMINI_CSAT_CLAIMS";
+function geminiCsatCompactPoolKey_(date){
+  const d=String(date||"").trim();if(!isRealIsoDate_(d))throw new Error("A valid CSAT practice date is required.");
+  const raw=["csat-manual-compact-v1",d].join("|");
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
+  return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
+}
 function geminiCsatPoolKey_(ctx){
   const c=ctx||{},date=String(c.date||""),day=String(c.day??"0"),revision=String(c.revisionDate||date),subject=String(c.subject||"Daily CSAT practice").trim(),focus=String(c.focus||"UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making").trim();
   if(!isRealIsoDate_(date)||!/^[0-9]+$/.test(day)||Number(day)<0||Number(day)>108||!isRealIsoDate_(revision)||!subject||!focus)throw new Error("A valid India date, optional planner day (0 when missing), subject, focus and revision date are required for CSAT practice.");
-  const bankMode="full";const raw=["csat-shared-bank-v6-daily-full",bankMode,revision,date,day,subject,focus].join("|");
+  const raw=["csat-shared-bank-v6-daily-full","full",revision,date,day,subject,focus].join("|");
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
   return digest.map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
 }
@@ -2303,7 +2347,7 @@ function importManualGeminiCsatBank_(user,args){
     if(counts["Quantitative Aptitude"]!==10||counts["Logical Reasoning"]!==3||counts["Passage Comprehension"]!==3)throw new Error("Compact CSAT distribution must be 10 numeracy, 3 logical reasoning and 3 passage questions.");
     const nested=p.flatMap(x=>x.questions||[]);if(nested.length!==3||nested.some(n=>!q.some(f=>f.id===n.id&&f.stem===n.stem)))throw new Error("Passage-linked questions do not match the question list.");
     challenge.sourceMode="manual";challenge.bankMode="compact";challenge.sources=[];
-    const key=geminiCsatPoolKey_({...ctx,bankMode:"full"}),lock=LockService.getScriptLock();lock.waitLock(10000);
+    const key=geminiCsatCompactPoolKey_(ctx.date),lock=LockService.getScriptLock();lock.waitLock(10000);
     try{const sh=geminiCsatPoolSheet_(),last=sh.getLastRow(),rows=last>1?sh.getRange(2,1,last-1,4).getValues():[],matching=rows.filter(r=>String(r[0])===key);if(matching.length)throw new Error("A CSAT bank is already published for this date and planner context. Existing bank was not overwritten.");const candidate=q.map(item=>geminiCsatNormalizeStem_(item.stem));const duplicates=geminiCsatHistoricalDuplicateDetails_(candidate,rows,key);if(duplicates.length)throw new Error(geminiCsatDuplicateError_(duplicates));sh.appendRow([key,0,JSON.stringify(challenge),new Date()]);SpreadsheetApp.flush();}finally{lock.releaseLock();}
     return {ok:true,created:true,count:1,mode:"manual-json-compact",date:ctx.date};
   }
@@ -2314,12 +2358,16 @@ function importManualGeminiCsatBank_(user,args){
 }
 function readDailyCsatBatch_(user,args){
   if(!user||!/^[0-9]+$/.test(String(user.id||"")))throw new Error("Verified student identity required.");
-  const ctx=args&&args[0]||{},requestedCount=Number(ctx.deliveryCount)===15?15:10,key=geminiCsatPoolKey_(ctx),requestId=String(ctx.requestId||"").trim();
+  const ctx=args&&args[0]||{},requestedCount=Number(ctx.deliveryCount)===15?15:10,fullKey=geminiCsatPoolKey_(ctx),compactKey=geminiCsatCompactPoolKey_(ctx.date),requestId=String(ctx.requestId||"").trim();
   if(requestId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new Error("Invalid CSAT claim request ID.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{
-    const pool=geminiCsatPoolSheet_(),last=pool.getLastRow(),rows=last>1?pool.getRange(2,1,last-1,4).getValues().filter(r=>String(r[0])===key).sort((a,b)=>Number(a[1])-Number(b[1])):[];
-    if(rows.length!==1||Number(rows[0]&&rows[0][1])!==0)return {ok:true,ready:false,bankCount:0,required:40,remaining:40,message:"The shared 40-question CSAT bank is being prepared. Student retrieval does not call Gemini."};
+    const pool=geminiCsatPoolSheet_(),last=pool.getLastRow(),allPoolRows=last>1?pool.getRange(2,1,last-1,4).getValues():[];
+    let key=fullKey,rows=allPoolRows.filter(r=>String(r[0])===fullKey).sort((a,b)=>Number(a[1])-Number(b[1]));
+    // Manual 16-question banks use a date-only key so planner metadata cannot
+    // make a successfully published bank invisible to students.
+    if(!rows.length){const compactRows=allPoolRows.filter(r=>String(r[0])===compactKey).sort((a,b)=>Number(a[1])-Number(b[1]));if(compactRows.length){key=compactKey;rows=compactRows;}}
+    if(rows.length!==1||Number(rows[0]&&rows[0][1])!==0)return {ok:true,ready:false,bankCount:0,required:40,remaining:40,message:"The shared CSAT bank for this date is not ready. Check the admin publication status; student retrieval does not call Gemini."};
     const storedChallenge=rows.length?JSON.parse(String(rows[0][2]||"{}")):null;
     if(storedChallenge&&storedChallenge.bankMode==="compact"){
       const claims=geminiCsatClaimsSheet_(),claimLast=claims.getLastRow(),all=claimLast>1?claims.getRange(2,1,claimLast-1,5).getValues():[];
@@ -3494,6 +3542,7 @@ function handleAction(data) {
   if(action==="cancelAdminReset")return cancelAdminReset_(user,args);
   if(action==="adminReset")return adminReset(user,args);
   if(action==="getWeeklyTimerSummary")return getWeeklyTimerSummary(user,args);
+  if(action==="getTimerHistory")return getTimerHistory(user,args);
   if(action==="saveWeeklyReportSnapshot")return saveWeeklyReportSnapshot(user,args);
   if(action==="listRecords")return listRecords(user);
   if(action==="publishGroupStats")return publishGroupStats(user,args);

@@ -2446,6 +2446,15 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 </style>
 
 <link rel="stylesheet" href="/dashdark/upsc-v340-clean-layout.css?v=340"/>
+
+<style id="v373-unified-dashboard-layout">
+/* v373 compatibility marker: dashboard layout is owned by the scoped v374 CSS layer. */
+#workspace { color:var(--ink,#20313a); }
+#workspace .tabpane { min-width:0; }
+</style>
+<link rel="stylesheet" href="/dashdark/upsc-v374-css-conflict-resolution.css?v=374"/>
+<link rel="stylesheet" href="/dashdark/upsc-v376-text-visibility.css?v=376"/>
+
 </head>
 <body class="login-screen" data-auth-page="">
 <script id="site-wide-message-popup-v1">
@@ -2668,7 +2677,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 <div class="ref-ring" id="refProgressRing"><div><strong id="refProgress">—</strong><span>Overall<br/>Progress</span></div></div>
 <div class="ref-bars">
 <div><label>Tests Completed <b id="refTestsCompleted">0 / 0</b></label><i><span id="refTestsBar"></span></i></div>
-<div><label>Study time logged (last 7 days) <b id="refStudyHours">—</b></label><small class="muted">Descriptive activity only; no fixed weekly-hour target is assumed.</small></div>
+<div><label>Study time logged (last 7 days) <b id="refStudyHours">—</b></label><small class="muted">Completed individual and shared timer sessions, from the server log.</small></div>
 <div><label>Syllabus Coverage <b id="refSyllabus">—</b></label><i><span id="refSyllabusBar"></span></i></div>
 </div>
 </div>
@@ -2694,6 +2703,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 <button class="ref-analysis-btn" onclick="showTab('mri')">↗  View Full Analysis</button>
 </article>
 </div>
+<div class="card" id="dashboardTimerActivity" style="margin:18px 0"><div class="topline"><div><span class="section-kicker">FOCUS &amp; CONSISTENCY</span><h2>Study time activity</h2></div><button class="ref-text-btn" onclick="showTab('timer');loadTimerState();loadTimerHistory()">Open timer ↗</button></div><div class="grid" id="dashboardTimerTotals"><div class="entry"><b>Today</b><div class="muted">Loading timer log…</div></div><div class="entry"><b>Last 7 days</b><div class="muted">Loading timer log…</div></div><div class="entry"><b>Last 30 days</b><div class="muted">Loading timer log…</div></div></div><div id="dashboardRecentTimerSessions" class="muted">Completed timer sessions will appear here.</div></div>
 <div class="card" id="dashboardDailyChecklist" style="margin:18px 0">
 <div class="topline"><div><span class="section-kicker">TODAY’S ROUTINE</span><h2>Daily checklist</h2></div><span class="pill badge" id="dailyMcqChecklistStatus">Pending</span></div>
 <div class="entry" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0">
@@ -2865,6 +2875,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 </div>
 </div>
 <div aria-live="polite" class="notice" id="timerMessage" role="status">Timer state is stored on the server, so refreshes and device changes do not reset an active session.</div>
+<div class="card" id="timerHistoryPanel" style="margin-top:14px"><div class="topline"><div><span class="section-kicker">SAVED ACTIVITY</span><h3>My logged study time</h3></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="loadTimerHistory()">Refresh history</button></div><div class="grid" id="timerHistoryTotals"><div class="entry"><b>Today</b><div class="muted">Loading…</div></div><div class="entry"><b>Last 7 days</b><div class="muted">Loading…</div></div><div class="entry"><b>Last 30 days</b><div class="muted">Loading…</div></div></div><div id="timerHistoryList" aria-live="polite" class="muted">Loading saved timer sessions…</div></div>
 <div class="card" style="margin-top:14px">
 <h3>Telegram group controls</h3>
 <p class="muted">Start and control individual or shared timers directly in the approved Telegram group. Only the two approved student accounts can issue commands.</p>
@@ -3264,8 +3275,14 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
   </section>
 <section class="admin-dashboard-home" aria-label="Administration dashboard">
   <div class="admin-dashboard-heading"><div><span class="admin-section-tag">ADMIN DASHBOARD</span><h3>Administration workspace</h3><p>Choose a feature to open its controls. Each tool is accessible from this dashboard.</p></div><button class="secondary btn btn-subtle-neutral" type="button" onclick="adminGoTo('adminOperationsCard')">System overview</button></div>
+  <section class="card" id="adminDailyCsatResetCard" style="margin:14px 0 18px;border:2px solid #d7a35a;background:#fffdf8;padding:16px" aria-label="Daily CSAT test reset">
+    <div class="topline"><div><span class="admin-section-tag gold">CSAT MAINTENANCE</span><h3 style="margin:8px 0 4px">Daily CSAT test controls</h3><p class="muted" style="margin:0">Reset the active Daily CSAT test session in this browser. This does not delete the published question bank or saved historical attempts.</p></div><span class="pill badge">Admin only</span></div>
+    <div class="actions" style="margin-top:12px"><button class="btn btn-danger" id="adminCommandCenterResetDailyCsat" type="button" onclick="adminResetDailyCsatTest('adminCommandCenterResetDailyCsatStatus')">Reset current Daily CSAT test</button></div>
+    <div class="notice" id="adminCommandCenterResetDailyCsatStatus" role="status" aria-live="polite" style="margin-top:10px">Ready. This action resets only the current browser session.</div>
+  </section>
   <div class="admin-feature-grid">
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminOperationsCard')"><span class="admin-feature-icon">◫</span><span><strong>System overview</strong><small>Database, PYQ repository and mock activity</small></span><span class="admin-feature-arrow">›</span></button>
+    <button class="admin-feature-button" type="button" onclick="adminGoTo('adminOperationsCard')"><span class="admin-feature-icon">▤</span><span><strong>Spreadsheet &amp; storage settings</strong><small>Scan sheet structure, preview safe fixes and repair known schema issues</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminStudentToolsAnchor')"><span class="admin-feature-icon">♙</span><span><strong>Student management</strong><small>Daily MCQ reset and student-specific controls</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminQuestionBankAnchor')"><span class="admin-feature-icon">▤</span><span><strong>Question bank &amp; PYQs</strong><small>Authentic PYQ repository and manual import</small></span><span class="admin-feature-arrow">›</span></button>
     <button class="admin-feature-button" type="button" onclick="adminGoTo('adminExaminationAnchor')"><span class="admin-feature-icon">▣</span><span><strong>Examinations &amp; milestones</strong><small>Important dates and mock operations</small></span><span class="admin-feature-arrow">›</span></button>
@@ -3282,8 +3299,8 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
 <button class="admin-back-button" type="button" onclick="adminShowDashboard()">← Back to admin dashboard</button>
 <section class="card admin-operations-panel" id="adminOperationsCard" style="margin:16px 0;border:1px solid #cbd8e8">
   <div class="topline">
-    <div><span class="admin-section-tag">OPERATIONS</span><h3 style="margin:8px 0 4px">Administrator system overview</h3>
-    <p class="muted" style="margin:0">Read-only operational checks. No student answers, private keys or Drive file contents are displayed.</p></div>
+    <div><span class="admin-section-tag">SPREADSHEET &amp; STORAGE SETTINGS</span><h3 style="margin:8px 0 4px">Administrator system overview</h3><h4 style="margin:4px 0 6px">Spreadsheet health and storage settings</h4>
+    <p class="muted" style="margin:0">Inspect connected sheet structure and run narrowly scoped repairs. Scans are read-only; repairs preserve student records, encrypted data, passkeys and historical archives.</p></div>
     <button class="btn btn-primary" type="button" onclick="refreshAdminOperations()">Refresh overview</button>
   </div>
   <div class="admin-overview-grid">
@@ -3293,7 +3310,7 @@ body.is-authenticated #tab-dashboard{max-width:1600px!important;margin:0 auto!im
     <div class="admin-overview-card"><span class="admin-overview-label">DRIVE ACCESS</span><strong id="adminOpsDriveStatus">Not checked</strong><small id="adminOpsDriveNote">No scan is performed by refresh</small></div>
   </div>
   <div class="actions admin-ops-actions">
-    <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminStorageDiagnostic()">Check spreadsheet structure</button>
+    <button class="secondary btn btn-subtle-neutral" type="button" onclick="runAdminStorageDiagnostic()">Run read-only sheet diagnostics</button>
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="repairAdminSentNotificationsHeader()">Repair known notification header</button>
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="adminGoTo('geminiAdminLogsCard')">Open Gemini logs</button>
     <button class="secondary btn btn-subtle-neutral" type="button" onclick="loadAdminMockSummary()">Refresh mock summary</button>
@@ -4768,18 +4785,21 @@ function formatCsatTime(seconds){const n=Math.max(0,Math.floor(seconds));return 
 function newCsatIdempotencyKey(){return (globalThis.crypto&&typeof globalThis.crypto.randomUUID==='function')?globalThis.crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});}
 function persistDailyCsatState(){try{if(!dailyCsatChallenge)return false;sessionStorage.setItem(DAILY_CSAT_STATE_KEY,JSON.stringify({challenge:dailyCsatChallenge,deadline:dailyCsatDeadline,target:dailyCsatTarget,submitted:dailyCsatSubmitted,answers:dailyCsatAnswers,idempotencyKey:dailyCsatIdempotencyKey,payload:dailyCsatAttemptPayload}));return true;}catch(e){console.warn('Could not persist CSAT attempt state:',e);return false;}}
 function clearDailyCsatState(){try{sessionStorage.removeItem(DAILY_CSAT_STATE_KEY);}catch(_){}}
-async function adminResetDailyCsatTest(){
+async function adminResetDailyCsatTest(statusId='csatTimedStatus'){
   if(window.isAdmin!==true)throw new Error('Administrator access only.');
-  if(!dailyCsatChallenge){const status=document.getElementById('csatTimedStatus');if(status)status.textContent='No active CSAT test session to reset.';return;}
-  if(!confirm('Reset the current Daily CSAT test session? The published question bank and saved historical attempts will NOT be deleted.'))return;
+  const status=document.getElementById(statusId)||document.getElementById('csatTimedStatus');
+  if(!confirm('Reset the current Daily CSAT test session in this browser? The published question bank and saved historical attempts will NOT be deleted.'))return;
   if(dailyCsatTimerHandle)clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;
-  dailyCsatChallenge=null;dailyCsatAnswers={};dailyCsatSubmitted=false;dailyCsatSaved=false;dailyCsatAttemptPayload=null;dailyCsatDeadline=0;
+  dailyCsatChallenge=null;dailyCsatAnswers=[];dailyCsatSubmitted=false;dailyCsatSaved=false;dailyCsatAttemptPayload=null;dailyCsatDeadline=0;dailyCsatIdempotencyKey='';dailyCsatClaimRequestId='';
   clearDailyCsatState();
+  try{sessionStorage.removeItem(DAILY_CSAT_CLAIM_KEY);}catch(_){}
   const host=document.getElementById('csatTimedWorkspace');if(host)host.innerHTML='';
   const submit=document.getElementById('csatTimedSubmit');if(submit)submit.disabled=true;
   const start=document.getElementById('csatTimedStart');if(start){start.disabled=false;start.textContent="Start today's CSAT practice";}
   const timer=document.getElementById('csatTimedTimer');if(timer)timer.textContent='30:00';
-  const status=document.getElementById('csatTimedStatus');if(status)status.textContent='Current test session reset. Published questions and historical attempts were preserved.';
+  const inlineTimer=document.getElementById('dailyCsatInlineTimer');if(inlineTimer)inlineTimer.textContent='30:00';
+  const csatStatus=document.getElementById('csatTimedStatus');if(csatStatus)csatStatus.textContent='Current test session reset by administrator. Published questions and historical attempts were preserved.';
+  if(status)status.textContent='Daily CSAT session reset successfully in this browser. Published questions and saved historical attempts were preserved.';
 }
 
 function updateDailyCsatTimer(){const left=Math.max(0,Math.ceil((dailyCsatDeadline-Date.now())/1000));const node=document.getElementById('csatTimedTimer');if(node&&dailyCsatTarget==='csatTimedWorkspace')node.textContent=formatCsatTime(left);const inlineTimer=document.getElementById('dailyCsatInlineTimer');if(inlineTimer&&(dailyCsatTarget==='dailyMcqQuiz'||dailyCsatTarget==='dailyCsatInline'))inlineTimer.textContent=formatCsatTime(left);if(left<=0&&dailyCsatChallenge&&!dailyCsatSubmitted){clearInterval(dailyCsatTimerHandle);dailyCsatTimerHandle=null;submitDailyCsatChallenge(true);}}
@@ -6284,7 +6304,7 @@ async function publishAdminDailyCsatJson(){
     const questions=draft.questions.map((q,i)=>q.section==='Reading Comprehension'?passageQuestions.find(x=>x.id==='rc_'+(draft.questions.filter(y=>y.section==='Reading Comprehension').indexOf(q)+1)):{...q,section:q.section==='Basic Numeracy'?'Quantitative Aptitude':q.section,id:'q_'+(i+1)});
     const challenge={conceptTitle:draft.title,currentAffairsConcept:'Daily UPSC CSAT practice set. Questions are grouped into Basic Numeracy, Logical Reasoning and Reading Comprehension.',passages,questions,sources:[],bankMode:'compact',sourceMode:'manual'};
     const planner=await gas('getTelegramDailyPlan',draft.date),plan=planner?.item||null,day=Number(plan?.day),validPlan=Number.isInteger(day)&&day>=1&&day<=108&&String(plan.date||'')===draft.date;
-    const context={date:draft.date,revisionDate:today(),day:validPlan?day:0,subject:validPlan?String(plan.subject||'Daily CSAT practice'):'Daily CSAT practice',focus:validPlan?String(plan.focus||'UPSC CSAT practice'):'UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making',bankMode:'compact'};
+    const context={date:draft.date,revisionDate:draft.date,day:validPlan?day:0,subject:validPlan?String(plan.subject||'Daily CSAT practice'):'Daily CSAT practice',focus:validPlan?String(plan.focus||'UPSC CSAT practice'):'UPSC CSAT comprehension, logical reasoning, quantitative aptitude and decision making',bankMode:'compact'};
     await gas('importManualGeminiCsatBank',{context,challenge});say('Published successfully for '+draft.date+'. The 16-question daily CSAT set is now shared with students.','notice ok');adminDailyCsatDraft=null;
   }catch(error){say('Not published: '+String(error?.message||error),'notice warn');}
   finally{if(button){button.disabled=!adminDailyCsatDraft;button.textContent='Publish daily CSAT';}}
@@ -7402,15 +7422,9 @@ function renderReferenceDashboard(){
  put('refTestsCompleted',completedTests+' / '+scheduledTotal);
  if(el('refTestsBar'))el('refTestsBar').style.width=safePct(testProgress??0)+'%';
 
- // Study time: only this student's valid, dated study-log records from the last seven days.
- const studyRows=myRows('progress').filter(r=>mine(r)&&r.data&&r.data.trackerKind!=='subjectTracker');
- const weekStart=new Date();weekStart.setHours(0,0,0,0);weekStart.setDate(weekStart.getDate()-6);
- const weekMinutes=studyRows.filter(r=>{
-   const date=r.data.date?new Date(r.data.date):null,mins=Number(r.data.minutes);
-   return date&&!Number.isNaN(date.getTime())&&date>=weekStart&&date<=new Date()&&Number.isFinite(mins)&&mins>0;
- }).reduce((sum,r)=>sum+Number(r.data.minutes),0);
- const hours=weekMinutes/60;
- put('refStudyHours',hours.toFixed(1)+' hrs');
+ // Actual completed timer sessions are the source of truth for dashboard study time.
+ put('refStudyHours','Loading…');
+ loadTimerHistory().catch(error=>{put('refStudyHours','Unavailable');console.warn('[timer-history] dashboard refresh failed',error.message);});
 
  // Syllabus coverage uses the full syllabus topic denominator, not only already-saved tracker rows.
  let totalTopics=0,completedTopics=0;
@@ -7748,6 +7762,34 @@ async function setupTelegramTimerBot() {
   finally { if(button)button.disabled=false; }
 }
 
+function timerHistoryDuration(ms) {
+  const minutes = Math.max(0, Math.round(Number(ms || 0) / 60000));
+  const hours = Math.floor(minutes / 60), remainder = minutes % 60;
+  return hours ? `${hours}h ${remainder}m` : `${remainder}m`;
+}
+async function loadTimerHistory() {
+  const result = await gas('getTimerHistory', {limit: 30});
+  if (!result?.ok || !Array.isArray(result.sessions) || !result.totals) throw new Error('Timer history response is incomplete.');
+  const totals = result.totals;
+  const metricHtml = `<div class="entry"><b>Today</b><div class="entry-title">${timerHistoryDuration(totals.todayMs)}</div></div><div class="entry"><b>Last 7 days</b><div class="entry-title">${timerHistoryDuration(totals.last7DaysMs)}</div></div><div class="entry"><b>Last 30 days</b><div class="entry-title">${timerHistoryDuration(totals.last30DaysMs)}</div></div>`;
+  ['timerHistoryTotals','dashboardTimerTotals'].forEach(id=>{const node=document.getElementById(id);if(node)node.innerHTML=metricHtml;});
+  const hoursNode=document.getElementById('refStudyHours');
+  if(hoursNode)hoursNode.textContent=(Number(totals.last7DaysMs||0)/3600000).toFixed(1)+' hrs';
+  const rows = result.sessions;
+  const listHtml = rows.length ? rows.slice(0,12).map(item=>{
+    const date = new Date(item.startedAt);
+    const dateLabel = Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    const kind = item.mode==='shared'?'Shared session':'Individual session';
+    return `<div class="entry"><div class="topline"><b>${kind}</b><span class="pill badge">${timerHistoryDuration(item.durationMs)}</span></div><div class="muted">${esc(dateLabel)} · Completed and saved</div></div>`;
+  }).join('') : '<div class="notice">No completed timer sessions have been logged yet. Start a timer and press End to save the session.</div>';
+  const history=document.getElementById('timerHistoryList');if(history)history.innerHTML=listHtml;
+  const dashboard=document.getElementById('dashboardRecentTimerSessions');if(dashboard)dashboard.innerHTML=rows.length?rows.slice(0,4).map(item=>{
+    const date=new Date(item.startedAt);const label=Number.isNaN(date.getTime())?'Date unavailable':date.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short'});
+    return `<div class="entry"><div class="topline"><b>${item.mode==='shared'?'Shared':'Individual'} · ${esc(label)}</b><b>${timerHistoryDuration(item.durationMs)}</b></div></div>`;
+  }).join(''):'No completed timer sessions yet.';
+  return result;
+}
+
 async function timerAction(mode,action) {
   const msg=document.getElementById('timerMessage');
   try {
@@ -7755,6 +7797,7 @@ async function timerAction(mode,action) {
     timerSnapshot[mode]=result.timer; renderTimer(mode);
     if(msg)msg.textContent=mode==='shared'?'Shared timer updated for both students.':'Your individual timer was updated.';
     await loadTimerState();
+    if(action==='stop')await loadTimerHistory();
   } catch(e) { if(msg)msg.textContent='Timer action failed: '+e.message; }
 }
 
@@ -7948,6 +7991,7 @@ function showTab(name) {
   setWorkspaceMenuOpen(false);
   if(name==='admin' && window.isAdmin===true) refreshAdminOperations();
   if(name==='dashboard') safeRenderPanel('preparation overview on dashboard open',renderReferenceDashboard);
+  if(name==='timer') loadTimerHistory().catch(error=>{const node=document.getElementById('timerHistoryList');if(node)node.textContent='Could not load timer history: '+error.message;});
   if (name === 'analytics' && analyticsNeedsRender) renderAnalytics();
   if (name === 'weeklyReport') loadWeeklyReports();
   if (name === 'admin') { loadGeminiAdminLogs(); loadGeminiApiDailyUsage(); loadSystemIssueLogs(); }
@@ -8180,7 +8224,7 @@ async function runSystemDiagnostics(){
  const startedAt=Date.now(),results=[];
  let healthPromise=null,healthData=null,healthHeaders={};
  const DIAGNOSTIC_FRAMEWORK_VERSION='2.0.0';
- const DIAGNOSTIC_RELEASE='1.0.370';
+ const DIAGNOSTIC_RELEASE='1.0.377';
  const slug=value=>String(value||'check').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,72);
  const diagnosticMeta=(name,status,category,extra={})=>{
   const criticalCategories=['Core','Security','Storage','Authentication'];
@@ -8482,7 +8526,7 @@ async function runSystemDiagnostics(){
   },'Security'],
   ['Deployed release version',async()=>{
    const d=await getHealth(),version=String(d.releaseVersion||'unknown');
-   if(version!=='1.0.370')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.370 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
+   if(version!=='1.0.377')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.377 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
    return `Netlify API reports release ${version}; it matches the diagnostic framework release.`;
   },'Deployment'],
   ['API response performance',async()=>{

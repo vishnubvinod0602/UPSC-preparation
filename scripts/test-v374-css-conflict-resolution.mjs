@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const css=fs.readFileSync(new URL('../public/dashdark/upsc-v374-css-conflict-resolution.css',import.meta.url),'utf8');
+const sw=fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+assert.match(html,/upsc-v374-css-conflict-resolution\.css\?v=374/,'v374 CSS must load after legacy styles');
+assert.match(css,/body\.is-authenticated #workspace > \.tabpane/,'workspace layout rules must be scoped');
+assert.doesNotMatch(css,/(^|\n)\s*\.grid\s*\{/,'must not globally override every custom grid');
+assert.doesNotMatch(css,/table\s*\{[^}]*display\s*:\s*block/s,'must preserve semantic table layout');
+assert.match(css,/\.tablewrap/,'table scrolling must be wrapper-scoped');
+assert.match(css,/prefers-reduced-motion/,'reduced motion support must remain');
+assert.match(sw,/upsc-studio-shell-v377/,'service-worker cache must rotate');
+assert.match(sw,/upsc-v374-css-conflict-resolution\.css\?v=374/,'new stylesheet must be cached');
+assert.match(html,/v373-unified-dashboard-layout/,'legacy marker retained for compatibility');
+console.log('v374 CSS conflict-resolution checks passed.');

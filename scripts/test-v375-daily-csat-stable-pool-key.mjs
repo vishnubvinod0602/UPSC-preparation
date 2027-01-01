@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const gas=fs.readFileSync(new URL('../backend/apps-script/Google_Apps_Script_Backend.gs',import.meta.url),'utf8');
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const api=fs.readFileSync(new URL('../netlify/functions/api.mjs',import.meta.url),'utf8');
+assert.match(gas,/function geminiCsatCompactPoolKey_\(date\)/);
+assert.match(gas,/const key=geminiCsatCompactPoolKey_\(ctx\.date\)/);
+assert.match(gas,/let key=fullKey,rows=allPoolRows\.filter/);
+assert.match(gas,/if\(!rows\.length\)\{const compactRows=allPoolRows\.filter/);
+assert.match(gas,/String\(r\[0\]\)===compactKey/);
+assert.match(html,/revisionDate:draft\.date/);
+assert.match(api,/importManualGeminiCsatBank/);
+assert.match(fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),/upsc-studio-shell-v377/);
+console.log('v375 stable daily CSAT upload/retrieval key checks passed');

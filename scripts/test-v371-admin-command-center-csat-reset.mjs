@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+assert.match(html,/id="adminDailyCsatResetCard"/);
+assert.match(html,/id="adminCommandCenterResetDailyCsat"/);
+assert.match(html,/onclick="adminResetDailyCsatTest\('adminCommandCenterResetDailyCsatStatus'\)"/);
+assert.match(html,/async function adminResetDailyCsatTest\(statusId='csatTimedStatus'\)/);
+assert.match(html,/sessionStorage\.removeItem\(DAILY_CSAT_CLAIM_KEY\)/);
+assert.match(html,/Published questions and historical attempts were preserved/);
+assert.match(html,/const DIAGNOSTIC_RELEASE='1\.0\.371'/);
+console.log('v371 Admin Command Center Daily CSAT reset checks passed');

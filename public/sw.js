@@ -1,5 +1,5 @@
-/* UPSC Studio service worker v367: deployment and asset cache hardening. */
-const CACHE_NAME = 'upsc-studio-shell-v367';
+/* UPSC Studio service worker v377: deployment and asset cache hardening. */
+const CACHE_NAME = 'upsc-studio-shell-v377';
 const APP_SHELL = [
   '/', '/index.html', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png',
@@ -17,6 +17,8 @@ const APP_SHELL = [
   '/dashdark/upsc-v243-brand-matched-login-loader.css?v=243',
   '/dashdark/upsc-v259-readable-text.css?v=259',
   '/dashdark/upsc-v260-login-contrast.css?v=260',
+  '/dashdark/upsc-v374-css-conflict-resolution.css?v=374',
+  '/dashdark/upsc-v376-text-visibility.css?v=376',
 ];
 const STATIC_PREFIXES = ['/vendor/', '/dashdark/', '/icons/', '/assets/'];
 

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const ui=fs.readFileSync('public/index.html','utf8');
+const api=fs.readFileSync('netlify/functions/api.mjs','utf8');
+const gas=fs.readFileSync('backend/apps-script/Google_Apps_Script_Backend.gs','utf8');
+assert.match(ui,/id="dashboardTimerActivity"/);
+assert.match(ui,/id="timerHistoryPanel"/);
+assert.match(ui,/getTimerHistory',\s*\{limit:\s*30\}/);
+assert.match(ui,/put\('refStudyHours','Loading…'\)/);
+assert.match(api,/action === "getTimerHistory"/);
+assert.match(gas,/function getTimerHistory\(user, args\)/);
+assert.match(gas,/mode === "individual" && owner !== String\(user\.id\)/);
+assert.match(gas,/mode === "shared"/);
+assert.match(gas,/totals\.last7DaysMs/);
+console.log('v372 dashboard timer history, privacy, and server routing checks passed.');
