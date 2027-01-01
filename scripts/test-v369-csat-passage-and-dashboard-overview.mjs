@@ -6,5 +6,5 @@ assert.match(html,/const extractEmbeddedPassage=stem=>/,'renderer must recover p
 assert.match(html,/const passageModel=sourcePassages\.map/,'renderer must normalize separate passage records');
 assert.match(html,/Passage text is missing from the published CSAT record/,'missing passages must be reported visibly');
 assert.match(html,/if\(name==='dashboard'\) safeRenderPanel\('preparation overview on dashboard open',renderReferenceDashboard\)/,'preparation overview must refresh when dashboard opens');
-assert.match(gas,/const nested=p\.flatMap\(x=>x\.questions\|\|\[\]\);if\(nested\.length!==3/,'compact import must validate passage links across all passages');
+assert.match(gas,/__passageIndex:pi/,'compact import must validate passage links across all passages');
 console.log('v369 CSAT passage recovery and preparation overview refresh tests passed.');

@@ -10,5 +10,5 @@ assert.match(gas,/if\(!rows\.length\)\{const compactRows=allPoolRows\.filter/);
 assert.match(gas,/String\(r\[0\]\)===compactKey/);
 assert.match(html,/revisionDate:draft\.date/);
 assert.match(api,/importManualGeminiCsatBank/);
-assert.match(fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),/upsc-studio-shell-v377/);
+assert.match(fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),/upsc-studio-shell-v379/);
 console.log('v375 stable daily CSAT upload/retrieval key checks passed');

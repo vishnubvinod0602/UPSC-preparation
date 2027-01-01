@@ -11,5 +11,5 @@ assert.match(html,/Reading Comprehension: 3 questions · '\+draft\.passageGroups
 assert.match(gas,/const validPassageLayout=\(p\.length===1/);
 assert.match(gas,/p\.length===3&&p\.every/);
 assert.match(gas,/one passage with three linked questions or three passages with one linked question each/);
-assert.match(gas,/nested\.some\(n=>!q\.some\(f=>f\.id===n\.id&&f\.stem===n\.stem\)\)/);
+assert.match(gas,/Number\(n\.passageIndex\)!==n\.__passageIndex/);
 console.log('v345 compact CSAT importer supports shared and separate passage layouts');

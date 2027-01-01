@@ -6,10 +6,10 @@ const start=html.slice(html.indexOf('async function startDailyCsatChallenge'),ht
 assert.match(start,/if\(!plan\.date\)\{const selected=getDailyMcqPlanDay\(\);if\(selected\)plan=/,'CSAT workspace resolves a selected planner row when available');
 assert.match(start,/const requestContext=\{date:plan\.date,day:Number\(plan\.day\)\|\|0/,'CSAT supports date-only lookup without a planner day');
 assert.match(start,/miniMode=result\.miniMode===true/,'client consumes server-authoritative bank mode');
-assert.match(start,/challengeData\.questions\.length!==expectedDelivery/,'client validates unwrapped compact 16-question or server-selected 10/15-question batch size');
+assert.match(start,/questions.length!==expectedDelivery/,'client validates unwrapped compact 16-question or server-selected 10/15-question batch size');
 assert.match(api,/const requestedDay=Number\(request\.day\)\|\|0/,'API allows optional client planner day');
 assert.match(api,/deliveryCount,bankCount:Number\(batch\.bankCount\)\|\|0,total:40/,'pending API response includes required delivery count');
-assert.match(api,/deliveryCount:challenge\.questions\.length/,'ready API response reports delivered count');
+assert.match(api,/deliveryCount:Number\(batch\.deliveryCount\)\|\|challenge\.questions\.length/,'ready API response reports delivered count');
 assert.match(html,/v228-csat-runtime-and-dashboard-compact/,'compact dashboard override remains included');
 assert.doesNotMatch(html,/5 logical reasoning questions · 3 quantitative aptitude questions/,'stale CSAT mix copy is removed');
 console.log('CSAT workspace routing, 10/15 mode handling, date-only planner lookup and compact dashboard tests passed.');

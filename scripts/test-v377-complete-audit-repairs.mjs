@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('public/index.html'), gs=read('backend/apps-script/Google_Apps_Script_Backend.gs'), api=read('netlify/functions/api.mjs'), sw=read('public/sw.js');
 const pkg=JSON.parse(read('package.json'));
-assert.equal(pkg.version,'1.0.377');
-assert.match(api,/releaseVersion: "1\.0\.377"/);
-assert.match(html,/const DIAGNOSTIC_RELEASE='1\.0\.377'/);
-assert.match(sw,/upsc-studio-shell-v377/);
+assert.equal(pkg.version,'1.0.379');
+assert.match(api,/releaseVersion: "1\.0\.379"/);
+assert.match(html,/const DIAGNOSTIC_RELEASE='1\.0\.379'/);
+assert.match(sw,/upsc-studio-shell-v379/);
 // CSAT reset must be available from the admin command centre and guarded by admin role.
 assert.match(html,/id="adminCommandCenterResetDailyCsat"/);
 assert.match(html,/onclick="adminResetDailyCsatTest\('adminCommandCenterResetDailyCsatStatus'\)"/);

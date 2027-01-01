@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const gs=read('backend/apps-script/Google_Apps_Script_Backend.gs');
+const html=read('public/index.html');
+assert.match(gs,/function geminiCsatCompactChallengeIsValid_\(c\)/);
+assert.match(gs,/counts\["Quantitative Aptitude"\]!==10\|\|counts\["Logical Reasoning"\]!==3\|\|counts\["Passage Comprehension"\]!==3/);
+assert.match(gs,/The published 16-question CSAT bank failed integrity validation\. No student claim was consumed/);
+assert.match(gs,/Number\(n\.passageIndex\)!==n\.__passageIndex/);
+assert.match(gs,/if\(!geminiCsatCompactChallengeIsValid_\(challenge\)\)/);
+assert.match(html,/Display check: \$\{renderedCount\} of \$\{dailyCsatChallenge\.questions\.length\} questions rendered/);
+assert.match(html,/No data has been published yet\./);
+console.log('v379 CSAT compact-bank publication, passage-link, pre-claim integrity and display-count regression checks passed.');

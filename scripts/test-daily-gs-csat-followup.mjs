@@ -7,7 +7,7 @@ assert.match(scheduler,/const fullMode=true;const bankMode="full"/,'CSAT schedul
 assert.match(scheduler,/if\(hasTodayPlan&&!isCsatPlan\(plan\)\)/,'non-CSAT planner days retain GS-before-CSAT generation ordering');
 assert.match(scheduler,/day: hasPlannerDay \? rawDay : 0/,'missing planner day receives a dedicated day-zero CSAT bank key');
 assert.doesNotMatch(scheduler,/getCurrentAffairsQuestionBankStatus|prepareCurrentAffairsDailyBank|phase:"Daily Current Affairs"/,'CSAT scheduler never uses CA questions as a Gemini context or GS substitute');
-assert.match(html,/challengeData\.questions\.length!==expectedDelivery/,'CSAT UI validates unwrapped 16-question compact or server-selected 10/15-question batch');
+assert.match(html,/questions.length!==expectedDelivery/,'CSAT UI validates unwrapped 16-question compact or server-selected 10/15-question batch');
 assert.match(html,/id="tab-csat"|id="csatTimedWorkspace"/,'CSAT has its own dedicated workspace');
 assert.match(html,/CSAT practice is handled only in its dedicated workspace/,'Daily Concept MCQ UI points to the separate CSAT workspace');
 assert.match(html,/questions\.length-attempted/,'CSAT attempt unattempted count uses active set size');
