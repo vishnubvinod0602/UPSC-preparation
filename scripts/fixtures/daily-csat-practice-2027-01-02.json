@@ -1,0 +1,198 @@
+{
+  "date": "2027-01-02",
+  "title": "Daily CSAT Practice",
+  "questions": [
+    {
+      "section": "Basic Numeracy",
+      "stem": "The wholesale price of an industrial chemical is first increased by 37.5% due to raw material shortages and subsequently reduced by 16 2/3% following tariff relief. If the final price is ₹660 per litre, what was the original price per litre?",
+      "options": [
+        "₹540",
+        "₹576",
+        "₹600",
+        "₹616"
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Convert the given percentages into their exact fractional equivalents:\n- 37.5% = 37.5 / 100 = 3/8 (an increase of 3/8 multiplies the price by 1 + 3/8 = 11/8).\n- 16 2/3% = 50 / 300 = 1/6 (a decrease of 1/6 multiplies the price by 1 − 1/6 = 5/6).\nStep 2: Let the original price per litre be P. After both successive changes:\nFinal Price = P × (11/8) × (5/6) = P × (55/48).\nStep 3: Equate this to the given final price of ₹660:\nP × (55/48) = 660 ⇒ P = (660 × 48) ÷ 55 = 12 × 48 = ₹576.\nHence, Option B is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "When the retail price of edible oil rises by 25%, a household reduces its monthly consumption so that its total monthly expenditure on edible oil increases by only 10%. By what percentage did the household reduce its monthly consumption?",
+      "options": [
+        "10%",
+        "12%",
+        "15%",
+        "16%"
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Recall the fundamental relationship: Expenditure = Price × Consumption.\nStep 2: Let the initial price be 100 units and initial consumption be 100 units, giving an initial expenditure of 100 × 100 = 10,000 units.\nStep 3: Apply the percentage changes:\n- New Price = 100 × 1.25 = 125 units.\n- New Expenditure = 10,000 × 1.10 = 11,000 units.\nStep 4: Find the new consumption C_new:\n125 × C_new = 11,000 ⇒ C_new = 11,000 ÷ 125 = 88 units.\nStep 5: Percentage reduction in consumption = ((100 − 88) ÷ 100) × 100% = 12%.\nHence, Option B is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "A sum of ₹13,950 is distributed among three partners P, Q, and R such that the ratio of P's share to Q's share is 3 : 4, and the ratio of Q's share to R's share is 6 : 5. By how much does Q's share exceed R's share?",
+      "options": [
+        "₹750",
+        "₹840",
+        "₹900",
+        "₹1,050"
+      ],
+      "correctIndex": 2,
+      "explanation": "Step 1: Harmonize the common term Q across both ratios (LCM of 4 and 6 is 12):\n- P : Q = 3 : 4 = (3 × 3) : (4 × 3) = 9 : 12.\n- Q : R = 6 : 5 = (6 × 2) : (5 × 2) = 12 : 10.\nStep 2: Combine into a single continued ratio:\nP : Q : R = 9 : 12 : 10.\nStep 3: Sum of ratio parts = 9 + 12 + 10 = 31 parts.\nValue of 1 part = ₹13,950 ÷ 31 = ₹450.\nStep 4: Difference between Q's share and R's share = (12 − 10) parts = 2 × ₹450 = ₹900.\nHence, Option C is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "The monthly incomes of Ananya and Bharat are in the ratio 5 : 4, and their monthly expenditures are in the ratio 7 : 5. If each of them saves ₹9,000 per month, what is the sum of their monthly incomes?",
+      "options": [
+        "₹45,000",
+        "₹48,000",
+        "₹54,000",
+        "₹63,000"
+      ],
+      "correctIndex": 2,
+      "explanation": "Step 1: Let the monthly incomes of Ananya and Bharat be 5x and 4x respectively, and their monthly expenditures be 7y and 5y respectively.\nStep 2: Since Savings = Income − Expenditure and both save ₹9,000:\n- Equation 1: 5x − 7y = 9000\n- Equation 2: 4x − 5y = 9000.\nStep 3: Equate the left-hand sides of both equations:\n5x − 7y = 4x − 5y ⇒ x = 2y.\nStep 4: Substitute x = 2y into Equation 2:\n4(2y) − 5y = 9000 ⇒ 8y − 5y = 9000 ⇒ 3y = 9000 ⇒ y = 3000.\nTherefore, x = 2(3000) = 6000.\nStep 5: Sum of their monthly incomes = 5x + 4x = 9x = 9 × ₹6,000 = ₹54,000.\nHence, Option C is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "In a municipal election contested by two candidates, 10% of the registered voters did not cast their votes, and 900 cast votes were declared invalid. The winning candidate secured 54% of the valid votes and won by a majority of 1,440 votes. How many registered voters were listed on the electoral roll?",
+      "options": [
+        "18,000",
+        "20,000",
+        "21,000",
+        "22,500"
+      ],
+      "correctIndex": 2,
+      "explanation": "Step 1: Let V be the total number of valid votes.\nSince the winner received 54% of V, the losing candidate received (100% − 54%) = 46% of V.\nStep 2: The winning margin in terms of valid votes is 54% − 46% = 8% of V:\n0.08 × V = 1,440 ⇒ V = 1,440 ÷ 0.08 = 18,000 valid votes.\nStep 3: Add the 900 invalid votes to obtain the total votes cast:\nTotal votes cast = 18,000 + 900 = 18,900.\nStep 4: Since 10% of registered voters did not vote, the 18,900 cast votes represent 90% of the total registered voters R:\n0.90 × R = 18,900 ⇒ R = 18,900 ÷ 0.90 = 21,000.\nHence, Option C is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "A container holds 80 litres of a mixture of milk and water in the ratio 5 : 3. If 24 litres of this mixture are drawn out and replaced with 24 litres of pure water, what is the new ratio of milk to water in the container?",
+      "options": [
+        "5 : 7",
+        "7 : 9",
+        "3 : 4",
+        "9 : 11"
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Find the initial quantities of milk and water in 80 litres (ratio 5 : 3, total 8 parts):\n- Initial Milk = (5/8) × 80 = 50 litres.\n- Initial Water = (3/8) × 80 = 30 litres.\nStep 2: When 24 litres of mixture are removed, milk and water leave in the same 5 : 3 ratio:\n- Milk removed = (5/8) × 24 = 15 litres.\n- Water removed = (3/8) × 24 = 9 litres.\nStep 3: Calculate remaining quantities before replacement:\n- Remaining Milk = 50 − 15 = 35 litres.\n- Remaining Water = 30 − 9 = 21 litres.\nStep 4: Add 24 litres of pure water:\n- Final Milk = 35 litres.\n- Final Water = 21 + 24 = 45 litres.\nStep 5: New ratio of milk to water = 35 : 45 = 7 : 9.\nHence, Option B is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "In a qualifying examination, a candidate who scores 32% of the maximum marks fails by 24 marks, whereas another candidate who scores 44% of the maximum marks obtains 36 marks above the minimum passing marks. What is the minimum percentage of marks required to pass the examination?",
+      "options": [
+        "35.0%",
+        "36.8%",
+        "37.5%",
+        "38.4%"
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Let the maximum marks be M and the minimum passing marks be P.\nStep 2: Express P using both candidates' scores:\n- P = 0.32M + 24\n- P = 0.44M − 36.\nStep 3: Equate the two expressions for P:\n0.44M − 36 = 0.32M + 24 ⇒ 0.12M = 60 ⇒ M = 60 ÷ 0.12 = 500.\nStep 4: Compute the passing marks P:\nP = 0.32(500) + 24 = 160 + 24 = 184 marks.\nStep 5: Minimum passing percentage = (184 ÷ 500) × 100% = 36.8%.\nHence, Option B is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "Two positive numbers are in the ratio 4 : 7. When 15 is added to each of the two numbers, their ratio becomes 7 : 10. What is the positive difference between the two original numbers?",
+      "options": [
+        "12",
+        "15",
+        "18",
+        "21"
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Let the two original numbers be 4x and 7x.\nStep 2: Notice that the increase in ratio terms is identical for both numbers: 7 − 4 = 3 parts and 10 − 7 = 3 parts.\nSince adding 15 corresponds to an increase of 3 ratio parts:\n3 parts = 15 ⇒ 1 part (x) = 5.\nStep 3: Alternatively, solve algebraically:\n(4x + 15) / (7x + 15) = 7 / 10 ⇒ 40x + 150 = 49x + 105 ⇒ 9x = 45 ⇒ x = 5.\nStep 4: The two original numbers are 4(5) = 20 and 7(5) = 35, and their positive difference is 35 − 20 = 15.\nHence, Option B is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "A cash box contains ₹1, ₹2, and ₹5 coins in the ratio 8 : 5 : 3. If the total monetary value of all the coins in the box is ₹396, how many ₹2 coins are present in the box?",
+      "options": [
+        "36",
+        "48",
+        "60",
+        "72"
+      ],
+      "correctIndex": 2,
+      "explanation": "Step 1: Let the number of ₹1, ₹2, and ₹5 coins be 8k, 5k, and 3k respectively.\nStep 2: Express the total monetary value in rupees:\nTotal Value = (1 × 8k) + (2 × 5k) + (5 × 3k) = 8k + 10k + 15k = 33k.\nStep 3: Set 33k equal to ₹396:\n33k = 396 ⇒ k = 396 ÷ 33 = 12.\nStep 4: Number of ₹2 coins = 5k = 5 × 12 = 60.\nHence, Option C is correct."
+    },
+    {
+      "section": "Basic Numeracy",
+      "stem": "Consider the following question and two statements:\n\nQuestion: In an organization of 240 employees, what percentage of the employees are female?\n\nStatement-1: The ratio of male employees to female employees in the organization is 7 : 5.\nStatement-2: The number of male employees exceeds the number of female employees by 40.\n\nWhich one of the following is correct in respect of the above Question and Statements?",
+      "options": [
+        "Statement-1 alone is sufficient to answer the Question, while Statement-2 alone is not sufficient.",
+        "Statement-2 alone is sufficient to answer the Question, while Statement-1 alone is not sufficient.",
+        "Either Statement-1 alone or Statement-2 alone is sufficient to answer the Question.",
+        "Both Statement-1 and Statement-2 together are required to answer the Question."
+      ],
+      "correctIndex": 2,
+      "explanation": "Step 1: Analyze Statement-1 alone:\nIf the ratio of male to female employees is 7 : 5, then females constitute 5 / (7 + 5) = 5/12 of the workforce.\nFemale percentage = (5/12) × 100% = 41.67% (or 41 2/3%). Thus, Statement-1 alone is sufficient.\nStep 2: Analyze Statement-2 alone:\nGiven Total Employees M + F = 240 and M − F = 40:\nSubtracting the second equation from the first gives 2F = 200 ⇒ F = 100.\nFemale percentage = (100 ÷ 240) × 100% = 41.67%. Thus, Statement-2 alone is also sufficient.\nHence, Option C is correct."
+    },
+    {
+      "section": "Logical Reasoning",
+      "stem": "Six members of a family—A, B, C, D, E, and F—span three generations and include exactly two married couples:\n1. C is the brother of D, and D is the only daughter of A.\n2. B is the mother-in-law of F.\n3. E is the paternal grandfather of C.\n4. Every child in the family has both parents alive among these six members.\n\nHow is F related to D?",
+      "options": [
+        "Aunt",
+        "Grandmother",
+        "Mother",
+        "Sister-in-law"
+      ],
+      "correctIndex": 2,
+      "explanation": "Step 1: Place E in Generation 1: Since E is the paternal grandfather of C, E is male (Generation 1) and C belongs to Generation 3.\nStep 2: Place D and A: C is the brother of D, so C (male) and D (female) are siblings in Generation 3. Since D is the only daughter of A, A is a parent of C and D in Generation 2.\nStep 3: Identify A's gender and parents: Because E is the PATERNAL grandfather of C, C and D's father must be E's son. Therefore, A is male (son of E), and B (who is a mother-in-law in Generation 1) must be E's wife and A's mother (Couple 1: E and B).\nStep 4: Place F: Since every child has both parents alive among the six members, A must be married to F (Couple 2 in Generation 2), making F the daughter-in-law of B and the mother of C and D.\nHence, Option C is correct."
+    },
+    {
+      "section": "Logical Reasoning",
+      "stem": "An autonomous survey vehicle starts from Depot O, travels 12 km due North to Point P, turns right and travels 9 km due East to Point Q, then turns right and travels 24 km due South to Point R. From Point R, it turns right and travels 14 km due West to Point S, and finally turns right and travels 12 km due North to Point T. What is the shortest distance between Depot O and Point T, and in which direction is Point T located with respect to Depot O?",
+      "options": [
+        "5 km due East",
+        "5 km due West",
+        "13 km North-West",
+        "12 km due South"
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Set Depot O as the origin (0, 0) on a standard Cartesian grid (North = +y, South = −y, East = +x, West = −x):\n- Starts at O = (0, 0).\n- Travels 12 km due North → P = (0, 12).\n- Turns right (East) and travels 9 km → Q = (9, 12).\n- Turns right (South) and travels 24 km → R = (9, 12 − 24) = (9, −12).\n- Turns right (West) and travels 14 km → S = (9 − 14, −12) = (−5, −12).\n- Turns right (North) and travels 12 km → T = (−5, −12 + 12) = (−5, 0).\nStep 2: Compare Point T (−5, 0) with Depot O (0, 0):\nThe y-coordinates match (0), and T lies 5 units along the negative x-axis (due West) from O.\nThus, Point T is 5 km due West of Depot O.\nHence, Option B is correct."
+    },
+    {
+      "section": "Logical Reasoning",
+      "stem": "Consider the following Statements and Conclusions:\n\nStatements:\n1. All renewable microgrids are decentralized energy systems.\n2. No decentralized energy system relies on imported coal.\n3. Some rural industrial clusters are powered by renewable microgrids.\n\nConclusions:\nI. No renewable microgrid relies on imported coal.\nII. Some rural industrial clusters do not rely on imported coal.\nIII. All decentralized energy systems are renewable microgrids.\n\nWhich of the above Conclusions logically follows/follow from the given Statements?",
+      "options": [
+        "I only",
+        "I and II only",
+        "II and III only",
+        "I, II and III"
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Evaluate Conclusion I:\nFrom Statement 1 ('All renewable microgrids are decentralized energy systems') and Statement 2 ('No decentralized energy system relies on imported coal'), it follows universally that no renewable microgrid relies on imported coal. Conclusion I is valid.\nStep 2: Evaluate Conclusion II:\nFrom Statement 3 ('Some rural industrial clusters are powered by renewable microgrids') combined with Conclusion I ('No renewable microgrid relies on imported coal'), those rural industrial clusters powered by renewable microgrids cannot rely on imported coal. Conclusion II is valid.\nStep 3: Evaluate Conclusion III:\nStatement 1 states 'All renewable microgrids are decentralized energy systems' (All A are B), which does NOT imply its converse 'All decentralized energy systems are renewable microgrids' (All B are A). Conclusion III is invalid.\nHence, Option B is correct."
+    },
+    {
+      "section": "Reading Comprehension",
+      "stem": "Read the following passage:\n\nUrban heat islands—metropolitan zones that experience markedly higher temperatures than surrounding rural areas—are frequently treated as an inevitable byproduct of demographic density. However, comparative urban climatology demonstrates that thermal intensity is governed less by population headcount than by surface material choices, street canyon geometry, and the loss of permeable vegetation. Dark asphalt roadways and unshaded concrete roofs absorb solar radiation throughout the day and re-emit heat overnight, trapping thermal energy in poorly ventilated street corridors while waste heat from air-conditioning units further elevates ambient temperatures. Expanding urban tree canopies, mandating high-albedo reflective roofing, and restoring porous wetland buffers can substantially lower peak summer temperatures without curtailing urban economic vitality.\n\nWhich one of the following statements best conveys the central argument of the passage?",
+      "options": [
+        "High urban temperatures are driven primarily by population size and cannot be mitigated without restricting city growth.",
+        "Urban heat island intensity is largely a consequence of built-environment design and can be reduced through targeted surface and ecological interventions.",
+        "Air-conditioning units are the sole cause of elevated nighttime temperatures in metropolitan regions.",
+        "Rural areas are warming faster than cities due to the expansion of asphalt roadways."
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Identify the core thesis. The passage refutes the assumption that urban heat islands are merely a function of population density, showing instead that they result from 'surface material choices, street canyon geometry, and the loss of permeable vegetation.' The final sentence concludes that tree canopies, reflective roofing, and wetland buffers can substantially lower temperatures without harming urban vitality.\nStep 2: Evaluate the options:\n- Option A directly contradicts the second and fourth sentences.\n- Option B accurately summarizes both the physical causes and the actionable design solutions emphasized by the author.\n- Option C exaggerates a contributing factor ('further elevates') into the 'sole cause.'\n- Option D contradicts the opening definition of urban heat islands.\nHence, Option B is correct."
+    },
+    {
+      "section": "Reading Comprehension",
+      "stem": "Read the following passage:\n\nMicrofinance institutions were originally celebrated as a market-based mechanism to lift low-income households out of poverty by extending collateral-free credit to female micro-entrepreneurs. Over time, however, the commercialization of micro-lending and aggressive portfolio expansion by profit-oriented lenders have led to widespread multiple borrowing and borrower over-indebtedness. Because informal rural enterprises often generate irregular, seasonal cash flows rather than steady weekly surpluses, rigid repayment schedules with high effective interest rates frequently compel households to borrow from informal moneylenders simply to service existing micro-loans. Without strict client-protection norms, transparent interest-rate disclosures, and credit-bureau oversight, microcredit risks trapping vulnerable borrowers in cyclical debt rather than fostering asset creation.\n\nBased on the above passage, the following assumptions have been made:\n1. Rigid weekly repayment schedules can be poorly aligned with the seasonal income patterns of rural micro-enterprises.\n2. Commercial micro-lending automatically guarantees poverty alleviation even in the absence of borrower protection regulations.\n\nWhich of the above assumptions is/are valid?",
+      "options": [
+        "1 only",
+        "2 only",
+        "Both 1 and 2",
+        "Neither 1 nor 2"
+      ],
+      "correctIndex": 0,
+      "explanation": "Step 1: Evaluate Assumption 1:\nThe passage explicitly notes that 'informal rural enterprises often generate irregular, seasonal cash flows rather than steady weekly surpluses,' causing rigid repayment schedules to push households into borrowing from informal moneylenders. Thus, Assumption 1 is valid.\nStep 2: Evaluate Assumption 2:\nThe passage directly challenges this view, concluding that without client-protection norms and oversight, 'microcredit risks trapping vulnerable borrowers in cyclical debt rather than fostering asset creation.' Thus, Assumption 2 is invalid.\nHence, Option A is correct."
+    },
+    {
+      "section": "Reading Comprehension",
+      "stem": "Read the following passage:\n\nAntimicrobial resistance (AMR) poses a silent systemic threat to modern medicine, capable of rendering routine surgeries, cancer chemotherapy, and neonatal care hazardous as common bacterial pathogens evolve immunity to frontline antibiotics. While over-prescription in human clinical settings receives widespread public scrutiny, a substantial share of global antibiotic consumption occurs in intensive livestock and aquaculture production, where antimicrobials are routinely administered at sub-therapeutic doses to accelerate animal growth and compensate for overcrowded, unsanitary husbandry conditions. Resistant bacterial strains and mobile resistance genes subsequently enter human populations through food chains, farm runoff, and agricultural workers. Containing AMR therefore demands a coordinated 'One Health' regulatory framework that phases out non-therapeutic antibiotic use in animal agriculture alongside clinical stewardship.\n\nWhat is the most logical takeaway regarding public health policy from the passage above?",
+      "options": [
+        "Restricting antibiotic prescriptions exclusively in human hospitals is sufficient to halt the spread of antimicrobial resistance.",
+        "Effective containment of antimicrobial resistance requires regulating agricultural and veterinary antibiotic practices alongside human healthcare.",
+        "Sub-therapeutic antibiotic dosing in livestock prevents resistant bacteria from entering the human food chain.",
+        "Modern surgical procedures and chemotherapy do not depend on the availability of effective antibiotics."
+      ],
+      "correctIndex": 1,
+      "explanation": "Step 1: Synthesize the passage's policy argument:\n- While human over-prescription matters, a major driver of AMR is sub-therapeutic antibiotic use in intensive livestock and aquaculture.\n- Resistance transfers from farms to humans via food chains, runoff, and farm workers.\n- The final sentence calls for a coordinated 'One Health' framework addressing both animal agriculture and clinical stewardship.\nStep 2: Evaluate the options:\n- Option A ignores the major agricultural pathway emphasized in the passage.\n- Option B accurately captures the 'One Health' policy imperative linking veterinary/agricultural regulation with human clinical stewardship.\n- Option C states the exact opposite of the passage.\n- Option D directly contradicts the opening sentence.\nHence, Option B is correct."
+    }
+  ]
+}
