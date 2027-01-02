@@ -10,4 +10,4 @@ assert.match(gs,/Number\(n\.passageIndex\)!==n\.__passageIndex/);
 assert.match(gs,/if\(!geminiCsatCompactChallengeIsValid_\(challenge\)\)/);
 assert.match(html,/Display check: \$\{renderedCount\} of \$\{dailyCsatChallenge\.questions\.length\} questions rendered/);
 assert.match(html,/No data has been published yet\./);
-console.log('v379 CSAT compact-bank publication, passage-link, pre-claim integrity and display-count regression checks passed.');
+console.log('v380 CSAT compact-bank publication, passage-link, pre-claim integrity and display-count regression checks passed.');

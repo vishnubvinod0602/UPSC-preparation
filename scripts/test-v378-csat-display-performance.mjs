@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('public/index.html'), api=read('netlify/functions/api.mjs'), sw=read('public/sw.js'), pkg=JSON.parse(read('package.json'));
-assert.equal(pkg.version,'1.0.379');
+assert.equal(pkg.version,'1.0.380');
 assert.match(api,/miniMode:batch\.miniMode===true/);
 assert.match(api,/compactMode:batch\.compactMode===true/);
 assert.match(api,/deliveryCount:Number\(batch\.deliveryCount\)\|\|challenge\.questions\.length/);
@@ -10,5 +10,5 @@ assert.match(html,/const rawQuestions=Array\.isArray\(challengeData\.questions\)
 assert.match(html,/q\?\.stem\?\?q\?\.question\?\?q\?\.text/);
 assert.match(html,/miniMode\?4:10/);
 assert.match(html,/content-visibility:auto/);
-assert.match(sw,/upsc-studio-shell-v379/);
+assert.match(sw,/upsc-studio-shell-v380/);
 console.log('v378 CSAT response-mode propagation, tolerant question normalization and workspace rendering performance checks passed.');

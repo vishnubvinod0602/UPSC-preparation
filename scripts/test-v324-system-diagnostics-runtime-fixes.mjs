@@ -20,5 +20,5 @@ assert.match(block, /ok:\s*true/, 'diagnostic endpoint must report successful ex
 assert.match(block, /diagnosticPassed:\s*accounts\.length\s*>\s*0\s*&&\s*results\.some\(item\s*=>\s*item\.ok\)/, 'credential health must be reported separately from endpoint success');
 assert.match(block, /\bresults\s*\n?\s*}/, 'per-account results must always be returned');
 assert.match(pkg.version,/^1\.0\.\d+$/);
-assert.match(sw, /upsc-studio-shell-v379/);
+assert.match(sw, /upsc-studio-shell-v380/);
 console.log('v325 diagnostics runtime regression tests passed.');

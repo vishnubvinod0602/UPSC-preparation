@@ -82,6 +82,11 @@
       --shadow:0 12px 34px rgba(22,42,52,.065);
     }
     html { scroll-behavior:smooth; }
+    /* Keep long authenticated workspaces responsive while below-fold panels are off-screen. */
+    @supports (content-visibility:auto) {
+      #workspace .card, #adminCommandCenter .card, #adminDashboard .card { content-visibility:auto; contain-intrinsic-size:auto 420px; }
+    }
+    img { max-width:100%; height:auto; }
     body {
       background:
         radial-gradient(ellipse at 92% 4%, rgba(215,168,91,.10), transparent 27rem),
@@ -4837,11 +4842,13 @@ async function startDailyCsatChallenge(context={}){
     miniMode=result.miniMode===true;
     if(description)description.textContent=result.compactMode?`Today's published daily CSAT set contains 16 validated questions: 10 Basic Numeracy, 3 Logical Reasoning and 3 Reading Comprehension.`:`Today's shared Gemini CSAT bank contains 40 validated questions. Your daily set contains ${Number(result.deliveryCount)||10} questions with a 30-minute timer.`;
     if(button&&dailyCsatTarget==='csatTimedWorkspace')button.textContent=`Start 30-minute CSAT practice · ${result.compactMode?16:(Number(result.deliveryCount)||10)} questions`;
-    if(result.ready!==true){if(status)status.textContent=miniMode?'Today’s four-question CSAT follow-up bank is not ready yet. The background scheduler retries automatically every five minutes. Tap Start again to check; no attempt was consumed.':'Today’s 40-question CSAT bank is not ready yet. The background scheduler retries automatically every five minutes. Tap Start again to check; no attempt was consumed.';return;}
+    if(result.ready!==true){if(status)status.textContent=String(result.message||'Today’s CSAT question bank is not ready yet. Ask an administrator to check the published bank status. No attempt was consumed.');return;}
     const challengeData=result.challenge&&typeof result.challenge==='object'?result.challenge:result;
-    const expectedDelivery= result.compactMode===true ? 16 : (Number(result.deliveryCount)||10);
-    if(!Array.isArray(challengeData.questions)||challengeData.questions.length!==expectedDelivery||!Array.isArray(challengeData.passages)||challengeData.passages.length<1||!Array.isArray(challengeData.sources||result.sources||[]))throw new Error(result.compactMode?'The published daily CSAT set failed its 16-question integrity check.':miniMode?'The published CSAT mini bank failed its four-question integrity check.':'The published CSAT batch failed its '+expectedDelivery+'-question integrity check.');
-    let passages=challengeData.passages, questions=challengeData.questions;
+    const rawQuestions=Array.isArray(challengeData.questions)?challengeData.questions:(Array.isArray(challengeData.mcqs)?challengeData.mcqs:[]);
+    const questions=rawQuestions.map((q,index)=>({...q,stem:String(q?.stem??q?.question??q?.text??'').trim(),options:Array.isArray(q?.options)?q.options:(Array.isArray(q?.choices)?q.choices:[]),correctIndex:Number.isInteger(Number(q?.correctIndex))?Number(q.correctIndex):Number(q?.answerIndex)}));
+    const passages=Array.isArray(challengeData.passages)?challengeData.passages:(Array.isArray(challengeData.readingPassages)?challengeData.readingPassages:[]);
+    const expectedDelivery=result.compactMode===true?16:(Number(result.deliveryCount)|| (miniMode?4:10));
+    if(questions.length!==expectedDelivery||questions.some(q=>!q.stem||q.options.length!==4||!Number.isInteger(q.correctIndex)||q.correctIndex<0||q.correctIndex>3)||passages.length<1||!Array.isArray(challengeData.sources||result.sources||[]))throw new Error(result.compactMode?'The published daily CSAT set failed its 16-question integrity check.':miniMode?'The published CSAT mini bank failed its four-question integrity check.':'The published CSAT batch failed its '+expectedDelivery+'-question integrity check.');
     const sources=challengeData.sources||result.sources||[];
     if(miniMode){
       if(questions.filter(q=>q.section==='Passage Comprehension').length!==2||questions.filter(q=>q.section==='Logical Reasoning').length!==1||questions.filter(q=>q.section==='Quantitative Aptitude').length!==1||passages.some(p=>(p.questions||[]).length!==1))throw new Error('The dedicated shared mini bank does not contain exactly 2 passage, 1 logical and 1 quantitative question.');
@@ -4872,10 +4879,26 @@ function renderDailyCsatChallenge(){
   // display model from either representation so passage text can never vanish.
   const extractEmbeddedPassage=stem=>{const value=String(stem||'');const match=value.match(/^Read the following passage(?: and answer the question)?:?\s*\n\s*([\s\S]*?)\n\s*\n(.+)$/i);return match?{text:match[1].trim(),question:match[2].trim()}:null;};
   const sourcePassages=Array.isArray(dailyCsatChallenge.passages)?dailyCsatChallenge.passages:[];
-  const passageModel=sourcePassages.map(p=>({text:String(p?.text||p?.passage||p?.passageText||p?.content||p?.body||'').trim(),questions:Array.isArray(p?.questions)?p.questions:[]}));
-  if(!passageModel.length||passageModel.some(p=>!p.text)){ 
-    dailyCsatChallenge.questions.forEach((q,index)=>{if(!['Passage Comprehension','Reading Comprehension'].includes(String(q.section||'')))return;const embedded=extractEmbeddedPassage(q.stem);if(!embedded)return;let passage=passageModel.find(p=>p.text&&p.text.replace(/\s+/g,' ').toLowerCase()===embedded.text.replace(/\s+/g,' ').toLowerCase());if(!passage)passage=passageModel.find(p=>!p.text&&!p.questions.length);if(!passage){passage={text:embedded.text,questions:[]};passageModel.push(passage);}else if(!passage.text)passage.text=embedded.text;if(!passage.questions.some(existing=>existing.id&&q.id&&existing.id===q.id))passage.questions.push({...q,stem:embedded.question});});
-  }
+  const passageModel=sourcePassages.map(p=>({text:String(p?.text||p?.passage||p?.passageText||p?.content||p?.body||'').trim(),questions:Array.isArray(p?.questions)?p.questions.slice():[]}));
+  const normalizePassageText=value=>String(value||'').replace(/\s+/g,' ').trim().toLowerCase();
+  const passageQuestionKey=q=>String(q?.id||'')+'|'+String(q?.stem||'');
+  // Reconcile both representations: embedded passage-in-stem JSON and the
+  // normalized passages[].questions[] structure. Do this even when passage
+  // text exists; older records can have text but missing nested question links.
+  dailyCsatChallenge.questions.forEach((q,index)=>{
+    if(!['Passage Comprehension','Reading Comprehension'].includes(String(q.section||'')))return;
+    const embedded=extractEmbeddedPassage(q.stem);
+    let passageIndex=Number.isInteger(Number(q.passageIndex))?Number(q.passageIndex):-1;
+    let passage=embedded?passageModel.find(p=>normalizePassageText(p.text)===normalizePassageText(embedded.text)):null;
+    if(!passage&&passageIndex>=0&&passageIndex<passageModel.length)passage=passageModel[passageIndex];
+    if(!passage&&passageModel.length===1)passage=passageModel[0];
+    if(!passage&&embedded){passage={text:embedded.text,questions:[]};passageModel.push(passage);}
+    if(!passage&&passageModel.length===0){passage={text:'',questions:[]};passageModel.push(passage);}
+    if(!passage)return;
+    if(!passage.text&&embedded)passage.text=embedded.text;
+    const displayQuestion=embedded?{...q,stem:embedded.question}:q;
+    if(!passage.questions.some(existing=>passageQuestionKey(existing)===passageQuestionKey(q)||String(existing?.id||'')&&String(existing.id)===String(q.id)))passage.questions.push(displayQuestion);
+  });
   const renderedPassageQuestions=new Set();
   const passageCards=passageModel.map((p,pi)=>{const linked=(p.questions||[]).map(pq=>{let index=dailyCsatChallenge.questions.findIndex(q=>q.id&&pq.id&&q.id===pq.id);if(index<0)index=dailyCsatChallenge.questions.findIndex(q=>q.stem===pq.stem);if(index<0&&pq.stem)index=dailyCsatChallenge.questions.findIndex(q=>{const embedded=extractEmbeddedPassage(q.stem);return embedded&&embedded.question===pq.stem&&embedded.text.replace(/\s+/g,' ').toLowerCase()===String(p.text||'').replace(/\s+/g,' ').toLowerCase();});if(index<0||renderedPassageQuestions.has(index))return '';renderedPassageQuestions.add(index);const original=dailyCsatChallenge.questions[index],embedded=extractEmbeddedPassage(original.stem);const displayQuestion=embedded?{...original,stem:embedded.question}:original;return optionMarkup(displayQuestion,index);}).join('');const passageText=String(p.text||'').trim();return `<article class="daily-csat-passage"><h3>Reading passage ${pi+1}</h3><p class="daily-csat-passage-text">${passageText?esc(passageText):'Passage text is missing from the published CSAT record. Please contact the administrator to repair this bank.'}</p>${linked}</article>`;}).join('');
   const passageIndexes=new Set(renderedPassageQuestions);
@@ -8224,7 +8247,7 @@ async function runSystemDiagnostics(){
  const startedAt=Date.now(),results=[];
  let healthPromise=null,healthData=null,healthHeaders={};
  const DIAGNOSTIC_FRAMEWORK_VERSION='2.0.0';
- const DIAGNOSTIC_RELEASE='1.0.377';
+ const DIAGNOSTIC_RELEASE='1.0.380';
  const slug=value=>String(value||'check').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,72);
  const diagnosticMeta=(name,status,category,extra={})=>{
   const criticalCategories=['Core','Security','Storage','Authentication'];
@@ -8526,7 +8549,7 @@ async function runSystemDiagnostics(){
   },'Security'],
   ['Deployed release version',async()=>{
    const d=await getHealth(),version=String(d.releaseVersion||'unknown');
-   if(version!=='1.0.377')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.377 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
+   if(version!=='1.0.380')return {__diagnosticStatus:'warning',detail:`Expected release 1.0.380 but API reports ${version}. Confirm the latest Netlify deploy and clear stale service-worker/browser caches.`};
    return `Netlify API reports release ${version}; it matches the diagnostic framework release.`;
   },'Deployment'],
   ['API response performance',async()=>{
