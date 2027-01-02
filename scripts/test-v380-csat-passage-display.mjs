@@ -5,7 +5,7 @@ const html = fs.readFileSync(new URL('public/index.html', root), 'utf8');
 const sw = fs.readFileSync(new URL('public/sw.js', root), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(new URL('package.json', root), 'utf8'));
 const api = fs.readFileSync(new URL('netlify/functions/api.mjs', root), 'utf8');
-const fixturePath = '/mnt/data/daily-csat-practice-2027-01-02.json';
+const fixturePath = new URL('scripts/fixtures/daily-csat-practice-2027-01-02.json', root);
 assert.equal(pkg.version, '1.0.380');
 assert.match(sw, /upsc-studio-shell-v380/);
 assert.match(api, /releaseVersion: "1\.0\.380"/);
